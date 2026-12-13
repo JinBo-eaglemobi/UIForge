@@ -16,7 +16,7 @@ import com.uiforge.ResizeVerticalIcon
 import com.uiforge.ui.theme.selectedBorder
 
 /**
- * 水平分割线（遵循 Compose 官方 Modifier.draggable 生产级封装）。
+ * 水平分割线（遵循 Compose 官方 Modifier.draggable 生产级封装，与 VerticalSplitter 完全对称）。
  * 支持垂直拖拽以调整下方/上方组件的高度。
  *
  * 核心特性：

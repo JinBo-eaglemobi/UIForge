@@ -2,6 +2,7 @@ package com.uiforge.ui.uistudio.delegate
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import com.uiforge.data.TemplateFile
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.getCurrentTimeMillis
 import com.uiforge.getPlatform
@@ -644,6 +645,155 @@ class GameExportDelegate(
     }
 
     /**
+     * 刷新导出工程 `src` 源码目录树。
+     * @param promptActivationIfUnconfigured 若目录未配置或未完成初始化，是否自动弹出激活向导提示
+     * @param expandSystemSrcFolder 成功加载后是否自动展开视图面板中的 `src` 系统目录
+     */
+    fun refreshExportSrcTree(
+        promptActivationIfUnconfigured: Boolean = false,
+        expandSystemSrcFolder: Boolean = false
+    ) {
+        val gamePath = state.project?.gameProjectPath?.trim().orEmpty()
+        if (gamePath.isBlank()) {
+            state = state.copy(
+                srcDirectoryLabel = null,
+                srcEntries = emptyList(),
+                selectedSrcFilePath = null,
+                selectedSrcFileContent = null
+            )
+            if (promptActivationIfUnconfigured) {
+                Toast.show("请先设置导出目录并完成游戏工程初始化", ToastType.INFO)
+                showGameActivationDialog()
+            }
+            return
+        }
+
+        if (!scaffoldBridge.isGameProjectActivated(gamePath)) {
+            state = state.copy(
+                srcDirectoryLabel = null,
+                srcEntries = emptyList(),
+                selectedSrcFilePath = null,
+                selectedSrcFileContent = null
+            )
+            if (promptActivationIfUnconfigured) {
+                Toast.show("请先完成导出目录配置与游戏工程初始化", ToastType.INFO)
+                showGameActivationDialog()
+            }
+            return
+        }
+
+        scope.launch {
+            val result = scaffoldBridge.scanExportSrcDirectory(gamePath)
+            if (result == null) {
+                state = state.copy(
+                    srcDirectoryLabel = null,
+                    srcEntries = emptyList(),
+                    selectedSrcFilePath = null,
+                    selectedSrcFileContent = null
+                )
+                if (promptActivationIfUnconfigured) {
+                    Toast.show("请先完成导出目录配置与游戏工程初始化", ToastType.INFO)
+                    showGameActivationDialog()
+                }
+            } else {
+                val nextExpandedViewFolders = if (expandSystemSrcFolder) {
+                    state.expandedViewFolderIds + "__system_src_folder__"
+                } else {
+                    state.expandedViewFolderIds
+                }
+                state = state.copy(
+                    srcDirectoryLabel = result.sourceDirLabel,
+                    srcEntries = result.entries,
+                    expandedViewFolderIds = nextExpandedViewFolders
+                )
+            }
+        }
+    }
+
+    /**
+     * 切换 `src` 源码目录中指定子文件夹的展开/折叠状态。
+     */
+    fun toggleSrcFolderExpanded(relativePath: String) {
+        val next = state.expandedSrcFolderPaths.toMutableSet()
+        if (!next.add(relativePath)) {
+            next.remove(relativePath)
+        }
+        state = state.copy(expandedSrcFolderPaths = next)
+    }
+
+    /**
+     * 展开 `src` 源码目录中的所有子文件夹。
+     */
+    fun expandAllSrcFolders() {
+        val allFolderPaths = state.srcEntries
+            .filter { it.isDirectory }
+            .map { it.relativePath }
+            .toSet()
+        state = state.copy(expandedSrcFolderPaths = allFolderPaths)
+    }
+
+    /**
+     * 折叠 `src` 源码目录中的所有子文件夹。
+     */
+    fun collapseAllSrcFolders() {
+        state = state.copy(expandedSrcFolderPaths = emptySet())
+    }
+
+    /**
+     * 在本地文件资源管理器中打开导出的 `src` 源码目录（优先 `game/src` 或 `src`，否则打开工程根目录）。
+     */
+    fun revealExportSrcInExplorer() {
+        val gamePath = state.project?.gameProjectPath?.trim().orEmpty()
+        if (gamePath.isEmpty() || !scaffoldBridge.isGameProjectActivated(gamePath)) {
+            Toast.show("尚未配置导出目录", ToastType.INFO)
+            return
+        }
+        val gameSrcDir = TemplateFile("game/src", customRootPath = gamePath)
+        val srcDir = TemplateFile("src", customRootPath = gamePath)
+        scope.launch {
+            val targetPath = when {
+                gameSrcDir.exists() -> gameSrcDir.getAbsolutePath()
+                srcDir.exists() -> srcDir.getAbsolutePath()
+                else -> gamePath
+            }
+            getPlatform().openInFileExplorer(targetPath)
+        }
+    }
+
+    /**
+     * 选中 `src` 源码文件并在预览面板中展示其代码内容。
+     */
+    fun selectSrcFile(relativePath: String) {
+        val gamePath = state.project?.gameProjectPath?.trim().orEmpty()
+        if (gamePath.isBlank()) return
+        scope.launch {
+            val content = scaffoldBridge.readExportSrcFile(gamePath, relativePath)
+            if (content == null) {
+                Toast.show("无法读取源码文件: $relativePath", ToastType.ERROR)
+                return@launch
+            }
+            state = state.copy(
+                selectedSrcFilePath = relativePath,
+                selectedSrcFileContent = content,
+                selectedAssetHash = null
+            )
+            viewport.ensureLeftPreviewVisible()
+        }
+    }
+
+    /**
+     * 清除当前选中的 `src` 源码文件预览状态。
+     */
+    fun clearSrcFileSelection() {
+        if (state.selectedSrcFilePath != null || state.selectedSrcFileContent != null) {
+            state = state.copy(
+                selectedSrcFilePath = null,
+                selectedSrcFileContent = null
+            )
+        }
+    }
+
+    /**
      * 清除当前项目绑定的游戏代码工程路径并持久化保存。
      */
     fun clearGameProjectPath(repo: TemplateRepository) {
@@ -651,7 +801,12 @@ class GameExportDelegate(
         val updatedProj = proj.copy(gameProjectPath = null)
         state = state.copy(
             project = updatedProj,
-            isGameActivationDialogVisible = false
+            isGameActivationDialogVisible = false,
+            srcDirectoryLabel = null,
+            srcEntries = emptyList(),
+            expandedSrcFolderPaths = emptySet(),
+            selectedSrcFilePath = null,
+            selectedSrcFileContent = null
         )
         saveProject(repo)
         Toast.show("已清除项目关联的代码路径", ToastType.INFO)

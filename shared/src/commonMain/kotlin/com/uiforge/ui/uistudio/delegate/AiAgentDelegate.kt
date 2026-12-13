@@ -7,9 +7,15 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -28,12 +34,14 @@ import com.uiforge.manager.SessionTrafficStore
 import com.uiforge.manager.UiStudioSkillManager
 import com.uiforge.model.ai.AiModelInfo
 import com.uiforge.model.ai.AiModelRole
+import com.uiforge.model.app.ApiFlavor
 import com.uiforge.model.chat.ChatMentionTag
 import com.uiforge.model.chat.ChatToolCallRecord
 import com.uiforge.model.chat.MentionPayload
 import com.uiforge.model.chat.TrafficDirection
 import com.uiforge.model.chat.TrafficRecord
 import com.uiforge.model.chat.VisualChatMessage
+import com.uiforge.model.chat.VisualChatSession
 import com.uiforge.service.tool.ai.AiToolExecutionDispatcher
 import com.uiforge.service.ai.AiModelRegistry
 import com.uiforge.service.ai.ChatCompressionManager
@@ -54,6 +62,9 @@ import com.uiforge.service.tool.ToolResult
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.chat.CommonChatAttachment
 import com.uiforge.ui.uistudio.UIStudioState
+import com.uiforge.ui.uistudio.model.AgentPreference
+import com.uiforge.ui.uistudio.model.PendingAiTurnSnapshot
+import com.uiforge.ui.uistudio.model.PendingAiTurnSnapshot.PendingFunctionCallItem
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.Toast
 import com.uiforge.utils.TrafficSummaryExtractor
@@ -107,6 +118,51 @@ class AiAgentDelegate(
     /** 当前活跃的 AI 流式生成后台作业，用于支持实时中止 */
     private var activeChatJob: Job? = null
 
+    /** 防重入标志：避免并发触发 Pending AI Turn 断点续跑 */
+    private var isResumingPendingTurn: Boolean = false
+
+    /** 标记是否为用户主动点击停止按钮触发的协程取消（区分于返回大厅等作用域销毁） */
+    private var isUserExplicitStop: Boolean = false
+
+    private fun pendingTurnFileRelPath(projectId: String): String =
+        "templates/${projectId.trim().replace(" ", "_")}/pending_ai_turn.json"
+
+    private suspend fun savePendingTurnSnapshot(snapshot: PendingAiTurnSnapshot) {
+        if (snapshot.projectId.isBlank() || snapshot.interactionId.isBlank()) return
+        try {
+            val file = TemplateFile(pendingTurnFileRelPath(snapshot.projectId))
+            file.createParentDirs()
+            val encoded = jsonHelper.encodeToString(snapshot)
+            file.writeBytes(encoded.encodeToByteArray())
+        } catch (e: Exception) {
+            AppLogger.w("AiAgentDelegate", "保存 pending_ai_turn 快照失败: ${e.message}")
+        }
+    }
+
+    private suspend fun clearPendingTurnSnapshot(projectId: String?) {
+        if (projectId.isNullOrBlank()) return
+        try {
+            TemplateFile(pendingTurnFileRelPath(projectId)).delete()
+        } catch (e: Exception) {
+            AppLogger.w("AiAgentDelegate", "清理 pending_ai_turn 快照失败: ${e.message}")
+        }
+    }
+
+    private suspend fun loadPendingTurnSnapshot(projectId: String): PendingAiTurnSnapshot? {
+        if (projectId.isBlank()) return null
+        return try {
+            val file = TemplateFile(pendingTurnFileRelPath(projectId))
+            if (!file.exists()) return null
+            val bytes = file.readBytes() ?: return null
+            val raw = bytes.decodeToString()
+            if (raw.isBlank()) return null
+            jsonHelper.decodeFromString<PendingAiTurnSnapshot>(raw)
+        } catch (e: Exception) {
+            AppLogger.w("AiAgentDelegate", "读取 pending_ai_turn 快照失败: ${e.message}")
+            null
+        }
+    }
+
     /** 用户授权继续添加轮询 */
     fun continueToolLoop() {
         toolLoopContinueDeferred?.complete(true)
@@ -156,6 +212,7 @@ class AiAgentDelegate(
      * 主动中止当前正在进行的 AI 流式生成或网络长请求
      */
     fun cancelCurrentChatGeneration() {
+        isUserExplicitStop = true
         val job = activeChatJob
         if (job != null && job.isActive) {
             job.cancel()
@@ -196,6 +253,12 @@ class AiAgentDelegate(
                 streamingAiThought = ""
             )
         }
+        val projectId = state.project?.projectId
+        if (!projectId.isNullOrBlank()) {
+            scope.launch(Dispatchers.Default) {
+                clearPendingTurnSnapshot(projectId)
+            }
+        }
         Toast.show("已停止 AI 生成", ToastType.INFO)
     }
 
@@ -205,7 +268,8 @@ class AiAgentDelegate(
     private suspend fun executeDetectedAiTools(
         rawResponseJson: String,
         responseText: String,
-        detectedFunctionCalls: List<GeminiFunctionCallRecord> = emptyList()
+        detectedFunctionCalls: List<GeminiFunctionCallRecord> = emptyList(),
+        onBeforeToolExecute: (suspend (remainingCalls: List<GeminiFunctionCallRecord>, executedSoFar: List<ChatToolCallRecord>) -> Unit)? = null
     ): List<ChatToolCallRecord> {
         val records = mutableListOf<ChatToolCallRecord>()
         val detected = if (detectedFunctionCalls.isNotEmpty()) {
@@ -213,7 +277,8 @@ class AiAgentDelegate(
         } else {
             toolDispatcher.extractFunctionCallRecords(rawResponseJson, responseText)
         }
-        for (fc in detected) {
+        for ((idx, fc) in detected.withIndex()) {
+            onBeforeToolExecute?.invoke(detected.drop(idx), records.toList())
             val name = fc.name
             val args = runCatching { jsonHelper.parseToJsonElement(fc.argsJson).jsonObject }.getOrElse { buildJsonObject {} }
             // 自动注入当前 UI Studio 工作区的工程与视图上下文（兜底纠偏模型可能缺省或虚构的工程名）
@@ -660,6 +725,7 @@ class AiAgentDelegate(
         )
         chatSession.saveSession(updatedSession)
 
+        isUserExplicitStop = false
         activeChatJob = scope.launch(Dispatchers.Default) {
             try {
                 // 新一轮正常提问启动时，清理上一轮残留的 .turn_trash 临时备份目录
@@ -929,16 +995,8 @@ class AiAgentDelegate(
                     imageGenErrorMessage = synthResult.errorMessage
                 }
 
-                var currentChatRequest = chatRequest
-                val allExecutedToolRecords = mutableListOf<ChatToolCallRecord>()
-                var round = 0
-                val toolRoundStep = configManager.loadKey("AI_AGENT_MAX_TOOL_ROUNDS")?.toIntOrNull()?.coerceIn(5, 500) ?: 50
-                var maxToolRounds = toolRoundStep
-                var lastResult: GeminiChatResult? = null
-                val previousRoundsThoughts = mutableListOf<String>()
-
                 val liveMsgId = "msg_${getCurrentTimeMillis()}_assistant"
-                var liveAssistantMsg = VisualChatMessage(
+                val liveAssistantMsg = VisualChatMessage(
                     id = liveMsgId,
                     role = "model",
                     prompt = "",
@@ -946,258 +1004,503 @@ class AiAgentDelegate(
                     timestamp = getCurrentTimeMillis(),
                     toolCalls = emptyList()
                 )
-                var currentLiveSession = sessionToUse.copy(messages = sessionToUse.messages + liveAssistantMsg)
+                val currentLiveSession = sessionToUse.copy(messages = sessionToUse.messages + liveAssistantMsg)
                 state = state.copy(
                     chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it }
                 )
 
-                while (!isImageGenTurn && round < maxToolRounds) {
-                    round++
-                    val currentRound = round
-                    var currentStreamingThoughtThisRound = ""
-                    var actualResult = try {
-                        chatEngine.executeChat(
-                            request = currentChatRequest,
-                            onChunk = { chunk ->
-                                val updatedPrompt = liveAssistantMsg.prompt + chunk
-                                liveAssistantMsg = liveAssistantMsg.copy(
-                                    prompt = updatedPrompt,
-                                    variants = listOf(updatedPrompt)
+                val toolRoundStep = configManager.loadKey("AI_AGENT_MAX_TOOL_ROUNDS")?.toIntOrNull()?.coerceIn(5, 500) ?: 50
+                runToolLoopAndFinalize(
+                    projectId = state.project?.projectId,
+                    activeSession = activeSession,
+                    initialLiveSession = currentLiveSession,
+                    initialLiveAssistantMsg = liveAssistantMsg,
+                    liveMsgId = liveMsgId,
+                    requestModel = requestModel,
+                    apiFlavor = apiFlavor,
+                    isImageGenTurn = isImageGenTurn,
+                    initialChatRequest = chatRequest,
+                    historyItems = historyItems,
+                    initialRound = 0,
+                    initialMaxToolRounds = toolRoundStep,
+                    toolRoundStep = toolRoundStep,
+                    imageGenTurnRecords = imageGenTurnRecords,
+                    imageGenToolDiskPath = imageGenToolDiskPath,
+                    imageGenSuccess = imageGenSuccess,
+                    imageGenErrorMessage = imageGenErrorMessage
+                )
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) {
+                    if (isUserExplicitStop) {
+                        AppLogger.i("AiAgentDelegate", "AI Chat 已由用户主动中止")
+                        val latestSession = state.currentChatSession
+                        if (latestSession != null) {
+                            val lastMsg = latestSession.messages.lastOrNull()
+                            if (lastMsg != null && lastMsg.role == "model" && !lastMsg.isCancelled) {
+                                val cancelledMsg = lastMsg.copy(
+                                    isCancelled = true,
+                                    isError = false,
+                                    errorMessage = null
                                 )
-                                currentLiveSession = currentLiveSession.copy(
-                                    messages = currentLiveSession.messages.map { if (it.id == liveMsgId) liveAssistantMsg else it }
+                                val updatedSession = latestSession.copy(
+                                    messages = latestSession.messages.dropLast(1) + cancelledMsg,
+                                    updatedAt = getCurrentTimeMillis()
                                 )
+                                withContext(NonCancellable) {
+                                    chatSession.saveSession(updatedSession)
+                                }
                                 state = state.copy(
-                                    chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
-                                    streamingAiText = updatedPrompt
+                                    chatSessions = state.chatSessions.map { if (it.id == updatedSession.id) updatedSession else it },
+                                    isAiChatSending = false
                                 )
-                            },
-                            onThought = { thought: String, _ ->
-                                if (thought.isNotBlank()) {
-                                    currentStreamingThoughtThisRound = thought
-                                    val fullThought = if (previousRoundsThoughts.isEmpty()) {
-                                        thought
-                                    } else {
-                                        "${previousRoundsThoughts.joinToString("\n\n---\n\n")}\n\n---\n\n[第 $currentRound 轮思考]\n$thought"
-                                    }
-                                    liveAssistantMsg = liveAssistantMsg.copy(thought = fullThought)
-                                    currentLiveSession = currentLiveSession.copy(
-                                        messages = currentLiveSession.messages.map { if (it.id == liveMsgId) liveAssistantMsg else it }
-                                    )
-                                    state = state.copy(
-                                        chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
-                                        streamingAiThought = thought
-                                    )
-                                }
-                            },
-                            onRawTraffic = { direction, rawUrl, body ->
-                                scope.launch(Dispatchers.Default) {
-                                    val isReq = direction == TrafficDirection.REQ
-                                    val stageTag = if (currentRound <= 1 && isReq) {
-                                        "第 1 轮 · 意图输入"
-                                    } else if (isReq) {
-                                        "第 $currentRound 轮 · 工具结果反哺"
-                                    } else {
-                                        "第 $currentRound 轮 · 模型推理与工具决策"
-                                    }
-                                    val summary = TrafficSummaryExtractor.extractSummary(direction.name, body)
-                                    val record = TrafficRecord(
-                                        seq = 0,
-                                        direction = direction,
-                                        timestamp = getCurrentTimeMillis(),
-                                        url = rawUrl,
-                                        model = requestModel.modelName,
-                                        body = body,
-                                        roundIndex = currentRound,
-                                        stageTag = stageTag,
-                                        summary = summary
-                                    )
-                                    trafficStore.append(record, trafficScopeId, activeSession.id)
-                                }
-                            }
-                        )
-                    } catch (e: Exception) {
-                        AppLogger.e("AiAgentDelegate", "Gemini API 调用异常", e)
-                        GeminiChatResult(
-                            text = "",
-                            rawResponseJson = e.message ?: "",
-                            isSuccess = false,
-                            errorMessage = e.message?.ifBlank { null } ?: "${e::class.simpleName ?: "Exception"}: 网络通信异常"
-                        )
-                    } finally {
-                        state = state.copy(streamingAiText = "", streamingAiThought = "")
-                    }
-
-                    // 【过期自愈机制】：若首轮遭遇云端交互 ID 失效/过期（404/not found/expired），自动将本地历史打包无缝重试
-                    if (currentRound == 1 && !actualResult.isSuccess && isInteractionExpiredOrNotFound(actualResult.errorMessage, actualResult.rawResponseJson, currentChatRequest.previousInteractionId)) {
-                        AppLogger.w("AiAgentDelegate", "🔄 检测到云端 previous_interaction_id (${currentChatRequest.previousInteractionId}) 已失效或过期，正在将本地历史打包执行无缝自愈重试...")
-                        state = state.copy(
-                            streamingAiThought = "🔄 检测到云端交互节点已过期，正在自动打包本地历史会话无缝续接...",
-                            streamingAiText = ""
-                        )
-                        val contextXmlBuilder = StringBuilder()
-                        if (historyItems.isNotEmpty()) {
-                            contextXmlBuilder.append("<conversation_history>\n")
-                            historyItems.takeLast(10).forEach { item ->
-                                val roleTag = if (item.role == "user") "user" else "assistant"
-                                val cleanText = item.text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                                contextXmlBuilder.append("  <$roleTag>${cleanText.take(1500)}</$roleTag>\n")
-                            }
-                            contextXmlBuilder.append("</conversation_history>\n\n")
-                        }
-                        val fallbackPrompt = contextXmlBuilder.toString() + currentChatRequest.prompt
-                        currentChatRequest = currentChatRequest.copy(
-                            previousInteractionId = null,
-                            prompt = fallbackPrompt
-                        )
-                        actualResult = try {
-                            chatEngine.executeChat(
-                                request = currentChatRequest,
-                                onChunk = { chunk ->
-                                    val updatedPrompt = liveAssistantMsg.prompt + chunk
-                                    liveAssistantMsg = liveAssistantMsg.copy(
-                                        prompt = updatedPrompt,
-                                        variants = listOf(updatedPrompt)
-                                    )
-                                    currentLiveSession = currentLiveSession.copy(
-                                        messages = currentLiveSession.messages.map { if (it.id == liveMsgId) liveAssistantMsg else it }
-                                    )
-                                    state = state.copy(
-                                        chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
-                                        streamingAiText = updatedPrompt
-                                    )
-                                },
-                                onThought = { thought: String, _ ->
-                                    if (thought.isNotBlank()) {
-                                        currentStreamingThoughtThisRound = thought
-                                        val fullThought = if (previousRoundsThoughts.isEmpty()) {
-                                            thought
-                                        } else {
-                                            "${previousRoundsThoughts.joinToString("\n\n---\n\n")}\n\n---\n\n[第 $currentRound 轮思考]\n$thought"
-                                        }
-                                        liveAssistantMsg = liveAssistantMsg.copy(thought = fullThought)
-                                        currentLiveSession = currentLiveSession.copy(
-                                            messages = currentLiveSession.messages.map { if (it.id == liveMsgId) liveAssistantMsg else it }
-                                        )
-                                        state = state.copy(
-                                            chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
-                                            streamingAiThought = thought
-                                        )
-                                    }
-                                },
-                                onRawTraffic = { direction, rawUrl, body ->
-                                    scope.launch(Dispatchers.Default) {
-                                        val isReq = direction == TrafficDirection.REQ
-                                        val stageTag = if (isReq) "第 1 轮 (自愈重试) · 意图与历史输入" else "第 1 轮 (自愈重试) · 模型推理"
-                                        val summary = "[自愈重试] 模型: ${requestModel.displayName} | 方向: $direction"
-                                        val record = TrafficRecord(
-                                            seq = 0,
-                                            direction = direction,
-                                            timestamp = getCurrentTimeMillis(),
-                                            url = rawUrl,
-                                            model = requestModel.modelName,
-                                            body = body,
-                                            stageTag = stageTag,
-                                            summary = summary
-                                        )
-                                        trafficStore.append(record, trafficScopeId, activeSession.id)
-                                    }
-                                }
-                            )
-                        } catch (e: Exception) {
-                            AppLogger.e("AiAgentDelegate", "自愈重试调用异常", e)
-                            GeminiChatResult(
-                                text = "",
-                                rawResponseJson = e.message ?: "",
-                                isSuccess = false,
-                                errorMessage = e.message?.ifBlank { null } ?: "${e::class.simpleName ?: "Exception"}: 网络通信异常"
-                            )
-                        } finally {
-                            state = state.copy(streamingAiText = "", streamingAiThought = "")
-                        }
-                    }
-
-                    val result = actualResult
-
-                    lastResult = result
-
-                    // 沉淀本轮思考过程，保证多轮交互后完整呈现
-                    val resolvedThoughtText = result.thoughtText?.ifBlank { null } ?: currentStreamingThoughtThisRound.ifBlank { null }
-                    if (resolvedThoughtText != null) {
-                        val labeledThought = if (currentRound <= 1) resolvedThoughtText else "[第 $currentRound 轮思考]\n$resolvedThoughtText"
-                        previousRoundsThoughts.add(labeledThought)
-                        liveAssistantMsg = liveAssistantMsg.copy(thought = previousRoundsThoughts.joinToString("\n\n---\n\n"))
-                    }
-
-                    if (!result.isSuccess) {
-                        // 遵循规范：异常统一在会话气泡内通过 ChatErrorActionCard 呈现，绝不弹 Toast 烦扰用户，中断工具循环
-                        break
-                    }
-
-                    val executedToolRecords = if (result.isSuccess) {
-                        state = state.copy(streamingAiThought = "🛠️ 正在执行系统工具...")
-                        try {
-                            executeDetectedAiTools(result.rawResponseJson, result.text, result.functionCalls)
-                        } finally {
-                            state = state.copy(streamingAiThought = "")
-                        }
-                    } else emptyList()
-
-                    allExecutedToolRecords.addAll(executedToolRecords)
-
-                    // 实时将当前执行完毕的工具卡片同步刷新至正在展示的消息实体中
-                    liveAssistantMsg = liveAssistantMsg.copy(toolCalls = allExecutedToolRecords.toList())
-                    currentLiveSession = currentLiveSession.copy(
-                        messages = currentLiveSession.messages.map { if (it.id == liveMsgId) liveAssistantMsg else it }
-                    )
-                    state = state.copy(
-                        chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it }
-                    )
-
-                    // 如果没有工具调用，跳出循环（模型已完成工具决策，收口输出文本）
-                    if (executedToolRecords.isEmpty()) {
-                        break
-                    }
-
-                    // 若用户在问询弹窗中明确选择了「结束任务」或问询被取消，立即物理阻断多轮工具循环，绝不继续自动往后执行
-                    val isUserTerminated = executedToolRecords.any { rec ->
-                        rec.toolName in setOf("ask_user_question", "ask_user_choice", "ask_user_confirmation") &&
-                            (rec.rawOutput?.contains("\"user_terminated\"") == true ||
-                                rec.rawOutput?.contains("\"user_cancelled_or_timeout\"") == true ||
-                                rec.rawOutput?.contains("\"user_cancelled\"") == true)
-                    }
-                    if (isUserTerminated) {
-                        AppLogger.i("AiAgentDelegate", "🛑 用户在问询弹窗中选择结束任务或取消，已物理中止多轮工具循环")
-                        break
-                    }
-
-                    // 到达当前最大轮次上限时，弹窗询问用户是否追加继续
-                    if (round >= maxToolRounds) {
-                        state = state.copy(
-                            showMaxToolRoundsContinueDialog = true,
-                            currentToolLoopRound = round,
-                            maxToolLoopRoundLimit = maxToolRounds
-                        )
-                        val deferred = CompletableDeferred<Boolean>()
-                        toolLoopContinueDeferred = deferred
-                        val shouldContinue = try {
-                            deferred.await()
-                        } finally {
-                            toolLoopContinueDeferred = null
-                            state = state.copy(showMaxToolRoundsContinueDialog = false)
-                        }
-                        if (shouldContinue) {
-                            maxToolRounds += toolRoundStep
-                            withContext(Dispatchers.Main) {
-                                Toast.show("已继续追加 $toolRoundStep 轮推理...", ToastType.INFO)
+                            } else {
+                                state = state.copy(isAiChatSending = false)
                             }
                         } else {
-                            break
+                            state = state.copy(isAiChatSending = false)
+                        }
+                        withContext(NonCancellable) {
+                            clearPendingTurnSnapshot(state.project?.projectId)
+                        }
+                    } else {
+                        AppLogger.i("AiAgentDelegate", "AI Chat 协程作用域已退出，保留断点快照以便下次恢复")
+                        state = state.copy(isAiChatSending = false)
+                    }
+                } else {
+                    AppLogger.e("AiAgentDelegate", "AI Chat 处理异常", e)
+                    state = state.copy(isAiChatSending = false)
+                    withContext(NonCancellable) {
+                        clearPendingTurnSnapshot(state.project?.projectId)
+                    }
+                }
+            } finally {
+                activeChatJob = null
+            }
+        }
+    }
+
+    /**
+     * 检查并自动恢复因应用强杀或重启而中断的 Interactions API AI 会话（基于服务端探活）。
+     */
+    fun checkAndResumePendingAiTurn() {
+        if (activeChatJob?.isActive == true || isResumingPendingTurn) return
+        val projectId = state.project?.projectId ?: return
+
+        isResumingPendingTurn = true
+        isUserExplicitStop = false
+        activeChatJob = scope.launch(Dispatchers.Default) {
+            var acquiredResumeLock = false
+            try {
+                val acquired = activeResumeMutex.withLock {
+                    if (projectId in activeResumeProjects) {
+                        false
+                    } else {
+                        activeResumeProjects.add(projectId)
+                        true
+                    }
+                }
+                if (!acquired) {
+                    AppLogger.i("AiAgentDelegate", "工程 $projectId 已有活跃的断点续跑探活任务，跳过重复触发")
+                    return@launch
+                }
+                acquiredResumeLock = true
+
+                val snapshot = loadPendingTurnSnapshot(projectId)
+                if (snapshot == null || snapshot.interactionId.isBlank()) {
+                    return@launch
+                }
+
+                // 从磁盘读取当前工程的真实 apiFlavor（避免在 loadProjectAgentConfig 未完成时误删快照）
+                val effectiveApiFlavor = try {
+                    val safeProjId = projectId.trim().replace(" ", "_")
+                    val projPrefFile = TemplateFile("templates/$safeProjId/agent_pref.json")
+                    val globalPrefFile = TemplateFile("preferences/agent_pref.json")
+                    val targetPrefFile = when {
+                        projPrefFile.exists() -> projPrefFile
+                        globalPrefFile.exists() -> globalPrefFile
+                        else -> null
+                    }
+                    val bytes = targetPrefFile?.readBytes()
+                    if (bytes != null && bytes.isNotEmpty()) {
+                        jsonHelper.decodeFromString(AgentPreference.serializer(), bytes.decodeToString()).apiFlavor
+                    } else {
+                        state.projectAgentConfig.apiFlavor
+                    }
+                } catch (e: Exception) {
+                    AppLogger.w("AiAgentDelegate", "读取工程 agent_pref.json 失败，回退当前配置: ${e.message}")
+                    state.projectAgentConfig.apiFlavor
+                }
+                if (effectiveApiFlavor != ApiFlavor.INTERACTIONS) {
+                    clearPendingTurnSnapshot(projectId)
+                    return@launch
+                }
+
+                val effectiveApiKey = configManager.loadKey("GEMINI_API_KEY") ?: configManager.loadGlobalGeminiKey() ?: ""
+                if (effectiveApiKey.isBlank()) {
+                    return@launch
+                }
+
+                val matchedSession = state.chatSessions.find { it.id == snapshot.sessionId }
+                state = state.copy(
+                    currentChatSessionId = matchedSession?.id ?: state.currentChatSessionId,
+                    isAiChatSending = true,
+                    pendingAiResumeStatus = "检测到上次未完成的 AI 任务，正在向服务端确认进度...",
+                    streamingAiText = "",
+                    streamingAiThought = "🔄 正在向 Google 服务端确认上次未完成任务的缓存状态..."
+                )
+                Toast.show("检测到上次未完成的 AI 任务，正在向服务端确认进度…", ToastType.INFO)
+
+                // 1. 立即向 Google 服务器探活
+                var remoteState = chatEngine.getInteraction(snapshot.interactionId, explicitKey = effectiveApiKey)
+                if (remoteState == null) {
+                    AppLogger.i("AiAgentDelegate", "远端 Interaction (${snapshot.interactionId}) 已过期或不存在，清理本地断点快照")
+                    clearPendingTurnSnapshot(snapshot.projectId)
+                    state = state.copy(
+                        isAiChatSending = false,
+                        pendingAiResumeStatus = null,
+                        streamingAiText = "",
+                        streamingAiThought = ""
+                    )
+                    Toast.show("上次中断的 AI 任务服务端缓存已过期，无法继续", ToastType.INFO)
+                    return@launch
+                }
+
+                // 2. 定位目标会话
+                val targetSession = state.chatSessions.find { it.id == snapshot.sessionId }
+                if (targetSession == null) {
+                    AppLogger.w("AiAgentDelegate", "未找到断点快照关联的会话 ${snapshot.sessionId}，清理快照")
+                    clearPendingTurnSnapshot(snapshot.projectId)
+                    state = state.copy(
+                        isAiChatSending = false,
+                        pendingAiResumeStatus = null,
+                        streamingAiThought = ""
+                    )
+                    return@launch
+                }
+
+                Toast.show("已连接远端缓存，正在继续上次未完成的 AI 任务", ToastType.SUCCESS)
+
+                val requestModel = AiModelRegistry.resolveOrFallback(snapshot.modelId, fallbackRole = AiModelRole.CHAT)
+                val liveMsgId = snapshot.assistantMessageId
+                val existingMsg = targetSession.messages.find { it.id == liveMsgId }
+                val mergedToolCalls = if (snapshot.allExecutedToolRecords.isNotEmpty()) snapshot.allExecutedToolRecords else existingMsg?.toolCalls.orEmpty()
+                val restoredMsg = existingMsg?.copy(
+                    isError = false,
+                    errorMessage = null,
+                    isCancelled = false,
+                    toolCalls = mergedToolCalls,
+                    thought = if (snapshot.previousRoundsThoughts.isNotEmpty()) {
+                        snapshot.previousRoundsThoughts.joinToString("\n\n---\n\n")
+                    } else {
+                        existingMsg.thought
+                    }
+                ) ?: VisualChatMessage(
+                    id = liveMsgId,
+                    role = "model",
+                    prompt = "",
+                    thought = if (snapshot.previousRoundsThoughts.isNotEmpty()) {
+                        snapshot.previousRoundsThoughts.joinToString("\n\n---\n\n")
+                    } else null,
+                    modelName = requestModel.modelName,
+                    timestamp = getCurrentTimeMillis(),
+                    toolCalls = mergedToolCalls
+                )
+
+                val currentLiveSession = if (existingMsg != null) {
+                    targetSession.copy(messages = targetSession.messages.map { if (it.id == liveMsgId) restoredMsg else it })
+                } else {
+                    targetSession.copy(messages = targetSession.messages + restoredMsg)
+                }
+
+                state = state.copy(
+                    currentChatSessionId = targetSession.id,
+                    chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
+                    isAiChatSending = true,
+                    pendingAiResumeStatus = "已连接远端缓存，正在继续上次未完成的 AI 任务...",
+                    streamingAiText = "",
+                    streamingAiThought = "🔄 正在恢复中断的 AI 任务..."
+                )
+
+                currentTurnImageGenAuthorized = snapshot.currentTurnImageGenAuthorized
+                val toolRoundStep = configManager.loadKey("AI_AGENT_MAX_TOOL_ROUNDS")?.toIntOrNull()?.coerceIn(5, 500) ?: 50
+
+                // 重建工具配置与系统指令
+                val sessionContextText = buildString {
+                    targetSession.messages.forEach { appendLine(it.prompt) }
+                }
+                val triggeredSkills = UiStudioSkillManager.resolveActiveSkills(
+                    prompt = sessionContextText,
+                    attachedMentions = emptyList(),
+                    mode = aiConfig.skillMode,
+                    enabledSkillIds = aiConfig.enabledSkillIds
+                )
+                val toolConfigs = UiStudioSkillManager.buildToolConfigs(triggeredSkills)
+                val systemInstruction = snapshot.systemInstruction.ifBlank {
+                    val basePrompt = state.projectAgentConfig.systemPrompt.ifBlank { PromptManager.getUiStudioAgentPrompt() }
+                    val addition = triggeredSkills.joinToString("\n\n") { it.effectiveInstructions }
+                    if (addition.isNotBlank()) "$basePrompt\n\n$addition".trim() else basePrompt
+                }
+
+                val resumeRequest = GeminiChatRequest(
+                    apiKey = effectiveApiKey,
+                    model = requestModel,
+                    apiFlavor = ApiFlavor.INTERACTIONS,
+                    prompt = "",
+                    systemInstruction = systemInstruction,
+                    tools = toolConfigs,
+                    previousInteractionId = snapshot.interactionId,
+                    generationConfig = GeminiGenerationConfig(
+                        temperature = state.projectAgentConfig.temperature.toDouble(),
+                        thinkingConfig = state.projectAgentConfig.thinkingLevel.toGeminiThinkingConfig(requestModel)
+                    )
+                )
+
+                var initialPendingCalls = snapshot.pendingFunctionCalls.map {
+                    GeminiFunctionCallRecord(name = it.name, argsJson = it.argsJson, callId = it.callId)
+                }
+                var initialPreFetchedResult: GeminiChatResult? = null
+                val restoredThoughts = snapshot.previousRoundsThoughts.toMutableList()
+
+                if (initialPendingCalls.isEmpty()) {
+                    var pollCount = 0
+                    while (remoteState != null && remoteState.status.equals("in_progress", ignoreCase = true) && pollCount < 10 && isActive) {
+                        pollCount++
+                        delay(1500L)
+                        remoteState = chatEngine.getInteraction(snapshot.interactionId, explicitKey = effectiveApiKey)
+                    }
+                    val finalRemote = remoteState
+                    if (finalRemote == null) {
+                        clearPendingTurnSnapshot(snapshot.projectId)
+                        state = state.copy(
+                            isAiChatSending = false,
+                            pendingAiResumeStatus = null,
+                            streamingAiText = "",
+                            streamingAiThought = ""
+                        )
+                        return@launch
+                    }
+                    if (finalRemote.functionCalls.isNotEmpty()) {
+                        initialPendingCalls = finalRemote.functionCalls
+                        val remoteThought = finalRemote.thoughtText?.ifBlank { null }
+                        if (remoteThought != null && restoredThoughts.lastOrNull()?.contains(remoteThought) != true) {
+                            val labeled = if (snapshot.currentRound <= 1) remoteThought else "[第 ${snapshot.currentRound} 轮思考]\n$remoteThought"
+                            restoredThoughts.add(labeled)
+                        }
+                    } else {
+                        initialPreFetchedResult = GeminiChatResult(
+                            text = finalRemote.text,
+                            interactionId = finalRemote.id,
+                            thoughtText = finalRemote.thoughtText,
+                            rawResponseJson = finalRemote.rawJson,
+                            isSuccess = true,
+                            modelName = requestModel.modelName
+                        )
+                    }
+                }
+
+                runToolLoopAndFinalize(
+                    projectId = snapshot.projectId,
+                    activeSession = targetSession,
+                    initialLiveSession = currentLiveSession,
+                    initialLiveAssistantMsg = restoredMsg,
+                    liveMsgId = liveMsgId,
+                    requestModel = requestModel,
+                    apiFlavor = ApiFlavor.INTERACTIONS,
+                    isImageGenTurn = false,
+                    initialChatRequest = resumeRequest,
+                    historyItems = emptyList(),
+                    initialRound = snapshot.currentRound,
+                    initialMaxToolRounds = snapshot.maxToolRounds.coerceAtLeast(snapshot.currentRound + 1),
+                    toolRoundStep = toolRoundStep,
+                    initialAllExecutedToolRecords = mergedToolCalls,
+                    initialPreviousRoundsThoughts = restoredThoughts,
+                    initialPendingFunctionCalls = initialPendingCalls,
+                    initialCurrentRoundExecutedRecords = snapshot.currentRoundExecutedRecords,
+                    initialPreFetchedResult = initialPreFetchedResult
+                )
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) {
+                    if (isUserExplicitStop) {
+                        AppLogger.i("AiAgentDelegate", "断点续跑 AI Chat 已由用户主动中止")
+                        withContext(NonCancellable) {
+                            clearPendingTurnSnapshot(projectId)
+                        }
+                    } else {
+                        AppLogger.i("AiAgentDelegate", "断点续跑 AI Chat 协程作用域已退出，保留断点快照")
+                    }
+                } else {
+                    AppLogger.e("AiAgentDelegate", "断点续跑 AI Chat 异常", e)
+                    withContext(NonCancellable) {
+                        clearPendingTurnSnapshot(projectId)
+                    }
+                }
+                state = state.copy(
+                    isAiChatSending = false,
+                    pendingAiResumeStatus = null,
+                    streamingAiText = "",
+                    streamingAiThought = ""
+                )
+            } finally {
+                state = state.copy(pendingAiResumeStatus = null)
+                isResumingPendingTurn = false
+                activeChatJob = null
+                if (acquiredResumeLock) {
+                    withContext(NonCancellable) {
+                        activeResumeMutex.withLock {
+                            activeResumeProjects.remove(projectId)
                         }
                     }
+                }
+            }
+        }
+    }
 
-                    // 纯化反哺：对齐 Google Gemini 官方 Function Calling Turnaround 契约
-                    val functionResponses = executedToolRecords.map { rec ->
+    /**
+     * 共用的多轮工具执行循环与结果收口逻辑（供 [sendChatMessage] 与 [checkAndResumePendingAiTurn] 共用）。
+     */
+    private suspend fun runToolLoopAndFinalize(
+        projectId: String?,
+        activeSession: VisualChatSession,
+        initialLiveSession: VisualChatSession,
+        initialLiveAssistantMsg: VisualChatMessage,
+        liveMsgId: String,
+        requestModel: AiModelInfo,
+        apiFlavor: ApiFlavor,
+        isImageGenTurn: Boolean,
+        initialChatRequest: GeminiChatRequest,
+        historyItems: List<GeminiChatHistoryItem>,
+        initialRound: Int = 0,
+        initialMaxToolRounds: Int = 50,
+        toolRoundStep: Int = 50,
+        initialAllExecutedToolRecords: List<ChatToolCallRecord> = emptyList(),
+        initialPreviousRoundsThoughts: List<String> = emptyList(),
+        initialPendingFunctionCalls: List<GeminiFunctionCallRecord> = emptyList(),
+        initialCurrentRoundExecutedRecords: List<ChatToolCallRecord> = emptyList(),
+        initialPreFetchedResult: GeminiChatResult? = null,
+        imageGenTurnRecords: List<ChatToolCallRecord> = emptyList(),
+        imageGenToolDiskPath: String? = null,
+        imageGenSuccess: Boolean = true,
+        imageGenErrorMessage: String? = null
+    ) {
+        var liveAssistantMsg = initialLiveAssistantMsg
+        var currentLiveSession = initialLiveSession
+        var currentChatRequest = initialChatRequest
+        val allExecutedToolRecords = initialAllExecutedToolRecords.toMutableList()
+        var round = initialRound
+        var maxToolRounds = initialMaxToolRounds
+        var lastResult: GeminiChatResult? = initialPreFetchedResult
+        val previousRoundsThoughts = initialPreviousRoundsThoughts.toMutableList()
+
+        suspend fun persistSnapshot(
+            interactionId: String?,
+            roundIdx: Int,
+            pendingCalls: List<GeminiFunctionCallRecord>,
+            currentRoundRecords: List<ChatToolCallRecord>,
+            accumulatedRecords: List<ChatToolCallRecord>
+        ) {
+            if (apiFlavor != ApiFlavor.INTERACTIONS || isImageGenTurn) return
+            if (projectId.isNullOrBlank() || interactionId.isNullOrBlank()) return
+            savePendingTurnSnapshot(
+                PendingAiTurnSnapshot(
+                    projectId = projectId,
+                    sessionId = activeSession.id,
+                    assistantMessageId = liveMsgId,
+                    interactionId = interactionId,
+                    modelId = requestModel.modelName,
+                    systemInstruction = currentChatRequest.systemInstruction ?: "",
+                    currentRound = roundIdx,
+                    maxToolRounds = maxToolRounds,
+                    currentTurnImageGenAuthorized = currentTurnImageGenAuthorized,
+                    pendingFunctionCalls = pendingCalls.map {
+                        PendingFunctionCallItem(name = it.name, argsJson = it.argsJson, callId = it.callId)
+                    },
+                    currentRoundExecutedRecords = currentRoundRecords,
+                    allExecutedToolRecords = accumulatedRecords,
+                    previousRoundsThoughts = previousRoundsThoughts.toList(),
+                    updatedAt = getCurrentTimeMillis()
+                )
+            )
+        }
+
+        var shouldEnterLoop = initialPreFetchedResult == null
+
+        // 若从断点恢复且存在未执行完毕的 pendingFunctionCalls，优先补跑完本轮剩余工具再续接下一轮推理
+        if (!isImageGenTurn && shouldEnterLoop && initialPendingFunctionCalls.isNotEmpty()) {
+            val activeInteractionId = currentChatRequest.previousInteractionId
+            state = state.copy(streamingAiThought = "🛠️ 正在恢复执行未完成的系统工具...")
+            val newlyExecuted = try {
+                executeDetectedAiTools("", "", initialPendingFunctionCalls) { remaining, executedSoFar ->
+                    persistSnapshot(
+                        interactionId = activeInteractionId,
+                        roundIdx = round,
+                        pendingCalls = remaining,
+                        currentRoundRecords = initialCurrentRoundExecutedRecords + executedSoFar,
+                        accumulatedRecords = allExecutedToolRecords + executedSoFar
+                    )
+                }
+            } finally {
+                state = state.copy(streamingAiThought = "")
+            }
+
+            allExecutedToolRecords.addAll(newlyExecuted)
+            val combinedRoundRecords = initialCurrentRoundExecutedRecords + newlyExecuted
+
+            liveAssistantMsg = liveAssistantMsg.copy(toolCalls = allExecutedToolRecords.toList())
+            currentLiveSession = currentLiveSession.copy(
+                messages = currentLiveSession.messages.map { if (it.id == liveMsgId) liveAssistantMsg else it }
+            )
+            state = state.copy(
+                chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it }
+            )
+
+            val isUserTerminated = combinedRoundRecords.any { rec ->
+                rec.toolName in setOf("ask_user_question", "ask_user_choice", "ask_user_confirmation") &&
+                    (rec.rawOutput?.contains("\"user_terminated\"") == true ||
+                        rec.rawOutput?.contains("\"user_cancelled_or_timeout\"") == true ||
+                        rec.rawOutput?.contains("\"user_cancelled\"") == true)
+            }
+            if (isUserTerminated) {
+                AppLogger.i("AiAgentDelegate", "🛑 [断点恢复] 用户在问询弹窗中选择结束任务或取消，已物理中止多轮工具循环")
+                shouldEnterLoop = false
+                lastResult = GeminiChatResult(
+                    text = liveAssistantMsg.prompt,
+                    interactionId = activeInteractionId,
+                    isSuccess = true,
+                    modelName = requestModel.modelName
+                )
+            } else {
+                if (round >= maxToolRounds) {
+                    state = state.copy(
+                        showMaxToolRoundsContinueDialog = true,
+                        currentToolLoopRound = round,
+                        maxToolLoopRoundLimit = maxToolRounds
+                    )
+                    val deferred = CompletableDeferred<Boolean>()
+                    toolLoopContinueDeferred = deferred
+                    val shouldContinue = try {
+                        deferred.await()
+                    } finally {
+                        toolLoopContinueDeferred = null
+                        state = state.copy(showMaxToolRoundsContinueDialog = false)
+                    }
+                    if (shouldContinue) {
+                        maxToolRounds += toolRoundStep
+                        withContext(Dispatchers.Main) {
+                            Toast.show("已继续追加 $toolRoundStep 轮推理...", ToastType.INFO)
+                        }
+                    } else {
+                        shouldEnterLoop = false
+                        lastResult = GeminiChatResult(
+                            text = liveAssistantMsg.prompt,
+                            interactionId = activeInteractionId,
+                            isSuccess = true,
+                            modelName = requestModel.modelName
+                        )
+                    }
+                }
+
+                if (shouldEnterLoop) {
+                    val functionResponses = combinedRoundRecords.map { rec ->
                         val raw = rec.rawOutput?.ifBlank { null } ?: rec.resultSummary ?: "{}"
                         val finalRespJson = if (rec.isSuccess) {
                             raw
@@ -1210,20 +1513,18 @@ class AiAgentDelegate(
                             responseJson = finalRespJson
                         )
                     }
-
-                    val modelFunctionCalls = executedToolRecords.map {
+                    val modelFunctionCalls = combinedRoundRecords.map {
                         GeminiFunctionCallRecord(
                             name = it.toolName,
                             argsJson = it.argumentsJson,
                             callId = it.callId
                         )
                     }
-
                     val updatedHistory = currentChatRequest.history.toMutableList().apply {
                         add(
                             GeminiChatHistoryItem(
                                 role = "model",
-                                text = result.text,
+                                text = "",
                                 functionCalls = modelFunctionCalls
                             )
                         )
@@ -1235,142 +1536,440 @@ class AiAgentDelegate(
                             )
                         )
                     }
-
                     currentChatRequest = currentChatRequest.copy(
                         history = updatedHistory,
                         prompt = "",
                         userPrompt = "",
                         attachments = emptyList(),
                         functionResults = functionResponses,
-                        previousInteractionId = result.interactionId ?: currentChatRequest.previousInteractionId
+                        previousInteractionId = activeInteractionId
                     )
                 }
+            }
+        }
 
-                // 生图轮：补挂统一生图引擎产出的工具记录卡片
-                if (isImageGenTurn) {
-                    allExecutedToolRecords.addAll(imageGenTurnRecords)
+        while (!isImageGenTurn && shouldEnterLoop && round < maxToolRounds) {
+            round++
+            val currentRound = round
+            var currentStreamingThoughtThisRound = ""
+
+            if (currentChatRequest.previousInteractionId != null) {
+                persistSnapshot(
+                    interactionId = currentChatRequest.previousInteractionId,
+                    roundIdx = currentRound,
+                    pendingCalls = emptyList(),
+                    currentRoundRecords = emptyList(),
+                    accumulatedRecords = allExecutedToolRecords.toList()
+                )
+            }
+
+            var actualResult = try {
+                chatEngine.executeChat(
+                    request = currentChatRequest,
+                    onChunk = { chunk ->
+                        val updatedPrompt = liveAssistantMsg.prompt + chunk
+                        liveAssistantMsg = liveAssistantMsg.copy(
+                            prompt = updatedPrompt,
+                            variants = listOf(updatedPrompt)
+                        )
+                        currentLiveSession = currentLiveSession.copy(
+                            messages = currentLiveSession.messages.map { if (it.id == liveMsgId) liveAssistantMsg else it }
+                        )
+                        state = state.copy(
+                            chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
+                            streamingAiText = updatedPrompt
+                        )
+                    },
+                    onThought = { thought: String, _ ->
+                        if (thought.isNotBlank()) {
+                            currentStreamingThoughtThisRound = thought
+                            val fullThought = if (previousRoundsThoughts.isEmpty()) {
+                                thought
+                            } else {
+                                "${previousRoundsThoughts.joinToString("\n\n---\n\n")}\n\n---\n\n[第 $currentRound 轮思考]\n$thought"
+                            }
+                            liveAssistantMsg = liveAssistantMsg.copy(thought = fullThought)
+                            currentLiveSession = currentLiveSession.copy(
+                                messages = currentLiveSession.messages.map { if (it.id == liveMsgId) liveAssistantMsg else it }
+                            )
+                            state = state.copy(
+                                chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
+                                streamingAiThought = thought
+                            )
+                        }
+                    },
+                    onRawTraffic = { direction, rawUrl, body ->
+                        scope.launch(Dispatchers.Default) {
+                            val isReq = direction == TrafficDirection.REQ
+                            val stageTag = if (currentRound <= 1 && isReq) {
+                                "第 1 轮 · 意图输入"
+                            } else if (isReq) {
+                                "第 $currentRound 轮 · 工具结果反哺"
+                            } else {
+                                "第 $currentRound 轮 · 模型推理与工具决策"
+                            }
+                            val summary = TrafficSummaryExtractor.extractSummary(direction.name, body)
+                            val record = TrafficRecord(
+                                seq = 0,
+                                direction = direction,
+                                timestamp = getCurrentTimeMillis(),
+                                url = rawUrl,
+                                model = requestModel.modelName,
+                                body = body,
+                                roundIndex = currentRound,
+                                stageTag = stageTag,
+                                summary = summary
+                            )
+                            trafficStore.append(record, trafficScopeId, activeSession.id)
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                AppLogger.e("AiAgentDelegate", "Gemini API 调用异常", e)
+                GeminiChatResult(
+                    text = "",
+                    rawResponseJson = e.message ?: "",
+                    isSuccess = false,
+                    errorMessage = e.message?.ifBlank { null } ?: "${e::class.simpleName ?: "Exception"}: 网络通信异常"
+                )
+            } finally {
+                state = state.copy(streamingAiText = "", streamingAiThought = "")
+            }
+
+            // 【过期自愈机制】：若首轮遭遇云端交互 ID 失效/过期（404/not found/expired），自动将本地历史打包无缝重试
+            if (currentRound == 1 && !actualResult.isSuccess && isInteractionExpiredOrNotFound(actualResult.errorMessage, actualResult.rawResponseJson, currentChatRequest.previousInteractionId)) {
+                AppLogger.w("AiAgentDelegate", "🔄 检测到云端 previous_interaction_id (${currentChatRequest.previousInteractionId}) 已失效或过期，正在将本地历史打包执行无缝自愈重试...")
+                state = state.copy(
+                    streamingAiThought = "🔄 检测到云端交互节点已过期，正在自动打包本地历史会话无缝续接...",
+                    streamingAiText = ""
+                )
+                val contextXmlBuilder = StringBuilder()
+                if (historyItems.isNotEmpty()) {
+                    contextXmlBuilder.append("<conversation_history>\n")
+                    historyItems.takeLast(10).forEach { item ->
+                        val roleTag = if (item.role == "user") "user" else "assistant"
+                        val cleanText = item.text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                        contextXmlBuilder.append("  <$roleTag>${cleanText.take(1500)}</$roleTag>\n")
+                    }
+                    contextXmlBuilder.append("</conversation_history>\n\n")
                 }
-                val finalResult = if (isImageGenTurn) {
-                    // 生图轮：构造合成结果驱动既有收尾渲染（图像经 generatedImageUri 卡片呈现）
+                val fallbackPrompt = contextXmlBuilder.toString() + currentChatRequest.prompt
+                currentChatRequest = currentChatRequest.copy(
+                    previousInteractionId = null,
+                    prompt = fallbackPrompt
+                )
+                actualResult = try {
+                    chatEngine.executeChat(
+                        request = currentChatRequest,
+                        onChunk = { chunk ->
+                            val updatedPrompt = liveAssistantMsg.prompt + chunk
+                            liveAssistantMsg = liveAssistantMsg.copy(
+                                prompt = updatedPrompt,
+                                variants = listOf(updatedPrompt)
+                            )
+                            currentLiveSession = currentLiveSession.copy(
+                                messages = currentLiveSession.messages.map { if (it.id == liveMsgId) liveAssistantMsg else it }
+                            )
+                            state = state.copy(
+                                chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
+                                streamingAiText = updatedPrompt
+                            )
+                        },
+                        onThought = { thought: String, _ ->
+                            if (thought.isNotBlank()) {
+                                currentStreamingThoughtThisRound = thought
+                                val fullThought = if (previousRoundsThoughts.isEmpty()) {
+                                    thought
+                                } else {
+                                    "${previousRoundsThoughts.joinToString("\n\n---\n\n")}\n\n---\n\n[第 $currentRound 轮思考]\n$thought"
+                                }
+                                liveAssistantMsg = liveAssistantMsg.copy(thought = fullThought)
+                                currentLiveSession = currentLiveSession.copy(
+                                    messages = currentLiveSession.messages.map { if (it.id == liveMsgId) liveAssistantMsg else it }
+                                )
+                                state = state.copy(
+                                    chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
+                                    streamingAiThought = thought
+                                )
+                            }
+                        },
+                        onRawTraffic = { direction, rawUrl, body ->
+                            scope.launch(Dispatchers.Default) {
+                                val isReq = direction == TrafficDirection.REQ
+                                val stageTag = if (isReq) "第 1 轮 (自愈重试) · 意图与历史输入" else "第 1 轮 (自愈重试) · 模型推理"
+                                val summary = "[自愈重试] 模型: ${requestModel.displayName} | 方向: $direction"
+                                val record = TrafficRecord(
+                                    seq = 0,
+                                    direction = direction,
+                                    timestamp = getCurrentTimeMillis(),
+                                    url = rawUrl,
+                                    model = requestModel.modelName,
+                                    body = body,
+                                    stageTag = stageTag,
+                                    summary = summary
+                                )
+                                trafficStore.append(record, trafficScopeId, activeSession.id)
+                            }
+                        }
+                    )
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    AppLogger.e("AiAgentDelegate", "自愈重试调用异常", e)
                     GeminiChatResult(
                         text = "",
-                        rawResponseJson = "",
-                        isSuccess = imageGenSuccess,
-                        errorMessage = imageGenErrorMessage,
-                        modelName = requestModel.modelName
+                        rawResponseJson = e.message ?: "",
+                        isSuccess = false,
+                        errorMessage = e.message?.ifBlank { null } ?: "${e::class.simpleName ?: "Exception"}: 网络通信异常"
                     )
-                } else {
-                    lastResult ?: GeminiChatResult(
-                        text = "（无响应结果）",
-                        rawResponseJson = "",
-                        isSuccess = false
-                    )
+                } finally {
+                    state = state.copy(streamingAiText = "", streamingAiThought = "")
                 }
+            }
 
-                // 生图轮图像已由统一引擎落盘；普通轮维持原提取逻辑
-                val directGeneratedImageUri = imageGenToolDiskPath
-                    ?: finalResult.generatedImageData?.let { persistGeneratedChatImage(it) }
-                val generatedImgPath = directGeneratedImageUri ?: extractGeneratedImageUri(allExecutedToolRecords)
-                if (generatedImgPath != null) {
-                    state.project?.projectId?.let { assetLibrary.loadAssetLibrary(it) }
-                }
+            val result = actualResult
+            lastResult = result
 
-                val finalAssistantText = if (liveAssistantMsg.prompt.isNotBlank()) {
-                    liveAssistantMsg.prompt
-                } else if (finalResult.text.isNotBlank()) {
-                    finalResult.text
-                } else if (allExecutedToolRecords.isNotEmpty()) {
-                    "" // 工具调用由结构化工具卡片纯净呈现，绝不擅自拼接机械文本污染界面
-                } else if (generatedImgPath != null) {
-                    "" // 图像已成功生成并挂载卡片，无需拼接机械的“未收到有效内容”提示
-                } else if (!finalResult.isSuccess) {
-                    "" // 遵循零污染铁律：异常统一由 errorMessage 与 ChatErrorActionCard 渲染，绝不向 prompt 注入机械错误文本污染历史记录
-                } else {
-                    "（未收到有效文本内容）"
-                }
+            // 沉淀本轮思考过程，保证多轮交互后完整呈现
+            val resolvedThoughtText = result.thoughtText?.ifBlank { null } ?: currentStreamingThoughtThisRound.ifBlank { null }
+            if (resolvedThoughtText != null) {
+                val labeledThought = if (currentRound <= 1) resolvedThoughtText else "[第 $currentRound 轮思考]\n$resolvedThoughtText"
+                previousRoundsThoughts.add(labeledThought)
+                liveAssistantMsg = liveAssistantMsg.copy(thought = previousRoundsThoughts.joinToString("\n\n---\n\n"))
+            }
 
-                val finalThoughtText = if (previousRoundsThoughts.isNotEmpty()) {
-                    previousRoundsThoughts.joinToString("\n\n---\n\n")
-                } else {
-                    finalResult.thoughtText ?: liveAssistantMsg.thought
-                }
+            if (!result.isSuccess) {
+                // 遵循规范：异常统一在会话气泡内通过 ChatErrorActionCard 呈现，绝不弹 Toast 烦扰用户，中断工具循环
+                break
+            }
 
-                val latestMsgInState = state.currentChatSession?.messages?.find { it.id == liveMsgId }
-                if (!isActive || latestMsgInState?.isCancelled == true) {
-                    return@launch
-                }
+            val activeInteractionId = result.interactionId ?: currentChatRequest.previousInteractionId
+            val detectedCalls = if (result.functionCalls.isNotEmpty()) {
+                result.functionCalls
+            } else {
+                toolDispatcher.extractFunctionCallRecords(result.rawResponseJson, result.text)
+            }
 
-                val assistantMsg = liveAssistantMsg.copy(
-                    prompt = finalAssistantText,
-                    variants = if (finalAssistantText.isNotBlank()) listOf(finalAssistantText) else emptyList(),
-                    activeVariantIndex = 0,
-                    thought = finalThoughtText,
-                    thoughtSignature = finalResult.thoughtSignature,
-                    interactionId = finalResult.interactionId,
-                    modelName = finalResult.modelName ?: requestModel.modelName,
-                    durationMs = finalResult.durationMs,
-                    promptTokens = finalResult.promptTokens,
-                    candidatesTokens = finalResult.candidatesTokens,
-                    totalTokens = finalResult.totalTokens,
-                    timestamp = getCurrentTimeMillis(),
-                    isError = !finalResult.isSuccess,
-                    errorMessage = if (!finalResult.isSuccess) finalResult.errorMessage ?: "服务调用异常" else null,
-                    isCancelled = false,
-                    toolCalls = allExecutedToolRecords,
-                    generatedImageUri = generatedImgPath
+            if (activeInteractionId != null && detectedCalls.isNotEmpty()) {
+                persistSnapshot(
+                    interactionId = activeInteractionId,
+                    roundIdx = currentRound,
+                    pendingCalls = detectedCalls,
+                    currentRoundRecords = emptyList(),
+                    accumulatedRecords = allExecutedToolRecords.toList()
                 )
+            }
 
-                val finalizedSession = currentLiveSession.copy(
-                    messages = currentLiveSession.messages.map { if (it.id == liveMsgId) assistantMsg else it },
-                    latestInteractionId = finalResult.interactionId ?: currentLiveSession.latestInteractionId,
-                    updatedAt = getCurrentTimeMillis()
-                )
-                chatSession.saveSession(finalizedSession)
+            val executedToolRecords = if (detectedCalls.isNotEmpty()) {
+                state = state.copy(streamingAiThought = "🛠️ 正在执行系统工具...")
+                try {
+                    executeDetectedAiTools(result.rawResponseJson, result.text, detectedCalls) { remaining, executedSoFar ->
+                        persistSnapshot(
+                            interactionId = activeInteractionId,
+                            roundIdx = currentRound,
+                            pendingCalls = remaining,
+                            currentRoundRecords = executedSoFar,
+                            accumulatedRecords = allExecutedToolRecords + executedSoFar
+                        )
+                    }
+                } finally {
+                    state = state.copy(streamingAiThought = "")
+                }
+            } else emptyList()
+
+            allExecutedToolRecords.addAll(executedToolRecords)
+
+            // 实时将当前执行完毕的工具卡片同步刷新至正在展示的消息实体中
+            liveAssistantMsg = liveAssistantMsg.copy(toolCalls = allExecutedToolRecords.toList())
+            currentLiveSession = currentLiveSession.copy(
+                messages = currentLiveSession.messages.map { if (it.id == liveMsgId) liveAssistantMsg else it }
+            )
+            state = state.copy(
+                chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it }
+            )
+
+            // 如果没有工具调用，跳出循环（模型已完成工具决策，收口输出文本）
+            if (executedToolRecords.isEmpty()) {
+                break
+            }
+
+            // 若用户在问询弹窗中明确选择了「结束任务」或问询被取消，立即物理阻断多轮工具循环，绝不继续自动往后执行
+            val isUserTerminated = executedToolRecords.any { rec ->
+                rec.toolName in setOf("ask_user_question", "ask_user_choice", "ask_user_confirmation") &&
+                    (rec.rawOutput?.contains("\"user_terminated\"") == true ||
+                        rec.rawOutput?.contains("\"user_cancelled_or_timeout\"") == true ||
+                        rec.rawOutput?.contains("\"user_cancelled\"") == true)
+            }
+            if (isUserTerminated) {
+                AppLogger.i("AiAgentDelegate", "🛑 用户在问询弹窗中选择结束任务或取消，已物理中止多轮工具循环")
+                break
+            }
+
+            // 到达当前最大轮次上限时，弹窗询问用户是否追加继续
+            if (round >= maxToolRounds) {
                 state = state.copy(
-                    chatSessions = state.chatSessions.map { if (it.id == finalizedSession.id) finalizedSession else it },
-                    isAiChatSending = false
+                    showMaxToolRoundsContinueDialog = true,
+                    currentToolLoopRound = round,
+                    maxToolLoopRoundLimit = maxToolRounds
                 )
-
-                // 自动检查大模型是否发起了 apply_view_layout 工具调用并自动装配（静默缓存，用户点击气泡才弹窗）
-                if (finalResult.isSuccess) {
-                    aiLayout.checkAndExecuteLayoutTool(finalResult.rawResponseJson, finalResult.text, autoPromptDialog = false)
+                val deferred = CompletableDeferred<Boolean>()
+                toolLoopContinueDeferred = deferred
+                val shouldContinue = try {
+                    deferred.await()
+                } finally {
+                    toolLoopContinueDeferred = null
+                    state = state.copy(showMaxToolRoundsContinueDialog = false)
                 }
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) {
-                    AppLogger.i("AiAgentDelegate", "AI Chat 已由用户主动中止")
-                    val latestSession = state.currentChatSession
-                    if (latestSession != null) {
-                        val lastMsg = latestSession.messages.lastOrNull()
-                        if (lastMsg != null && lastMsg.role == "model" && !lastMsg.isCancelled) {
-                            val cancelledMsg = lastMsg.copy(
-                                isCancelled = true,
-                                isError = false,
-                                errorMessage = null
-                            )
-                            val updatedSession = latestSession.copy(
-                                messages = latestSession.messages.dropLast(1) + cancelledMsg,
-                                updatedAt = getCurrentTimeMillis()
-                            )
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-                                chatSession.saveSession(updatedSession)
-                            }
-                            state = state.copy(
-                                chatSessions = state.chatSessions.map { if (it.id == updatedSession.id) updatedSession else it },
-                                isAiChatSending = false
-                            )
-                        } else {
-                            state = state.copy(isAiChatSending = false)
-                        }
-                    } else {
-                        state = state.copy(isAiChatSending = false)
+                if (shouldContinue) {
+                    maxToolRounds += toolRoundStep
+                    withContext(Dispatchers.Main) {
+                        Toast.show("已继续追加 $toolRoundStep 轮推理...", ToastType.INFO)
                     }
                 } else {
-                    AppLogger.e("AiAgentDelegate", "AI Chat 处理异常", e)
-                    state = state.copy(isAiChatSending = false)
+                    break
                 }
-            } finally {
-                activeChatJob = null
             }
+
+            // 纯化反哺：对齐 Google Gemini 官方 Function Calling Turnaround 契约
+            val functionResponses = executedToolRecords.map { rec ->
+                val raw = rec.rawOutput?.ifBlank { null } ?: rec.resultSummary ?: "{}"
+                val finalRespJson = if (rec.isSuccess) {
+                    raw
+                } else {
+                    "{\"error\":${Json.encodeToString(raw)}}"
+                }
+                GeminiFunctionResponse(
+                    name = rec.toolName,
+                    callId = rec.callId,
+                    responseJson = finalRespJson
+                )
+            }
+
+            val modelFunctionCalls = executedToolRecords.map {
+                GeminiFunctionCallRecord(
+                    name = it.toolName,
+                    argsJson = it.argumentsJson,
+                    callId = it.callId
+                )
+            }
+
+            val updatedHistory = currentChatRequest.history.toMutableList().apply {
+                add(
+                    GeminiChatHistoryItem(
+                        role = "model",
+                        text = result.text,
+                        functionCalls = modelFunctionCalls
+                    )
+                )
+                add(
+                    GeminiChatHistoryItem(
+                        role = "user",
+                        text = "",
+                        functionResults = functionResponses
+                    )
+                )
+            }
+
+            currentChatRequest = currentChatRequest.copy(
+                history = updatedHistory,
+                prompt = "",
+                userPrompt = "",
+                attachments = emptyList(),
+                functionResults = functionResponses,
+                previousInteractionId = activeInteractionId
+            )
+        }
+
+        // 生图轮：补挂统一生图引擎产出的工具记录卡片
+        if (isImageGenTurn) {
+            allExecutedToolRecords.addAll(imageGenTurnRecords)
+        }
+        val finalResult = if (isImageGenTurn) {
+            GeminiChatResult(
+                text = "",
+                rawResponseJson = "",
+                isSuccess = imageGenSuccess,
+                errorMessage = imageGenErrorMessage,
+                modelName = requestModel.modelName
+            )
+        } else {
+            lastResult ?: GeminiChatResult(
+                text = "（无响应结果）",
+                rawResponseJson = "",
+                isSuccess = false
+            )
+        }
+
+        val directGeneratedImageUri = imageGenToolDiskPath
+            ?: finalResult.generatedImageData?.let { persistGeneratedChatImage(it) }
+        val generatedImgPath = directGeneratedImageUri ?: extractGeneratedImageUri(allExecutedToolRecords)
+        if (generatedImgPath != null) {
+            state.project?.projectId?.let { assetLibrary.loadAssetLibrary(it) }
+        }
+
+        val finalAssistantText = if (liveAssistantMsg.prompt.isNotBlank()) {
+            liveAssistantMsg.prompt
+        } else if (finalResult.text.isNotBlank()) {
+            finalResult.text
+        } else if (allExecutedToolRecords.isNotEmpty()) {
+            ""
+        } else if (generatedImgPath != null) {
+            ""
+        } else if (!finalResult.isSuccess) {
+            ""
+        } else {
+            "（未收到有效文本内容）"
+        }
+
+        val finalThoughtText = if (previousRoundsThoughts.isNotEmpty()) {
+            previousRoundsThoughts.joinToString("\n\n---\n\n")
+        } else {
+            finalResult.thoughtText ?: liveAssistantMsg.thought
+        }
+
+        val latestMsgInState = state.currentChatSession?.messages?.find { it.id == liveMsgId }
+        if (!kotlinx.coroutines.currentCoroutineContext().isActive || latestMsgInState?.isCancelled == true) {
+            clearPendingTurnSnapshot(projectId)
+            return
+        }
+
+        val assistantMsg = liveAssistantMsg.copy(
+            prompt = finalAssistantText,
+            variants = if (finalAssistantText.isNotBlank()) listOf(finalAssistantText) else emptyList(),
+            activeVariantIndex = 0,
+            thought = finalThoughtText,
+            thoughtSignature = finalResult.thoughtSignature,
+            interactionId = finalResult.interactionId ?: currentChatRequest.previousInteractionId,
+            modelName = finalResult.modelName ?: requestModel.modelName,
+            durationMs = finalResult.durationMs,
+            promptTokens = finalResult.promptTokens,
+            candidatesTokens = finalResult.candidatesTokens,
+            totalTokens = finalResult.totalTokens,
+            timestamp = getCurrentTimeMillis(),
+            isError = !finalResult.isSuccess,
+            errorMessage = if (!finalResult.isSuccess) finalResult.errorMessage ?: "服务调用异常" else null,
+            isCancelled = false,
+            toolCalls = allExecutedToolRecords,
+            generatedImageUri = generatedImgPath
+        )
+
+        val finalizedSession = currentLiveSession.copy(
+            messages = currentLiveSession.messages.map { if (it.id == liveMsgId) assistantMsg else it },
+            latestInteractionId = finalResult.interactionId ?: currentChatRequest.previousInteractionId ?: currentLiveSession.latestInteractionId,
+            updatedAt = getCurrentTimeMillis()
+        )
+        chatSession.saveSession(finalizedSession)
+        clearPendingTurnSnapshot(projectId)
+        state = state.copy(
+            chatSessions = state.chatSessions.map { if (it.id == finalizedSession.id) finalizedSession else it },
+            isAiChatSending = false,
+            streamingAiText = "",
+            streamingAiThought = ""
+        )
+
+        // 自动检查大模型是否发起了 apply_view_layout 工具调用并自动装配（静默缓存，用户点击气泡才弹窗）
+        if (finalResult.isSuccess) {
+            aiLayout.checkAndExecuteLayoutTool(finalResult.rawResponseJson, finalResult.text, autoPromptDialog = false)
         }
     }
 
@@ -1906,5 +2505,54 @@ class AiAgentDelegate(
                 combined.contains("expired") ||
                 combined.contains("interaction does not exist") ||
                 (combined.contains("invalid_argument") && combined.contains("interaction"))
+    }
+
+    /**
+     * 使用指定或当前对话模型对聊天输入文案进行结构化润色优化
+     */
+    suspend fun optimizeChatInputPrompt(
+        rawText: String,
+        selectedModel: AiModelInfo,
+        optimizeModelOverride: String?,
+        apiFlavor: com.uiforge.model.app.ApiFlavor
+    ): String? {
+        val trimmed = rawText.trim()
+        if (trimmed.isEmpty()) return null
+        val effectiveApiKey = configManager.loadKey("GEMINI_API_KEY") ?: configManager.loadGlobalGeminiKey() ?: ""
+        if (effectiveApiKey.isBlank()) {
+            Toast.show("请先在设置中配置 Gemini API 密钥", ToastType.INFO)
+            return null
+        }
+        val targetModel = if (!optimizeModelOverride.isNullOrBlank()) {
+            AiModelRegistry.resolveOrFallback(optimizeModelOverride, fallbackRole = AiModelRole.CHAT)
+        } else {
+            selectedModel
+        }
+        val systemPrompt = """
+            You are an expert UI/UX prompt engineer. Refine and optimize the user's draft prompt so that it is clearer, better structured, and more actionable for an AI design assistant.
+            Rules:
+            1. Preserve the user's original intent, language (Chinese/English), and any `@` mention tags (e.g., `@[...]`, `@name`) verbatim.
+            2. Output ONLY the optimized prompt text directly, without explanations, prefixes, or markdown code fences.
+        """.trimIndent()
+        val request = GeminiChatRequest(
+            model = targetModel,
+            userPrompt = trimmed,
+            apiKey = effectiveApiKey,
+            systemInstruction = systemPrompt,
+            apiFlavor = apiFlavor,
+            generationConfig = GeminiGenerationConfig(temperature = 0.4)
+        )
+        return withContext(Dispatchers.Default) {
+            val result = chatEngine.executeText(request)
+            if (!result.isSuccess) {
+                throw IllegalStateException(result.errorMessage ?: "AI 优化请求失败")
+            }
+            result.text.trim().ifBlank { null }
+        }
+    }
+
+    private companion object {
+        private val activeResumeProjects = mutableSetOf<String>()
+        private val activeResumeMutex = Mutex()
     }
 }

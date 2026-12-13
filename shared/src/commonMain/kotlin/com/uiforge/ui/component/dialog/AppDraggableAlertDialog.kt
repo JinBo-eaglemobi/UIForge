@@ -46,7 +46,8 @@ import com.uiforge.ui.theme.AppShapes
  * @param shape 弹窗外框圆角
  * @param containerColor 背景色
  * @param tonalElevation 拟物海拔高度
- * @param properties 弹窗平台属性
+ * @param properties 弹窗平台属性（默认允许外部点击与 ESC 关闭，强制决策场景可按需覆写）
+ * @param showCloseButton 是否显示右上角关闭按钮（默认隐藏）
  */
 @Composable
 fun AppDraggableAlertDialog(
@@ -60,7 +61,12 @@ fun AppDraggableAlertDialog(
     shape: Shape = RoundedCornerShape(16.dp),
     containerColor: Color = MaterialTheme.colorScheme.surface,
     tonalElevation: Dp = 0.dp,
-    properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false)
+    properties: DialogProperties = DialogProperties(
+        usePlatformDefaultWidth = false,
+        dismissOnBackPress = true,
+        dismissOnClickOutside = true
+    ),
+    showCloseButton: Boolean = false
 ) {
     val draggableState = rememberDraggableDialogState()
 
@@ -78,16 +84,15 @@ fun AppDraggableAlertDialog(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
-                // 1. 标题栏区域（挂载拖拽抓手与双击居中复位）
+                // 1. 顶部与标题栏区域（从弹窗最顶边到标题下沿整体挂载拖拽抓手与双击居中复位）
                 if (title != null || icon != null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .draggableDialogHandle(draggableState),
+                            .draggableDialogHandle(draggableState)
+                            .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -108,32 +113,44 @@ fun AppDraggableAlertDialog(
                         }
 
                         // 右上角轻量快速关闭按钮
-                        IconButton(
-                            onClick = onDismissRequest,
-                            modifier = Modifier.padding(start = 8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Close",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        if (showCloseButton) {
+                            IconButton(
+                                onClick = onDismissRequest,
+                                modifier = Modifier.padding(start = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Close",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
+                } else {
+                    // 无标题场景下保留顶部 20dp 可拖拽抓手条
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(20.dp)
+                            .draggableDialogHandle(draggableState)
+                    )
                 }
 
                 // 2. 正文内容区域
                 if (text != null) {
-                    ProvideTextStyle(value = MaterialTheme.typography.bodyMedium) {
-                        text()
+                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                        ProvideTextStyle(value = MaterialTheme.typography.bodyMedium) {
+                            text()
+                        }
                     }
                     Spacer(modifier = Modifier.height(20.dp))
                 }
 
                 // 3. 底部操作按钮栏
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {

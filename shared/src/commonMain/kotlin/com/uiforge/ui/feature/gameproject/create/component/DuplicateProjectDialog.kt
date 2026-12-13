@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.uiforge.ui.component.dialog.AppDraggableDialog
 import com.uiforge.ui.component.dialog.draggableDialogHandle
 import com.uiforge.ui.component.dialog.rememberDraggableDialogState
@@ -55,7 +56,12 @@ fun DuplicateProjectDialog(
 
     AppDraggableDialog(
         onDismissRequest = onRenameOrDismiss,
-        state = draggableState
+        state = draggableState,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
     ) {
         Surface(
             modifier = Modifier.width(spacing.dialogAlertWidth),

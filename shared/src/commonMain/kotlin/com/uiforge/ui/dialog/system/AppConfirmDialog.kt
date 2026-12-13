@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.uiforge.ui.component.dialog.AppDialogHeader
 import com.uiforge.ui.component.dialog.AppDraggableDialog
 import com.uiforge.ui.theme.LocalAppSpacing
@@ -47,7 +48,12 @@ fun AppConfirmDialog(
     val spacing = LocalAppSpacing.current
 
     AppDraggableDialog(
-        onDismissRequest = onDismiss
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
     ) { draggableState ->
         Surface(
             shape = RoundedCornerShape(16.dp),

@@ -29,6 +29,8 @@ import com.uiforge.state.ui.ProjectState
 import com.uiforge.getPlatform
 import com.uiforge.utils.Toast
 import com.uiforge.ui.component.ToastType
+import com.uiforge.ui.component.dialog.AppDraggableAlertDialog
+import com.uiforge.ui.theme.LocalAppSpacing
 
 /**
  * 应用主界面（首页）。
@@ -146,8 +148,9 @@ fun HomeScreen(
     // 模板删除确认对话框
     moduleToDelete?.let { module ->
         val title = if (module.nameRes != null) stringResource(module.nameRes) else module.nameStr ?: "Unknown"
-        AlertDialog(
+        AppDraggableAlertDialog(
             onDismissRequest = { moduleToDelete = null },
+            modifier = Modifier.width(LocalAppSpacing.current.dialogConfirmWidth),
             title = { Text(stringResource(Res.string.dialog_delete_title)) },
             text = { Text("${stringResource(Res.string.dialog_delete_message)}\n($title)") },
             confirmButton = {
@@ -179,8 +182,9 @@ fun HomeScreen(
     projectToDelete?.let { info ->
         // 磁盘删除选项状态：每次弹窗（不同项目）重新打开时重置为不选中，避免误删
         val deleteFilesOnDisk = remember(info.id) { mutableStateOf(false) }
-        AlertDialog(
+        AppDraggableAlertDialog(
             onDismissRequest = { projectToDelete = null },
+            modifier = Modifier.width(LocalAppSpacing.current.dialogConfirmWidth),
             title = { Text(stringResource(Res.string.gp_delete_confirm_title)) },
             text = {
                 Column {

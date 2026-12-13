@@ -851,44 +851,6 @@ fun UIStudioCanvasArea(
             }
         }
 
-        // 独立覆盖层：右下角悬浮「✨ AI Chat 智能排版」按钮（单模态互斥：仅当右侧边栏折叠收起且大弹窗未打开时才作为唤醒入口展示）
-        if (currentView != null && !state.isRightSidebarVisible && !state.isAiChatDialogVisible) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(spacing.large),
-                contentAlignment = Alignment.BottomEnd
-            ) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        viewModel.viewport.setRightSidebarVisible(true)
-                        viewModel.viewport.selectRightTab(UIStudioRightTab.AI_CHAT)
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = "AI Chat",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = "AI Chat 智能排版",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    elevation = FloatingActionButtonDefaults.elevation(6.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-                        .tip("使用 AI 自然语言对话快速排版当前视图")
-                )
-            }
-        }
-
         // 拖拽素材悬停高亮提示浮层
         if (state.isCanvasDragHovered) {
             Box(

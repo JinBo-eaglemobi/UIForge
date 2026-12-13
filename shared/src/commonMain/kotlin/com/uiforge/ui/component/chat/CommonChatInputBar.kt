@@ -11,9 +11,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AlternateEmail
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -51,6 +53,8 @@ import com.uiforge.model.chat.ThinkingLevel
 import com.uiforge.ui.common.HorizontalScrollbarAdapter
 import com.uiforge.model.chat.MentionCategory
 import com.uiforge.ui.component.AppDropdownMenu
+import com.uiforge.ui.component.AppIconButton
+import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.component.AppMenu
 import com.uiforge.ui.component.AppMenuItemRow
 import com.uiforge.ui.component.AppMenuTier
@@ -80,6 +84,14 @@ import com.uiforge.utils.rememberFilePicker
 import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.chat_imagegen_route_hint
+import uiforge.composeapp.generated.resources.chat_input_menu_attach_subtitle
+import uiforge.composeapp.generated.resources.chat_input_menu_attach_title
+import uiforge.composeapp.generated.resources.chat_input_menu_mention_subtitle
+import uiforge.composeapp.generated.resources.chat_input_menu_mention_title
+import uiforge.composeapp.generated.resources.chat_input_optimize_cd
+import uiforge.composeapp.generated.resources.chat_input_optimize_tip
+import uiforge.composeapp.generated.resources.chat_input_plus_menu_tip
+import uiforge.composeapp.generated.resources.chat_input_plus_menu_title
 
 /**
  * 全场景通用多模态 AI 对话输入控制栏
@@ -140,6 +152,7 @@ fun CommonChatInputBar(
     onStopGeneration: (() -> Unit)? = null,
     onCaptureCanvasSnapshotRequested: ((CanvasSnapshotMode, (CommonChatAttachment) -> Unit) -> Unit)? = null,
     isCapturingCanvasSnapshot: Boolean = false,
+    onOptimizePrompt: (suspend (String) -> String?)? = null,
     hoverPreviewConfig: MentionHoverPreviewConfig? = null,
     leadingActions: @Composable RowScope.() -> Unit = {},
     trailingActions: @Composable RowScope.() -> Unit = {}
@@ -162,7 +175,8 @@ fun CommonChatInputBar(
     }
 
     var isModelMenuExpanded by remember { mutableStateOf(false) }
-    var isFlavorMenuExpanded by remember { mutableStateOf(false) }
+    var isPlusMenuExpanded by remember { mutableStateOf(false) }
+    var isOptimizingPrompt by remember { mutableStateOf(false) }
 
     // 剪贴板图片挂载方法
     fun pasteImageFromClipboard() {
@@ -701,43 +715,52 @@ fun CommonChatInputBar(
                     // 外部自定义前置动作插槽（如系统人设指令入口、生图预设等）
                     leadingActions()
 
-                    // 「@」工程上下文引用快捷按钮
-                    if (mentionState != null) {
-                        IconButton(
-                            onClick = {
-                                if (mentionState.isMentionMenuVisible) {
-                                    mentionState.closeMenu()
-                                } else {
-                                    if (!inputText.endsWith("@")) {
-                                        inputText = if (inputText.isBlank() || inputText.endsWith(" ")) "${inputText}@" else "$inputText @"
-                                    }
-                                    mentionState.openMenu("")
-                                }
+                    // 合并「@」上下文引用与「添加附件」为「+」快捷菜单
+                    val canShowMention = mentionState != null && (mentionCandidates.isNotEmpty() || mentionState.isMentionMenuVisible)
+                    if (canShowMention || config.showAttachmentPicker) {
+                        AppDropdownMenu(
+                            expanded = isPlusMenuExpanded,
+                            onDismissRequest = { isPlusMenuExpanded = false },
+                            matchAnchorWidth = false,
+                            contentWidthDp = 240.dp,
+                            title = stringResource(Res.string.chat_input_plus_menu_title),
+                            trigger = { _, _ ->
+                                AppIconButton(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = stringResource(Res.string.chat_input_plus_menu_tip),
+                                    onClick = { isPlusMenuExpanded = true },
+                                    tier = AppIconButtonTier.STANDARD,
+                                    tooltip = stringResource(Res.string.chat_input_plus_menu_tip),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             },
-                            modifier = Modifier.size(32.dp).tip("引用工程上下文实体 (@)")
-                        ) {
-                            Icon(
-                                Icons.Default.AlternateEmail,
-                                contentDescription = "引用上下文",
-                                modifier = Modifier.size(18.dp),
-                                tint = if (mentionState.isMentionMenuVisible) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // 多模态附件上传按钮
-                    if (config.showAttachmentPicker) {
-                        IconButton(
-                            onClick = { filePicker() },
-                            modifier = Modifier.size(32.dp).tip("添加附件文件或参考图片")
-                        ) {
-                            Icon(
-                                Icons.Default.AttachFile,
-                                contentDescription = "添加附件",
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                            menuContent = { dismiss ->
+                                if (canShowMention) {
+                                    AppMenuItemRow(
+                                        title = stringResource(Res.string.chat_input_menu_mention_title),
+                                        subtitle = stringResource(Res.string.chat_input_menu_mention_subtitle),
+                                        icon = Icons.Default.AlternateEmail,
+                                        onClick = {
+                                            dismiss()
+                                            val newText = "$inputText@"
+                                            inputText = newText
+                                            mentionState?.openMenu("")
+                                        }
+                                    )
+                                }
+                                if (config.showAttachmentPicker) {
+                                    AppMenuItemRow(
+                                        title = stringResource(Res.string.chat_input_menu_attach_title),
+                                        subtitle = stringResource(Res.string.chat_input_menu_attach_subtitle),
+                                        icon = Icons.Default.AttachFile,
+                                        onClick = {
+                                            dismiss()
+                                            filePicker()
+                                        }
+                                    )
+                                }
+                            }
+                        )
                     }
 
                     // 画布快照多模态挂载按钮 (📷)
@@ -899,79 +922,45 @@ fun CommonChatInputBar(
                         offset = DpOffset(0.dp, (-8).dp)
                     )
 
-                    // 原生协议切换器
-                    if (config.showApiFlavorSelector) {
-                        AppDropdownMenu(
-                            expanded = isFlavorMenuExpanded,
-                            onDismissRequest = { isFlavorMenuExpanded = false },
-                            matchAnchorWidth = false,
-                            contentWidthDp = 240.dp,
-                            title = "API 通信协议",
-                            trigger = { _, _ ->
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                                    modifier = Modifier
-                                        .clickable { isFlavorMenuExpanded = true }
-                                        .tip("切换通信协议 (当前: ${selectedApiFlavor.displayNameZh})")
-                                ) {
-                                    if (isUltraNarrow) {
-                                        Box(
-                                            modifier = Modifier.size(32.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Speed,
-                                                contentDescription = "通信协议",
-                                                modifier = Modifier.size(16.dp),
-                                                tint = MaterialTheme.colorScheme.secondary
-                                            )
-                                        }
-                                    } else {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                        ) {
-                                            Text(
-                                                text = when (selectedApiFlavor) {
-                                                    ApiFlavor.INTERACTIONS -> "⚡ Interactions"
-                                                    ApiFlavor.GENERATE_CONTENT -> "⚡ generateContent"
-                                                },
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                            Spacer(Modifier.width(2.dp))
-                                            Icon(
-                                                Icons.Default.KeyboardArrowDown,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(14.dp)
-                                            )
+                    // 输入文案 AI 优化图标按钮
+                    if (onOptimizePrompt != null) {
+                        if (isOptimizingPrompt) {
+                            Box(
+                                modifier = Modifier.size(32.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            AppIconButton(
+                                imageVector = Icons.Default.AutoFixHigh,
+                                contentDescription = stringResource(Res.string.chat_input_optimize_cd),
+                                enabled = inputText.isNotBlank() && !isGenerating && !isOptimizingPrompt,
+                                tier = AppIconButtonTier.STANDARD,
+                                tooltip = stringResource(Res.string.chat_input_optimize_tip),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                onClick = {
+                                    scope.launch {
+                                        isOptimizingPrompt = true
+                                        try {
+                                            val optimized = onOptimizePrompt(inputText)
+                                            if (!optimized.isNullOrBlank()) {
+                                                inputText = optimized
+                                                Toast.show("输入文案已优化", ToastType.SUCCESS)
+                                            }
+                                        } catch (e: Exception) {
+                                            Toast.show("文案优化失败: ${e.message ?: "未知错误"}", ToastType.ERROR)
+                                        } finally {
+                                            isOptimizingPrompt = false
                                         }
                                     }
                                 }
-                            },
-                            menuContent = { dismiss ->
-                                config.availableApiFlavors.forEach { flavor ->
-                                    AppMenuItemRow(
-                                        title = when (flavor) {
-                                            ApiFlavor.INTERACTIONS -> "Interactions API"
-                                            ApiFlavor.GENERATE_CONTENT -> "generateContent API"
-                                        },
-                                        subtitle = when (flavor) {
-                                            ApiFlavor.INTERACTIONS -> "新一代交互协议 · 链式上下文与高级管道"
-                                            ApiFlavor.GENERATE_CONTENT -> "官方标准生成协议 · 经典流式响应"
-                                        },
-                                        icon = Icons.Default.Bolt,
-                                        isSelected = (flavor == selectedApiFlavor),
-                                        onClick = {
-                                            onApiFlavorSelected(flavor)
-                                            dismiss()
-                                        }
-                                    )
-                                }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
 

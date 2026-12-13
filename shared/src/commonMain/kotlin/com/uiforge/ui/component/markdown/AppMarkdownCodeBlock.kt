@@ -88,6 +88,7 @@ fun AppMarkdownCodeBlock(
     val scope = rememberCoroutineScope()
     var isCopied by remember { mutableStateOf(false) }
     var isCollapsed by remember { mutableStateOf(false) }
+    var isWordWrap by remember { mutableStateOf(true) }
 
     val copiedToastMsg = stringResource(Res.string.code_block_copied_toast)
 
@@ -236,20 +237,85 @@ fun AppMarkdownCodeBlock(
     var lineLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     var codeLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
+    val logicalLineStartOffsets = remember(projection) {
+        val text = projection.codeAnnotatedText.text
+        if (text.isEmpty()) {
+            if (projection.visibleLineCount > 0) listOf(0) else emptyList()
+        } else {
+            val offsets = ArrayList<Int>(projection.visibleLineCount.coerceAtLeast(1))
+            offsets.add(0)
+            for (i in text.indices) {
+                if (text[i] == '\n') {
+                    offsets.add(i + 1)
+                }
+            }
+            offsets
+        }
+    }
+
+    val lineWrapAlignment by remember(projection, isWordWrap, codeLayoutResult, logicalLineStartOffsets) {
+        derivedStateOf<Pair<String, Map<Int, Int>>> {
+            val layout = codeLayoutResult
+            val codeText = projection.codeAnnotatedText.text
+            if (!isWordWrap || layout == null || layout.lineCount == 0 || layout.layoutInput.text.text != codeText) {
+                return@derivedStateOf projection.lineNumbersText to emptyMap()
+            }
+            val rawLineNumbers = projection.lineNumbersText.split('\n')
+            val sb = StringBuilder(projection.lineNumbersText.length + rawLineNumbers.size)
+            val map = HashMap<Int, Int>(rawLineNumbers.size)
+            val textLen = codeText.length
+            val maxVisLine = layout.lineCount - 1
+
+            for (logicalIdx in rawLineNumbers.indices) {
+                if (logicalIdx > 0) sb.append('\n')
+                sb.append(rawLineNumbers[logicalIdx])
+
+                val startOffset = (logicalLineStartOffsets.getOrNull(logicalIdx) ?: textLen).coerceIn(0, textLen)
+                val endOffset = if (logicalIdx + 1 < logicalLineStartOffsets.size) {
+                    (logicalLineStartOffsets[logicalIdx + 1] - 1).coerceIn(startOffset, textLen)
+                } else {
+                    textLen
+                }
+
+                val startVisualLine = layout.getLineForOffset(startOffset).coerceIn(0, maxVisLine)
+                val endVisualLine = layout.getLineForOffset(endOffset).coerceIn(startVisualLine, maxVisLine)
+                map[logicalIdx] = startVisualLine
+
+                repeat(endVisualLine - startVisualLine) {
+                    sb.append('\n')
+                }
+            }
+            sb.toString() to map
+        }
+    }
+    val displayLineNumbersText = lineWrapAlignment.first
+    val logicalToVisualLineMap = lineWrapAlignment.second
+
     val maxViewportPx = with(density) { maxCodeBlockHeight.toPx() }
     val handleSizePx = with(density) { spacing.iconButtonMicroSize.toPx() }
 
     // 4. 视口级虚拟裁剪：仅筛选当前滚动可视窗口内的可折叠行
-    val viewportVisibleScopes by remember(projection, verticalScrollState, lineLayoutResult, maxViewportPx) {
+    val viewportVisibleScopes by remember(
+        projection,
+        isWordWrap,
+        verticalScrollState,
+        lineLayoutResult,
+        codeLayoutResult,
+        logicalToVisualLineMap,
+        maxViewportPx
+    ) {
         derivedStateOf {
-            val layout = lineLayoutResult ?: return@derivedStateOf emptyList()
-            if (projection.visibleScopes.isEmpty() || layout.lineCount == 0) return@derivedStateOf emptyList()
+            val layout = if (isWordWrap) codeLayoutResult else lineLayoutResult
+            if (layout == null || projection.visibleScopes.isEmpty() || layout.lineCount == 0) {
+                return@derivedStateOf emptyList()
+            }
             val scrollY = (verticalScrollState.value.toFloat() - handleSizePx).coerceAtLeast(0f)
             val viewportBottom = verticalScrollState.value.toFloat() + maxViewportPx + handleSizePx
             val firstLine = layout.getLineForVerticalPosition(scrollY).coerceIn(0, layout.lineCount - 1)
             val lastLine = layout.getLineForVerticalPosition(viewportBottom).coerceIn(firstLine, layout.lineCount - 1)
-            projection.visibleScopes.entries.filter { (visLine, _) ->
-                visLine in firstLine..lastLine
+            projection.visibleScopes.entries.filter { (logicalLine, _) ->
+                val targetLine = if (isWordWrap) logicalToVisualLineMap[logicalLine] else logicalLine
+                targetLine != null && targetLine in firstLine..lastLine
             }
         }
     }
@@ -288,7 +354,9 @@ fun AppMarkdownCodeBlock(
                 onCopyClick = copyAction,
                 hasFoldableScopes = hasFoldableScopes,
                 areAllScopesFolded = areAllScopesFolded,
-                onToggleAllScopes = toggleAllScopesAction
+                onToggleAllScopes = toggleAllScopesAction,
+                isWordWrap = isWordWrap,
+                onToggleWordWrap = { isWordWrap = !isWordWrap }
             )
         } else {
             Box(
@@ -314,10 +382,11 @@ fun AppMarkdownCodeBlock(
                             // 视口裁剪后的折叠手柄槽位
                             if (hasFoldableScopes) {
                                 Box(modifier = Modifier.width(spacing.iconButtonMicroSize)) {
-                                    val layout = lineLayoutResult
+                                    val layout = if (isWordWrap) codeLayoutResult else lineLayoutResult
                                     if (layout != null) {
-                                        viewportVisibleScopes.forEach { (visLine, scopeItem) ->
-                                            if (visLine < layout.lineCount) {
+                                        viewportVisibleScopes.forEach { (logicalLine, scopeItem) ->
+                                            val visLine = if (isWordWrap) logicalToVisualLineMap[logicalLine] else logicalLine
+                                            if (visLine != null && visLine < layout.lineCount) {
                                                 val lineTop = layout.getLineTop(visLine)
                                                 val lineBottom = layout.getLineBottom(visLine)
                                                 val offsetY = ((lineTop + lineBottom - handleSizePx) * 0.5f).roundToInt()
@@ -343,7 +412,7 @@ fun AppMarkdownCodeBlock(
 
                             // 单节点合并行号列
                             Text(
-                                text = projection.lineNumbersText,
+                                text = displayLineNumbersText,
                                 style = sharedCodeTextStyle.copy(
                                     color = Color(0xFF5C6370),
                                     textAlign = TextAlign.End
@@ -360,12 +429,12 @@ fun AppMarkdownCodeBlock(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(horizontalScrollState)
+                                .then(if (isWordWrap) Modifier else Modifier.horizontalScroll(horizontalScrollState))
                         ) {
                             Text(
                                 text = projection.codeAnnotatedText,
                                 style = sharedCodeTextStyle.copy(color = Color(0xFFABB2BF)),
-                                softWrap = false,
+                                softWrap = isWordWrap,
                                 onTextLayout = { codeLayoutResult = it },
                                 modifier = Modifier.pointerInput(projection.codeAnnotatedText) {
                                     detectTapGestures { tapOffset ->
@@ -408,7 +477,9 @@ fun AppMarkdownCodeBlock(
                         onCopyClick = copyAction,
                         hasFoldableScopes = hasFoldableScopes,
                         areAllScopesFolded = areAllScopesFolded,
-                        onToggleAllScopes = toggleAllScopesAction
+                        onToggleAllScopes = toggleAllScopesAction,
+                        isWordWrap = isWordWrap,
+                        onToggleWordWrap = { isWordWrap = !isWordWrap }
                     )
                 }
 
@@ -426,7 +497,7 @@ fun AppMarkdownCodeBlock(
                     )
                 }
 
-                if (horizontalScrollState.maxValue > 0) {
+                if (!isWordWrap && horizontalScrollState.maxValue > 0) {
                     HorizontalScrollbarAdapter(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)

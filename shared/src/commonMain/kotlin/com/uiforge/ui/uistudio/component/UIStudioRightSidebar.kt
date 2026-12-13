@@ -25,6 +25,7 @@ import com.uiforge.ui.uistudio.model.UIStudioRightTab
 fun UIStudioRightSidebar(
     viewModel: UIStudioViewModel,
     templateRepo: TemplateRepository,
+    appViewModel: com.uiforge.viewmodel.AppViewModel? = null,
     modifier: Modifier = Modifier
 ) {
     val state = viewModel.state
@@ -66,6 +67,7 @@ fun UIStudioRightSidebar(
                     UIStudioRightTab.AI_CHAT -> {
                         UIStudioEmbeddedChatPanel(
                             viewModel = viewModel,
+                            appViewModel = appViewModel,
                             modifier = Modifier.fillMaxSize()
                         )
                     }

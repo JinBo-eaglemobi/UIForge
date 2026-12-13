@@ -186,7 +186,7 @@ class ExternalSandboxJvmTest {
             """
             # 外部文件隔离沙盒规范
 
-            欢迎使用 **GeminiUIForge** 只读隔离沙盒预览模式。
+            欢迎使用 **UIForge** 只读隔离沙盒预览模式。
 
             ## 一、安全沙盒边界
             - 单文件限制 10 MB

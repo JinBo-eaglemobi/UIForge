@@ -62,8 +62,8 @@ fun AppDialogHeader(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .padding(horizontal = spacing.medium)
-            .then(dragModifier),
+            .then(dragModifier)
+            .padding(horizontal = spacing.medium),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 1. 左侧前置图标

@@ -135,7 +135,7 @@ fun HelpDialog(onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedButton(
-                        onClick = { getPlatform().openInBrowser("https://raw.githubusercontent.com/JinBo-eaglemobi/GeminiUIForge/refs/heads/master/shared/src/commonMain/composeResources/files/HELP.md") },
+                        onClick = { getPlatform().openInBrowser("https://raw.githubusercontent.com/JinBo-eaglemobi/UIForge/refs/heads/master/shared/src/commonMain/composeResources/files/HELP.md") },
                         modifier = Modifier.weight(1f),
                         shape = AppShapes.medium
                     ) {

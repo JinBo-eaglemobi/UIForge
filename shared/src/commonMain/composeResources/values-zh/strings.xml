@@ -188,11 +188,11 @@
     <!-- 项目设置 (资源路径配置) -->
 
     <!-- 游戏项目管理模块 -->
-    <string name="screen_game_project_manager">游戏项目管理</string>
+    <string name="screen_game_project_manager">新建项目</string>
     <string name="screen_game_project_workspace">游戏项目工作台</string>
     <string name="screen_ui_studio">UI Studio 工作室</string>
-    <string name="gp_create_mode_git">从 Git 远程仓库获取</string>
-    <string name="gp_create_mode_standalone">独立新建 UI 项目（直通 UI Studio）</string>
+    <string name="gp_create_mode_git">从 Git 仓库克隆</string>
+    <string name="gp_create_mode_standalone">独立新建 UI 项目 (UI Studio)</string>
     <string name="gp_create_mode_standalone_desc">一键初始化空白 UI 工程，直接进入 UI Studio 工作台</string>
     <string name="uistudio_canvas_resolution">画布分辨率</string>
     <string name="uistudio_res_1080p">1920 × 1080 (16:9 横屏标准)</string>
@@ -208,14 +208,14 @@
     <string name="uistudio_btn_import_sheet">AI 图集导入 (大图+JSON)</string>
     <string name="uistudio_canvas_tip">滚轮缩放画布 / 按住中键或空格平移</string>
     <string name="gp_card_badge">游戏项目</string>
-    <string name="gp_new_card_title">新建游戏项目</string>
-    <string name="gp_new_card_hint">从 Git 仓库纳管并管理游戏项目</string>
+    <string name="gp_new_card_title">新建项目</string>
+    <string name="gp_new_card_hint">创建独立 UI 项目或从 Git 仓库克隆</string>
     <string name="gp_card_open">打开</string>
     <string name="gp_card_delete">删除</string>
     <string name="gp_card_last_opened">最近打开：%1$s</string>
     <string name="gp_delete_confirm_title">移除管理项目</string>
     <string name="gp_delete_confirm_message">确定将“%1$s”从管理列表移除吗？本地文件将被保留。</string>
-    <string name="gp_form_title">创建游戏管理项目</string>
+    <string name="gp_form_title">新建项目</string>
     <string name="gp_form_name">游戏项目名字</string>
     <string name="gp_form_name_placeholder">例如：GameMania</string>
     <string name="gp_form_repo">项目 Git 仓库地址</string>
@@ -520,6 +520,14 @@
     <string name="ui_studio_tab_collapse_tip">收起右侧边栏</string>
     <string name="ui_studio_tab_expand_tip">展开右侧边栏</string>
     <string name="ui_studio_dialog_dock_to_sidebar_tip">收纳至右侧边栏</string>
+    <string name="ui_studio_tool_views">视图</string>
+    <string name="ui_studio_tool_assets">素材库</string>
+    <string name="ui_studio_tool_hierarchy">图层树</string>
+    <string name="ui_studio_tool_preview">预览</string>
+    <string name="ui_studio_tool_property">属性</string>
+    <string name="ui_studio_tool_ai_chat">AI 助手</string>
+    <string name="ui_studio_tool_collapse_tip">收起面板</string>
+    <string name="ui_studio_tool_drag_hint">拖拽可移动至左/右侧边栏</string>
     <string name="ui_studio_btn_run_preview">运行预览</string>
     <string name="ui_studio_btn_run_preview_tip">在浏览器中运行与预览游戏</string>
     <string name="game_activation_dialog_title">激活游戏项目</string>
@@ -655,6 +663,8 @@
     <string name="code_block_collapse_tip">折叠代码块</string>
     <string name="code_block_fold_all_scopes_tip">折叠全部方法/节点</string>
     <string name="code_block_unfold_all_scopes_tip">展开全部方法/节点</string>
+    <string name="code_block_wrap_on_tip">关闭自动换行</string>
+    <string name="code_block_wrap_off_tip">开启自动换行</string>
     <string name="code_block_fold_line_tip">折叠此代码段 (%1$d 行)</string>
     <string name="code_block_unfold_line_tip">展开此代码段 (%1$d 行)</string>
 
@@ -744,6 +754,9 @@
     <string name="page_ext_combobox">下拉框</string>
     <string name="action_delete">删除</string>
     <string name="uistudio_views_title">视图界面</string>
+    <string name="uistudio_root_view_title">视图</string>
+    <string name="uistudio_root_res_title">资源</string>
+    <string name="uistudio_root_src_title">源码</string>
     <string name="uistudio_search_views_placeholder">搜索视图...</string>
     <string name="uistudio_views_empty">暂无视图，点击右上角「新建」</string>
     <string name="uistudio_views_no_match">未找到匹配视图</string>
@@ -1135,4 +1148,32 @@
     <string name="list_data_confirm">保存</string>
     <string name="list_data_apply">应用</string>
     <string name="list_data_cancel">取消</string>
+
+    <!-- UI Studio 素材文件夹与右键菜单操作 -->
+    <string name="uistudio_context_refresh">刷新</string>
+    <string name="uistudio_context_import_assets">导入...</string>
+    <string name="uistudio_asset_folder_new">新建素材文件夹</string>
+    <string name="uistudio_asset_folder_new_sub">新建子文件夹</string>
+    <string name="uistudio_asset_folder_rename">重命名素材文件夹</string>
+    <string name="uistudio_asset_folder_delete_title">删除素材文件夹</string>
+    <string name="uistudio_asset_folder_delete_msg">确定从磁盘彻底删除素材文件夹「%1$s」及其包含的全部素材吗？此操作不可撤销。</string>
+    <string name="uistudio_src_folder_title_new_unsupported">源码目录为磁盘映射，请从外部 IDE 新增目录</string>
+    <string name="uistudio_context_expand_all">全部展开</string>
+    <string name="uistudio_context_collapse_all">全部折叠</string>
+    <string name="uistudio_src_reveal_unconfigured">尚未配置导出目录</string>
+
+    <!-- AI 对话输入与文案优化 -->
+    <string name="settings_prompt_optimize_model_title">输入文案优化模型</string>
+    <string name="settings_prompt_optimize_model_desc">用于优化聊天输入文案的模型，默认使用当前选中的对话模型</string>
+    <string name="settings_prompt_optimize_model_default">默认（当前选中的对话模型）</string>
+    <string name="chat_open_ai_settings_tip">打开 AI 引擎配置</string>
+    <string name="chat_open_ai_settings_cd">AI 引擎配置</string>
+    <string name="chat_input_plus_menu_title">插入上下文与附件</string>
+    <string name="chat_input_plus_menu_tip">引用上下文或添加附件</string>
+    <string name="chat_input_menu_mention_title">引用上下文 (@)</string>
+    <string name="chat_input_menu_mention_subtitle">引用画布图元、切片素材或文档</string>
+    <string name="chat_input_menu_attach_title">添加附件</string>
+    <string name="chat_input_menu_attach_subtitle">上传本地图片、设计稿或参考文档</string>
+    <string name="chat_input_optimize_tip">AI 优化当前输入文案</string>
+    <string name="chat_input_optimize_cd">优化输入文案</string>
 </resources>

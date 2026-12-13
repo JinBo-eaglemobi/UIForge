@@ -44,6 +44,7 @@ class ChatSessionDelegate(
     private val trafficScopeIdProvider: () -> String,
     private val configManager: ConfigManager,
     private val chatEngine: GeminiChatEngine,
+    private val onSessionsLoaded: (() -> Unit)? = null,
 ) {
     /** 状态桥接属性：使方法体内 state 读写与原宿主实现零改动平移 */
     private var state: UIStudioState
@@ -102,6 +103,7 @@ class ChatSessionDelegate(
     // ====== 项目专属会话存储与持久化 (templates/{proj}/sessions/{sessionId}.json) ======
 
     fun loadChatSessions() {
+        if (state.isAiChatSending && state.chatSessions.isNotEmpty()) return
         val proj = state.project ?: return
         val sanitized = proj.projectId.trim().replace(" ", "_")
         val sessionsDirRel = "templates/$sanitized/sessions"
@@ -135,6 +137,7 @@ class ChatSessionDelegate(
                         chatSessions = healedSessions,
                         currentChatSessionId = activeId
                     )
+                    onSessionsLoaded?.invoke()
                     return@launch
                 }
 

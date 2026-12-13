@@ -4,9 +4,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,8 +19,10 @@ import uiforge.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.uiforge.service.mcp.McpInteractionBridge
 import com.uiforge.service.mcp.McpInteractionRequest
+import com.uiforge.ui.common.VerticalScrollbarAdapter
 import com.uiforge.ui.component.ToastType
-import com.uiforge.ui.component.tip
+import com.uiforge.ui.component.dialog.AppDraggableAlertDialog
+import com.uiforge.ui.component.markdown.AppMarkdown
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.utils.Toast
 import kotlinx.coroutines.launch
@@ -38,10 +41,44 @@ fun McpInteractionHost(
     var selectedChoiceIndex by remember { mutableStateOf<Int?>(null) }
     val coroutineScope = rememberCoroutineScope()
 
+    val activeDecision by bridge.activeDecision.collectAsState()
+
     DisposableEffect(Unit) {
         bridge.setHostActive(true)
         onDispose {
             bridge.setHostActive(false)
+        }
+    }
+
+    LaunchedEffect(activeDecision) {
+        when (val decision = activeDecision) {
+            is McpInteractionRequest.Confirmation -> {
+                pendingConfirmation = decision
+                pendingChoice = null
+                selectedChoiceIndex = null
+                pendingQuestion = null
+            }
+            is McpInteractionRequest.Choice -> {
+                pendingConfirmation = null
+                if (pendingChoice?.id != decision.id) {
+                    selectedChoiceIndex = null
+                }
+                pendingChoice = decision
+                pendingQuestion = null
+            }
+            is McpInteractionRequest.Question -> {
+                pendingConfirmation = null
+                pendingChoice = null
+                selectedChoiceIndex = null
+                pendingQuestion = decision
+            }
+            null -> {
+                pendingConfirmation = null
+                pendingChoice = null
+                selectedChoiceIndex = null
+                pendingQuestion = null
+            }
+            else -> Unit
         }
     }
 
@@ -83,49 +120,56 @@ fun McpInteractionHost(
     }
 
     pendingConfirmation?.let { req ->
-        AlertDialog(
-            onDismissRequest = {
-                coroutineScope.launch { bridge.completeConfirmation(req.id, false) }
-                pendingConfirmation = null
-            },
-            modifier = Modifier.width(LocalAppSpacing.current.dialogConfirmWidth),
+        val lineCount = req.message.count { it == '\n' }
+        val dialogWidth = when {
+            "```" in req.message || req.message.length > 400 || lineCount >= 10 -> LocalAppSpacing.current.dialogLargeWidth
+            req.message.length > 160 || lineCount >= 4 -> LocalAppSpacing.current.dialogMediumWidth
+            else -> LocalAppSpacing.current.dialogConfirmWidth
+        }
+        AppDraggableAlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false
+            ),
+            showCloseButton = false,
+            modifier = Modifier.width(dialogWidth),
             title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    text = req.title.ifBlank { stringResource(Res.string.mcp_interaction_badge) },
+                    style = MaterialTheme.typography.titleMedium
+                )
+            },
+            text = {
+                val scrollState = rememberScrollState()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 520.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(Res.string.mcp_interaction_badge),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = req.title,
-                            style = MaterialTheme.typography.titleMedium
-                        )
+                    SelectionContainer {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(scrollState)
+                                .padding(end = if (scrollState.maxValue > 0) 12.dp else 0.dp)
+                        ) {
+                            AppMarkdown(
+                                content = req.message,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
-                    IconButton(
-                        onClick = {
-                            coroutineScope.launch { bridge.completeConfirmation(req.id, false) }
-                            pendingConfirmation = null
-                        },
-                        modifier = Modifier.tip(stringResource(Res.string.mcp_confirm_default_deny))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(Res.string.mcp_confirm_default_deny),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    if (scrollState.maxValue > 0) {
+                        VerticalScrollbarAdapter(
+                            scrollState = scrollState,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight()
                         )
                     }
                 }
-            },
-            text = {
-                Text(
-                    text = req.message,
-                    style = MaterialTheme.typography.bodyMedium
-                )
             },
             confirmButton = {
                 Button(
@@ -156,56 +200,29 @@ fun McpInteractionHost(
     }
 
     pendingChoice?.let { req ->
-        AlertDialog(
-            onDismissRequest = {
-                if (req.allowCancel) {
-                    coroutineScope.launch { bridge.completeChoice(req.id, null) }
-                    pendingChoice = null
-                }
-            },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+        AppDraggableAlertDialog(
+            onDismissRequest = {},
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false
+            ),
+            showCloseButton = false,
             modifier = Modifier.width(LocalAppSpacing.current.dialogMediumWidth),
             title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(Res.string.mcp_interaction_badge),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = req.title.ifBlank { stringResource(Res.string.mcp_choice_title_default) },
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                    }
-                    if (req.allowCancel) {
-                        IconButton(
-                            onClick = {
-                                coroutineScope.launch { bridge.completeChoice(req.id, null) }
-                                pendingChoice = null
-                            },
-                            modifier = Modifier.tip(stringResource(Res.string.mcp_choice_cancel_btn))
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = stringResource(Res.string.mcp_choice_cancel_btn),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
+                Text(
+                    text = req.title.ifBlank { stringResource(Res.string.mcp_choice_title_default) },
+                    style = MaterialTheme.typography.titleMedium
+                )
             },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (req.message.isNotBlank()) {
-                        Text(
-                            text = req.message,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(bottom = 12.dp)
+                        AppMarkdown(
+                            content = req.message,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp)
                         )
                     }
                     LazyColumn(

@@ -1,5 +1,6 @@
 package com.uiforge.service.game
 
+import com.uiforge.model.export.ExportSrcDirectoryResult
 import com.uiforge.model.export.UIExportConfig
 import com.uiforge.model.ui.UIViewFolder
 import com.uiforge.model.gameproject.ForgeGameProjectConfig
@@ -81,6 +82,15 @@ interface GameScaffoldBridge {
         exportConfig: UIExportConfig = UIExportConfig(),
         onLog: (String) -> Unit = {}
     ): Result<Unit>
+    /**
+     * 扫描外部导出工程的 `src` 源码目录树；若未初始化或目录不存在则返回 null
+     */
+    fun scanExportSrcDirectory(gameRootDirPath: String): ExportSrcDirectoryResult? = null
+
+    /**
+     * 读取外部导出工程 `src` 目录下指定相对路径的源码文本（用于只读预览）
+     */
+    fun readExportSrcFile(gameRootDirPath: String, relativePath: String): String? = null
 }
 
 expect fun createGameScaffoldBridge(): GameScaffoldBridge

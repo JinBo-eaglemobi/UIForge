@@ -12,8 +12,11 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import kotlin.math.hypot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.model.app.AppScreen
 import com.uiforge.model.app.ShortcutAction
@@ -60,6 +63,42 @@ fun UIStudioScreen(
     }
     val state = viewModel.state
     var containerCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var rootOffsetInWindow by remember { mutableStateOf(Offset.Zero) }
+    var toolDragState by remember { mutableStateOf<ToolWindowDragState?>(null) }
+    val dropTargetRegistry = remember {
+        mutableStateMapOf<Pair<ToolWindowSide, ToolWindowSlot>, List<ToolWindowDropTarget>>()
+    }
+
+    val density = LocalDensity.current
+    val dropSnapMaxDx = with(density) { 80.dp.toPx() }
+    val dropSnapMaxDy = with(density) { 64.dp.toPx() }
+
+    fun findBestDropTarget(pointerInRoot: Offset): ToolWindowDropTarget? {
+        var best: ToolWindowDropTarget? = null
+        var bestDistance = Float.MAX_VALUE
+        for (targets in dropTargetRegistry.values) {
+            for (target in targets) {
+                val rect = target.boundsInRoot
+                if (rect.isEmpty) continue
+                val dx = when {
+                    pointerInRoot.x < rect.left -> rect.left - pointerInRoot.x
+                    pointerInRoot.x > rect.right -> pointerInRoot.x - rect.right
+                    else -> 0f
+                }
+                val dy = when {
+                    pointerInRoot.y < rect.top -> rect.top - pointerInRoot.y
+                    pointerInRoot.y > rect.bottom -> pointerInRoot.y - rect.bottom
+                    else -> 0f
+                }
+                val dist = hypot(dx, dy)
+                if (dx <= dropSnapMaxDx && dy <= dropSnapMaxDy && dist < bestDistance) {
+                    bestDistance = dist
+                    best = target
+                }
+            }
+        }
+        return best
+    }
     val focusRequester = remember { FocusRequester() }
     // 空格抓手平移状态（按住临时激活）与 H 键抓手工具切换状态（免按住键盘持续生效）
     var isSpacePressed by remember { mutableStateOf(false) }
@@ -459,93 +498,196 @@ fun UIStudioScreen(
         ) {
             val density = LocalDensity.current
             val totalContainerWidth = maxWidth
+            val toolLayout = state.toolWindowLayout
 
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .onGloballyPositioned { containerCoords = it }
+                    .onGloballyPositioned { rootOffsetInWindow = it.positionInRoot() }
             ) {
-                // 左侧复合侧栏（上：视图 Views | 下：素材库 Assets，可上下拖拽高度）
-                if (state.isAssetPanelVisible) {
-                    UIStudioLeftSidebar(
-                        viewModel = viewModel,
-                        templateRepo = templateRepository,
-                        modifier = Modifier
-                            .width(state.leftPanelWidth)
-                            .fillMaxHeight()
-                    )
-
-                    // 左侧纵向拖拽分割线（官方 draggable 封装，毫秒级无损平滑响应）
-                    VerticalSplitter(
-                        onDrag = { deltaPx ->
-                            val deltaDp = with(density) { deltaPx.toDp() }
-                            viewModel.viewport.updateLeftPanelWidth(
-                                viewModel.state.leftPanelWidth + deltaDp,
-                                totalContainerWidth = totalContainerWidth
-                            )
-                        },
-                        onDragEnd = {
-                            viewModel.viewport.saveWorkspaceLayout()
-                        }
-                    )
-                }
-
-                // 中部核心交互画布与顶部多标签页
-                Column(
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
+                        .fillMaxSize()
+                        .onGloballyPositioned { containerCoords = it }
                 ) {
-                    // 顶部多页面标签栏
-                    UIStudioPageTabBar(
-                        viewModel = viewModel,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    // 核心交互画布
-                    UIStudioCanvasArea(
-                        viewModel = viewModel,
-                        isSpacePressed = isSpacePressed,
-                        isHandToolActive = isHandToolActive,
-                        onToggleHandTool = {
-                            isHandToolActive = !isHandToolActive
-                            AppLogger.d("SpacePan", "[UIStudioScreen] 工具栏切换抓手模式: isHandToolActive=$isHandToolActive")
-                        },
-                        onSpacePressedChange = { pressed ->
-                            isSpacePressed = pressed && !isRenamingOrModal
-                        },
-                        assetPathResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.relativePath },
-                        assetUpdatedAtResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.updatedAt },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                    )
-                }
-
-                // 右侧纵向拖拽分割线与右侧边栏（受 isRightSidebarVisible 状态控制）
-                if (state.isRightSidebarVisible) {
-                    VerticalSplitter(
-                        onDrag = { deltaPx ->
-                            val deltaDp = with(density) { deltaPx.toDp() }
-                            viewModel.viewport.updateRightPanelWidth(
-                                viewModel.state.rightPanelWidth - deltaDp,
-                                totalContainerWidth = totalContainerWidth
+                    // 1. 最左侧常驻 IDEA 风格工具图标条（左侧一体化三段式工具组：支持独立开关，禁用跨栏拖拽）
+                    UIStudioToolStripeBar(
+                        side = ToolWindowSide.LEFT,
+                        topIcons = toolLayout.leftTopIcons,
+                        bottomIcons = toolLayout.leftBottomIcons,
+                        activeTop = toolLayout.activeLeftTop,
+                        activeBottom = toolLayout.activeLeftBottom,
+                        activeTools = toolLayout.activeLeftPanels().toSet(),
+                        dragEnabled = false,
+                        dragState = toolDragState,
+                        onToggleTool = { tool -> viewModel.viewport.toggleToolWindow(tool) },
+                        onStartDrag = { tool, pointerInRoot ->
+                            toolDragState = ToolWindowDragState(
+                                draggingTool = tool,
+                                pointerInRoot = pointerInRoot,
+                                activeDropTarget = findBestDropTarget(pointerInRoot)
                             )
                         },
-                        onDragEnd = {
-                            viewModel.viewport.saveWorkspaceLayout()
+                        onDragMove = { pointerInRoot ->
+                            toolDragState = toolDragState?.copy(
+                                pointerInRoot = pointerInRoot,
+                                activeDropTarget = findBestDropTarget(pointerInRoot)
+                            )
+                        },
+                        onEndDrag = {
+                            val currentDrag = toolDragState
+                            val target = currentDrag?.activeDropTarget
+                            if (currentDrag != null && target != null) {
+                                viewModel.viewport.moveToolWindow(
+                                    tool = currentDrag.draggingTool,
+                                    targetSide = target.side,
+                                    targetSlot = target.slot,
+                                    insertIndex = target.insertIndex
+                                )
+                            }
+                            toolDragState = null
+                        },
+                        onCancelDrag = {
+                            toolDragState = null
+                        },
+                        onRegisterDropTargets = { side, slot, targets ->
+                            dropTargetRegistry[side to slot] = targets
                         }
                     )
 
-                    // 右侧复合边栏（属性检查面板 / AI 对话面板，可自由拖拽宽度与上下高度）
-                    UIStudioRightSidebar(
-                        viewModel = viewModel,
-                        templateRepo = templateRepository,
+                    // 2. 左侧动态内容面板（支持 TOP / BOTTOM 单区全高或双区上下分屏）
+                    if (toolLayout.isSideExpanded(ToolWindowSide.LEFT)) {
+                        UIStudioSidePanelContainer(
+                            side = ToolWindowSide.LEFT,
+                            layout = toolLayout,
+                            viewModel = viewModel,
+                            appViewModel = appViewModel,
+                            templateRepo = templateRepository,
+                            modifier = Modifier
+                                .width(state.leftPanelWidth)
+                                .fillMaxHeight()
+                        )
+
+                        VerticalSplitter(
+                            onDrag = { deltaPx ->
+                                val deltaDp = with(density) { deltaPx.toDp() }
+                                viewModel.viewport.updateLeftPanelWidth(
+                                    viewModel.state.leftPanelWidth + deltaDp,
+                                    totalContainerWidth = totalContainerWidth
+                                )
+                            },
+                            onDragEnd = {
+                                viewModel.viewport.saveWorkspaceLayout()
+                            }
+                        )
+                    }
+
+                    // 3. 中部核心交互画布与顶部多标签页
+                    Column(
                         modifier = Modifier
-                            .width(state.rightPanelWidth)
+                            .weight(1f)
                             .fillMaxHeight()
+                    ) {
+                        UIStudioPageTabBar(
+                            viewModel = viewModel,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        UIStudioCanvasArea(
+                            viewModel = viewModel,
+                            isSpacePressed = isSpacePressed,
+                            isHandToolActive = isHandToolActive,
+                            onToggleHandTool = {
+                                isHandToolActive = !isHandToolActive
+                                AppLogger.d("SpacePan", "[UIStudioScreen] 工具栏切换抓手模式: isHandToolActive=$isHandToolActive")
+                            },
+                            onSpacePressedChange = { pressed ->
+                                isSpacePressed = pressed && !isRenamingOrModal
+                            },
+                            assetPathResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.relativePath },
+                            assetUpdatedAtResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.updatedAt },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
+                    }
+
+                    // 4. 右侧动态内容面板（支持 TOP / BOTTOM 单区全高或双区上下分屏）
+                    if (toolLayout.isSideExpanded(ToolWindowSide.RIGHT)) {
+                        VerticalSplitter(
+                            onDrag = { deltaPx ->
+                                val deltaDp = with(density) { deltaPx.toDp() }
+                                viewModel.viewport.updateRightPanelWidth(
+                                    viewModel.state.rightPanelWidth - deltaDp,
+                                    totalContainerWidth = totalContainerWidth
+                                )
+                            },
+                            onDragEnd = {
+                                viewModel.viewport.saveWorkspaceLayout()
+                            }
+                        )
+
+                        UIStudioSidePanelContainer(
+                            side = ToolWindowSide.RIGHT,
+                            layout = toolLayout,
+                            viewModel = viewModel,
+                            appViewModel = appViewModel,
+                            templateRepo = templateRepository,
+                            modifier = Modifier
+                                .width(state.rightPanelWidth)
+                                .fillMaxHeight()
+                        )
+                    }
+
+                    // 5. 最右侧常驻 IDEA 风格工具图标条
+                    UIStudioToolStripeBar(
+                        side = ToolWindowSide.RIGHT,
+                        topIcons = toolLayout.rightTopIcons,
+                        bottomIcons = toolLayout.rightBottomIcons,
+                        activeTop = toolLayout.activeRightTop,
+                        activeBottom = toolLayout.activeRightBottom,
+                        dragState = toolDragState,
+                        onToggleTool = { tool -> viewModel.viewport.toggleToolWindow(tool) },
+                        onStartDrag = { tool, pointerInRoot ->
+                            toolDragState = ToolWindowDragState(
+                                draggingTool = tool,
+                                pointerInRoot = pointerInRoot,
+                                activeDropTarget = findBestDropTarget(pointerInRoot)
+                            )
+                        },
+                        onDragMove = { pointerInRoot ->
+                            toolDragState = toolDragState?.copy(
+                                pointerInRoot = pointerInRoot,
+                                activeDropTarget = findBestDropTarget(pointerInRoot)
+                            )
+                        },
+                        onEndDrag = {
+                            val currentDrag = toolDragState
+                            val target = currentDrag?.activeDropTarget
+                            if (currentDrag != null && target != null) {
+                                viewModel.viewport.moveToolWindow(
+                                    tool = currentDrag.draggingTool,
+                                    targetSide = target.side,
+                                    targetSlot = target.slot,
+                                    insertIndex = target.insertIndex
+                                )
+                            }
+                            toolDragState = null
+                        },
+                        onCancelDrag = {
+                            toolDragState = null
+                        },
+                        onRegisterDropTargets = { side, slot, targets ->
+                            dropTargetRegistry[side to slot] = targets
+                        }
                     )
                 }
+
+                // 跨栏拖拽跟随胶囊浮层
+                UIStudioToolDragOverlay(
+                    dragState = toolDragState,
+                    rootOffsetInWindow = rootOffsetInWindow
+                )
             }
         }
 

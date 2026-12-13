@@ -42,6 +42,18 @@ class AppViewModel(
     private val _refreshHomeEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val refreshHomeEvent: SharedFlow<Unit> = _refreshHomeEvent.asSharedFlow()
 
+    private val _openSettingsEvent = MutableSharedFlow<SettingCategory>(extraBufferCapacity = 1)
+    val openSettingsEvent: SharedFlow<SettingCategory> = _openSettingsEvent.asSharedFlow()
+
+    /**
+     * 派发打开全局设置弹窗事件（可指定目标分类）
+     */
+    fun openSettings(category: SettingCategory = SettingCategory.GENERAL) {
+        viewModelScope.launch {
+            _openSettingsEvent.emit(category)
+        }
+    }
+
     /**
      * 派发大厅项目与模板手动刷新事件
      */
@@ -94,6 +106,7 @@ class AppViewModel(
 
             val defaultImageGenModel = configManager.loadKey("DEFAULT_IMAGE_GEN_MODEL")?.ifBlank { null }
             val autoSwitchImageModel = configManager.loadKey("AUTO_SWITCH_IMAGE_GEN_MODEL")?.toBooleanStrictOrNull() ?: true
+            val promptOptimizeModel = configManager.loadKey("PROMPT_OPTIMIZE_MODEL")?.ifBlank { null }
             val maxHistorySteps = configManager.loadKey("CANVAS_MAX_HISTORY_STEPS")?.toIntOrNull()?.coerceIn(10, 2000) ?: 500
 
             _state.update {
@@ -110,6 +123,7 @@ class AppViewModel(
                         apiFlavor = apiFlavor,
                         defaultImageGenModel = defaultImageGenModel,
                         isAutoSwitchImageGenModelEnabled = autoSwitchImageModel,
+                        promptOptimizeModel = promptOptimizeModel,
                         maxHistorySteps = maxHistorySteps
                     )
                 )
@@ -139,6 +153,11 @@ class AppViewModel(
             it.copy(globalState = it.globalState.copy(isAutoSwitchImageGenModelEnabled = enabled))
         }
     }
+
+    fun updatePromptOptimizeModelState(modelName: String?) =
+        _state.update {
+            it.copy(globalState = it.globalState.copy(promptOptimizeModel = modelName?.ifBlank { null }))
+        }
 
     fun navigateTo(screen: AppScreen) =
         _state.update {

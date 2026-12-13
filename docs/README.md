@@ -60,16 +60,16 @@
 
 | 编号 | 模块分册名称 | 核心职责与关键能力 | 相对跳转 (本地编辑器) | 本地服务链接 (浏览器/AI) |
 | :---: | :--- | :--- | :---: | :---: |
-| **00** | **系统架构与功能图谱总览** | 五大工作台拓扑、工程路由机制、跨系统协同网络与全局质量铁律 | [进入阅读](00_architecture_overview.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/GeminiUIForge/docs/00_architecture_overview.md) |
-| **01** | **工程大厅与项目管理体系** | 网格卡片/列表视图、统一 UI Studio 路由、新建/导入导出、同名冲突仲裁、删除二次确认、目录安全定位 | [进入阅读](01_project_lobby_and_management.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/GeminiUIForge/docs/01_project_lobby_and_management.md) |
-| **02** | **外部文件只读隔离沙盒预览系统** | 外部 `.json`/`.md`/`UIFB .bin` 零污染只读沙盒、三栏界面还原、JSON DOM 树与 Markdown 标题大纲联动 | [进入阅读](02_external_sandbox_preview.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/GeminiUIForge/docs/02_external_sandbox_preview.md) |
-| **03** | **UI Studio独立工作台与切片排版系统** | 三栏响应式工作台、多视图页面管理、容器专属多Tab独立视口、T键8手柄变换、切片拖拽排版、属性检查器、AI架构师协同 | [进入阅读](03_ui_studio_workbench_and_layout.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/GeminiUIForge/docs/03_ui_studio_workbench_and_layout.md) |
-| **04** | **切片图集导入与透明图智能去背校对系统**| SpriteSheet解析、本地RemBG去背、600dp大窗体Task独立耗时卡片、连通岛微观吸附引擎（IoU与距离打分、双向修剪）、撤销重做 | [进入阅读](04_sprite_sheet_import_and_matting.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/GeminiUIForge/docs/04_sprite_sheet_import_and_matting.md) |
-| **05** | **素材资产管理与磁盘物理双向同步系统** | 树形文件夹层级、素材主键全量收敛为SHA-256 Hash、磁盘物理双向实时同步、冷启动双通道自愈扫描（孤儿图片收录） | [进入阅读](05_asset_library_and_disk_sync.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/GeminiUIForge/docs/05_asset_library_and_disk_sync.md) |
-| **06** | **AI多模态生成与智能体对话系统** | AI架构师会话（通用解耦插槽）、@图元切片模糊联想、四层载荷解耦、异步生图引擎、报文自愈恢复 | [进入阅读](06_ai_multimodal_and_agent_chat.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/GeminiUIForge/docs/06_ai_multimodal_and_agent_chat.md) |
-| **07** | **游戏工程管线与转译导出系统** | 游戏项目创建向导、专属工作台、HTML实时热预览、UIFactory 纯代码与切片导出管线 | [进入阅读](07_game_project_pipeline_and_export.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/GeminiUIForge/docs/07_game_project_pipeline_and_export.md) |
-| **08** | **全局设计系统与通用基础组件规范** | 五阶弹窗宽度体系（Tokens 440~1280dp）、强制封装组件注册表（AppMenu、Splitter、滚动条适配器、数值输入、Tooltip翻转）、单实体单文件红线 | [进入阅读](08_design_system_and_ui_components.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/GeminiUIForge/docs/08_design_system_and_ui_components.md) |
-| **09** | **三网协同调试与MCP服务中枢** | IDEA MCP（增量编译与断点取证）、Compose官方热重载（保活与原生重启）、18330业务MCP（语义树交互、整窗/局部高清截图）、双层回显铁律 | [进入阅读](09_mcp_debugging_and_hot_reload.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/GeminiUIForge/docs/09_mcp_debugging_and_hot_reload.md) |
+| **00** | **系统架构与功能图谱总览** | 五大工作台拓扑、工程路由机制、跨系统协同网络与全局质量铁律 | [进入阅读](00_architecture_overview.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/UIForge/docs/00_architecture_overview.md) |
+| **01** | **工程大厅与项目管理体系** | 网格卡片/列表视图、统一 UI Studio 路由、新建/导入导出、同名冲突仲裁、删除二次确认、目录安全定位 | [进入阅读](01_project_lobby_and_management.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/UIForge/docs/01_project_lobby_and_management.md) |
+| **02** | **外部文件只读隔离沙盒预览系统** | 外部 `.json`/`.md`/`UIFB .bin` 零污染只读沙盒、三栏界面还原、JSON DOM 树与 Markdown 标题大纲联动 | [进入阅读](02_external_sandbox_preview.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/UIForge/docs/02_external_sandbox_preview.md) |
+| **03** | **UI Studio独立工作台与切片排版系统** | 三栏响应式工作台、多视图页面管理、容器专属多Tab独立视口、T键8手柄变换、切片拖拽排版、属性检查器、AI架构师协同 | [进入阅读](03_ui_studio_workbench_and_layout.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/UIForge/docs/03_ui_studio_workbench_and_layout.md) |
+| **04** | **切片图集导入与透明图智能去背校对系统**| SpriteSheet解析、本地RemBG去背、600dp大窗体Task独立耗时卡片、连通岛微观吸附引擎（IoU与距离打分、双向修剪）、撤销重做 | [进入阅读](04_sprite_sheet_import_and_matting.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/UIForge/docs/04_sprite_sheet_import_and_matting.md) |
+| **05** | **素材资产管理与磁盘物理双向同步系统** | 树形文件夹层级、素材主键全量收敛为SHA-256 Hash、磁盘物理双向实时同步、冷启动双通道自愈扫描（孤儿图片收录） | [进入阅读](05_asset_library_and_disk_sync.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/UIForge/docs/05_asset_library_and_disk_sync.md) |
+| **06** | **AI多模态生成与智能体对话系统** | AI架构师会话（通用解耦插槽）、@图元切片模糊联想、四层载荷解耦、异步生图引擎、报文自愈恢复 | [进入阅读](06_ai_multimodal_and_agent_chat.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/UIForge/docs/06_ai_multimodal_and_agent_chat.md) |
+| **07** | **游戏工程管线与转译导出系统** | 游戏项目创建向导、专属工作台、HTML实时热预览、UIFactory 纯代码与切片导出管线 | [进入阅读](07_game_project_pipeline_and_export.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/UIForge/docs/07_game_project_pipeline_and_export.md) |
+| **08** | **全局设计系统与通用基础组件规范** | 五阶弹窗宽度体系（Tokens 440~1280dp）、强制封装组件注册表（AppMenu、Splitter、滚动条适配器、数值输入、Tooltip翻转）、单实体单文件红线 | [进入阅读](08_design_system_and_ui_components.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/UIForge/docs/08_design_system_and_ui_components.md) |
+| **09** | **三网协同调试与MCP服务中枢** | IDEA MCP（增量编译与断点取证）、Compose官方热重载（保活与原生重启）、18330业务MCP（语义树交互、整窗/局部高清截图）、双层回显铁律 | [进入阅读](09_mcp_debugging_and_hot_reload.md) | [本地直达](http://localhost:1234/D/WorkSpace/Idea/Kotlin/UIForge/docs/09_mcp_debugging_and_hot_reload.md) |
 
 ---
 

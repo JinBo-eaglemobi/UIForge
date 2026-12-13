@@ -45,7 +45,7 @@ jobs:
 
       - name: 压缩绿色版
         shell: pwsh
-        run: Compress-Archive -Path "desktopApp/build/compose/binaries/main/app/UIForge/*" -DestinationPath "GeminiUIForge-Windows-Portable.zip"
+        run: Compress-Archive -Path "desktopApp/build/compose/binaries/main/app/UIForge/*" -DestinationPath "UIForge-Windows-Portable.zip"
       
       - name: 打印详细错误日志 (仅在失败时)
         if: failure()
@@ -75,7 +75,7 @@ jobs:
             desktopApp/build/compose/binaries/main/msi/*.msi
             desktopApp/build/compose/binaries/main/exe/*.exe
             desktopApp/build/compose/jars/*.jar
-            GeminiUIForge-Windows-Portable.zip
+            UIForge-Windows-Portable.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -118,7 +118,7 @@ jobs:
 
       - name: 压缩绿色版
         run: |
-          cd desktopApp/build/compose/binaries/main/app && zip -r ../../../../../../GeminiUIForge-macOS-Portable.zip UIForge.app
+          cd desktopApp/build/compose/binaries/main/app && zip -r ../../../../../../UIForge-macOS-Portable.zip UIForge.app
       
       - name: 打印详细错误日志 (仅在失败时)
         if: failure()
@@ -152,7 +152,7 @@ jobs:
           files: |
             desktopApp/build/compose/binaries/main/dmg/*.dmg
             desktopApp/build/compose/jars/*.jar
-            GeminiUIForge-macOS-Portable.zip
+            UIForge-macOS-Portable.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

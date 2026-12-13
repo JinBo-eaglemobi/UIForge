@@ -37,6 +37,9 @@ class ExecuteScriptTool(
         idempotentHint = false
     )
 
+    // 等待用户确认弹窗决策时不设外层调度超时，脚本执行自身超时仍由内部 ScriptExecutor 按 timeoutSeconds 控制
+    override val timeoutMs: Long = Long.MAX_VALUE
+
     override val inputSchema: JsonObject = buildJsonObject {
         put("type", "object")
         put("properties", buildJsonObject {
@@ -96,13 +99,23 @@ class ExecuteScriptTool(
         }.getOrDefault(false)
 
         if (!autoAllowed) {
-            val preview = script?.trim()?.let {
-                if (it.length > 400) it.take(400) + "\n... (共 ${it.length} 字符)" else it
-            } ?: "文件: $scriptPath"
             val workDirDesc = arguments["workingDir"]?.jsonPrimitive?.contentOrNull ?: "~/.uiforge/"
+            val previewSection = if (!script.isNullOrBlank()) {
+                val raw = script.trim()
+                val langTag = when (language.lowercase()) {
+                    "python" -> "python"
+                    "node", "js", "javascript" -> "javascript"
+                    "shell", "sh", "bash" -> "bash"
+                    else -> ""
+                }
+                val fence = if ("```" in raw) "````" else "```"
+                "**脚本预览**\n\n$fence$langTag\n$raw\n$fence"
+            } else {
+                "**脚本预览**\n\n文件：`$scriptPath`"
+            }
             val confirmResult = McpInteractionBridge.requestConfirmation(
                 title = "AI 请求执行本地脚本 ($language)",
-                message = "AI 准备在工作目录 [$workDirDesc] 下运行本地脚本。\n\n脚本预览：\n$preview\n\n（可在 设置 -> AI 配置 中开启「允许 AI 免确认执行本地脚本」）",
+                message = "AI 准备在工作目录 `$workDirDesc` 下运行本地脚本。\n\n$previewSection\n\n> 可在 **设置 → AI 配置** 中开启「允许 AI 免确认执行本地脚本」",
                 confirmText = "允许执行",
                 dismissText = "拒绝",
                 isDestructive = true

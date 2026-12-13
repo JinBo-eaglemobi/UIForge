@@ -1,7 +1,9 @@
 package com.uiforge.service.ai
 
 import io.ktor.client.request.delete
+import io.ktor.client.request.get
 import io.ktor.client.request.headers
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
@@ -62,6 +64,119 @@ class GeminiChatEngine(
     suspend fun resolveEffectiveMaxRetryCount(): Int {
         val raw = configManager.loadKey("AI_MAX_RETRY_COUNT")
         return raw?.toIntOrNull()?.coerceAtLeast(0) ?: 10
+    }
+
+    /**
+     * 远端 Interaction 实体当前状态快照
+     */
+    data class InteractionRemoteState(
+        val id: String,
+        val status: String,
+        val text: String = "",
+        val thoughtText: String? = null,
+        val functionCalls: List<GeminiFunctionCallRecord> = emptyList(),
+        val rawJson: String = ""
+    )
+
+    /**
+     * 向 Google 官方 Interactions API 查询远端交互实体状态 (GET /v1beta/interactions/{id})
+     *
+     * @param interactionId 交互实体 ID（支持含或不含 `interactions/` 前缀）
+     * @param explicitKey 可选显式 API Key
+     * @param explicitBaseUrl 可选 Base URL
+     * @return 远端状态快照；参数无效、鉴权缺失、404 或网络/解析异常时返回 null
+     */
+    suspend fun getInteraction(
+        interactionId: String,
+        explicitKey: String? = null,
+        explicitBaseUrl: String? = null
+    ): InteractionRemoteState? {
+        if (interactionId.isBlank()) return null
+        val apiKey = resolveEffectiveApiKey(explicitKey)
+        if (apiKey.isBlank()) return null
+        val baseUrl = resolveEffectiveBaseUrl(explicitBaseUrl)
+        val normalizedId = interactionId.removePrefix("interactions/")
+        val url = "$baseUrl/v1beta/interactions/$normalizedId?key=$apiKey"
+        return try {
+            val response = NetworkClient.shared.get(url) {
+                headers.append("x-goog-api-key", apiKey)
+            }
+            if (!response.status.isSuccess()) {
+                AppLogger.w(TAG, "⚠️ 查询远端交互实体失败: $normalizedId -> ${response.status}")
+                return null
+            }
+            val rawJson = response.bodyAsText()
+            val obj = jsonParser.parseToJsonElement(rawJson).jsonObject
+            val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: normalizedId
+            val status = obj["status"]?.jsonPrimitive?.contentOrNull ?: "completed"
+
+            val textBuilder = StringBuilder()
+            val thoughtBuilder = StringBuilder()
+            val functionCalls = mutableListOf<GeminiFunctionCallRecord>()
+
+            val itemsArray = obj["outputs"]?.jsonArray ?: obj["steps"]?.jsonArray
+            itemsArray?.forEach { element ->
+                val itemObj = element as? JsonObject ?: return@forEach
+                when (itemObj["type"]?.jsonPrimitive?.contentOrNull) {
+                    "function_result" -> {
+                        // GET /v1beta/interactions/{id} 的 steps 包含本轮传入的 function_result 输入，
+                        // 重置缓冲以确保仅收集最后一次工具结果之后的模型最新输出。
+                        textBuilder.clear()
+                        thoughtBuilder.clear()
+                        functionCalls.clear()
+                    }
+                    "text" -> {
+                        itemObj["text"]?.jsonPrimitive?.contentOrNull?.let { textBuilder.append(it) }
+                    }
+                    "thought" -> {
+                        val summaryElement = itemObj["summary"]
+                        when (summaryElement) {
+                            is JsonPrimitive -> summaryElement.contentOrNull?.let { thoughtBuilder.append(it) }
+                            is JsonArray -> summaryElement.forEach { part ->
+                                when (part) {
+                                    is JsonPrimitive -> part.contentOrNull?.let { thoughtBuilder.append(it) }
+                                    is JsonObject -> part["text"]?.jsonPrimitive?.contentOrNull?.let { thoughtBuilder.append(it) }
+                                    else -> Unit
+                                }
+                            }
+                            is JsonObject -> summaryElement["text"]?.jsonPrimitive?.contentOrNull?.let { thoughtBuilder.append(it) }
+                            else -> Unit
+                        }
+                        itemObj["text"]?.jsonPrimitive?.contentOrNull?.let { thoughtBuilder.append(it) }
+                    }
+                    "function_call" -> {
+                        val name = itemObj["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        if (name.isNotBlank()) {
+                            val argsElement = itemObj["arguments"]
+                            val argsJson = when (argsElement) {
+                                null, is JsonNull -> "{}"
+                                is JsonPrimitive -> argsElement.contentOrNull ?: "{}"
+                                else -> argsElement.toString()
+                            }
+                            val callId = itemObj["id"]?.jsonPrimitive?.contentOrNull
+                            functionCalls += GeminiFunctionCallRecord(
+                                name = name,
+                                argsJson = argsJson,
+                                callId = callId
+                            )
+                        }
+                    }
+                }
+            }
+
+            InteractionRemoteState(
+                id = id,
+                status = status,
+                text = textBuilder.toString(),
+                thoughtText = thoughtBuilder.toString().ifBlank { null },
+                functionCalls = functionCalls,
+                rawJson = rawJson
+            )
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            AppLogger.w(TAG, "⚠️ 调用 getInteraction 异常: $normalizedId -> ${e.message}")
+            null
+        }
     }
 
     /**

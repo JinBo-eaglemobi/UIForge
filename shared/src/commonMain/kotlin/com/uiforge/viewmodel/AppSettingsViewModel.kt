@@ -105,6 +105,15 @@ class AppSettingsViewModel(
     }
 
     /**
+     * 保存输入文案优化模型偏好（null 或空串表示使用当前选中的对话模型）
+     */
+    fun savePromptOptimizeModel(modelName: String?) {
+        viewModelScope.launch {
+            configManager.saveKey("PROMPT_OPTIMIZE_MODEL", modelName.orEmpty())
+        }
+    }
+
+    /**
      * 保存 AI 底层通信协议架构 (generateContent / Interactions API)
      */
     fun saveApiFlavor(flavor: com.uiforge.model.app.ApiFlavor) {

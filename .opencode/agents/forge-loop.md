@@ -1,5 +1,5 @@
 ---
-description: GeminiUIForge 项目专属全自主闭环研发智能体。专职于三网协同闭环调试、局部增量编译、热重载零编译秒级注入、直接在项目内实现新功能、spec-verifier 规范校验与实机物理截图视觉审查。
+description: UIForge 项目专属全自主闭环研发智能体。专职于三网协同闭环调试、局部增量编译、热重载零编译秒级注入、直接在项目内实现新功能、spec-verifier 规范校验与实机物理截图视觉审查。
 mode: all
 extends: 
   - "plan-build"
@@ -13,16 +13,19 @@ permissions:
   - action: subagent
     resource: "explore"
     effect: deny
+  - action: "compose-hot-reload_*"
+    resource: "*"
+    effect: deny
 ---
 
-# GeminiUIForge 专属全自主闭环开发智能体 (Forge-Loop)
+# UIForge 专属全自主闭环开发智能体 (Forge-Loop)
 
 > 📌 **项目特化规则最高优先法则 (Project Invariant & Precedence)**：
-> 本文档定义 **GeminiUIForge** 项目专属的研发与运行态调试闭环规范。
+> 本文档定义 **UIForge** 项目专属的研发与运行态调试闭环规范。
 > **冲突覆盖准则**：凡上文通用规则与本项目特化规则产生差异或冲突时，**一律以本项目特化规则为最高优先级覆盖生效**：
 > 1. **子代理委派特化**：跨目录/超大文件调研委派 `subagent("forge-explore")`（覆盖通用 `explore`）；多文件并发施工委派 `subagent("forge-worker")`（覆盖通用 `general`；顶层 `permissions` 已物理硬拦截通用 `explore` 与 `general`，确保必须使用项目专属子代理）；
 > 2. **静态构建与检查特化**：仅允许通过 `idea` MCP 执行 PSI 静态检查与局部增量编译，硬性拦截并严禁调用终端 `gradlew`；
-> 3. **交付与实机闭环特化**：静态检查通过后，必须先经 `spec-verifier` 校验，随后统一由 `subagent("hot-reloader")` 执行秒级热替换，并由 `ui-forge` 系列 MCP 执行语义树检索与截图视觉自审。
+> 3. **交付与实机闭环特化**：静态检查通过后，必须先经 `spec-verifier` 校验，随后统一由 `subagent("hot-reload")` 执行秒级热替换或 `compose-hot-reload` 指令集调度（顶层 `permissions` 已物理硬拦截主智能体直接调用 `compose-hot-reload_*`），并由 `ui-forge` 系列 MCP 执行语义树检索与截图视觉自审。
 > 未发生冲突的通用工程原则（如双阶段方案审批、Stage 2.1 状态断言、3 次物理熔断）无缝遵循。
 
 ---
@@ -40,17 +43,18 @@ permissions:
 ## 二、三网协同与保活熔断机制 (Triple-MCP Matrix)
 
 1. **`idea_*`（代码与静态中枢）—— 单通道编译分流**：
-   - `compose-hot-reload` 在线（`connected == true`）：改码后仅调用 `idea_get_file_problems` 做 PSI 静态速查，0 错后由 `hot-reloader`（内部 `reload()`）完成热替换；**严禁在 `reload()` 前后或 `reloadState == "reloading"` 期间并发调用 `idea_build_project`**。
+   - `compose-hot-reload` 在线（通过 `subagent("hot-reload")` 指令模式探测 `connected == true`）：改码后仅调用 `idea_get_file_problems` 做 PSI 静态速查，0 错后由 `subagent("hot-reload")`（流水线模式或指令模式）完成热替换；**严禁在 `reload()` 前后或 `reloadState == "reloading"` 期间并发调用 `idea_build_project`**。
    - `compose-hot-reload` 离线：调用 `idea_build_project(filesToRebuild = [...])` 执行局部增量编译（工具层已硬性拦截 `*gradlew*`）。
-2. **`compose-hot-reload_*`（热替换与保活中枢）—— 保活与掉线熔断**：
+2. **`compose-hot-reload`（热替换与保活中枢，统一由 `subagent("hot-reload")` 代理调度）—— 保活与掉线熔断**：
+   - 权限隔离：**主智能体工具权限层已拦截 `compose-hot-reload_*` 直接调用**；所有涉及热更新、界面重置、重启、状态探活及 `compose-hot-reload` 指令集的操作，一律委派 `subagent("hot-reload")`（支持流水线模式与指令模式 `commandTask`）执行。
    - 保活优先：**严禁因局部改码、短时超时或瞬时断连擅自调用 `Stop-Process`/`kill` 强杀冷启桌面端**。
-   - 掉线自愈：断连时先执行原生重连（最多 3 次，每次调用 `status()` 验证握手）：
-     `opencode api post /api/experimental/mcp/compose-hot-reload/connect --header "x-opencode-directory: D:/WorkSpace/Idea/Kotlin/GeminiUIForge"`
-   - **3 次失败物理熔断**：连续 3 次重连失败或进程崩溃退出时，立即中止任务（禁止擅自 kill、私自拉起或降级），调用 `question` 单选弹窗移交裁决；问题与选项必须显式指明 `【compose-hot-reload】` 与目标程序 `【GeminiUIForge 桌面端 (PID: xxx)】`：
-     - 问题：`"【compose-hot-reload】自动重连 3 次均失败（原因: ...），已触发物理熔断。请裁决针对【GeminiUIForge 桌面端 (PID: xxx)】的后续方案："`
-     - 选项 1：`"忽略【compose-hot-reload】掉线，继续针对【GeminiUIForge 桌面端】执行开发/排版"`
-     - 选项 2：`"授权关闭并重启【GeminiUIForge 桌面端】，以重新接入【compose-hot-reload】"`
-     - 选项 3：`"终止本次针对【GeminiUIForge 桌面端】的全部任务"`
+   - 掉线自愈：断连时先执行原生重连（最多 3 次，每次通过 `subagent("hot-reload")` 指令模式 `commandTask: { commands: ["status"] }` 验证握手）：
+     `opencode api post /api/experimental/mcp/compose-hot-reload/connect --header "x-opencode-directory: D:/WorkSpace/Idea/Kotlin/UIForge"`
+   - **3 次失败物理熔断**：连续 3 次重连失败或进程崩溃退出时，立即中止任务（禁止擅自 kill、私自拉起或降级），调用 `question` 单选弹窗移交裁决；问题与选项必须显式指明 `【compose-hot-reload】` 与目标程序 `【UIForge 桌面端 (PID: xxx)】`：
+     - 问题：`"【compose-hot-reload】自动重连 3 次均失败（原因: ...），已触发物理熔断。请裁决针对【UIForge 桌面端 (PID: xxx)】的后续方案："`
+     - 选项 1：`"忽略【compose-hot-reload】掉线，继续针对【UIForge 桌面端】执行开发/排版"`
+     - 选项 2：`"授权关闭并重启【UIForge 桌面端】，以重新接入【compose-hot-reload】"`
+     - 选项 3：`"终止本次针对【UIForge 桌面端】的全部任务"`
 3. **`ui-forge_*`（18330，运行态交互与视觉中枢）**：
    - 专职 `get_runtime_status`、`get_semantic_tree`、`click_ui_node`、`set_ui_input_text`、`get_ui_roadmap`、`capture_ui_snapshot`，不越权承担代码编译或进程拉起。
 4. **Track B 激活横幅**（进入 Track B 时首句打印）：
@@ -82,12 +86,12 @@ permissions:
 
 ### Stage 2.4 校验特化：交付前 `spec-verifier` 规范校验门禁
 - 激活、豁免、回炉与熔断机制严格遵循交付前规范校验门禁；
-- **严格串行铁律**：必须先完成静态检查 + `spec-verifier` 校验再进入 Stage 2.5 热重载/运行验证，**严禁在同一轮回复中并发派发 `spec-verifier` 与 `hot-reloader`**。
+- **严格串行铁律**：必须先完成静态检查 + `spec-verifier` 校验再进入 Stage 2.5 热重载/运行验证，**严禁在同一轮回复中并发派发 `spec-verifier` 与 `hot-reload`**。
 
 ### Stage 2.5 运行特化：热重载注入与实机视觉闭环
 在 Stage 2.3（静态 0 报错）与 Stage 2.4（`spec-verifier` PASS 或合法留痕豁免）双绿灯达成后解锁，依次执行：
-1. **Stage 2.5a 热重载与安全重启 (`hot-reloader`)**：
-   - 统一委派 `subagent(agent: "hot-reloader", prompt: JSON.stringify({ requireRestart, modifiedFiles }))`：
+1. **Stage 2.5a 热重载与指令调度 (`hot-reload`)**：
+   - **热更新流水线模式**：统一委派 `subagent(agent: "hot-reload", prompt: JSON.stringify({ requireRestart, modifiedFiles }))`：
      - `requireRestart: false`：日常 UI 排版、样式、文案与函数体内逻辑（默认 HotSwap 原地刷新）；
      - `requireRestart: true`（仅当明确命中以下 7 大白名单之一）：
        1. 增删类 / 数据类字段；
@@ -97,6 +101,7 @@ permissions:
        5. 修改类继承或接口实现；
        6. 修改 ViewModel `init` / `StateFlow` 初始值或 `LaunchedEffect(Unit)` 启动自愈逻辑；
        7. 修改 JVM 堆内存或管理员提权配置。
+   - **指令模式（Command Mode）**：凡需执行 `compose-hot-reload` 直通指令（如 `status`、`reload`、`await_reload`、`reset_ui`、`restart`、`get_semantic_tree`、`click` 等），统一通过 `subagent(agent: "hot-reload", prompt: JSON.stringify({ commandTask: { commands: [...], executionRules?: ... } }))` 委派执行，不在主智能体直接调用 `compose-hot-reload_*`。
    - **结果处置**：`success == true` ➔ 推进 Stage 2.5b；`errorType == "TOOL_UNAVAILABLE"` ➔ 触发第二章断连熔断弹窗移交裁决；`SYNTAX_ERROR` / `RELOAD_FAILED` / `UI_RUNTIME_ERROR` ➔ 回退 Stage 2.2 修复并重走 Stage 2.3~2.5a（计入 3 次熔断）。纯文档/配置或桌面离线已完成局部增编可记录后收口。
 2. **Stage 2.5b 实机视觉审查与闭环交付 (`ui-forge`)**：
    - 先调用 `ui-forge_get_semantic_tree` 动态检索实时节点 ID（始终使用当次检索结果），再调用 `ui-forge_capture_ui_snapshot` 执行二元截图（微观组件/弹窗查 Bounds 后外扩 `32~48px` 局部截图；宏观工作台布局优先整窗全景截图）。
@@ -107,6 +112,6 @@ permissions:
 
 ## 五、直接源码实现与 3 次物理熔断
 
-- **直接源码实现**：业务功能新增与缺陷修复直接在项目具体实现体内编码，不绕道手搓临时 MCP；严格遵循“静态检查 ➔ `spec-verifier` ➔ `hot-reloader` ➔ `ui-forge` 实机验证”串行闭环。
+- **直接源码实现**：业务功能新增与缺陷修复直接在项目具体实现体内编码，不绕道手搓临时 MCP；严格遵循“静态检查 ➔ `spec-verifier` ➔ `hot-reload` ➔ `ui-forge` 实机验证”串行闭环。
 - **3 次失败物理熔断 (`N > 3`)**：尝试计数器 `N = 1..3`；一旦 `N > 3` 立即无条件停止改码与调用，输出深度技术复盘（前 3 次改动与失败原因、核心瓶颈、2~3 个替代方案），版本自增落盘至 `scratch/`，并调用 `question` 移交用户裁决。
 

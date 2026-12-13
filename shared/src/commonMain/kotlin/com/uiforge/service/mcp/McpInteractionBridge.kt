@@ -2,8 +2,11 @@ package com.uiforge.service.mcp
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -123,6 +126,9 @@ object McpInteractionBridge {
     private val _requests = MutableSharedFlow<McpInteractionRequest>(extraBufferCapacity = 32)
     val requests: SharedFlow<McpInteractionRequest> = _requests.asSharedFlow()
 
+    private val _activeDecision = MutableStateFlow<McpInteractionRequest?>(null)
+    val activeDecision: StateFlow<McpInteractionRequest?> = _activeDecision.asStateFlow()
+
     private val mapMutex = Mutex()
     private val confirmationDeferreds = LinkedHashMap<Long, CompletableDeferred<Boolean>>()
     private val choiceDeferreds = LinkedHashMap<Long, CompletableDeferred<Int?>>()
@@ -181,6 +187,7 @@ object McpInteractionBridge {
             }
             return ConfirmationResult(approved = false, reason = "ui_unreachable")
         }
+        _activeDecision.value = request
 
         return try {
             val approved = if (timeoutMs <= 0L || timeoutMs == Long.MAX_VALUE) {
@@ -200,6 +207,9 @@ object McpInteractionBridge {
         } finally {
             val removed = mapMutex.withLock {
                 confirmationDeferreds.remove(reqId)
+            }
+            if (_activeDecision.value?.id == reqId) {
+                _activeDecision.value = null
             }
             if (removed != null) {
                 _requests.tryEmit(McpInteractionRequest.Dismiss(reqId))
@@ -243,6 +253,7 @@ object McpInteractionBridge {
             }
             return ChoiceResult(selectedIndex = null, selectedOption = null, reason = "ui_unreachable")
         }
+        _activeDecision.value = request
 
         return try {
             val selected = if (timeoutMs <= 0L || timeoutMs == Long.MAX_VALUE) {
@@ -262,6 +273,9 @@ object McpInteractionBridge {
         } finally {
             val removed = mapMutex.withLock {
                 choiceDeferreds.remove(reqId)
+            }
+            if (_activeDecision.value?.id == reqId) {
+                _activeDecision.value = null
             }
             if (removed != null) {
                 _requests.tryEmit(McpInteractionRequest.Dismiss(reqId))
@@ -293,7 +307,11 @@ object McpInteractionBridge {
         val deferred = mapMutex.withLock {
             confirmationDeferreds.remove(requestId)
         } ?: return false
-        return deferred.complete(approved)
+        val completed = deferred.complete(approved)
+        if (_activeDecision.value?.id == requestId) {
+            _activeDecision.value = null
+        }
+        return completed
     }
 
     /**
@@ -303,7 +321,11 @@ object McpInteractionBridge {
         val deferred = mapMutex.withLock {
             choiceDeferreds.remove(requestId)
         } ?: return false
-        return deferred.complete(selectedIndex)
+        val completed = deferred.complete(selectedIndex)
+        if (_activeDecision.value?.id == requestId) {
+            _activeDecision.value = null
+        }
+        return completed
     }
 
     /**
@@ -345,6 +367,7 @@ object McpInteractionBridge {
             }
             return null
         }
+        _activeDecision.value = request
 
         return try {
             if (timeoutMs <= 0L || timeoutMs == Long.MAX_VALUE) {
@@ -357,6 +380,9 @@ object McpInteractionBridge {
         } finally {
             val removed = mapMutex.withLock {
                 questionDeferreds.remove(reqId)
+            }
+            if (_activeDecision.value?.id == reqId) {
+                _activeDecision.value = null
             }
             if (removed != null) {
                 _requests.tryEmit(McpInteractionRequest.Dismiss(reqId))
@@ -371,6 +397,10 @@ object McpInteractionBridge {
         val deferred = mapMutex.withLock {
             questionDeferreds.remove(requestId)
         } ?: return false
-        return deferred.complete(answer)
+        val completed = deferred.complete(answer)
+        if (_activeDecision.value?.id == requestId) {
+            _activeDecision.value = null
+        }
+        return completed
     }
 }

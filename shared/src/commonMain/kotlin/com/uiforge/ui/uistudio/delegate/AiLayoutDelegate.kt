@@ -20,6 +20,7 @@ import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.LayoutUndoSnapshot
 import com.uiforge.ui.uistudio.UIStudioLeftBottomTab
 import com.uiforge.ui.uistudio.UIStudioState
+import com.uiforge.ui.uistudio.UIStudioToolWindow
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.LocalFileStorage
@@ -143,7 +144,8 @@ class AiLayoutDelegate(
                 lastLayoutUndoSnapshot = undoSnapshot,
                 dirtyPageIds = state.dirtyPageIds + finalPage.id,
                 isFitToViewport = true,
-                leftBottomTab = UIStudioLeftBottomTab.HIERARCHY
+                leftBottomTab = UIStudioLeftBottomTab.HIERARCHY,
+                toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY)
             )
             saveProject(TemplateRepository(storage))
             val toastMsg = if (replaceCurrent) {
@@ -233,7 +235,8 @@ class AiLayoutDelegate(
                 lastLayoutUndoSnapshot = null,
                 dirtyPageIds = state.dirtyPageIds + snapshot.viewId,
                 isFitToViewport = true,
-                leftBottomTab = if (fallbackViewId != null) UIStudioLeftBottomTab.HIERARCHY else state.leftBottomTab
+                leftBottomTab = if (fallbackViewId != null) UIStudioLeftBottomTab.HIERARCHY else state.leftBottomTab,
+                toolWindowLayout = if (fallbackViewId != null) state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY) else state.toolWindowLayout
             )
             saveProject(TemplateRepository(storage))
             Toast.show("↩️ 已成功撤回 AI 布局调整，画布已还原", ToastType.SUCCESS)
@@ -298,7 +301,8 @@ class AiLayoutDelegate(
             lastLayoutUndoSnapshot = undoSnapshot,
             dirtyPageIds = state.dirtyPageIds + activePage.id,
             isFitToViewport = editResult.isPageReplacedOrCreated,
-            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY
+            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY,
+            toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY)
         )
 
         // 独立单页面原子刷盘：保存所有被影响的页面

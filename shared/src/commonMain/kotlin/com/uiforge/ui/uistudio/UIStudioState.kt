@@ -124,13 +124,17 @@ data class UIStudioState(
     val isNewViewDialogVisible: Boolean = false,
     val isAiChatDialogVisible: Boolean = false,
     val leftPanelWidth: Dp = 280.dp,
-    val rightPanelWidth: Dp = 280.dp,
+    val rightPanelWidth: Dp = 320.dp,
     val activeRightTab: UIStudioRightTab = UIStudioRightTab.PROPERTY,
     val isRightSidebarVisible: Boolean = true,
-    val propertySidebarWidth: Dp = 280.dp,
-    val aiChatSidebarWidth: Dp = 400.dp,
+    val propertySidebarWidth: Dp = 320.dp,
+    val aiChatSidebarWidth: Dp = 440.dp,
     val viewsPanelHeightRatio: Float = 0.45f,
     val propertyPanelHeightRatio: Float = 0.55f,
+    /** IDEA 风格左右工具条与双区面板布局状态 */
+    val toolWindowLayout: ToolWindowLayoutState = ToolWindowLayoutState(),
+    /** 各工具窗口独立记忆的宽度映射 */
+    val toolWindowWidths: Map<UIStudioToolWindow, Dp> = defaultToolWindowWidths(),
     val isCanvasDragHovered: Boolean = false,
     val canvasWindowBounds: com.uiforge.model.ui.SerialRect? = null,
     val lastDragHoverPos: androidx.compose.ui.geometry.Offset? = null,
@@ -150,7 +154,7 @@ data class UIStudioState(
     val renamingView: UIStudioPage? = null,
     val deletingView: UIStudioPage? = null,
     val deletingViewIds: List<String> = emptyList(),
-    val expandedViewFolderIds: Set<String> = emptySet(),
+    val expandedViewFolderIds: Set<String> = setOf("__system_views_folder__"),
     val isNewViewFolderDialogVisible: Boolean = false,
     val targetParentViewFolderId: String? = null,
     val renamingViewFolder: UIViewFolder? = null,
@@ -171,6 +175,7 @@ data class UIStudioState(
     val streamingAiThought: String = "",
     val aiChatAttachments: List<String> = emptyList(),
     val isAiChatSending: Boolean = false,
+    val pendingAiResumeStatus: String? = null,
     val pendingCreateContainer: Pair<String, String>? = null,
     val pendingRemoveLastChildAction: Triple<String, String, Boolean>? = null,
     val pendingDragRemoveLastChild: DragRemoveLastChildContext? = null,
@@ -208,7 +213,13 @@ data class UIStudioState(
     val isHistoryDialogVisible: Boolean = false,
     val editingImageTarget: com.uiforge.ui.uistudio.model.UIStudioImageEditTarget? = null,
     val isAiAssetGalleryVisible: Boolean = false,
-    val targetScrollChatMessageId: String? = null
+    val targetScrollChatMessageId: String? = null,
+    /** 导出工程 `src` 源码目录映射标签与文件树节点 */
+    val srcDirectoryLabel: String? = null,
+    val srcEntries: List<com.uiforge.model.export.ExportSrcEntry> = emptyList(),
+    val expandedSrcFolderPaths: Set<String> = emptySet(),
+    val selectedSrcFilePath: String? = null,
+    val selectedSrcFileContent: String? = null
 ) {
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
@@ -307,11 +318,11 @@ data class ViewportState(
 @Serializable
 data class UIStudioLayoutConfig(
     val leftPanelWidthDp: Float = 280f,
-    val rightPanelWidthDp: Float = 280f,
+    val rightPanelWidthDp: Float = 320f,
     val viewsPanelHeightRatio: Float = 0.45f,
     val propertyPanelHeightRatio: Float = 0.55f,
-    val propertySidebarWidthDp: Float = 280f,
-    val aiChatSidebarWidthDp: Float = 400f,
+    val propertySidebarWidthDp: Float = 320f,
+    val aiChatSidebarWidthDp: Float = 440f,
     val activeRightTabName: String = "PROPERTY",
     val isRightSidebarVisible: Boolean = true,
     /** 上次打开的视图标签页 ID 列表（持久化记忆恢复） */
@@ -323,7 +334,23 @@ data class UIStudioLayoutConfig(
     /** 视图面板已展开的逻辑文件夹 ID 列表（持久化记忆恢复） */
     val expandedViewFolderIds: List<String> = emptyList(),
     /** 左侧边栏下半部分激活的 Tab 名称（ASSETS / HIERARCHY） */
-    val activeLeftBottomTabName: String = UIStudioLeftBottomTab.ASSETS.name
+    val activeLeftBottomTabName: String = UIStudioLeftBottomTab.ASSETS.name,
+    /** IDEA 风格左右工具条与双区面板布局持久化（为空时从旧版字段自动迁移） */
+    val toolWindowLayout: ToolWindowLayoutState? = null,
+    /** 各工具窗口独立记忆的宽度映射（单位 dp，为空时从旧版字段自动迁移） */
+    val toolWindowWidthsDp: Map<UIStudioToolWindow, Float> = emptyMap()
+)
+
+/**
+ * 返回所有工具窗口的默认独立宽度映射。
+ */
+fun defaultToolWindowWidths(): Map<UIStudioToolWindow, Dp> = mapOf(
+    UIStudioToolWindow.VIEWS to 280.dp,
+    UIStudioToolWindow.ASSETS to 280.dp,
+    UIStudioToolWindow.HIERARCHY to 280.dp,
+    UIStudioToolWindow.PREVIEW to 280.dp,
+    UIStudioToolWindow.PROPERTY to 320.dp,
+    UIStudioToolWindow.AI_CHAT to 440.dp
 )
 
 /**

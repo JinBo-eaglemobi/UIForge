@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.WrapText
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
@@ -32,6 +33,8 @@ import uiforge.composeapp.generated.resources.code_block_copy_tip
 import uiforge.composeapp.generated.resources.code_block_expand_tip
 import uiforge.composeapp.generated.resources.code_block_fold_all_scopes_tip
 import uiforge.composeapp.generated.resources.code_block_unfold_all_scopes_tip
+import uiforge.composeapp.generated.resources.code_block_wrap_off_tip
+import uiforge.composeapp.generated.resources.code_block_wrap_on_tip
 import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.theme.LocalAppSpacing
@@ -58,6 +61,8 @@ fun AppMarkdownCodeHeader(
     hasFoldableScopes: Boolean = false,
     areAllScopesFolded: Boolean = false,
     onToggleAllScopes: (() -> Unit)? = null,
+    isWordWrap: Boolean = false,
+    onToggleWordWrap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
@@ -67,6 +72,8 @@ fun AppMarkdownCodeHeader(
     val collapseTip = stringResource(Res.string.code_block_collapse_tip)
     val foldAllScopesTip = stringResource(Res.string.code_block_fold_all_scopes_tip)
     val unfoldAllScopesTip = stringResource(Res.string.code_block_unfold_all_scopes_tip)
+    val wrapOnTip = stringResource(Res.string.code_block_wrap_on_tip)
+    val wrapOffTip = stringResource(Res.string.code_block_wrap_off_tip)
 
     DisableSelection {
         Row(
@@ -116,6 +123,19 @@ fun AppMarkdownCodeHeader(
                         tooltip = scopeTip,
                         tier = AppIconButtonTier.COMPACT,
                         tint = if (areAllScopesFolded) MaterialTheme.colorScheme.codeAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // 一键切换自动换行按钮
+                if (!isCollapsed && onToggleWordWrap != null) {
+                    val wrapTip = if (isWordWrap) wrapOnTip else wrapOffTip
+                    AppIconButton(
+                        onClick = onToggleWordWrap,
+                        imageVector = Icons.AutoMirrored.Filled.WrapText,
+                        contentDescription = wrapTip,
+                        tooltip = wrapTip,
+                        tier = AppIconButtonTier.COMPACT,
+                        tint = if (isWordWrap) MaterialTheme.colorScheme.codeAccent else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 

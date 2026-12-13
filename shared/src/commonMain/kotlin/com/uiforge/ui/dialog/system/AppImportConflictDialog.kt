@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.import_conflict_keep_both
 import uiforge.composeapp.generated.resources.import_conflict_message
@@ -59,7 +60,12 @@ fun AppImportConflictDialog(
     val spacing = LocalAppSpacing.current
 
     AppDraggableDialog(
-        onDismissRequest = onDismiss
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
     ) { draggableState ->
         Surface(
             shape = RoundedCornerShape(16.dp),

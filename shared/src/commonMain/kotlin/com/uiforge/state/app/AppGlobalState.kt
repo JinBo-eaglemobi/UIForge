@@ -37,5 +37,6 @@ data class AppGlobalState(
     val apiFlavor: ApiFlavor = ApiFlavor.INTERACTIONS,
     val defaultImageGenModel: String? = null,
     val isAutoSwitchImageGenModelEnabled: Boolean = true,
+    val promptOptimizeModel: String? = null,
     val maxHistorySteps: Int = 500
 )

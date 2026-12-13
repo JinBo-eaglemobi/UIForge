@@ -8,8 +8,15 @@ import org.jetbrains.skiko.SkiaLayer
 import java.awt.Component
 import java.awt.Window
 import java.awt.event.MouseEvent
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
+import java.awt.event.WindowFocusListener
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import javax.imageio.ImageIO
 import javax.swing.JFrame
 import javax.swing.SwingUtilities
@@ -33,8 +40,127 @@ actual object AppWindowHolder {
     @Volatile
     private var windowRef: JFrame? = null
 
+    // 防止 Compose 重组多次调用 holdWindow 导致重复挂载监听器
+    @Volatile
+    private var recoveryInstalledWindow: JFrame? = null
+
+    private val wakeMonitorStarted = AtomicBoolean(false)
+    private val lastRefreshAt = AtomicLong(0L)
+    private val lastHeartbeatAt = AtomicLong(System.currentTimeMillis())
+
     actual fun holdWindow(ref: Any?) {
-        windowRef = ref as? JFrame
+        val frame = ref as? JFrame
+        windowRef = frame
+        if (frame != null && recoveryInstalledWindow !== frame) {
+            recoveryInstalledWindow = frame
+            installWakeAndFocusRecovery(frame)
+            startWakeHeartbeatMonitor()
+        }
+    }
+
+    /**
+     * 挂载窗口焦点/激活/最小化恢复监听，缓解系统休眠唤醒或切换屏幕后
+     * Direct3D/SkiaLayer 表面失效导致的主界面冻结与点击无响应问题。
+     */
+    private fun installWakeAndFocusRecovery(frame: JFrame) {
+        frame.addWindowFocusListener(object : WindowFocusListener {
+            override fun windowGainedFocus(e: WindowEvent?) {
+                forceRefreshAllWindows("WindowGainedFocus")
+            }
+
+            override fun windowLostFocus(e: WindowEvent?) = Unit
+        })
+
+        frame.addWindowListener(object : WindowAdapter() {
+            override fun windowActivated(e: WindowEvent?) {
+                forceRefreshAllWindows("WindowActivated")
+            }
+
+            override fun windowDeiconified(e: WindowEvent?) {
+                forceRefreshAllWindows("WindowDeiconified")
+            }
+        })
+    }
+
+    /**
+     * 低开销守护心跳（每 5s 检查一次系统时钟跳变）：
+     * 若相邻心跳间隔超过 30s，判定为发生系统挂起/休眠唤醒，主动在 EDT 触发全窗口重绘自愈。
+     */
+    private fun startWakeHeartbeatMonitor() {
+        if (!wakeMonitorStarted.compareAndSet(false, true)) return
+        lastHeartbeatAt.set(System.currentTimeMillis())
+        val scheduler = Executors.newSingleThreadScheduledExecutor { runnable ->
+            Thread(runnable, "UIForge-WakeHeartbeat").apply { isDaemon = true }
+        }
+        scheduler.scheduleAtFixedRate({
+            try {
+                val now = System.currentTimeMillis()
+                val prev = lastHeartbeatAt.getAndSet(now)
+                val delta = now - prev
+                if (delta > 30_000L && windowRef != null) {
+                    com.uiforge.utils.AppLogger.i(
+                        "AppWindowHolder",
+                        "⏰ 检测到系统休眠唤醒时钟跳变 (${delta / 1000}s)，准备执行窗口重绘自愈"
+                    )
+                    forceRefreshAllWindows("SystemWakeDetected")
+                }
+            } catch (_: Throwable) {
+                // 心跳巡检异常静默忽略，避免影响守护线程调度
+            }
+        }, 5L, 5L, TimeUnit.SECONDS)
+    }
+
+    /**
+     * 在 EDT 上安全触发所有可见应用窗口及 SkiaLayer 的重排与重绘（带 800ms 防抖）。
+     */
+    private fun forceRefreshAllWindows(reason: String) {
+        val now = System.currentTimeMillis()
+        val prev = lastRefreshAt.get()
+        if (now - prev < 800L) return
+        if (!lastRefreshAt.compareAndSet(prev, now)) return
+
+        SwingUtilities.invokeLater {
+            try {
+                val windows = collectVisibleWindows()
+                if (windows.isEmpty()) return@invokeLater
+                var layerCount = 0
+                windows.forEach { w ->
+                    w.revalidate()
+                    w.repaint()
+                    val layers = mutableListOf<SkiaLayer>()
+                    collectSkiaLayers(w, layers)
+                    layers.forEach { layer ->
+                        layer.revalidate()
+                        layer.repaint()
+                        layerCount++
+                    }
+                }
+                if (reason == "SystemWakeDetected" || reason == "WindowDeiconified") {
+                    com.uiforge.utils.AppLogger.i(
+                        "AppWindowHolder",
+                        "🔄 已触发窗口重绘自愈 [$reason] (窗口数: ${windows.size}, SkiaLayer: $layerCount)"
+                    )
+                }
+            } catch (t: Throwable) {
+                com.uiforge.utils.AppLogger.w(
+                    "AppWindowHolder",
+                    "窗口重绘自愈执行异常 [$reason]: ${t.message}"
+                )
+            }
+        }
+    }
+
+    /** 递归收集容器内的全部 SkiaLayer 实例 */
+    private fun collectSkiaLayers(component: Component, out: MutableList<SkiaLayer>) {
+        if (component is SkiaLayer) {
+            out.add(component)
+            return
+        }
+        if (component is java.awt.Container) {
+            for (child in component.components) {
+                collectSkiaLayers(child, out)
+            }
+        }
     }
 
     /** 收集主窗与全部可见弹窗 (递归 ownedWindows，按窗口层级倒序=最上层优先) */

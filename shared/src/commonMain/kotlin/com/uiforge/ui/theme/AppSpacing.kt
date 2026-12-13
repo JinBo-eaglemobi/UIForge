@@ -167,7 +167,14 @@ data class AppSpacing(
     val sandboxJsonTreeWidthMax: Dp = 560.dp,
     val sandboxHeaderTagSpacing: Dp = 6.dp,
     val sandboxHairlineBorderWidth: Dp = 1.dp,
-    val sandboxBadgeCornerRadius: Dp = 3.dp
+    val sandboxBadgeCornerRadius: Dp = 3.dp,
+
+    /** IDEA 风格左右工具条与工具面板专属语义化尺寸 Tokens */
+    val toolStripeWidth: Dp = if (isCompact) 38.dp else 44.dp,
+    val toolStripeButtonSize: Dp = if (isCompact) 30.dp else 34.dp,
+    val toolStripeIconSize: Dp = if (isCompact) 18.dp else 20.dp,
+    val toolStripeButtonRadius: Dp = 6.dp,
+    val toolPanelHeaderHeight: Dp = if (isCompact) 34.dp else 40.dp
 )
 
 /**

@@ -21,8 +21,6 @@ import androidx.compose.ui.Modifier
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
-import com.uiforge.ui.component.AppIconButtonVariant
-import com.uiforge.ui.component.icon.SidebarToggleIcons
 import com.uiforge.ui.component.topbar.TopBarItem
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.success
@@ -32,10 +30,6 @@ import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.action_save_layout
 import uiforge.composeapp.generated.resources.ui_studio_btn_run_preview
-import uiforge.composeapp.generated.resources.uistudio_collapse_left_sidebar_tip
-import uiforge.composeapp.generated.resources.uistudio_collapse_right_sidebar_tip
-import uiforge.composeapp.generated.resources.uistudio_expand_left_sidebar_tip
-import uiforge.composeapp.generated.resources.uistudio_expand_right_sidebar_tip
 import uiforge.composeapp.generated.resources.uistudio_export_settings_tip
 import uiforge.composeapp.generated.resources.uistudio_history_tip
 import uiforge.composeapp.generated.resources.uistudio_redo_tip
@@ -65,43 +59,11 @@ fun uiStudioTopBarItems(
     val saveDirtyTip = stringResource(Res.string.uistudio_save_dirty_tip, saveLayoutText)
     val runPreviewTip = stringResource(Res.string.ui_studio_btn_run_preview)
     val exportSettingsTip = stringResource(Res.string.uistudio_export_settings_tip)
-    val toggleLeftTip = if (state.isAssetPanelVisible) {
-        stringResource(Res.string.uistudio_collapse_left_sidebar_tip)
-    } else {
-        stringResource(Res.string.uistudio_expand_left_sidebar_tip)
-    }
-    val toggleRightTip = if (state.isRightSidebarVisible) {
-        stringResource(Res.string.uistudio_collapse_right_sidebar_tip)
-    } else {
-        stringResource(Res.string.uistudio_expand_right_sidebar_tip)
-    }
     val undoTip = stringResource(Res.string.uistudio_undo_tip)
     val redoTip = stringResource(Res.string.uistudio_redo_tip)
 
     return listOf(
-        // 1. 左侧边栏展开/收起切换按钮
-        TopBarItem("toggle_left_sidebar") {
-            AppIconButton(
-                imageVector = if (state.isAssetPanelVisible) SidebarToggleIcons.PanelLeftFilled else SidebarToggleIcons.PanelLeftOutlined,
-                onClick = { viewModel.viewport.toggleAssetPanel() },
-                tier = AppIconButtonTier.LARGE,
-                variant = if (state.isAssetPanelVisible) AppIconButtonVariant.FILLED_TONAL else AppIconButtonVariant.GHOST,
-                tooltip = toggleLeftTip,
-                tint = if (state.isAssetPanelVisible) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-        // 2. 右侧边栏展开/收起切换按钮
-        TopBarItem("toggle_right_sidebar") {
-            AppIconButton(
-                imageVector = if (state.isRightSidebarVisible) SidebarToggleIcons.PanelRightFilled else SidebarToggleIcons.PanelRightOutlined,
-                onClick = { viewModel.viewport.toggleRightSidebar() },
-                tier = AppIconButtonTier.LARGE,
-                variant = if (state.isRightSidebarVisible) AppIconButtonVariant.FILLED_TONAL else AppIconButtonVariant.GHOST,
-                tooltip = toggleRightTip,
-                tint = if (state.isRightSidebarVisible) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-        // 3. 撤销按钮 (Ctrl+Z)
+        // 1. 撤销按钮 (Ctrl+Z)
         TopBarItem("undo") {
             AppIconButton(
                 imageVector = Icons.AutoMirrored.Filled.Undo,

@@ -235,6 +235,44 @@ fun AISettings(
         )
     }
 
+    // 输入文案优化模型
+    val chatAndReasoningModels = remember(allModels) {
+        AiModelResolver.resolveModels(allModels)
+            .filter { it.group != AiModelGroup.IMAGE_SPECIALIZED }
+    }
+    val optimizeModelOptions = listOf<String?>(null) + chatAndReasoningModels.map { it.model.modelName }
+    val defaultOptimizeModelLabel = stringResource(Res.string.settings_prompt_optimize_model_default)
+    val currentOptimizeModelLabel = if (globalState.promptOptimizeModel.isNullOrBlank()) {
+        defaultOptimizeModelLabel
+    } else {
+        chatAndReasoningModels.firstOrNull { it.model.modelName == globalState.promptOptimizeModel }?.let {
+            "${it.model.displayName} (${it.model.modelName})"
+        } ?: globalState.promptOptimizeModel ?: defaultOptimizeModelLabel
+    }
+
+    SettingItemRow(
+        title = stringResource(Res.string.settings_prompt_optimize_model_title),
+        subtitle = stringResource(Res.string.settings_prompt_optimize_model_desc)
+    ) {
+        DropdownInputField(
+            value = currentOptimizeModelLabel,
+            onValueChange = {},
+            readOnly = true,
+            items = optimizeModelOptions,
+            itemLabel = { name ->
+                if (name == null) defaultOptimizeModelLabel
+                else chatAndReasoningModels.firstOrNull { it.model.modelName == name }?.let {
+                    "${it.model.displayName} (${it.model.modelName})"
+                } ?: name
+            },
+            isSelected = { it == globalState.promptOptimizeModel },
+            onItemSelected = { selectedModel ->
+                settingsViewModel.savePromptOptimizeModel(selectedModel)
+                appViewModel.updatePromptOptimizeModelState(selectedModel)
+            }
+        )
+    }
+
     // 单次生图数量
     val genCountOptions = listOf(1, 2, 4, 8, 12, 16)
     SettingItemRow(

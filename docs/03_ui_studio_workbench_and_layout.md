@@ -40,19 +40,27 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
 
 ## 二、 核心功能清单
 
-### 1. 三栏响应式架构与手势调宽系统 (Splitter System)
-- **左右中三栏解耦与自由调整**：
-  - 左侧复合面板、中间交互画布与右侧属性检查器通过 `VerticalSplitter` 相互解耦；
-  - 基于 Compose 官方生产级 `Modifier.draggable` 一维手势封装，设置 `startDragImmediately = true` 确保指针即触即动、零启动死区；
-  - 左右面板宽度支持双向自由拉伸，并具有合理的物理最小与最大边界夹具（如 240dp ~ 480dp），手势协程长效保活，彻底杜绝高亮锁死与手势中断。
+### 1. JetBrains IDEA 风格左右常驻工具条与可拖拽边栏架构 (Tool Stripe & Splitter System)
+- **左右中三栏解耦与一体化左侧三段工作区**：
+  - 最左侧常驻一条紧凑竖向图标工具条（`UIStudioToolStripeBar`），固定收纳一体化左侧工具组：**`视图`（`VIEWS`）、`图层树`（`HIERARCHY`）与 `预览`（`PREVIEW`）**；最右侧常驻一条竖向图标工具条，收纳 **`属性`（`PROPERTY`）与 `AI 助手`（`AI_CHAT`）**；原独立工具栏入口 `素材库`（`ASSETS`）已作为永久系统文件夹「资源」融合进左侧 `视图` 面板内部（历史布局配置自动迁移）；
+  - 左侧一体化工具组展开时共用同一左侧栏宽度（`leftPanelWidth`），按固定自上而下顺序 **`视图 → 图层 → 预览`** 垂直堆叠，各面板均可独立点击工具条图标或面板折叠按钮显隐，多面板同时展开时通过 `HorizontalSplitter` 自由调节各自高度权重（`leftViewsHeightWeight` / `leftHierarchyHeightWeight` / `leftPreviewHeightWeight`）；
+  - 左侧边栏容器、中间交互画布与右侧边栏容器（`UIStudioSidePanelContainer`）通过 `VerticalSplitter` 相互解耦，支持双向自由拉伸；**工具窗口宽度持久化至 `workspace_layout.json` 的 `toolWindowWidthsDp` 字段**（左侧一体化工具组同步读写 `VIEWS` / `HIERARCHY` / `PREVIEW` 统一宽度，右侧 `PROPERTY` 默认 `280dp`、`AI_CHAT` 默认 `400dp` 各自独立）；
+  - 在左侧「视图」面板单击任意视图页、素材项或 `src` 代码文件时，若左侧「预览」面板处于关闭状态，系统将自动展开「预览」面板（`ensureLeftPreviewVisible`）以便即时预览。
+- **右侧跨区拖拽与布局状态持久化**：
+  - 右侧工具条图标长按或拖拽超越 `touchSlop` 阈值后，触发悬浮胶囊跟随（`UIStudioToolDragOverlay`），支持在右侧顶部与底部停靠槽之间移动与上下分屏，布局状态实时持久化至 `workspace_layout.json` 的 `toolWindowLayout` 字段（兼容迁移旧版配置）。
 - **顶栏左右侧边栏对称折叠切换 (`SidebarToggleIcons`)**：
   - 顶部工具栏提供左侧边栏与右侧边栏独立切换按钮（`UIStudioTopBarItems`），统一采用对称布局面板矢量图标（`PanelLeftFilled` / `PanelLeftOutlined`、`PanelRightFilled` / `PanelRightOutlined`）；
-  - 展开态以实心侧栏填充配合 `FILLED_TONAL` 底色高亮，收起态以空心线框配合次级灰显，并与状态感知悬浮提示（展开/收起左/右侧面板）联动。
-- **左侧上下子面板与水平手柄 (HorizontalSplitter)**：
-  - 左侧上栏为页面视图列表（ViewsPanel），下栏为可切换的「素材库（AssetPanel）/ 图层层级（Hierarchy）」多功能区与底部预览区；
-  - 中间镶嵌 `HorizontalSplitter` 水平分割手柄，支持上下自由调整列表与下栏的显示高度配比；下栏「素材库 / 图层层级」Tab 切换状态实时持久化至 `workspace_layout.json` 的 `activeLeftBottomTabName` 字段并在重新进入工程时恢复。
+  - 展开态以实心侧栏填充配合 `FILLED_TONAL` 底色高亮，收起态以空心线框配合次级灰显，并与状态感知悬浮提示（展开/收起左/右侧面板）联动；收起时仅隐藏面板内容区，左右常驻工具条始终保留。
 
 ### 2. 页面视图管理系统 (ViewsPanel)
+- **「视图 → 资源 → 源码」常驻手风琴三根结构与永久系统栏**：
+  - 视图面板移除原顶部“视图界面”标题行，改为「搜索框 + `+` 新建图标按钮」单行，在其下方固定展示三个不可删除、不可重命名、且永不随内部列表滚动隐藏的常驻手风琴根栏（文案随系统语言自动切换：`uistudio_root_view_title` / `uistudio_root_res_title` / `uistudio_root_src_title`）；
+  - 采用**单展开置顶排序与独立滚动进度持久化**：展开任意根栏时该根栏自动置顶并占据主列表区域（`weight(1f)`），其余折叠根栏按基础顺序（`视图 → 资源 → 源码`）停靠底部；`view` / `res` / `src` 各自持有独立的 `LazyListState`，切换根栏后保持各自滚动位置；
+  - 三个根分区（`视图` / `资源` / `源码`）标题栏（含折叠态）及列表空白处均支持右键上下文菜单：统一提供公用项（新建文件夹、全部展开、全部折叠、在资源管理器中显示、刷新）与专属项（`视图`：新建空白页面；`资源`：导入切片图集、导入文件(支持多选)、导入文件夹，其中文件与文件夹导入统一调用项目官方 `FileKit` 原生系统对话框 `rememberMultiFilePicker` + `rememberFilePicker(isFolder = true)`）；
+    1. **「视图 (`view`)」根栏 (`SYSTEM_VIEWS_FOLDER_ID`)**：默认展开，使用 `Layers` 功能图标；承载全部用户视图文件夹与视图页（`Delete` 键仅在视图根栏展开且显式选中视图页面时触发删页）；
+    2. **「资源 (`res`)」根栏 (`SYSTEM_ASSETS_FOLDER_ID`)**：使用 `Inventory2` 功能图标；完整融合原 `ASSETS` 素材库全部文件夹与素材项，支持子文件夹右键菜单（新建子文件夹、重命名、在文件管理器中打开、删除）、素材多选、Ctrl/Shift 连选、右键重命名/删除以及直接拖拽素材至画布生成图元；
+    3. **「源码 (`src`)」根栏 (`SYSTEM_SRC_FOLDER_ID`)**：使用 `Code` 功能图标；映射已配置且初始化的导出工程源码目录（优先识别 `<gameProjectPath>/game/src`，回退 `<gameProjectPath>/src`）；未配置导出工程时右侧显示锁定图标（`Lock`），点击弹出「绑定导出游戏工程目录」激活弹窗；已配置后单击源码文件在左侧「预览」面板实时呈现只读等宽代码预览（支持横纵滚动）。
+  - **统一排序规则**：同级目录严格遵循 **「文件夹在前，文件/页面在后，同类型按词典序升序」**。
 - **多页面/多场景统一管理**：
   - 支持在一个工程中创建并管理多个独立的游戏视图（如 Main 主界面、Lobby 大厅、Settings 设置弹窗、Backpack 背包等）；
   - 支持视图新建、重命名、复制副本、右键「打开所在文件夹」（高亮定位至磁盘 `pages/{id}.json`）与物理删除（含二次确认保护）；
@@ -62,7 +70,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
   - **次级选项：快捷预设配置列表**：提供「横屏大屏 (1920×1080)」、「横屏标清 (1280×720)」、「竖屏高清 (1080×1920)」与「移动端小屏 (720×1280)」四组行业常用标准分辨率快捷配置（彻底移除同值冗余的「继承工程」选项）。点击任意预设卡片即可秒级填充至上方宽高输入框；当自定义数值与某预设精确匹配时（首项匹配原则），该预设卡片自动高亮选中并呈现紫色背景与勾选标记；一旦用户手动改写数值脱离预设，预设项自动脱钩取消高亮；
   - **人机工程学与规范化保障**：严格遵循 8pt 设计系统与 `dialogAlertWidth` 紧凑尺寸，内置完备的 I18n 国际化双语支持与 `AppIconButton` 悬浮提示。
 - **树状逻辑文件夹与内置可编辑模板菜单 (`UIStudioViewsNewMenu` & `UIStudioViewFolderRow`)**：
-  - 点击顶部「+ 新建」按钮弹出 `AppMenu` 分层菜单，支持：**新建空白页面**、**新建视图文件夹**、以及 **添加内置模板**（二级菜单：`init` 初始化与提示包、`common` 公共等待与公告包），从项目内置缓存 `templates/builtin_ui/{init|common}/pages/*.json` 读取完整可编辑视图，并自动通过 `StudioAssetManagerService` 同步将关联切片入库；创建全新 UI Studio 工程（`TemplateRepository.createStudioProject`）时，默认自动注入 `init` 与 `common` 两个内置模板包及其切片资产；
+  - 点击顶部「+ 新建」按钮弹出 `AppMenu` 分层菜单，支持：**新建空白页面**、**新建视图文件夹**、**添加内置模板**（二级菜单：`init` 初始化与提示包、`common` 公共等待与公告包），以及同步整合的**素材导入分组**（导入切片图集、导入文件(支持多选)、导入文件夹）；内置模板从项目内置缓存 `templates/builtin_ui/{init|common}/pages/*.json` 读取完整可编辑视图，并自动通过 `StudioAssetManagerService` 同步将关联切片入库；创建全新 UI Studio 工程（`TemplateRepository.createStudioProject`）时，默认自动注入 `init` 与 `common` 两个内置模板包及其切片资产；
   - 视图逻辑文件夹支持多级嵌套（统一采用 `spacing.extraLarge * depth` 层级缩进，视觉层次清晰）、展开/折叠（展开/折叠状态会实时持久化写入工程私有目录的 `workspace_layout.json` 中的 `expandedViewFolderIds` 字段，并在重新进入工程时自动过滤无效 ID 并无损恢复展开状态）、右键新建子文件夹/重命名/「打开所在文件夹」（`revealViewFolderInExplorer` 物理定位至工程 `pages/` 目录）/删除（级联一并删除文件夹内的所有子文件夹与视图界面，并允许删空全部视图），支持将单个或多个选中视图自由拖拽放入文件夹或拖回根目录；
   - **右键菜单鼠标跟随定位 (`CursorMenuAnchor`)**：视图行、视图文件夹行、页面标签页、素材库文件夹/切片项以及图层层级节点均支持捕获鼠标右键点击坐标（`contextMenuClickableAt` / `PointerEventPass.Initial` 二次按键）并挂载 `CursorMenuAnchor`，使 `AppMenu` 在光标点击处就近弹出；点击行尾 `MoreVert` 更多按钮时，菜单精准锚定在该按钮下方弹出（不再左对齐整行边缘）；
   - **视图面板 PC 端多选交互与批量管理 (`UIStudioViewsBatchBar` & `UIStudioViewsBatchMoveDialog`)**：
@@ -163,8 +171,8 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
 - **素材库相对路径展示与一键复制**：
   - 信息卡片底部新增结构化相对路径行（展示 `📁 templates/{projectName}/assets/...`），内置 `Modifier.copyOnClick`，单击整行一键复制相对路径至系统剪贴板。
 
-### 8. 悬浮式 AI 架构师协同入口
-- 画布右下角常驻悬浮轻量级 AI 对话胶囊，一键唤起 `UIProjectAiStudioDialog` 项目级 AI 架构师；
+### 8. 常驻工具条 AI 架构师协同入口（支持独立大窗弹出）
+- 移除画布右下角悬浮胶囊与右侧面板头部 Tab 切换条，将 `AI 助手`（`AI_CHAT`）作为常驻工具窗口图标收纳于边栏工具条（默认位于右侧顶部），点击即可在边栏嵌入式展开，并通过面板标题栏「独立大窗」按钮随时弹出 `UIProjectAiStudioDialog` 项目级 AI 架构师；
 - 架构师具备完整感知当前视口图元树、素材库清单与排版状态的能力，支持自然语言分发排版指令；
 - **生图执行引擎合一**：架构师对话中无论选择普通对话模型（Function Calling）还是生图专属模型（生图轮直调），生图执行统一经 `generate_image` 工具管道（重试/抠图/素材库归档齐备）；模型菜单保持自由选择不变，详见[06 AI多模态生成与智能体对话系统](06_ai_multimodal_and_agent_chat.md)；
 - **同尺寸重生链路**：选中画布图元后以文案要求“换风格重生”，架构师可经 `get_runtime_status` 查询选中图元精确 bounds → `generate_image(targetWidth/targetHeight)` 以像素级同尺寸生成 → `patch_view_elements` 原位替换素材绑定。

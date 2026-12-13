@@ -153,6 +153,13 @@ fun App(typography: Typography? = null) {
             var showHelpDialog by remember { mutableStateOf(false) }
             var settingsInitialCategory by remember { mutableStateOf(SettingCategory.GENERAL) }
 
+            LaunchedEffect(appViewModel) {
+                appViewModel.openSettingsEvent.collect { category ->
+                    settingsInitialCategory = category
+                    showSettingsDialog = true
+                }
+            }
+
             // 启动时自动安装全局 AWT/EDT 安全拦截器，阻止 OS 弹出阻塞式模态框并接入应用自建取证弹窗
             LaunchedEffect(Unit) {
                 installAwtEventDispatchProtection()

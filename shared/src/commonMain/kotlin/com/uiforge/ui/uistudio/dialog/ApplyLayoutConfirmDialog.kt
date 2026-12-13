@@ -88,7 +88,12 @@ fun ApplyLayoutConfirmDialog(
 
     AppDraggableDialog(
         onDismissRequest = onDismiss,
-        state = draggableState
+        state = draggableState,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true
+        )
     ) {
         Surface(
             modifier = Modifier

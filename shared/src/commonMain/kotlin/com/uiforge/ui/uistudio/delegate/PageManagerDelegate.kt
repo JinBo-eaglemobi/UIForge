@@ -23,6 +23,7 @@ import com.uiforge.state.ui.ProjectState
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioLeftBottomTab
 import com.uiforge.ui.uistudio.UIStudioState
+import com.uiforge.ui.uistudio.UIStudioToolWindow
 import com.uiforge.ui.uistudio.model.UIStudioFocusArea
 import com.uiforge.ui.uistudio.model.NestingRepairPlan
 import com.uiforge.ui.uistudio.model.UIStudioDataErrorType
@@ -119,7 +120,8 @@ class PageManagerDelegate(
             isTransformMode = false,
             selectedAssetHash = null,
             unloadedPageIds = state.unloadedPageIds - viewId,
-            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY
+            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY,
+            toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY)
         )
         if (page != null) {
             viewport.restoreViewportOrDefault(viewId)
@@ -159,7 +161,8 @@ class PageManagerDelegate(
             activeContainerId = null,
             selectedViewIds = setOf(viewId),
             lastSelectedViewId = viewId,
-            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY
+            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY,
+            toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY)
         )
         viewport.restoreViewportOrDefault(viewId)
         viewport.saveWorkspaceLayout()
@@ -229,7 +232,8 @@ class PageManagerDelegate(
             activeContainerId = containerId,
             selectedBlockId = containerId,
             isTransformMode = false,
-            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY
+            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY,
+            toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY)
         )
         viewport.restoreViewportOrDefault(containerId)
     }
@@ -382,9 +386,12 @@ class PageManagerDelegate(
      * 切换左侧边栏下半部分的工作区 Tab (素材库 / 图层层级)。
      */
     fun switchLeftBottomTab(tab: UIStudioLeftBottomTab) {
-        if (state.leftBottomTab == tab) return
+        val tool = when (tab) {
+            UIStudioLeftBottomTab.ASSETS -> UIStudioToolWindow.ASSETS
+            UIStudioLeftBottomTab.HIERARCHY -> UIStudioToolWindow.HIERARCHY
+        }
         state = state.copy(leftBottomTab = tab)
-        viewport.saveWorkspaceLayout()
+        viewport.activateToolWindow(tool)
     }
 
     /**
@@ -464,7 +471,8 @@ class PageManagerDelegate(
             canvasHeight = height,
             selectedBlockId = null,
             isNewViewDialogVisible = false,
-            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY
+            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY,
+            toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY)
         )
         scope.launch {
             repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
@@ -499,7 +507,8 @@ class PageManagerDelegate(
             canvasWidth = duplicatedPage.width,
             canvasHeight = duplicatedPage.height,
             selectedBlockId = null,
-            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY
+            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY,
+            toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY)
         )
         scope.launch {
             repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
@@ -771,6 +780,24 @@ class PageManagerDelegate(
                 Toast.show("页面目录尚未生成", ToastType.INFO)
             }
         }
+    }
+
+    /**
+     * 展开视图树中所有用户视图文件夹（保留当前已有的系统根展开项）。
+     */
+    fun expandAllViewFolders() {
+        val folderIds = state.project?.studioViewFolders.orEmpty().map { it.id }
+        state = state.copy(expandedViewFolderIds = state.expandedViewFolderIds + folderIds)
+        viewport.saveWorkspaceLayout()
+    }
+
+    /**
+     * 折叠视图树中所有用户视图文件夹（保留系统根展开态如 `__system_views_folder__`）。
+     */
+    fun collapseAllViewFolders() {
+        val userFolderIds = state.project?.studioViewFolders.orEmpty().map { it.id }.toSet()
+        state = state.copy(expandedViewFolderIds = state.expandedViewFolderIds - userFolderIds)
+        viewport.saveWorkspaceLayout()
     }
 
     /**
@@ -1112,7 +1139,8 @@ class PageManagerDelegate(
             canvasWidth = firstNew.width,
             canvasHeight = firstNew.height,
             selectedBlockId = null,
-            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY
+            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY,
+            toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY)
         )
         scope.launch {
             repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
@@ -1143,7 +1171,8 @@ class PageManagerDelegate(
     fun openAiChatDialog() {
         state = state.copy(
             isAiChatDialogVisible = true,
-            activeRightTab = UIStudioRightTab.PROPERTY
+            activeRightTab = UIStudioRightTab.PROPERTY,
+            toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.PROPERTY)
         )
         loadProjectAgentConfig()
         loadChatSessions()
@@ -1156,8 +1185,7 @@ class PageManagerDelegate(
      */
     fun dockAiChatToSidebar() {
         closeAiChatDialog()
-        viewport.setRightSidebarVisible(true)
-        viewport.selectRightTab(UIStudioRightTab.AI_CHAT)
+        viewport.activateToolWindow(UIStudioToolWindow.AI_CHAT)
     }
 
     /**

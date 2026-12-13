@@ -146,7 +146,7 @@ fun GameProjectCreateScreen(
             )
             Spacer(Modifier.height(spacing.medium))
 
-            // 创建分支模式切换器：从 Git 仓库克隆 vs 独立新建 UI 项目（直通 UI Studio）
+            // 创建分支模式切换器：独立新建 UI 项目（直通 UI Studio） vs 从 Git 仓库克隆
             var createModeIndex by remember { mutableStateOf(0) }
 
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -155,23 +155,23 @@ fun GameProjectCreateScreen(
                     onClick = { createModeIndex = 0 },
                     shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
                 ) {
-                    Text("从 Git 仓库克隆")
+                    Text(stringResource(Res.string.gp_create_mode_standalone))
                 }
                 SegmentedButton(
                     selected = createModeIndex == 1,
                     onClick = { createModeIndex = 1 },
                     shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
                 ) {
-                    Text("独立新建 UI 项目 (UI Studio)")
+                    Text(stringResource(Res.string.gp_create_mode_git))
                 }
             }
             Spacer(Modifier.height(spacing.large))
 
-            if (createModeIndex == 1) {
-                // 分支 2：独立新建 UI 项目（直通 UI Studio）
+            if (createModeIndex == 0) {
+                // 分支 1：独立新建 UI 项目（直通 UI Studio）
                 StandaloneUIProjectForm(appViewModel = appViewModel)
             } else {
-                // 分支 1：从 Git 仓库克隆工程
+                // 分支 2：从 Git 仓库克隆工程
                 OutlinedTextField(
                     value = form.name,
                     onValueChange = { value -> viewModel.updateForm { it.copy(name = value) } },

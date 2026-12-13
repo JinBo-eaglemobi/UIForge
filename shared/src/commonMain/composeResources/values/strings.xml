@@ -188,11 +188,11 @@
     <!-- Project Settings (Resource Path Config) -->
 
     <!-- Game Project Manager -->
-    <string name="screen_game_project_manager">Game Project Manager</string>
+    <string name="screen_game_project_manager">New Project</string>
     <string name="screen_game_project_workspace">Game Project Workspace</string>
     <string name="screen_ui_studio">UI Studio</string>
-    <string name="gp_create_mode_git">From Git Repository</string>
-    <string name="gp_create_mode_standalone">Standalone UI Project (Direct to UI Studio)</string>
+    <string name="gp_create_mode_git">Clone from Git Repository</string>
+    <string name="gp_create_mode_standalone">Standalone UI Project (UI Studio)</string>
     <string name="gp_create_mode_standalone_desc">Initialize a blank UI project and enter UI Studio directly</string>
     <string name="uistudio_canvas_resolution">Canvas Resolution</string>
     <string name="uistudio_res_1080p">1920 × 1080 (16:9 Landscape Standard)</string>
@@ -208,14 +208,14 @@
     <string name="uistudio_btn_import_sheet">AI Sheet Import (Image+JSON)</string>
     <string name="uistudio_canvas_tip">Scroll to zoom / Hold middle mouse or Space to pan</string>
     <string name="gp_card_badge">Game Project</string>
-    <string name="gp_new_card_title">New Game Project</string>
-    <string name="gp_new_card_hint">Import and manage a game from a Git repository</string>
+    <string name="gp_new_card_title">New Project</string>
+    <string name="gp_new_card_hint">Create a standalone UI project or clone from Git</string>
     <string name="gp_card_open">Open</string>
     <string name="gp_card_delete">Delete</string>
     <string name="gp_card_last_opened">Last opened: %1$s</string>
     <string name="gp_delete_confirm_title">Remove Managed Project</string>
     <string name="gp_delete_confirm_message">Remove "%1$s" from managed projects? Local files will be kept.</string>
-    <string name="gp_form_title">Create Managed Game Project</string>
+    <string name="gp_form_title">Create New Project</string>
     <string name="gp_form_name">Project name</string>
     <string name="gp_form_name_placeholder">e.g. GameMania</string>
     <string name="gp_form_repo">Git repository URL</string>
@@ -520,6 +520,14 @@
     <string name="ui_studio_tab_collapse_tip">Collapse Right Sidebar</string>
     <string name="ui_studio_tab_expand_tip">Expand Right Sidebar</string>
     <string name="ui_studio_dialog_dock_to_sidebar_tip">Dock to right sidebar</string>
+    <string name="ui_studio_tool_views">Views</string>
+    <string name="ui_studio_tool_assets">Assets</string>
+    <string name="ui_studio_tool_hierarchy">Hierarchy</string>
+    <string name="ui_studio_tool_preview">Preview</string>
+    <string name="ui_studio_tool_property">Properties</string>
+    <string name="ui_studio_tool_ai_chat">AI Assistant</string>
+    <string name="ui_studio_tool_collapse_tip">Collapse Panel</string>
+    <string name="ui_studio_tool_drag_hint">Drag to move to left/right sidebar</string>
     <string name="ui_studio_btn_run_preview">Run Preview</string>
     <string name="ui_studio_btn_run_preview_tip">Run and preview the game in browser</string>
     <string name="game_activation_dialog_title">Activate Game Project</string>
@@ -655,6 +663,8 @@
     <string name="code_block_collapse_tip">Collapse code block</string>
     <string name="code_block_fold_all_scopes_tip">Fold all methods/nodes</string>
     <string name="code_block_unfold_all_scopes_tip">Unfold all methods/nodes</string>
+    <string name="code_block_wrap_on_tip">Disable word wrap</string>
+    <string name="code_block_wrap_off_tip">Enable word wrap</string>
     <string name="code_block_fold_line_tip">Fold code scope (%1$d lines)</string>
     <string name="code_block_unfold_line_tip">Unfold code scope (%1$d lines)</string>
 
@@ -744,6 +754,9 @@
     <string name="page_ext_combobox">ComboBox</string>
     <string name="action_delete">Delete</string>
     <string name="uistudio_views_title">Views</string>
+    <string name="uistudio_root_view_title">view</string>
+    <string name="uistudio_root_res_title">res</string>
+    <string name="uistudio_root_src_title">src</string>
     <string name="uistudio_search_views_placeholder">Search views...</string>
     <string name="uistudio_views_empty">No views yet. Click "New" above</string>
     <string name="uistudio_views_no_match">No matching views found</string>
@@ -1135,4 +1148,32 @@
     <string name="list_data_confirm">Save</string>
     <string name="list_data_apply">Apply</string>
     <string name="list_data_cancel">Cancel</string>
+
+    <!-- UI Studio Asset Folder & Context Actions -->
+    <string name="uistudio_context_refresh">Refresh</string>
+    <string name="uistudio_context_import_assets">Import...</string>
+    <string name="uistudio_asset_folder_new">New Asset Folder</string>
+    <string name="uistudio_asset_folder_new_sub">New Subfolder</string>
+    <string name="uistudio_asset_folder_rename">Rename Asset Folder</string>
+    <string name="uistudio_asset_folder_delete_title">Delete Asset Folder</string>
+    <string name="uistudio_asset_folder_delete_msg">Permanently delete folder "%1$s" and all assets inside it from disk? This cannot be undone.</string>
+    <string name="uistudio_src_folder_title_new_unsupported">Source directory is read-only from disk</string>
+    <string name="uistudio_context_expand_all">Expand All Folders</string>
+    <string name="uistudio_context_collapse_all">Collapse All Folders</string>
+    <string name="uistudio_src_reveal_unconfigured">Export directory not configured yet</string>
+
+    <!-- AI Chat Input & Prompt Optimization -->
+    <string name="settings_prompt_optimize_model_title">Prompt Optimization Model</string>
+    <string name="settings_prompt_optimize_model_desc">Model used to optimize chat input text; defaults to the currently selected chat model</string>
+    <string name="settings_prompt_optimize_model_default">Default (Current Chat Model)</string>
+    <string name="chat_open_ai_settings_tip">AI Engine Settings</string>
+    <string name="chat_open_ai_settings_cd">AI Engine Settings</string>
+    <string name="chat_input_plus_menu_title">Insert Context or Attachment</string>
+    <string name="chat_input_plus_menu_tip">Add @ mention or attachment</string>
+    <string name="chat_input_menu_mention_title">Reference Context (@)</string>
+    <string name="chat_input_menu_mention_subtitle">Mention canvas blocks, assets, or docs</string>
+    <string name="chat_input_menu_attach_title">Add Attachment</string>
+    <string name="chat_input_menu_attach_subtitle">Upload local images or reference files</string>
+    <string name="chat_input_optimize_tip">Optimize input prompt with AI</string>
+    <string name="chat_input_optimize_cd">Optimize Input</string>
 </resources>

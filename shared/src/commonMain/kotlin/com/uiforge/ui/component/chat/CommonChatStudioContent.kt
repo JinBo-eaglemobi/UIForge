@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,6 +44,8 @@ import com.uiforge.model.chat.MentionPayload
 import com.uiforge.ui.component.chat.mention.MentionHoverPreviewConfig
 import com.uiforge.ui.component.chat.drop.onFileDrop
 import com.uiforge.ui.component.AppDropdownMenu
+import com.uiforge.ui.component.AppIconButton
+import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.component.AppMenuItemRow
 import com.uiforge.ui.component.VerticalSplitter
 import com.uiforge.ui.component.ToastType
@@ -52,6 +55,10 @@ import com.uiforge.service.canvas.CanvasSnapshotMode
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.selectedBackground
 import com.uiforge.utils.Toast
+import org.jetbrains.compose.resources.stringResource
+import uiforge.composeapp.generated.resources.Res
+import uiforge.composeapp.generated.resources.chat_open_ai_settings_cd
+import uiforge.composeapp.generated.resources.chat_open_ai_settings_tip
 
 /**
  * 附件文档与详情预览数据载荷
@@ -139,6 +146,8 @@ fun CommonChatStudioContent(
     onCompressRequested: (() -> Unit)? = null,
     onCaptureCanvasSnapshotRequested: ((CanvasSnapshotMode, (CommonChatAttachment) -> Unit) -> Unit)? = null,
     isCapturingCanvasSnapshot: Boolean = false,
+    onOpenAiSettings: (() -> Unit)? = null,
+    onOptimizePrompt: (suspend (String) -> String?)? = null,
     hoverPreviewConfig: MentionHoverPreviewConfig? = null,
     topBarActions: @Composable RowScope.() -> Unit = {},
     chatNoticeContent: @Composable ColumnScope.() -> Unit = {},
@@ -427,6 +436,17 @@ fun CommonChatStudioContent(
                                             )
                                         }
                                     }
+                                }
+
+                                if (onOpenAiSettings != null) {
+                                    AppIconButton(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = stringResource(Res.string.chat_open_ai_settings_cd),
+                                        onClick = onOpenAiSettings,
+                                        tier = AppIconButtonTier.STANDARD,
+                                        tooltip = stringResource(Res.string.chat_open_ai_settings_tip),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
 
                                 topBarActions()
@@ -720,6 +740,7 @@ fun CommonChatStudioContent(
                         onStopGeneration = onStopGeneration,
                         onCaptureCanvasSnapshotRequested = onCaptureCanvasSnapshotRequested,
                         isCapturingCanvasSnapshot = isCapturingCanvasSnapshot,
+                        onOptimizePrompt = onOptimizePrompt,
                         leadingActions = inputLeadingActions,
                         trailingActions = inputTrailingActions
                     )

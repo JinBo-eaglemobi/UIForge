@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.uiforge.ui.component.dialog.AppDraggableAlertDialog
 import com.uiforge.ui.theme.AppShapes
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.selectedBorder
@@ -126,12 +127,14 @@ fun ColorPickerField(
     }
 
     if (showDialog) {
-        AlertDialog(
+        AppDraggableAlertDialog(
             onDismissRequest = { showDialog = false },
+            modifier = Modifier.width(LocalAppSpacing.current.dialogConfirmWidth),
             title = { Text("选择颜色 ($label)") },
             text = {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(5),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {

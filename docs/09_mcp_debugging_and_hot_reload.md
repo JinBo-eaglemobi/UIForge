@@ -54,6 +54,10 @@
      - ② **【阶段 B 编译就绪探针与极速逃生快车道】**：当 `build/classes/` 下变动文件的 `.class` 与增量编译账本已物理落盘、且 0 编译错误，但全局 Gradle 流水线卡在下游非核心检查导致 `reloadState == "reloading"` 持续挂起超过 3 秒时，果断调用 `restart()` 极速拉起新进程载入最新字节码，既彻底规避 30~40 秒的冗长等待，又确保下次 Gradle 冷启动直接命中 `UP-TO-DATE`（0 秒冷启动惩罚）。
 - **MCP 掉线原生自愈与 3 次物理熔断**：
   - 热更通道掉线时，优先执行非侵入式自动重连，允许连续重试最多 3 次；连续 3 次失败触发物理熔断，强制弹出决策卡片交由用户裁决，绝不私自杀进程。
+- **跨项目 Daemon 物理隔离与防分裂门禁 (`daemon_guard.ps1`)**：
+  - `gradle.properties` 在 `org.gradle.jvmargs` 与 `kotlin.daemon.jvmargs` 中注入 `-Dorg.uiforge.project=UIForge` 专属标记，避免不同项目因共享或争抢 Daemon 发生堆内存不匹配或排队分裂；
+  - `hot-reloader` 在热更前自动调用全局脚本 `C:\Users\10371\.config\opencode\scripts\daemon_guard.ps1`（`-Mode Check` / `-Mode Heal`）：发现多 Daemon 堆积或孤儿 `.run` 时执行定向自愈，若清理后仍为活跃忙碌或未达 `CLEAN`，立即返回 `DAEMON_BUSY_BLOCKED` 阻断；
+  - 热更等待循环内置 **90 秒硬熔断**，超时后自动诊断并返回 `DAEMON_CONGESTION` 或 `RELOAD_TIMEOUT`。
 
 ### 3. 第三梯队：UIForge 业务级 MCP (端口 18330)
 - **MCP 服务与集成中心 (MCP Service Center 界面中枢)**：

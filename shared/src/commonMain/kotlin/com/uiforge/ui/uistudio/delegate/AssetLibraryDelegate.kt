@@ -18,6 +18,7 @@ import com.uiforge.service.LocalMattingService
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioLeftBottomTab
 import com.uiforge.ui.uistudio.UIStudioState
+import com.uiforge.ui.uistudio.UIStudioToolWindow
 import com.uiforge.ui.uistudio.model.UIAssetFolder
 import com.uiforge.ui.uistudio.model.UIAssetItem
 import com.uiforge.ui.uistudio.model.UIAssetLibrary
@@ -917,7 +918,8 @@ class AssetLibraryDelegate(
             if (newItems.isNotEmpty()) {
                 state = state.copy(
                     assetLibrary = state.assetLibrary.copy(items = state.assetLibrary.items + newItems),
-                    leftBottomTab = UIStudioLeftBottomTab.ASSETS
+                    leftBottomTab = UIStudioLeftBottomTab.ASSETS,
+                    toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.ASSETS)
                 )
                 saveAssetLibrary()
             }
@@ -1057,7 +1059,8 @@ class AssetLibraryDelegate(
             if (overwritten > 0 || added > 0) {
                 state = state.copy(
                     assetLibrary = state.assetLibrary.copy(items = currentItems),
-                    leftBottomTab = UIStudioLeftBottomTab.ASSETS
+                    leftBottomTab = UIStudioLeftBottomTab.ASSETS,
+                    toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.ASSETS)
                 )
                 saveAssetLibrary()
             }
@@ -1100,6 +1103,25 @@ class AssetLibraryDelegate(
         state = state.copy(
             expandedFolderIds = if (allExpanded) emptySet() else folders.map { it.id }.toSet()
         )
+        onSaveWorkspaceLayout()
+    }
+
+    /**
+     * 全部展开所有素材文件夹，并持久化到工作台布局配置。
+     */
+    fun expandAllFolders() {
+        val folders = state.assetLibrary.folders
+        if (folders.isEmpty()) return
+        state = state.copy(expandedFolderIds = folders.map { it.id }.toSet())
+        onSaveWorkspaceLayout()
+    }
+
+    /**
+     * 全部折叠所有素材文件夹，并持久化到工作台布局配置。
+     */
+    fun collapseAllFolders() {
+        if (state.expandedFolderIds.isEmpty()) return
+        state = state.copy(expandedFolderIds = emptySet())
         onSaveWorkspaceLayout()
     }
 

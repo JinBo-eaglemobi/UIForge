@@ -12,6 +12,8 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +58,9 @@ fun UIStudioViewFolderRow(
     itemCount: Int,
     isExpanded: Boolean,
     isDragHovered: Boolean,
+    isSystemFolder: Boolean = false,
+    leadingIcon: ImageVector? = null,
+    isLocked: Boolean = false,
     onToggleExpand: () -> Unit,
     onNewSubFolder: () -> Unit,
     onRename: () -> Unit,
@@ -93,8 +98,10 @@ fun UIStudioViewFolderRow(
                     .contextMenuClickableAt(
                         onClick = onToggleExpand,
                         onContextMenu = { pos ->
-                            menuAnchorOffset = pos
-                            showMenu = true
+                            if (!isSystemFolder) {
+                                menuAnchorOffset = pos
+                                showMenu = true
+                            }
                         }
                     )
             ) {
@@ -112,7 +119,7 @@ fun UIStudioViewFolderRow(
                         modifier = Modifier.size(spacing.iconCompactSize)
                     )
                     Icon(
-                        imageVector = if (isExpanded) Icons.Default.FolderOpen else Icons.Default.Folder,
+                        imageVector = leadingIcon ?: if (isExpanded) Icons.Default.FolderOpen else Icons.Default.Folder,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(spacing.iconCompactSize)
@@ -126,6 +133,14 @@ fun UIStudioViewFolderRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
+                    if (isLocked) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(spacing.iconMicroSize)
+                        )
+                    }
                     Surface(
                         shape = RoundedCornerShape(spacing.extraSmall),
                         color = MaterialTheme.colorScheme.badgeBackground

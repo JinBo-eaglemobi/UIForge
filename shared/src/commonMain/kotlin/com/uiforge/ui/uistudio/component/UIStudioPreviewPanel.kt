@@ -5,8 +5,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Image
@@ -23,6 +27,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,6 +83,8 @@ fun UIStudioPreviewPanel(
     val selectedBlock = remember(state.selectedBlockId, currentView?.blocks) {
         state.selectedBlockId?.let { id -> currentView?.blocks?.findBlockById(id) as? UIStudioBlock }
     }
+    val selectedSrcFilePath = state.selectedSrcFilePath
+    val selectedSrcFileContent = state.selectedSrcFileContent
     val studioPages = state.project?.studioPages ?: emptyList()
 
     Surface(
@@ -119,6 +126,19 @@ fun UIStudioPreviewPanel(
 
                     // 状态徽标提示
                     when {
+                        selectedSrcFilePath != null -> {
+                            Surface(
+                                shape = RoundedCornerShape(spacing.inspectorFieldCornerRadius),
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Text(
+                                    text = "源码预览",
+                                    style = dynamicChipStyle,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = spacing.small, vertical = 2.dp)
+                                )
+                            }
+                        }
                         selectedAsset != null -> {
                             Surface(
                                 shape = RoundedCornerShape(spacing.inspectorFieldCornerRadius),
@@ -176,6 +196,13 @@ fun UIStudioPreviewPanel(
                 contentAlignment = Alignment.Center
             ) {
                 when {
+                    selectedSrcFilePath != null && selectedSrcFileContent != null -> {
+                        // 0. 预览选中的外部导出工程 src 源码文件
+                        SrcCodePreviewView(
+                            relativePath = selectedSrcFilePath,
+                            content = selectedSrcFileContent
+                        )
+                    }
                     selectedAsset != null -> {
                         // 1. 预览选中的素材图片与详细尺寸
                         AssetPreviewView(asset = selectedAsset)
@@ -201,6 +228,61 @@ fun UIStudioPreviewPanel(
                         // 4. 空状态
                         EmptyPreviewPlaceholder()
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 外部导出工程 `src` 源码文件只读预览视图。
+ */
+@Composable
+private fun SrcCodePreviewView(
+    relativePath: String,
+    content: String
+) {
+    val spacing = LocalAppSpacing.current
+    val vScroll = rememberScrollState()
+    val hScroll = rememberScrollState()
+    Column(modifier = Modifier.fillMaxSize()) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(spacing.small),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = spacing.extraSmall)
+        ) {
+            Text(
+                text = relativePath,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = spacing.small, vertical = spacing.extraSmall)
+            )
+        }
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            shape = RoundedCornerShape(spacing.small),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            SelectionContainer {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(vScroll)
+                        .horizontalScroll(hScroll)
+                        .padding(spacing.small)
+                ) {
+                    Text(
+                        text = content,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }

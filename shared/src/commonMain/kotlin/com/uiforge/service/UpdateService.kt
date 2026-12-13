@@ -58,7 +58,7 @@ class UpdateService(private val currentVersion: String) {
         }
     }
 
-    private val GITHUB_REPO = "JinBo-eaglemobi/GeminiUIForge"
+    private val GITHUB_REPO = "JinBo-eaglemobi/UIForge"
 
     /** 检查更新 */
     suspend fun checkUpdate(): UpdateInfo? = withContext(Dispatchers.Default) {

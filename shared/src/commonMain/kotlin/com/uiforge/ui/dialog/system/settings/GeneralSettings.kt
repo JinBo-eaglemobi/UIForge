@@ -20,6 +20,7 @@ import com.uiforge.ui.component.AppIconButtonVariant
 import com.uiforge.ui.component.DropdownInputField
 import com.uiforge.ui.component.NumberOutlinedTextField
 import com.uiforge.ui.component.SelectAllOutlinedTextField
+import com.uiforge.ui.component.dialog.AppDraggableAlertDialog
 import com.uiforge.ui.dialog.system.settings.component.SettingGroupHeader
 import com.uiforge.ui.dialog.system.settings.component.SettingItemRow
 import com.uiforge.ui.theme.LocalAppSpacing
@@ -59,8 +60,9 @@ fun GeneralSettings(
         val memoryOptions = listOf("1G", "2G", "4G", "8G", "12G", "16G")
 
         if (showRestartDialog) {
-            AlertDialog(
+            AppDraggableAlertDialog(
                 onDismissRequest = { showRestartDialog = false },
+                modifier = Modifier.width(LocalAppSpacing.current.dialogConfirmWidth),
                 title = { Text(stringResource(Res.string.dialog_restart_confirm_title)) },
                 text = { Text(stringResource(Res.string.dialog_restart_confirm_message)) },
                 confirmButton = {
@@ -110,8 +112,9 @@ fun GeneralSettings(
         var showAdminRestartDialog by remember { mutableStateOf(false) }
 
         if (showAdminRestartDialog) {
-            AlertDialog(
+            AppDraggableAlertDialog(
                 onDismissRequest = { showAdminRestartDialog = false },
+                modifier = Modifier.width(LocalAppSpacing.current.dialogConfirmWidth),
                 title = { Text(stringResource(Res.string.dialog_run_as_admin_restart_title)) },
                 text = { Text(stringResource(Res.string.dialog_run_as_admin_restart_desc)) },
                 confirmButton = {

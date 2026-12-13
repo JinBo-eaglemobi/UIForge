@@ -1,11 +1,16 @@
 package com.uiforge.ui.common
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.defaultScrollbarStyle
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.v2.ScrollbarAdapter
@@ -14,10 +19,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 /**
@@ -165,6 +176,33 @@ class SmoothLazyScrollbarAdapter(
 }
 
 /**
+ * 计算自动隐藏滚动条的透明度：仅在滚动中、鼠标悬停或拖拽滚动条时显示，停止交互 1 秒后淡出隐藏。
+ */
+@Composable
+internal fun rememberAutoHideScrollbarAlpha(
+    isScrollInProgress: Boolean,
+    interactionSource: MutableInteractionSource
+): Float {
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isDragged by interactionSource.collectIsDraggedAsState()
+    var isVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isScrollInProgress, isHovered, isDragged) {
+        if (isScrollInProgress || isHovered || isDragged) {
+            isVisible = true
+        } else {
+            delay(1000L)
+            isVisible = false
+        }
+    }
+
+    return animateFloatAsState(
+        targetValue = if (isVisible) 1f else 0f,
+        animationSpec = tween(durationMillis = 250)
+    ).value
+}
+
+/**
  * JVM 桌面端纵向滚动条实现（针对普通 [ScrollState]）。
  *
  * 样式收口：厚度 8.dp，默认白色 30% 透明度，悬停 60% 透明度。
@@ -176,9 +214,13 @@ actual fun VerticalScrollbarAdapter(
     scrollState: ScrollState,
     edgeNav: ScrollEdgeNavConfig?
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val alpha = rememberAutoHideScrollbarAlpha(scrollState.isScrollInProgress, interactionSource)
+
     VerticalScrollbar(
-        modifier = modifier,
+        modifier = modifier.alpha(alpha),
         adapter = rememberScrollbarAdapter(scrollState),
+        interactionSource = interactionSource,
         style = defaultScrollbarStyle().copy(
             unhoverColor = Color.White.copy(alpha = 0.3f),
             hoverColor = Color.White.copy(alpha = 0.6f),
@@ -212,9 +254,13 @@ actual fun VerticalScrollbarAdapter(
     edgeNav: ScrollEdgeNavConfig?
 ) {
     val smoothAdapter = remember(scrollState) { SmoothLazyScrollbarAdapter(scrollState) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val alpha = rememberAutoHideScrollbarAlpha(scrollState.isScrollInProgress, interactionSource)
+
     VerticalScrollbar(
-        modifier = modifier,
+        modifier = modifier.alpha(alpha),
         adapter = smoothAdapter,
+        interactionSource = interactionSource,
         style = defaultScrollbarStyle().copy(
             unhoverColor = Color.White.copy(alpha = 0.3f),
             hoverColor = Color.White.copy(alpha = 0.6f),

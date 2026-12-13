@@ -17,8 +17,8 @@ globs: ["*.gradle.kts", "gradle/**", ".github/workflows/**", "gradle.properties"
   | 标签格式 | 触发行为 | 生成产物 |
   | :--- | :--- | :--- |
   | `v1.0.0` | 全平台构建 | Win (.exe, .msi, .jar, .zip), Mac (.dmg, .zip), Android (.apk) |
-  | `v1.0.0-win` | 仅 Windows | .exe, .msi, .jar, `GeminiUIForge-Windows-Portable.zip`（内置精简 JRE） |
-  | `v1.0.0-mac` | 仅 macOS | .dmg, .jar, `GeminiUIForge-macOS-Portable.zip` |
+  | `v1.0.0-win` | 仅 Windows | .exe, .msi, .jar, `UIForge-Windows-Portable.zip`（内置精简 JRE） |
+  | `v1.0.0-mac` | 仅 macOS | .dmg, .jar, `UIForge-macOS-Portable.zip` |
   | `v1.0.0-android` | 仅 Android | .apk（未签名测试版） |
   - 发版步骤：确认代码已提交并推送 ➔ 本地打标签（如 `git tag v1.0.1-win`）➔ 推送标签（`git push origin v1.0.1-win`）➔ 在 GitHub **Actions** 查看进度（异常时在 `FAILED` 标识上方查看日志）➔ 构建完成后在 **Releases** 下载产物。
 - **Android 签名提示**：`gradle.properties` 中的 `KEY_STORE_*` 属性与根目录 `app.jks` 未接入任何构建脚本，CI 产出未签名测试 APK；勿在文档或代码中复制这些签名配置值。

@@ -1,5 +1,7 @@
 package com.uiforge.service.game
 
+import com.uiforge.model.export.ExportSrcDirectoryResult
+import com.uiforge.model.export.ExportSrcEntry
 import com.uiforge.model.gameproject.ForgeGameProjectConfig
 import com.uiforge.model.gameproject.GameProjectInspection
 import com.uiforge.model.export.UIExportConfig
@@ -121,6 +123,68 @@ class JvmGameScaffoldBridge : GameScaffoldBridge {
             exportConfig = exportConfig,
             onLog = onLog
         )
+
+    override fun scanExportSrcDirectory(gameRootDirPath: String): ExportSrcDirectoryResult? {
+        val rootDir = File(gameRootDirPath)
+        if (!rootDir.exists() || !rootDir.isDirectory) return null
+        val config = GameScaffoldService.readForgeGameConfig(rootDir)
+        val configured = config?.sourceDir?.trim()?.takeIf { it.isNotEmpty() }
+        val candidates = listOfNotNull(configured, "game/src", "src").distinct()
+        val srcDir = candidates.map { File(rootDir, it) }.firstOrNull { it.exists() && it.isDirectory }
+            ?: return null
+        val label = srcDir.relativeTo(rootDir).path.replace('\\', '/')
+        val ignoredNames = setOf(".git", "node_modules", ".idea", ".gradle", "build", "dist")
+        val entries = mutableListOf<ExportSrcEntry>()
+        fun walk(dir: File, relPrefix: String) {
+            val children = dir.listFiles() ?: return
+            val sorted = children.sortedWith(
+                compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }, { it.name })
+            )
+            for (child in sorted) {
+                if (child.name.startsWith(".") && child.name != ".eslintrc") continue
+                if (child.isDirectory && child.name in ignoredNames) continue
+                val rel = if (relPrefix.isEmpty()) child.name else "$relPrefix/${child.name}"
+                entries.add(
+                    ExportSrcEntry(
+                        name = child.name,
+                        relativePath = rel,
+                        isDirectory = child.isDirectory,
+                        parentRelativePath = relPrefix
+                    )
+                )
+                if (child.isDirectory) {
+                    walk(child, rel)
+                }
+            }
+        }
+        walk(srcDir, "")
+        return ExportSrcDirectoryResult(sourceDirLabel = label, entries = entries)
+    }
+
+    override fun readExportSrcFile(gameRootDirPath: String, relativePath: String): String? {
+        val rootDir = File(gameRootDirPath)
+        if (!rootDir.exists() || !rootDir.isDirectory) return null
+        val config = GameScaffoldService.readForgeGameConfig(rootDir)
+        val configured = config?.sourceDir?.trim()?.takeIf { it.isNotEmpty() }
+        val candidates = listOfNotNull(configured, "game/src", "src").distinct()
+        val srcDir = candidates.map { File(rootDir, it) }.firstOrNull { it.exists() && it.isDirectory }
+            ?: return null
+        val targetFile = File(srcDir, relativePath).canonicalFile
+        val canonicalRoot = srcDir.canonicalFile
+        if (!targetFile.path.startsWith(canonicalRoot.path)) return null
+        if (!targetFile.exists() || !targetFile.isFile) return null
+        val maxBytes = 256 * 1024L
+        return if (targetFile.length() > maxBytes) {
+            targetFile.inputStream().bufferedReader().use { reader ->
+                val buf = CharArray(128 * 1024)
+                val readCount = reader.read(buf)
+                val head = if (readCount > 0) String(buf, 0, readCount) else ""
+                "$head\n\n// ... (文件超过 256KB，已截断显示) ..."
+            }
+        } else {
+            targetFile.readText()
+        }
+    }
 }
 
 actual fun createGameScaffoldBridge(): GameScaffoldBridge = JvmGameScaffoldBridge()

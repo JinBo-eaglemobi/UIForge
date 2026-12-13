@@ -42,8 +42,8 @@
 - **热重载专职子代理委派 (`hot-reloader`)**：
   - **日常热更 (`requireRestart: false`)**：UI 排版、样式、文案及函数体内逻辑修改：`subagent(agent: "hot-reloader", prompt: JSON.stringify({ requireRestart: false, modifiedFiles: [...] }))`。
   - **强制重启 (`requireRestart: true`) 7 大白名单**：① 增删类/数据类字段；② 修改函数签名或返回值；③ 修改 `enum class` 条目；④ 修改 `@Serializable` 数据类；⑤ 修改类继承或接口实现；⑥ 修改 ViewModel `init` 构造块、`StateFlow` 初始值或 `LaunchedEffect(Unit)` 启动自愈逻辑；⑦ 修改 JVM 堆内存或管理员提权配置。
-  - **结果处置**：`success == true` ➔ 推进实机审查；`errorType == "TOOL_UNAVAILABLE"` ➔ 断连熔断弹窗移交用户决策；`errorType == "SYNTAX_ERROR"` ➔ 按行号修复后重新委派。
-- **Kotlin 守护进程健康保障**：`gradle.properties` 锁定 `kotlin.compiler.execution.strategy=daemon`。热更耗时异常（`> 20s`）或 `%TEMP%\kotlin-daemon*.log` 出现 `LastSession` 选举异常时，仅定点清理对应僵尸 `KotlinCompileDaemon` PID 与孤儿 `%LOCALAPPDATA%\kotlin\daemon\*.run` 注册文件。
+  - **结果处置**：`success == true` ➔ 推进实机审查；`errorType == "TOOL_UNAVAILABLE"` ➔ 断连熔断弹窗移交用户决策；`errorType == "DAEMON_BUSY_BLOCKED"` / `"DAEMON_CONGESTION"` / `"RELOAD_TIMEOUT"` ➔ 立即停止重试，严禁并发催促分裂，引导排查或执行 `daemon_guard.ps1 -Mode Heal`；`errorType == "SYNTAX_ERROR"` ➔ 按行号修复后重新委派。
+- **Kotlin 守护进程健康保障与跨项目物理隔离**：`gradle.properties` 已锁定 `kotlin.compiler.execution.strategy=daemon` 并附加 `-Dorg.uiforge.project=UIForge` 专属隔离标记。`hot-reloader` 在执行前通过全局脚本 `C:\Users\10371\.config\opencode\scripts\daemon_guard.ps1`（`-Mode Check` / `-Mode Heal`）拦截分裂并清理死锁孤儿 `.run`；若清理后仍不满足单实例运行条件，同样直接返回 `DAEMON_BUSY_BLOCKED`。
 - **Compose Resources (`Res.string.*`) 暂态豁免**：新增 `strings.xml` 词条在访问器生成前，`Res.string.*` 未解析报错在 PSI 速查与规范校验阶段自动豁免（重点核验双语 `values`/`values-zh` 键值一致、占位符匹配与显式 `import uiforge.composeapp.generated.resources.*`）；访问器交由后续 `hot-reloader` 或轻量 `:shared:generateResourceAccessorsForCommonMain` 增量生成。
 
 ### 2.3 `xdebug` 运行态断点取证闭环

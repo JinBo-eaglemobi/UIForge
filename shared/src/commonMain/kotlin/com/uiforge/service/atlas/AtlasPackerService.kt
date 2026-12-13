@@ -234,7 +234,7 @@ object AtlasPackerService {
                 }
             }
             putJsonObject("meta") {
-                put("app", "GeminiUIForge")
+                put("app", "UIForge")
                 put("version", "1.0")
             }
         }
@@ -271,7 +271,7 @@ object AtlasPackerService {
                 }
             }
             putJsonObject("meta") {
-                put("app", "GeminiUIForge")
+                put("app", "UIForge")
                 put("version", "1.0")
                 put("image", imageFileName)
                 put("format", "RGBA8888")

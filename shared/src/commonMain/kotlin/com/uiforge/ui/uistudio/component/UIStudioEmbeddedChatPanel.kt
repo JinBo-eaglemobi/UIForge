@@ -66,9 +66,11 @@ import uiforge.composeapp.generated.resources.uistudio_chat_traffic_log_tip
 @Composable
 fun UIStudioEmbeddedChatPanel(
     viewModel: UIStudioViewModel,
+    appViewModel: com.uiforge.viewmodel.AppViewModel? = null,
     modifier: Modifier = Modifier
 ) {
     val state = viewModel.state
+    val appState = appViewModel?.state?.collectAsState()?.value
     val spacing = LocalAppSpacing.current
     val coroutineScope = rememberCoroutineScope()
     val currentSession = state.currentChatSession
@@ -77,6 +79,7 @@ fun UIStudioEmbeddedChatPanel(
 
     LaunchedEffect(state.project?.projectId) {
         viewModel.aiConfig.loadExternalDocs(state.project?.projectId ?: "default")
+        viewModel.aiConfig.loadProjectAgentConfig()
         viewModel.chatSession.loadChatSessions()
     }
 
@@ -183,6 +186,15 @@ fun UIStudioEmbeddedChatPanel(
             onSkillModeChanged = { viewModel.aiConfig.skillMode = it },
             onFallbackFlashModelRequested = { msg -> viewModel.aiConfig.fallbackToFlashAndRetry(msg) },
             onSwitchProtocolRequested = { msg -> viewModel.aiConfig.fallbackProtocolAndRetry(msg) },
+            onOpenAiSettings = appViewModel?.let { vm -> { vm.openSettings(com.uiforge.model.app.SettingCategory.AI) } },
+            onOptimizePrompt = { text ->
+                viewModel.aiAgent.optimizeChatInputPrompt(
+                    text,
+                    currentModel,
+                    appState?.globalState?.promptOptimizeModel,
+                    state.projectAgentConfig.apiFlavor
+                )
+            },
             onCaptureCanvasSnapshotRequested = { mode, onAttachmentReady ->
                 viewModel.aiAgent.captureAndAttachCanvas(mode) { attachment ->
                     onAttachmentReady(attachment)
@@ -202,6 +214,32 @@ fun UIStudioEmbeddedChatPanel(
                 )
             },
             chatNoticeContent = {
+                state.pendingAiResumeStatus?.takeIf { it.isNotBlank() }?.let { statusText ->
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.medium, vertical = spacing.extraSmall)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.small),
+                            modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
                 state.lastLayoutUndoSnapshot?.let { snapshot ->
                     LayoutDiffSummaryCard(
                         diffResult = snapshot.diff,

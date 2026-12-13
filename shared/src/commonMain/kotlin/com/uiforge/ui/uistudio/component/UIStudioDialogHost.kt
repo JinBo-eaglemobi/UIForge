@@ -82,6 +82,7 @@ fun UIStudioDialogHost(
     if (state.isAiChatDialogVisible) {
         UIProjectAiStudioDialog(
             viewModel = viewModel,
+            appViewModel = appViewModel,
             onDismiss = { viewModel.pageManager.closeAiChatDialog() }
         )
     }

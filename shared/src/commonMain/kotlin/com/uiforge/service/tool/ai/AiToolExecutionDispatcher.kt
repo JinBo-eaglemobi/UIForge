@@ -275,6 +275,9 @@ class AiToolExecutionDispatcher {
                     tool.execute(effectiveArguments, onProgress)
                 }
             }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            AppLogger.w(TAG, "工具 $toolName 执行超时 (${tool.timeoutMs}ms)")
+            ToolResult.error("工具 $toolName 执行超时 (${tool.timeoutMs}ms)")
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             AppLogger.e(TAG, "工具 $toolName 执行异常", e)

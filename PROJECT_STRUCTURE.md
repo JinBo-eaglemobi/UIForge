@@ -1,4 +1,4 @@
-# GeminiUIForge 项目结构与核心代码索引 (Project Structure Index)
+# UIForge 项目结构与核心代码索引 (Project Structure Index)
 
 > **文档定位**：面向 AI 与开发者的**全库唯一权威代码导航索引**。无需再执行全盘 `glob` / `grep` 盲搜，通过本索引即可直接定位任意模块、包、文件、核心类/Delegate、工具注册表、资源文件与运行时磁盘目录。  
 > **分段读取导航**（常规任务仅 `read(offset=1, limit=55)`；冷门包按需局部 `read`）：`§一` 高频速查(`L9-30`) · `§二` 开关与符号锚点(`L31-50`) · `§三` 顶层与`~/.uiforge/`(`L51-94`) · `§四` 多端与`jvmMain`(`L95-123`) · `§五` 非UI层(`L124-178`) · `§六` UI层(`L179-228`) · `§七` 资源与文档(`L229-239`)  
@@ -12,7 +12,7 @@
 | :--- | :--- |
 | **应用根入口 / 全局路由 / 快捷键** | `App.kt`、`model/app/AppScreen.kt`、`viewmodel/AppViewModel.kt`、`state/app/AppState.kt`、`state/app/AppGlobalState.kt` |
 | **工程大厅 / 工程卡片 / 建工程向导** | `ui/feature/HomeScreen.kt`、`ui/feature/ModuleCard.kt`、`ui/feature/gameproject/GameProjectCreateScreen.kt`、`StandaloneUIProjectForm.kt` |
-| **UI Studio 主工作台与三栏布局** | `ui/uistudio/UIStudioScreen.kt`、`UIStudioState.kt`、`UIStudioViewModel.kt`、`component/UIStudioLeftSidebar.kt`、`UIStudioCanvasArea.kt`、`UIStudioRightSidebar.kt` |
+| **UI Studio 主工作台与三栏布局** | `ui/uistudio/UIStudioScreen.kt`、`UIStudioState.kt`、`UIStudioViewModel.kt`、`component/UIStudioToolStripeBar.kt`、`UIStudioSidePanelContainer.kt`、`UIStudioToolPanelHeader.kt`、`UIStudioCanvasArea.kt` |
 | **UI Studio 10 大领域 Delegate** | `ui/uistudio/delegate/`：`PageManagerDelegate`（视图）、`CanvasEditorDelegate`（图元树/撤销/变换）+ `BlockPropertyConverter`（类型迁移）、`AssetLibraryDelegate`（素材库）、`ViewportDelegate`（视口/布局缓存）、`AiAgentDelegate`、`AiConfigDelegate`、`AiLayoutDelegate`、`ChatSessionDelegate`、`SliceImportDelegate`、`GameExportDelegate` |
 | **UI Studio 画布选中 / 8 手柄 / 坐标** | `ui/uistudio/component/UIStudioCanvasArea.kt`、`UIStudioBlockItem.kt`、`UIStudioBlockSelectionOverlay.kt`、`utils/geometry/RectTransformHelper.kt`、`utils/UiGeometryHelper.kt`、`utils/UIBlockUtils.kt` |
 | **UI Studio 属性检查器（13 类组件）** | `ui/uistudio/component/UIStudioPropertyPanel.kt`、`UIStudioMainViewInspector.kt`、`component/property/UIStudioSpecificProperties.kt` 及 12 个 `*PropertiesSection.kt` |
@@ -52,7 +52,7 @@
 
 ### 3.1 仓库根目录结构
 ```text
-GeminiUIForge/
+UIForge/
 ├── build.gradle.kts              # 根 Gradle 配置
 ├── settings.gradle.kts           # 模块声明 (:shared, :desktopApp, :androidApp, :webApp)
 ├── gradle.properties             # Kotlin daemon 与平台构建参数
@@ -207,18 +207,18 @@ GeminiUIForge/
 - **`ui/sandbox/`（17 个文件）**：
   - `ExternalSandboxScreen.kt` 及 `component/*`（16 个：多标签栏、只读工具栏、布局预览/树/检查器、JSON 结构树、Markdown 大纲与拖放路由）
 
-### 6.4 `ui/uistudio/`（UI Studio 独立工作台，117 个文件）
+### 6.4 `ui/uistudio/`（UI Studio 独立工作台，128 个文件）
 - **根（3 个）**：`UIStudioScreen.kt`、`UIStudioState.kt`、`UIStudioViewModel.kt`
 - **`chat/`（1 个）**：`UIProjectAiStudioDialog.kt`
 - **`delegate/`（11 个）**：`AiAgentDelegate`、`AiConfigDelegate`、`AiLayoutDelegate`、`AssetLibraryDelegate`、`BlockPropertyConverter`、`CanvasEditorDelegate`、`ChatSessionDelegate`、`GameExportDelegate`、`PageManagerDelegate`、`SliceImportDelegate`、`ViewportDelegate`
-- **`component/`（38 个）**：
-  - 布局骨架：`UIStudioTopBarBreadcrumb`、`UIStudioTopBarItems`、`UIStudioLeftSidebar`、`UIStudioPageTabBar`、`UIStudioCanvasArea`、`UIStudioCanvasToolbar`、`UIStudioRightSidebar`、`UIStudioRightSidebarHeader`、`UIStudioDialogHost`、`UIStudioDataIntegrityBanner`
+- **`component/`（42 个）**：
+  - 布局骨架：`UIStudioTopBarBreadcrumb`、`UIStudioTopBarItems`、`UIStudioToolStripeBar`、`UIStudioSidePanelContainer`、`UIStudioToolPanelHeader`、`UIStudioToolDragOverlay`、`UIStudioLeftSidebar`、`UIStudioPageTabBar`、`UIStudioCanvasArea`、`UIStudioCanvasToolbar`、`UIStudioRightSidebar`、`UIStudioRightSidebarHeader`、`UIStudioDialogHost`、`UIStudioDataIntegrityBanner`
   - 视图与图层树：`UIStudioViewsPanel`、`UIStudioViewFolderRow`、`UIStudioViewRowItem`、`UIStudioViewsNewMenu`、`UIStudioViewsBatchBar`、`UIStudioViewsBatchMoveDialog`、`UIStudioViewsPanelDialogs`、`UIStudioPageDragGhostBadge`、`ViewTreeNode`、`UIStudioHierarchyPanel`、`UIStudioHierarchyItem`
   - 素材与切片：`UIStudioAssetPanel`、`UIStudioAssetTreeLeafItem`、`UIStudioAssetBatchBar`、`UIStudioDragGhostBadge`、`AssetImportDraftDialog`、`AssetSlicingItemCard`、`AssetSlicingProgressOverlay`
   - 画布图元、检查器与对话：`UIStudioBlockItem`、`UIStudioBlockSelectionOverlay`（`T` 键激活 8 手柄）、`RenderableBlockInfo`、`UIStudioPropertyPanel`、`UIStudioMainViewInspector`、`UIStudioPreviewPanel`、`UIStudioChildPreviewThumbnail`、`UIStudioEmbeddedChatPanel`、`ChatImageActionRow`、`UIStudioSearchField`
 - **`component/property/`（14 个）**：`UIStudioSpecificProperties`、`ListDataEditorDialog` + `Button`/`ComboBox`/`Component`/`Image`/`Input`/`List`/`Loader`/`ProgressBar`/`ScrollBar`/`Slider`/`Spine`/`Text` 共 12 个属性分区表单
 - **`dialog/`（18 个）**：`ApplyLayoutConfirmDialog`、`GameProjectActivationDialog`、`ImportAssetSheetDialog`、`NestingRepairConfirmDialog`、`NewFolderDialog`、`NewViewDialog`、`ReplaceBlockDialog`、`SaveChatImageToAssetDialog`、`UIStudioAiAssetGalleryDialog`、`UIStudioHistoryDialog`、`UIStudioImageEditorDialog`、`UIStudioRenameDialog` + `component/{ActivationLogConsole, ActivationProjectSection, AtlasExportConfigSection, ExportFormatCard, MainPageConfigSection, PreviewParamsConfigSection}`
-- **`model/`（20 个）**：`AgentPreference`、`AiGeneratedAssetEntry`、`BuiltInTemplateResourceLoader`、`BuiltInViewPackageType`、`BuiltInViewTemplates`、`ImportConflictFile`、`ImportConflictState`、`ImportConflictStrategy`、`NestingRepairPlan`、`PendingExportAction`、`ReplaceBlockTab`、`TurnCheckpoint`、`TypeSwitchCacheKey`、`TypeSwitchSnapshot`、`UIStudioAssetModels`、`UIStudioDataError`、`UIStudioDataErrorType`、`UIStudioFocusArea`、`UIStudioImageEditTarget`、`UIStudioRightTab`
+- **`model/`（28 个）**：`AgentPreference`、`AiGeneratedAssetEntry`、`BuiltInTemplateResourceLoader`、`BuiltInViewPackageType`、`BuiltInViewTemplates`、`ImportConflictFile`、`ImportConflictState`、`ImportConflictStrategy`、`NestingRepairPlan`、`PendingAiTurnSnapshot`、`PendingExportAction`、`ReplaceBlockTab`、`ToolWindowDragState`、`ToolWindowDropTarget`、`ToolWindowLayoutState`、`ToolWindowSide`、`ToolWindowSlot`、`TurnCheckpoint`、`TypeSwitchCacheKey`、`TypeSwitchSnapshot`、`UIStudioAssetModels`、`UIStudioDataError`、`UIStudioDataErrorType`、`UIStudioFocusArea`、`UIStudioImageEditTarget`、`UIStudioRightTab`、`UIStudioToolWindow`、`UIStudioToolWindowExt`
 - **`utils/`（2 个）**：`StudioDataDiagnostics.kt`、`StudioNestingRepairService.kt`
 - **`verify/`（11 个）**：`AssetSliceVerifyDialog`、`AssetSliceVerifyTopBar`、`AssetSliceCanvas`、`AssetSliceListPanel`、`AssetSlicePropertyPanel`、`AssetSliceSidebar`、`AssetSliceVerifyModels`、`component/{MattingTaskProgressCard, MattingTaskStepRow}`、`model/{MattingStepItem, MattingStepStatus}`
 

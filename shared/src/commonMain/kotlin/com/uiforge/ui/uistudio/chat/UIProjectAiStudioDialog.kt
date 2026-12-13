@@ -56,9 +56,11 @@ import com.uiforge.ui.uistudio.dialog.SaveChatImageToAssetDialog
 @Composable
 fun UIProjectAiStudioDialog(
     viewModel: UIStudioViewModel,
+    appViewModel: com.uiforge.viewmodel.AppViewModel,
     onDismiss: () -> Unit
 ) {
     val state = viewModel.state
+    val appState by appViewModel.state.collectAsState()
     val spacing = LocalAppSpacing.current
     val currentSession = state.currentChatSession
     var showTrafficLogDialog by remember { mutableStateOf(false) }
@@ -206,6 +208,15 @@ fun UIProjectAiStudioDialog(
                     onSkillModeChanged = { viewModel.aiConfig.skillMode = it },
                     onFallbackFlashModelRequested = { msg -> viewModel.aiConfig.fallbackToFlashAndRetry(msg) },
                     onSwitchProtocolRequested = { msg -> viewModel.aiConfig.fallbackProtocolAndRetry(msg) },
+                    onOpenAiSettings = { appViewModel.openSettings(com.uiforge.model.app.SettingCategory.AI) },
+                    onOptimizePrompt = { text ->
+                        viewModel.aiAgent.optimizeChatInputPrompt(
+                            text,
+                            currentModel,
+                            appState.globalState.promptOptimizeModel,
+                            state.projectAgentConfig.apiFlavor
+                        )
+                    },
                     onCaptureCanvasSnapshotRequested = { mode, onAttachmentReady ->
                         viewModel.aiAgent.captureAndAttachCanvas(mode) { attachment ->
                             onAttachmentReady(attachment)
@@ -217,6 +228,32 @@ fun UIProjectAiStudioDialog(
                     readyAssetCount = state.assetLibrary.items.size,
                     config = studioConfig,
                     chatNoticeContent = {
+                        state.pendingAiResumeStatus?.takeIf { it.isNotBlank() }?.let { statusText ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.88f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = spacing.medium, vertical = spacing.extraSmall)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.small),
+                                    modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Text(
+                                        text = statusText,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                        }
                         state.lastLayoutUndoSnapshot?.let { snapshot ->
                             com.uiforge.ui.component.chat.LayoutDiffSummaryCard(
                                 diffResult = snapshot.diff,

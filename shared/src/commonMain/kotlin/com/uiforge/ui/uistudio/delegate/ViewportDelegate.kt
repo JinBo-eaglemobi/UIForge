@@ -14,10 +14,15 @@ import com.uiforge.data.TemplateFile
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.model.ui.SerialRect
 import com.uiforge.model.ui.UIStudioBlock
+import com.uiforge.ui.uistudio.ToolWindowLayoutState
+import com.uiforge.ui.uistudio.ToolWindowSide
+import com.uiforge.ui.uistudio.ToolWindowSlot
 import com.uiforge.ui.uistudio.UIStudioState
+import com.uiforge.ui.uistudio.UIStudioToolWindow
 import com.uiforge.ui.uistudio.ViewportState
 import com.uiforge.ui.uistudio.UIStudioLayoutConfig
 import com.uiforge.ui.uistudio.UIStudioLeftBottomTab
+import com.uiforge.ui.uistudio.defaultToolWindowWidths
 import com.uiforge.ui.uistudio.model.UIStudioRightTab
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.bindParents
@@ -167,7 +172,49 @@ class ViewportDelegate(
                         val layout = jsonHelper.decodeFromString(UIStudioLayoutConfig.serializer(), bytes.decodeToString())
                         val restoredTab = runCatching { UIStudioRightTab.valueOf(layout.activeRightTabName) }.getOrDefault(UIStudioRightTab.PROPERTY)
                         val restoredLeftBottomTab = runCatching { UIStudioLeftBottomTab.valueOf(layout.activeLeftBottomTabName) }.getOrDefault(UIStudioLeftBottomTab.ASSETS)
-                        val unifiedWidth = layout.rightPanelWidthDp.dp.coerceAtLeast(180.dp)
+                        val restoredToolWindowLayout = (layout.toolWindowLayout ?: ToolWindowLayoutState(
+                            activeLeftBottom = when (restoredLeftBottomTab) {
+                                UIStudioLeftBottomTab.ASSETS -> UIStudioToolWindow.ASSETS
+                                UIStudioLeftBottomTab.HIERARCHY -> UIStudioToolWindow.HIERARCHY
+                            },
+                            activeRightTop = if (layout.isRightSidebarVisible) {
+                                when (restoredTab) {
+                                    UIStudioRightTab.PROPERTY -> UIStudioToolWindow.PROPERTY
+                                    UIStudioRightTab.AI_CHAT -> UIStudioToolWindow.AI_CHAT
+                                }
+                            } else null,
+                            leftTopHeightRatio = layout.viewsPanelHeightRatio.coerceIn(0.1f, 0.9f),
+                            rightTopHeightRatio = layout.propertyPanelHeightRatio.coerceIn(0.1f, 0.9f)
+                        )).normalized()
+
+                        val defaults = defaultToolWindowWidths()
+                        val restoredWidths = if (layout.toolWindowWidthsDp.isNotEmpty()) {
+                            defaults + layout.toolWindowWidthsDp.mapValues { (_, w) -> w.coerceIn(60f, 1200f).dp }
+                        } else {
+                            val legacyLeft = layout.leftPanelWidthDp.coerceIn(60f, 1200f).dp
+                            val legacyProp = layout.propertySidebarWidthDp.coerceIn(180f, 1200f).dp
+                            val legacyChat = layout.aiChatSidebarWidthDp.coerceIn(180f, 1200f).dp
+                            defaults + mapOf(
+                                UIStudioToolWindow.VIEWS to legacyLeft,
+                                UIStudioToolWindow.ASSETS to legacyLeft,
+                                UIStudioToolWindow.HIERARCHY to legacyLeft,
+                                UIStudioToolWindow.PREVIEW to legacyLeft,
+                                UIStudioToolWindow.PROPERTY to legacyProp,
+                                UIStudioToolWindow.AI_CHAT to legacyChat
+                            )
+                        }
+                        val resolvedLeftWidth = resolveSideWidth(
+                            side = ToolWindowSide.LEFT,
+                            layout = restoredToolWindowLayout,
+                            widths = restoredWidths,
+                            fallback = layout.leftPanelWidthDp.coerceIn(60f, 1200f).dp
+                        )
+                        val resolvedRightWidth = resolveSideWidth(
+                            side = ToolWindowSide.RIGHT,
+                            layout = restoredToolWindowLayout,
+                            widths = restoredWidths,
+                            fallback = layout.rightPanelWidthDp.coerceIn(180f, 1200f).dp
+                        )
 
                         // 仅当上次记录的页面在当前工程 studioPages 中仍然合法存在时，才进行恢复
                         val allStudioPages = state.project?.studioPages ?: emptyList()
@@ -184,15 +231,18 @@ class ViewportDelegate(
                         withContext(Dispatchers.Main) {
                             val validViewFolderIdSet = (state.project?.studioViewFolders ?: emptyList()).map { it.id }.toSet()
                             state = state.copy(
-                                leftPanelWidth = layout.leftPanelWidthDp.dp,
-                                rightPanelWidth = unifiedWidth,
-                                propertySidebarWidth = unifiedWidth,
-                                aiChatSidebarWidth = unifiedWidth,
+                                leftPanelWidth = resolvedLeftWidth,
+                                rightPanelWidth = resolvedRightWidth,
+                                propertySidebarWidth = restoredWidths[UIStudioToolWindow.PROPERTY] ?: 320.dp,
+                                aiChatSidebarWidth = restoredWidths[UIStudioToolWindow.AI_CHAT] ?: 440.dp,
+                                toolWindowWidths = restoredWidths,
                                 activeRightTab = restoredTab,
                                 leftBottomTab = restoredLeftBottomTab,
-                                isRightSidebarVisible = layout.isRightSidebarVisible,
-                                viewsPanelHeightRatio = layout.viewsPanelHeightRatio.coerceIn(0.05f, 0.95f),
-                                propertyPanelHeightRatio = layout.propertyPanelHeightRatio.coerceIn(0.05f, 0.95f),
+                                isAssetPanelVisible = restoredToolWindowLayout.isSideExpanded(ToolWindowSide.LEFT),
+                                isRightSidebarVisible = restoredToolWindowLayout.isSideExpanded(ToolWindowSide.RIGHT),
+                                viewsPanelHeightRatio = restoredToolWindowLayout.leftTopHeightRatio,
+                                propertyPanelHeightRatio = restoredToolWindowLayout.rightTopHeightRatio,
+                                toolWindowLayout = restoredToolWindowLayout,
                                 openViewIds = validOpenIds,
                                 currentViewId = restoredCurrentViewId,
                                 expandedFolderIds = layout.expandedAssetFolderIds.toSet(),
@@ -234,7 +284,9 @@ class ViewportDelegate(
                     currentViewId = state.currentViewId,
                     expandedAssetFolderIds = state.expandedFolderIds.toList(),
                     expandedViewFolderIds = state.expandedViewFolderIds.toList(),
-                    activeLeftBottomTabName = state.leftBottomTab.name
+                    activeLeftBottomTabName = state.leftBottomTab.name,
+                    toolWindowLayout = state.toolWindowLayout,
+                    toolWindowWidthsDp = state.toolWindowWidths.mapValues { (_, w) -> w.value }
                 )
                 val tFile = TemplateFile(path)
                 tFile.createParentDirs()
@@ -369,7 +421,19 @@ class ViewportDelegate(
         } else {
             1200.dp
         }
-        state = state.copy(leftPanelWidth = width.coerceIn(minWidth, maxWidth))
+        val clamped = width.coerceIn(minWidth, maxWidth)
+        val updatedWidths = state.toolWindowWidths.toMutableMap().apply {
+            put(UIStudioToolWindow.VIEWS, clamped)
+            put(UIStudioToolWindow.HIERARCHY, clamped)
+            put(UIStudioToolWindow.PREVIEW, clamped)
+            put(UIStudioToolWindow.ASSETS, clamped)
+        }
+        state = state.copy(
+            leftPanelWidth = clamped,
+            toolWindowWidths = updatedWidths,
+            propertySidebarWidth = updatedWidths[UIStudioToolWindow.PROPERTY] ?: state.propertySidebarWidth,
+            aiChatSidebarWidth = updatedWidths[UIStudioToolWindow.AI_CHAT] ?: state.aiChatSidebarWidth
+        )
     }
 
     fun updateRightPanelWidth(width: Dp, totalContainerWidth: Dp? = null) {
@@ -382,43 +446,347 @@ class ViewportDelegate(
             1200.dp
         }
         val clamped = width.coerceIn(minWidth, maxWidth)
+        val layout = state.toolWindowLayout
+        val updatedWidths = state.toolWindowWidths.toMutableMap().apply {
+            layout.activeRightTop?.let { put(it, clamped) }
+            layout.activeRightBottom?.let { put(it, clamped) }
+        }
         state = state.copy(
             rightPanelWidth = clamped,
-            propertySidebarWidth = clamped,
-            aiChatSidebarWidth = clamped
+            toolWindowWidths = updatedWidths,
+            propertySidebarWidth = updatedWidths[UIStudioToolWindow.PROPERTY] ?: state.propertySidebarWidth,
+            aiChatSidebarWidth = updatedWidths[UIStudioToolWindow.AI_CHAT] ?: state.aiChatSidebarWidth
         )
     }
 
     /**
-     * 切换右侧边栏分页 Tab（属性 / AI 助手）。
-     * 两者共享同一右侧边栏宽度，切换时保持当前宽度不变，并确保边栏处于可见状态。
+     * 切换右侧边栏分页 Tab（属性 / AI 助手），同步激活对应的工具窗口。
      */
     fun selectRightTab(tab: UIStudioRightTab) {
-        state = state.copy(
-            activeRightTab = tab,
-            isRightSidebarVisible = true
-        )
-        saveWorkspaceLayout()
+        val tool = when (tab) {
+            UIStudioRightTab.PROPERTY -> UIStudioToolWindow.PROPERTY
+            UIStudioRightTab.AI_CHAT -> UIStudioToolWindow.AI_CHAT
+        }
+        activateToolWindow(tool)
     }
 
     /**
      * 展开 / 折叠右侧边栏。
      */
     fun toggleRightSidebar() {
-        state = state.copy(isRightSidebarVisible = !state.isRightSidebarVisible)
-        saveWorkspaceLayout()
+        toggleSidebar(ToolWindowSide.RIGHT)
     }
 
     /**
      * 显式设置右侧边栏可见性。
      */
     fun setRightSidebarVisible(visible: Boolean) {
-        state = state.copy(isRightSidebarVisible = visible)
-        saveWorkspaceLayout()
+        setSidebarVisible(ToolWindowSide.RIGHT, visible)
     }
 
     fun updateViewsPanelHeightRatio(ratio: Float) {
-        state = state.copy(viewsPanelHeightRatio = ratio.coerceIn(0.05f, 0.95f))
+        val clamped = ratio.coerceIn(0.1f, 0.9f)
+        state = state.copy(
+            viewsPanelHeightRatio = clamped,
+            toolWindowLayout = state.toolWindowLayout.copy(leftTopHeightRatio = clamped)
+        )
+    }
+
+    /**
+     * 更新指定侧边栏上下分区的高度比例（仅更新内存，拖拽结束时配合 saveWorkspaceLayout 落盘）。
+     */
+    fun updateToolWindowTopHeightRatio(side: ToolWindowSide, ratio: Float) {
+        val clamped = ratio.coerceIn(0.1f, 0.9f)
+        val layout = state.toolWindowLayout
+        val updated = when (side) {
+            ToolWindowSide.LEFT -> layout.copy(leftTopHeightRatio = clamped)
+            ToolWindowSide.RIGHT -> layout.copy(rightTopHeightRatio = clamped)
+        }
+        state = state.copy(
+            viewsPanelHeightRatio = updated.leftTopHeightRatio,
+            propertyPanelHeightRatio = updated.rightTopHeightRatio,
+            toolWindowLayout = updated
+        )
+    }
+
+    /**
+     * 更新左侧一体化三段式面板（视图 / 图层 / 预览）的高度权重分配。
+     */
+    fun updateLeftThreePanelWeights(
+        viewsWeight: Float,
+        hierarchyWeight: Float,
+        previewWeight: Float
+    ) {
+        val v = viewsWeight.coerceIn(0.1f, 0.8f)
+        val h = hierarchyWeight.coerceIn(0.1f, 0.8f)
+        val p = previewWeight.coerceIn(0.1f, 0.8f)
+        val sum = (v + h + p).coerceAtLeast(0.3f)
+        state = state.copy(
+            toolWindowLayout = state.toolWindowLayout.copy(
+                leftViewsHeightWeight = v / sum,
+                leftHierarchyHeightWeight = h / sum,
+                leftPreviewHeightWeight = p / sum
+            )
+        )
+    }
+
+    /**
+     * 点击工具条图标：
+     * - 左侧一体化三段工具（视图 / 图层 / 预览）：独立切换各自展开/隐藏状态；
+     * - 右侧工具（属性 / AI 助手）：在所属分区中激活或折叠。
+     */
+    fun toggleToolWindow(tool: UIStudioToolWindow) {
+        val layout = state.toolWindowLayout
+        if (tool == UIStudioToolWindow.VIEWS || tool == UIStudioToolWindow.HIERARCHY || tool == UIStudioToolWindow.PREVIEW) {
+            val nextVisible = !layout.isLeftToolVisible(tool)
+            commitToolWindowLayout(layout.withLeftToolVisible(tool, nextVisible))
+            return
+        }
+        if (tool == UIStudioToolWindow.ASSETS) {
+            commitToolWindowLayout(layout.withLeftToolVisible(UIStudioToolWindow.VIEWS, true))
+            return
+        }
+        val loc = layout.locate(tool) ?: return
+        val (side, slot) = loc
+        val isCurrentlyActive = layout.activeFor(side, slot) == tool
+        val nextActive = if (isCurrentlyActive) null else tool
+        val updated = applyActiveToSlot(layout, side, slot, nextActive)
+        commitToolWindowLayout(updated)
+    }
+
+    /**
+     * 确保指定工具窗口处于展开激活状态（用于业务联动跳转，如打开页面激活图层树、点击视图项自动打开预览）。
+     */
+    fun activateToolWindow(tool: UIStudioToolWindow) {
+        val layout = state.toolWindowLayout
+        if (tool == UIStudioToolWindow.VIEWS || tool == UIStudioToolWindow.HIERARCHY || tool == UIStudioToolWindow.PREVIEW) {
+            if (layout.isLeftToolVisible(tool)) return
+            commitToolWindowLayout(layout.withLeftToolVisible(tool, true))
+            return
+        }
+        if (tool == UIStudioToolWindow.ASSETS) {
+            if (!layout.isLeftToolVisible(UIStudioToolWindow.VIEWS)) {
+                commitToolWindowLayout(layout.withLeftToolVisible(UIStudioToolWindow.VIEWS, true))
+            }
+            return
+        }
+        val loc = layout.locate(tool) ?: return
+        val (side, slot) = loc
+        if (layout.activeFor(side, slot) == tool) return
+        val updated = applyActiveToSlot(layout, side, slot, tool)
+        commitToolWindowLayout(updated)
+    }
+
+    /**
+     * 点击视图层条目时联动：若左侧预览面板当前处于关闭状态，则自动打开。
+     */
+    fun ensureLeftPreviewVisible() {
+        val layout = state.toolWindowLayout
+        if (layout.isLeftPreviewVisible) return
+        commitToolWindowLayout(layout.copy(isLeftPreviewVisible = true))
+    }
+
+    /**
+     * 收起左侧一体化工具组中的指定子面板（视图 / 图层 / 预览）。
+     */
+    fun collapseLeftToolPanel(tool: UIStudioToolWindow) {
+        val layout = state.toolWindowLayout
+        if (!layout.isLeftToolVisible(tool)) return
+        commitToolWindowLayout(layout.withLeftToolVisible(tool, false))
+    }
+
+    /**
+     * 收起指定侧边栏与分区的当前激活面板（标题栏折叠按钮调用）。
+     */
+    fun collapseToolWindowSlot(side: ToolWindowSide, slot: ToolWindowSlot) {
+        val layout = state.toolWindowLayout
+        if (layout.activeFor(side, slot) == null) return
+        val updated = applyActiveToSlot(layout, side, slot, null)
+        commitToolWindowLayout(updated)
+    }
+
+    /**
+     * 跨栏 / 跨区 / 同区拖拽移动工具窗口图标，并保持其原有展开/关闭状态（关闭态仅移动图标位置，不自动激活）。
+     */
+    fun moveToolWindow(
+        tool: UIStudioToolWindow,
+        targetSide: ToolWindowSide,
+        targetSlot: ToolWindowSlot,
+        insertIndex: Int
+    ) {
+        val layout = state.toolWindowLayout
+        val oldLoc = layout.locate(tool)
+        val sameBucket = oldLoc != null && oldLoc.first == targetSide && oldLoc.second == targetSlot
+        val wasActive = oldLoc != null && layout.activeFor(oldLoc.first, oldLoc.second) == tool
+
+        val oldList = if (sameBucket) layout.iconsFor(targetSide, targetSlot) else emptyList()
+        val oldIndex = if (sameBucket) oldList.indexOf(tool) else -1
+
+        var lt = layout.leftTopIcons.filterNot { it == tool }
+        var lb = layout.leftBottomIcons.filterNot { it == tool }
+        var rt = layout.rightTopIcons.filterNot { it == tool }
+        var rb = layout.rightBottomIcons.filterNot { it == tool }
+
+        val adjustedIndex = if (sameBucket && oldIndex in 0 until insertIndex) {
+            insertIndex - 1
+        } else {
+            insertIndex
+        }
+
+        fun insertInto(list: List<UIStudioToolWindow>): List<UIStudioToolWindow> {
+            val idx = adjustedIndex.coerceIn(0, list.size)
+            return list.toMutableList().apply { add(idx, tool) }
+        }
+
+        when (targetSide) {
+            ToolWindowSide.LEFT -> if (targetSlot == ToolWindowSlot.TOP) lt = insertInto(lt) else lb = insertInto(lb)
+            ToolWindowSide.RIGHT -> if (targetSlot == ToolWindowSlot.TOP) rt = insertInto(rt) else rb = insertInto(rb)
+        }
+
+        // 若从原分区移走且原本是原分区的激活项，则清除原分区的激活态
+        var activeLT = if (layout.activeLeftTop == tool && !(targetSide == ToolWindowSide.LEFT && targetSlot == ToolWindowSlot.TOP)) null else layout.activeLeftTop
+        var activeLB = if (layout.activeLeftBottom == tool && !(targetSide == ToolWindowSide.LEFT && targetSlot == ToolWindowSlot.BOTTOM)) null else layout.activeLeftBottom
+        var activeRT = if (layout.activeRightTop == tool && !(targetSide == ToolWindowSide.RIGHT && targetSlot == ToolWindowSlot.TOP)) null else layout.activeRightTop
+        var activeRB = if (layout.activeRightBottom == tool && !(targetSide == ToolWindowSide.RIGHT && targetSlot == ToolWindowSlot.BOTTOM)) null else layout.activeRightBottom
+
+        // 仅当被拖动工具窗口原本处于激活状态时，才在新位置保持其激活打开；关闭态仅移动图标
+        if (wasActive) {
+            when (targetSide) {
+                ToolWindowSide.LEFT -> if (targetSlot == ToolWindowSlot.TOP) activeLT = tool else activeLB = tool
+                ToolWindowSide.RIGHT -> if (targetSlot == ToolWindowSlot.TOP) activeRT = tool else activeRB = tool
+            }
+        }
+
+        val updated = layout.copy(
+            leftTopIcons = lt,
+            leftBottomIcons = lb,
+            rightTopIcons = rt,
+            rightBottomIcons = rb,
+            activeLeftTop = activeLT,
+            activeLeftBottom = activeLB,
+            activeRightTop = activeRT,
+            activeRightBottom = activeRB
+        ).normalized()
+        commitToolWindowLayout(updated)
+    }
+
+    /**
+     * 切换指定侧（左/右）边栏的整体展开或收起状态（TopBar 快捷按钮调用）。
+     */
+    fun toggleSidebar(side: ToolWindowSide) {
+        setSidebarVisible(side, !state.toolWindowLayout.isSideExpanded(side))
+    }
+
+    /**
+     * 显式设置指定侧（左/右）边栏的整体展开或收起状态。
+     */
+    fun setSidebarVisible(side: ToolWindowSide, visible: Boolean) {
+        val layout = state.toolWindowLayout
+        val currentlyExpanded = layout.isSideExpanded(side)
+        if (currentlyExpanded == visible) return
+
+        val updated = when (side) {
+            ToolWindowSide.LEFT -> if (!visible) {
+                layout.copy(
+                    lastLeftViewsVisible = layout.isLeftViewsVisible,
+                    lastLeftHierarchyVisible = layout.isLeftHierarchyVisible,
+                    lastLeftPreviewVisible = layout.isLeftPreviewVisible,
+                    isLeftViewsVisible = false,
+                    isLeftHierarchyVisible = false,
+                    isLeftPreviewVisible = false
+                )
+            } else {
+                val anyLast = layout.lastLeftViewsVisible || layout.lastLeftHierarchyVisible || layout.lastLeftPreviewVisible
+                layout.copy(
+                    isLeftViewsVisible = if (anyLast) layout.lastLeftViewsVisible else true,
+                    isLeftHierarchyVisible = if (anyLast) layout.lastLeftHierarchyVisible else true,
+                    isLeftPreviewVisible = if (anyLast) layout.lastLeftPreviewVisible else true
+                )
+            }
+            ToolWindowSide.RIGHT -> if (!visible) {
+                layout.copy(
+                    lastActiveRightTop = layout.activeRightTop,
+                    lastActiveRightBottom = layout.activeRightBottom,
+                    activeRightTop = null,
+                    activeRightBottom = null
+                )
+            } else {
+                var nextRT = layout.lastActiveRightTop?.takeIf { it in layout.rightTopIcons }
+                var nextRB = layout.lastActiveRightBottom?.takeIf { it in layout.rightBottomIcons }
+                if (nextRT == null && nextRB == null) {
+                    nextRT = layout.rightTopIcons.firstOrNull()
+                    nextRB = layout.rightBottomIcons.firstOrNull()
+                }
+                layout.copy(activeRightTop = nextRT, activeRightBottom = nextRB)
+            }
+        }
+        commitToolWindowLayout(updated)
+    }
+
+    private fun applyActiveToSlot(
+        layout: ToolWindowLayoutState,
+        side: ToolWindowSide,
+        slot: ToolWindowSlot,
+        active: UIStudioToolWindow?
+    ): ToolWindowLayoutState = when (side) {
+        ToolWindowSide.LEFT -> if (slot == ToolWindowSlot.TOP) {
+            layout.copy(activeLeftTop = active)
+        } else {
+            layout.copy(activeLeftBottom = active)
+        }
+        ToolWindowSide.RIGHT -> if (slot == ToolWindowSlot.TOP) {
+            layout.copy(activeRightTop = active)
+        } else {
+            layout.copy(activeRightBottom = active)
+        }
+    }
+
+    private fun resolveSideWidth(
+        side: ToolWindowSide,
+        layout: ToolWindowLayoutState,
+        widths: Map<UIStudioToolWindow, Dp>,
+        fallback: Dp
+    ): Dp {
+        if (side == ToolWindowSide.LEFT) {
+            val minWidth = 60.dp
+            val viewsWidth = widths[UIStudioToolWindow.VIEWS] ?: fallback
+            return viewsWidth.coerceAtLeast(minWidth)
+        }
+        val topTool = layout.activeFor(side, ToolWindowSlot.TOP)
+        val bottomTool = layout.activeFor(side, ToolWindowSlot.BOTTOM)
+        val minWidth = 180.dp
+        val candidates = listOfNotNull(topTool, bottomTool).mapNotNull { widths[it] }
+        return if (candidates.isEmpty()) {
+            fallback.coerceAtLeast(minWidth)
+        } else {
+            candidates.maxOf { it }.coerceAtLeast(minWidth)
+        }
+    }
+
+    private fun commitToolWindowLayout(updated: ToolWindowLayoutState) {
+        val clean = updated.normalized()
+        val activeLeftBottomCompat = when {
+            clean.activeLeftBottom == UIStudioToolWindow.HIERARCHY || clean.activeLeftTop == UIStudioToolWindow.HIERARCHY -> UIStudioLeftBottomTab.HIERARCHY
+            clean.activeLeftBottom == UIStudioToolWindow.ASSETS || clean.activeLeftTop == UIStudioToolWindow.ASSETS -> UIStudioLeftBottomTab.ASSETS
+            else -> state.leftBottomTab
+        }
+        val activeRightCompat = when {
+            clean.activeRightTop == UIStudioToolWindow.AI_CHAT || clean.activeRightBottom == UIStudioToolWindow.AI_CHAT -> UIStudioRightTab.AI_CHAT
+            clean.activeRightTop == UIStudioToolWindow.PROPERTY || clean.activeRightBottom == UIStudioToolWindow.PROPERTY -> UIStudioRightTab.PROPERTY
+            else -> state.activeRightTab
+        }
+        val nextLeftWidth = resolveSideWidth(ToolWindowSide.LEFT, clean, state.toolWindowWidths, state.leftPanelWidth)
+        val nextRightWidth = resolveSideWidth(ToolWindowSide.RIGHT, clean, state.toolWindowWidths, state.rightPanelWidth)
+        state = state.copy(
+            toolWindowLayout = clean,
+            leftPanelWidth = nextLeftWidth,
+            rightPanelWidth = nextRightWidth,
+            isAssetPanelVisible = clean.isSideExpanded(ToolWindowSide.LEFT),
+            isRightSidebarVisible = clean.isSideExpanded(ToolWindowSide.RIGHT),
+            leftBottomTab = activeLeftBottomCompat,
+            activeRightTab = activeRightCompat
+        )
+        saveWorkspaceLayout()
     }
 
     /**
@@ -560,9 +928,9 @@ class ViewportDelegate(
     }
 
     /**
-     * 切换左侧素材库面板的展开/折叠显隐状态。
+     * 切换左侧边栏的展开/折叠显隐状态。
      */
     fun toggleAssetPanel() {
-        state = state.copy(isAssetPanelVisible = !state.isAssetPanelVisible)
+        toggleSidebar(ToolWindowSide.LEFT)
     }
 }

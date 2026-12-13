@@ -406,7 +406,8 @@ class UIStudioViewModel {
         trafficStore = trafficStore,
         trafficScopeIdProvider = { trafficScopeId },
         configManager = configManager,
-        chatEngine = chatEngine
+        chatEngine = chatEngine,
+        onSessionsLoaded = { aiAgent.checkAndResumePendingAiTurn() }
     )
 
     /**

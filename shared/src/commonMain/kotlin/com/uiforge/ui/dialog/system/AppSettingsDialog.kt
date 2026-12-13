@@ -68,7 +68,7 @@ fun AppSettingsDialog(
 ) {
     val isPc = remember { hostOs.isWindows || hostOs.isMacOS || hostOs.isLinux }
     val spacing = LocalAppSpacing.current
-    var selectedCategory by remember {
+    var selectedCategory by remember(initialCategory) {
         mutableStateOf(
             if (!isPc && initialCategory == SettingCategory.SHORTCUTS) SettingCategory.GENERAL else initialCategory
         )
