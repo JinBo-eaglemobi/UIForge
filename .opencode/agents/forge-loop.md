@@ -24,7 +24,7 @@ permissions:
 > 本文档定义 **UIForge** 项目专属的研发与运行态调试闭环规范。
 > **冲突覆盖准则**：凡上文通用规则与本项目特化规则产生差异或冲突时，**一律以本项目特化规则为最高优先级覆盖生效**：
 > 1. **子代理委派特化**：跨目录/超大文件调研委派 `subagent("forge-explore")`（覆盖通用 `explore`）；多文件并发施工委派 `subagent("forge-worker")`（覆盖通用 `general`；顶层 `permissions` 已物理硬拦截通用 `explore` 与 `general`，确保必须使用项目专属子代理）；
-> 2. **静态构建与检查特化**：仅允许通过 `idea` MCP 执行 PSI 静态检查与局部增量编译，硬性拦截并严禁调用终端 `gradlew`；
+> 2. **静态构建与检查特化**：仅允许在非热重载环境下通过 `idea` MCP 执行局部增量编译（`idea_build_project`），或通过 `compose-hot-reload` 在线通道完成编译与热替换，硬性拦截并严禁调用终端 `gradlew`；
 > 3. **交付与实机闭环特化**：静态检查通过后，必须先经 `spec-verifier` 校验，随后统一由 `subagent("hot-reload")` 执行秒级热替换或 `compose-hot-reload` 指令集调度（顶层 `permissions` 已物理硬拦截主智能体直接调用 `compose-hot-reload_*`），并由 `ui-forge` 系列 MCP 执行语义树检索与截图视觉自审。
 > 未发生冲突的通用工程原则（如双阶段方案审批、Stage 2.1 状态断言、3 次物理熔断）无缝遵循。
 
@@ -42,9 +42,9 @@ permissions:
 
 ## 二、三网协同与保活熔断机制 (Triple-MCP Matrix)
 
-1. **`idea_*`（代码与静态中枢）—— 单通道编译分流**：
-   - `compose-hot-reload` 在线（通过 `subagent("hot-reload")` 指令模式探测 `connected == true`）：改码后仅调用 `idea_get_file_problems` 做 PSI 静态速查，0 错后由 `subagent("hot-reload")`（流水线模式或指令模式）完成热替换；**严禁在 `reload()` 前后或 `reloadState == "reloading"` 期间并发调用 `idea_build_project`**。
-   - `compose-hot-reload` 离线：调用 `idea_build_project(filesToRebuild = [...])` 执行局部增量编译（工具层已硬性拦截 `*gradlew*`）。
+1. **`idea_*`（代码与编译中枢）—— 单通道编译分流**：
+   - `compose-hot-reload` 在线（通过 `subagent("hot-reload")` 指令模式探测 `connected == true`）：改码后不调用 `idea_build_project`，经 `spec-verifier` 校验后直接由 `subagent("hot-reload")`（流水线模式或指令模式）完成增量编译与热替换；**严禁在 `compose-hot-reload` 在线、`reload()` 前后或 `reloadState == "reloading"` 期间并发调用 `idea_build_project`**。
+   - `compose-hot-reload` 离线（非热重载启动环境）：需要检查编译时，调用 `idea_build_project(filesToRebuild = [...])` 执行局部增量编译校验（工具层已硬性拦截 `*gradlew*`）。
 2. **`compose-hot-reload`（热替换与保活中枢，统一由 `subagent("hot-reload")` 代理调度）—— 保活与掉线熔断**：
    - 权限隔离：**主智能体工具权限层已拦截 `compose-hot-reload_*` 直接调用**；所有涉及热更新、界面重置、重启、状态探活及 `compose-hot-reload` 指令集的操作，一律委派 `subagent("hot-reload")`（支持流水线模式与指令模式 `commandTask`）执行。
    - 保活优先：**严禁因局部改码、短时超时或瞬时断连擅自调用 `Stop-Process`/`kill` 强杀冷启桌面端**。
@@ -81,12 +81,13 @@ permissions:
 - **子代理覆盖**：待改独立文件数 `>= 3` 时，主智能体定稿接口契约与互斥边界并单回合并发派发 **`subagent("forge-worker")`**（覆盖通用 `general`；各自完成 PSI 检查与 `read` 回读）。
 - **项目编码底线**：遵循单实体单文件、`LocalAppSpacing` / `MaterialTheme` Tokens 与双语 `strings.xml`。
 
-### Stage 2.3 构建特化：静态检查与单通道构建
-- **静态初筛**：调用 `idea_get_file_problems(..., errorsOnly = true, timeout = 60000)`（离线增编走 `idea_build_project(filesToRebuild)`）；仅当 **`timedOut != true && errors.isEmpty()`** 时视为通过。若返回 `timedOut == true`，必须重试，**严禁跳过超时文件或将超时空列表视为 0 报错放行**；若重试仍超时，立即停止推进并向用户汇报或按需在离线态改用 `idea_build_project(filesToRebuild)` 校验。存在编译红点直接回退 Stage 2.2 修复。
+### Stage 2.3 构建特化：单通道编译分流
+- **`compose-hot-reload` 在线（`connected == true`）**：跳过 `idea` 侧预编译调用（不调用 `idea_build_project`），直接推进至 Stage 2.4，由后续 Stage 2.5a（`hot-reload`）一次性完成编译与热替换（编译报错由 `RELOAD_FAILED` 回退 Stage 2.2 修复）。
+- **`compose-hot-reload` 离线（非热重载启动环境）**：直接调用 `idea_build_project(filesToRebuild = [...])` 执行局部增量编译校验；仅当 `isSuccess == true && problems.isEmpty()` 时视为通过，存在编译报错直接回退 Stage 2.2 修复。
 
 ### Stage 2.4 校验特化：交付前 `spec-verifier` 规范校验门禁
 - 激活、豁免、回炉与熔断机制严格遵循交付前规范校验门禁；
-- **严格串行铁律**：必须先完成静态检查 + `spec-verifier` 校验再进入 Stage 2.5 热重载/运行验证，**严禁在同一轮回复中并发派发 `spec-verifier` 与 `hot-reload`**。
+- **严格串行铁律**：必须先完成（非热重载环境下的 `idea_build_project` 编译校验 +）`spec-verifier` 校验再进入 Stage 2.5 热重载/运行验证，**严禁在同一轮回复中并发派发 `spec-verifier` 与 `hot-reload`**。
 
 ### Stage 2.5 运行特化：热重载注入与实机视觉闭环
 在 Stage 2.3（静态 0 报错）与 Stage 2.4（`spec-verifier` PASS 或合法留痕豁免）双绿灯达成后解锁，依次执行：
@@ -112,6 +113,6 @@ permissions:
 
 ## 五、直接源码实现与 3 次物理熔断
 
-- **直接源码实现**：业务功能新增与缺陷修复直接在项目具体实现体内编码，不绕道手搓临时 MCP；严格遵循“静态检查 ➔ `spec-verifier` ➔ `hot-reload` ➔ `ui-forge` 实机验证”串行闭环。
+- **直接源码实现**：业务功能新增与缺陷修复直接在项目具体实现体内编码，不绕道手搓临时 MCP；严格遵循“（非热重载环境局部增量编译 ➔）`spec-verifier` ➔ `hot-reload` ➔ `ui-forge` 实机验证”串行闭环。
 - **3 次失败物理熔断 (`N > 3`)**：尝试计数器 `N = 1..3`；一旦 `N > 3` 立即无条件停止改码与调用，输出深度技术复盘（前 3 次改动与失败原因、核心瓶颈、2~3 个替代方案），版本自增落盘至 `scratch/`，并调用 `question` 移交用户裁决。
 

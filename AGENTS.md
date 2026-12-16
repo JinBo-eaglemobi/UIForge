@@ -31,20 +31,20 @@
 3. **结构索引同步 (`PROJECT_STRUCTURE.md`)**：仅当发生结构性变更（新增/删除/重命名/移动文件或目录、调整模块边界、或变动 `§二` 已登记的锚点符号）时，交付前同步更新 `PROJECT_STRUCTURE.md` 对应段落与文件计数；纯函数体内逻辑或文案微调免改。`spec-verifier` 与 `feature-impact-verifier` 核查文件增删/迁移时一并校验索引同步状态。
 4. **交付前**：激活 `feature-impact-verifier` 技能，对照修改方案与基线文档完成全维度功能回归排查与实机验证。
 
-### 2.2 静态初筛与单通道热重载分流
-遵循 `jetbrains-idea-mcp-protocol.md` 单通道流转，补充本项目专属阈值与分流约定：
+### 2.2 单通道编译与热重载分流
+遵循 `jetbrains-idea-mcp-protocol.md` 单通道流转，补充本项目专属分流约定：
 
-| 运行状态 | 静态初筛 | 唯一构建 / 热替换通道 |
-| :--- | :--- | :--- |
-| **`compose-hot-reload` 在线 (`connected == true`)** | `idea_get_file_problems(errorsOnly=true, timeout=60000)`（`timedOut == true` 时重试，严禁跳过） | 确认 `timedOut != true` 且 0 错误后委派 `hot-reloader` 子代理（`compose-hot-reload.reload()`） |
-| **`compose-hot-reload` 离线或未启动** | `idea_get_file_problems(errorsOnly=true, timeout=60000)` | `idea_build_project(filesToRebuild = [...])` 局部增量编译（仅验证桌面端 JVM） |
+| 运行状态 | 唯一构建 / 编译校验 / 热替换通道 |
+| :--- | :--- |
+| **`compose-hot-reload` 在线 (`connected == true`)** | 不调用 `idea_build_project`；经规范校验后直接委派 `hot-reload` 子代理（`compose-hot-reload.reload()`）完成增量编译与热替换 |
+| **`compose-hot-reload` 离线或未启动（非热重载环境）** | 需要检查编译时直接调用 `idea_build_project(filesToRebuild = [...])` 执行局部增量编译校验（仅验证桌面端 JVM） |
 
 - **热重载专职子代理委派 (`hot-reloader`)**：
   - **日常热更 (`requireRestart: false`)**：UI 排版、样式、文案及函数体内逻辑修改：`subagent(agent: "hot-reloader", prompt: JSON.stringify({ requireRestart: false, modifiedFiles: [...] }))`。
   - **强制重启 (`requireRestart: true`) 7 大白名单**：① 增删类/数据类字段；② 修改函数签名或返回值；③ 修改 `enum class` 条目；④ 修改 `@Serializable` 数据类；⑤ 修改类继承或接口实现；⑥ 修改 ViewModel `init` 构造块、`StateFlow` 初始值或 `LaunchedEffect(Unit)` 启动自愈逻辑；⑦ 修改 JVM 堆内存或管理员提权配置。
   - **结果处置**：`success == true` ➔ 推进实机审查；`errorType == "TOOL_UNAVAILABLE"` ➔ 断连熔断弹窗移交用户决策；`errorType == "DAEMON_BUSY_BLOCKED"` / `"DAEMON_CONGESTION"` / `"RELOAD_TIMEOUT"` ➔ 立即停止重试，严禁并发催促分裂，引导排查或执行 `daemon_guard.ps1 -Mode Heal`；`errorType == "SYNTAX_ERROR"` ➔ 按行号修复后重新委派。
 - **Kotlin 守护进程健康保障与跨项目物理隔离**：`gradle.properties` 已锁定 `kotlin.compiler.execution.strategy=daemon` 并附加 `-Dorg.uiforge.project=UIForge` 专属隔离标记。`hot-reloader` 在执行前通过全局脚本 `C:\Users\10371\.config\opencode\scripts\daemon_guard.ps1`（`-Mode Check` / `-Mode Heal`）拦截分裂并清理死锁孤儿 `.run`；若清理后仍不满足单实例运行条件，同样直接返回 `DAEMON_BUSY_BLOCKED`。
-- **Compose Resources (`Res.string.*`) 暂态豁免**：新增 `strings.xml` 词条在访问器生成前，`Res.string.*` 未解析报错在 PSI 速查与规范校验阶段自动豁免（重点核验双语 `values`/`values-zh` 键值一致、占位符匹配与显式 `import uiforge.composeapp.generated.resources.*`）；访问器交由后续 `hot-reloader` 或轻量 `:shared:generateResourceAccessorsForCommonMain` 增量生成。
+- **Compose Resources (`Res.string.*`) 暂态豁免**：新增 `strings.xml` 词条在访问器生成前，`Res.string.*` 未解析报错在规范校验阶段自动豁免（重点核验双语 `values`/`values-zh` 键值一致、占位符匹配与显式 `import uiforge.composeapp.generated.resources.*`）；访问器交由后续 `hot-reload`（在线）或轻量 `:shared:generateResourceAccessorsForCommonMain` / `idea_build_project`（离线）增量生成与校验。
 
 ### 2.3 `xdebug` 运行态断点取证闭环
 需核验运行态内存真实数据且同时满足 **IDEA MCP 在线** 与 **目标应用处于 Debug 模式**（`tools.idea.xdebug_get_debugger_status` 存在活跃 `sessionId`；Run 模式下先提示切换或经许可 `xdebug_start_debugger_session` 拉起）时：
