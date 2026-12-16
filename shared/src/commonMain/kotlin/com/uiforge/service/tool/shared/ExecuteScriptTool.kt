@@ -29,7 +29,7 @@ class ExecuteScriptTool(
     override val name: String = "execute_script"
 
     override val description: String =
-        "Execute a local script using the best available host runtime (auto, python, node, or shell). Supports inline script or scriptPath, custom args, workingDir, and timeoutSeconds. Use this for complex batch image processing, OpenCV/Pillow/Sharp analysis, or data conversion when standard tools are insufficient. Requires user confirmation unless auto-execution is enabled in AI settings."
+        "Execute a local script using the best available host runtime (auto, python, node, or shell). Supports inline script or scriptPath, custom args, workingDir, and timeoutSeconds. READ-ONLY ANALYSIS ONLY: use it for measurement, statistics and computation (e.g. OpenCV/Pillow/Sharp pixel inspection) when standard tools are insufficient. Scripts must never create, overwrite or delete project files such as asset_library.json, assets/** or page JSON files; manage assets and layouts through the official tools (save_image_to_asset_library, edit_view_layout) instead. The system verifies project file integrity after every script execution and whenever the asset library is loaded or refreshed, so externally rewritten files are detected and their hash references repaired automatically. Requires user confirmation unless auto-execution is enabled in AI settings."
 
     override val annotations: ToolAnnotations = ToolAnnotations(
         readOnlyHint = false,

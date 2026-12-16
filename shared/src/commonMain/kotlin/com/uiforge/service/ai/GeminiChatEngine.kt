@@ -293,6 +293,22 @@ class GeminiChatEngine(
         }
         val baseUrl = resolveEffectiveBaseUrl(request.baseUrl)
 
+        // 发送前 Token 守卫 (两条协议路径共用)：估算超出模型上下文阈值则先剥离内嵌图像与超长文本，仍超限则不发送
+        var effectiveRequest = request
+        var sanitizedOnce = false
+        if (InteractionsInputSanitizer.isOverLimit(effectiveRequest)) {
+            effectiveRequest = InteractionsInputSanitizer.sanitizeRequest(effectiveRequest)
+            sanitizedOnce = true
+            onStatusLog("🧹 输入超出模型上下文上限阈值，已自动剥离内嵌图像数据与超长文本")
+            if (InteractionsInputSanitizer.isOverLimit(effectiveRequest)) {
+                return GeminiChatResult(
+                    text = "",
+                    isSuccess = false,
+                    errorMessage = "输入内容超出模型上下文上限（估算 ${InteractionsInputSanitizer.estimateInputTokens(effectiveRequest)} tokens），已自动剥离图像数据仍未达标，请精简素材数量或拆分任务"
+                )
+            }
+        }
+
         // 1. 处理附件上传：若开启 preferCloudUpload 则优先通过 Google File API 同步
         val processedAttachments = processAttachments(request.attachments, request.preferCloudUpload, apiKey, onStatusLog)
 
@@ -308,10 +324,10 @@ class GeminiChatEngine(
             }
 
             try {
-                lastResult = when (request.apiFlavor) {
+                lastResult = when (effectiveRequest.apiFlavor) {
                     ApiFlavor.GENERATE_CONTENT -> {
                         executeGenerateContentStream(
-                            request = request.copy(apiKey = apiKey, baseUrl = baseUrl, attachments = processedAttachments),
+                            request = effectiveRequest.copy(apiKey = apiKey, baseUrl = baseUrl, attachments = processedAttachments),
                             onChunk = chunkInterceptor,
                             onThought = onThought,
                             onStatusLog = onStatusLog,
@@ -320,7 +336,7 @@ class GeminiChatEngine(
                     }
                     ApiFlavor.INTERACTIONS -> {
                         executeInteractionsStream(
-                            request = request.copy(apiKey = apiKey, baseUrl = baseUrl, attachments = processedAttachments),
+                            request = effectiveRequest.copy(apiKey = apiKey, baseUrl = baseUrl, attachments = processedAttachments),
                             onChunk = chunkInterceptor,
                             onThought = onThought,
                             onStatusLog = onStatusLog,
@@ -340,6 +356,14 @@ class GeminiChatEngine(
 
             if (lastResult.isSuccess) {
                 return lastResult
+            }
+
+            // 400 自愈：服务端判定输入 token 超限时剥离内嵌图像与超长文本后重发一次 (不计入网络重试次数)
+            if (!sanitizedOnce && InteractionsInputSanitizer.isInputTokenExceeded(lastResult.errorMessage, lastResult.rawResponseJson)) {
+                sanitizedOnce = true
+                onStatusLog("🧹 检测到输入超出模型上下文上限，正在剥离内嵌图像数据与超长文本后重试...")
+                effectiveRequest = InteractionsInputSanitizer.sanitizeRequest(effectiveRequest)
+                continue
             }
 
             if (currentAttempt < maxRetries && isRetryableError(lastResult.errorMessage)) {
@@ -513,6 +537,7 @@ class GeminiChatEngine(
                                         put("response", if (respElement is JsonObject) respElement else buildJsonObject { put("output", respElement) })
                                     })
                                 })
+                                fr.images.forEach { img -> addFunctionImagePart(img) }
                             }
                         })
                     })
@@ -540,6 +565,7 @@ class GeminiChatEngine(
                                     put("response", if (respElement is JsonObject) respElement else buildJsonObject { put("output", respElement) })
                                 })
                             })
+                            fr.images.forEach { img -> addFunctionImagePart(img) }
                         }
                     })
                 })
@@ -668,7 +694,7 @@ class GeminiChatEngine(
                     modelName = request.model.displayName,
                     durationMs = durationMs,
                     isSuccess = false,
-                    errorMessage = "未收到有效回复内容，请重试",
+                    errorMessage = resolveEmptyReplyErrorMessage("API 失败", rawCombined),
                     rawResponseJson = rawCombined
                 )
             }
@@ -776,6 +802,16 @@ class GeminiChatEngine(
                         }
                         put("result", if (respElement is JsonObject) respElement else buildJsonObject { put("output", respElement) })
                     })
+                    // 工具产出的图片以独立 image 项紧跟其 function_result 回传模型 (与用户附件图片项同构，不走文本 JSON)
+                    fr.images.forEach { img ->
+                        if (img.base64Data.isNotBlank()) {
+                            add(buildJsonObject {
+                                put("type", "image")
+                                put("data", img.base64Data)
+                                put("mime_type", img.mimeType)
+                            })
+                        }
+                    }
                 }
             })
 
@@ -946,7 +982,7 @@ class GeminiChatEngine(
                     modelName = request.model.displayName,
                     durationMs = durationMsErr,
                     isSuccess = false,
-                    errorMessage = "未收到有效回复内容，请重试",
+                    errorMessage = resolveEmptyReplyErrorMessage("Interactions API 失败", rawResponseAggregator),
                     rawResponseJson = rawResponseAggregator ?: "",
                     functionCalls = extractedFunctionCalls
                 )
@@ -1007,6 +1043,19 @@ class GeminiChatEngine(
     }
 
     /**
+     * 将工具结果随回传的内联图片加入 generateContent 的 Part (紧跟其 functionResponse part)
+     */
+    private fun JsonArrayBuilder.addFunctionImagePart(image: GeminiFunctionImage) {
+        if (image.base64Data.isBlank()) return
+        add(buildJsonObject {
+            put("inlineData", buildJsonObject {
+                put("mimeType", image.mimeType)
+                put("data", image.base64Data)
+            })
+        })
+    }
+
+    /**
      * 深度提取响应 JSON 中的图像载荷
      * 兼容:
      * 1. 传统 generateContent 协议: inlineData / inline_data 包装对象
@@ -1055,5 +1104,40 @@ class GeminiChatEngine(
             return null
         }
         return findInline(element)
+    }
+
+    /**
+     * 流式连接正常结束但无有效内容时的错误文本 (onRawData 回调抛出的 error 异常会被 GeminiClient 吞掉，
+     * 仅能从归档响应体还原服务端错误)：响应体含输入 token 超限特征时改写为 ChatErrorClassifier 可识别的文本
+     */
+    private fun resolveEmptyReplyErrorMessage(failurePrefix: String, rawResponse: String?): String {
+        if (rawResponse.isNullOrBlank() || !InteractionsInputSanitizer.isInputTokenExceeded(null, rawResponse)) {
+            return "未收到有效回复内容，请重试"
+        }
+        val detail = runCatching {
+            findServerErrorObject(jsonParser.parseToJsonElement(rawResponse))?.let { errorObj ->
+                val code = errorObj["code"]?.jsonPrimitive?.contentOrNull ?: "error"
+                val status = errorObj["status"]?.jsonPrimitive?.contentOrNull
+                val message = errorObj["message"]?.jsonPrimitive?.contentOrNull ?: errorObj.toString()
+                when {
+                    !status.isNullOrBlank() && status != code -> "[$code / $status] $message"
+                    else -> "[$code] $message"
+                }
+            } ?: rawResponse
+        }.getOrDefault(rawResponse)
+        return "输入内容超出模型上下文上限: $failurePrefix: ${detail.take(300)}"
+    }
+
+    /**
+     * 递归查找响应体中的服务端 error 对象 (兼容单对象与 SSE 多事件聚合数组)
+     */
+    private fun findServerErrorObject(element: JsonElement): JsonObject? {
+        if (element is JsonObject) {
+            (element["error"] as? JsonObject)?.let { return it }
+            element.values.forEach { value -> findServerErrorObject(value)?.let { return it } }
+        } else if (element is JsonArray) {
+            element.forEach { item -> findServerErrorObject(item)?.let { return it } }
+        }
+        return null
     }
 }

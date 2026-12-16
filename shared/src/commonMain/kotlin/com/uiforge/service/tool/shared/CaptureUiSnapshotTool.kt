@@ -33,7 +33,7 @@ class CaptureUiSnapshotTool : ToolDefinition {
     override val name: String = "capture_ui_snapshot"
 
     override val description: String =
-        "Capture an offscreen Compose snapshot of the live application window (works even when minimized). Optionally crop to targetNodeId or a pixel region {left, top, right, bottom}."
+        "Capture an offscreen Compose snapshot of the live application window (works even when minimized); the screenshot is automatically returned to you as a downscaled thumbnail for visual verification. Accepts ONLY two parameters: targetNodeId (semantic node selector or block ID to crop around its bounds) and region (absolute window pixel crop { left, top, right, bottom }); parameters such as viewName, pageId or projectName are not supported. For page-level offscreen rendering use compose_page_screenshot instead."
 
     override val annotations: ToolAnnotations = ToolAnnotations(
         readOnlyHint = true,

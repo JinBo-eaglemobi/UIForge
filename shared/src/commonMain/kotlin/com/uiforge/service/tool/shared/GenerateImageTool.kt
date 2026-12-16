@@ -9,10 +9,12 @@ import com.uiforge.service.tool.ToolResult
 
 import kotlinx.serialization.json.*
 import com.uiforge.manager.ConfigManager
+import com.uiforge.model.ai.AiModelInfo
 import com.uiforge.model.ai.AiModelRole
 import com.uiforge.service.ai.AiModelRegistry
 import com.uiforge.service.mcp.McpUiActionPipeline
 import com.uiforge.utils.LocalFileStorage
+import com.uiforge.utils.readLocalFileBytes
 
 /**
  * 通用独立文生图工具 (Text-to-Image Tool)
@@ -27,7 +29,7 @@ class GenerateImageTool(
     override val name: String = "generate_image"
 
     override val description: String =
-        "Submit a text-to-image generation job. Generates high-quality images from a visual prompt and returns a jobId immediately (or waits for completion if waitSeconds > 0). Use query_image_job to poll async jobs."
+        "Submit an image generation, editing, sprite splitting, or multi-image fusion job. Models such as Nano Banana 3 / Gemini Image support referenceImagePaths + editMode (GENERATE, EDIT, SPLIT_CUT, FUSE) for high-fidelity element extraction, local edits, or style/element fusion, as well as previousInteractionId for chained multi-turn refinement. Returns a jobId immediately (or waits for completion if waitSeconds > 0). Use query_image_job to poll async jobs."
 
     override val annotations: ToolAnnotations = ToolAnnotations(
         readOnlyHint = false,
@@ -104,6 +106,40 @@ class GenerateImageTool(
                 put("type", "boolean")
                 put("description", "Optional: Add the generated image directly as a block at the center of the active UI Studio canvas, default false.")
             })
+            putJsonObject("referenceImagePaths") {
+                put("type", "array")
+                putJsonObject("items") {
+                    put("type", "string")
+                }
+                put("description", "Optional: List of reference image paths or asset hashes (supports local absolute paths, project-relative paths, or assetHash from the asset library) for image editing, element splitting, or multi-image fusion.")
+            }
+            putJsonObject("editMode") {
+                put("type", "string")
+                putJsonArray("enum") {
+                    add("GENERATE")
+                    add("EDIT")
+                    add("SPLIT_CUT")
+                    add("FUSE")
+                }
+                put("description", "Optional: Image generation/editing mode. 'GENERATE' (default text-to-image), 'EDIT' (localized modification preserving reference), 'SPLIT_CUT' (extract/isolate specific elements from reference), 'FUSE' (fuse multiple reference images).")
+            }
+            putJsonObject("imageSize") {
+                put("type", "string")
+                putJsonArray("enum") {
+                    add("1k")
+                    add("2k")
+                    add("4k")
+                }
+                put("description", "Optional: Output resolution tier ('1k', '2k', or '4k'), default '1k'. Availability of '4k' depends on the target model.")
+            }
+            put("style", buildJsonObject {
+                put("type", "string")
+                put("description", "Optional: Visual art style directive (e.g. 'cartoon flat UI', 'cyberpunk neon', 'hand-painted fantasy').")
+            })
+            put("previousInteractionId", buildJsonObject {
+                put("type", "string")
+                put("description", "Optional: Previous interactionId returned by an earlier generation to perform chained multi-turn refinement without re-uploading reference images.")
+            })
         })
         put("required", buildJsonArray {
             add("prompt")
@@ -176,6 +212,55 @@ class GenerateImageTool(
         val customFileName = arguments["customFileName"]?.jsonPrimitive?.contentOrNull?.trim()
         val addToView = arguments["addToView"]?.jsonPrimitive?.booleanOrNull ?: false
 
+        val rawRefPaths = arguments["referenceImagePaths"]?.jsonArray
+            ?.mapNotNull { it.jsonPrimitive.contentOrNull?.trim()?.takeIf { s -> s.isNotEmpty() } }
+            ?: emptyList()
+        val editMode = arguments["editMode"]?.jsonPrimitive?.contentOrNull?.trim()?.uppercase()
+            ?.takeIf { it in setOf("GENERATE", "EDIT", "SPLIT_CUT", "FUSE") }
+        val requestedImageSize = arguments["imageSize"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase() ?: "1k"
+        val style = arguments["style"]?.jsonPrimitive?.contentOrNull?.trim() ?: ""
+        val requestedPrevInteractionId = arguments["previousInteractionId"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+
+        // 解析并校验参考图路径（支持本地绝对路径、项目相对路径、assetHash）
+        val resolvedRefPaths = mutableListOf<String>()
+        for (rawRef in rawRefPaths) {
+            val resolved = resolveReferenceImagePath(rawRef, projectName)
+                ?: return ToolResult.error("Reference image not found or unreadable: '$rawRef'. Please provide a valid absolute path, project-relative path, or assetHash.")
+            if (!resolvedRefPaths.contains(resolved)) {
+                resolvedRefPaths.add(resolved)
+            }
+        }
+
+        // 基于目标模型能力动态校验与裁剪
+        val capability = inferModelImageCapability(targetModel)
+        val capabilityWarnings = mutableListOf<String>()
+
+        if (!capability.supportsReferenceImages && resolvedRefPaths.isNotEmpty()) {
+            return ToolResult.error("Model '${targetModel.modelName}' does not support reference images. Please omit 'referenceImagePaths' or select a reference-capable model (e.g. Nano Banana 3 / Gemini Image).")
+        }
+
+        val finalRefPaths = if (resolvedRefPaths.size > capability.maxReferenceImages) {
+            capabilityWarnings.add("Reference image count (${resolvedRefPaths.size}) exceeded model limit (${capability.maxReferenceImages}); truncated to first ${capability.maxReferenceImages}.")
+            resolvedRefPaths.take(capability.maxReferenceImages)
+        } else {
+            resolvedRefPaths
+        }
+
+        val effectiveImageSize = if (requestedImageSize in capability.supportedImageSizes) {
+            requestedImageSize
+        } else {
+            val fallbackSize = if ("2k" in capability.supportedImageSizes) "2k" else "1k"
+            capabilityWarnings.add("Model '${targetModel.modelName}' does not support imageSize '$requestedImageSize'; downgraded to '$fallbackSize'.")
+            fallbackSize
+        }
+
+        val effectivePrevInteractionId = if (!capability.supportsInteractions && requestedPrevInteractionId != null) {
+            capabilityWarnings.add("Model '${targetModel.modelName}' does not support chained previousInteractionId; ignored.")
+            null
+        } else {
+            requestedPrevInteractionId
+        }
+
         val jobId = ImageJobManager.submitJob(
             prompt = prompt,
             projectName = projectName,
@@ -189,7 +274,12 @@ class GenerateImageTool(
             customSubPath = customSubPath,
             customFileName = customFileName,
             addToView = addToView,
-            storage = storage
+            storage = storage,
+            referenceImagePaths = finalRefPaths,
+            imageSize = effectiveImageSize,
+            style = style,
+            editMode = editMode,
+            previousInteractionId = effectivePrevInteractionId
         )
 
         // 可选同步语义：waitSeconds > 0 时阻塞等待任务终态并直接返回轻量元数据 + 图像预览内容（严禁将 base64Data 注入文本 JSON 导致 Token 爆表）
@@ -206,16 +296,22 @@ class GenerateImageTool(
                 put("jobId", jobId)
                 put("prompt", prompt)
                 put("aspectRatio", aspectRatio)
+                put("modelUsed", targetModel.modelName)
+                put("imageSize", effectiveImageSize)
+                if (!editMode.isNullOrBlank()) put("editMode", editMode)
+                if (!finalRecord.interactionId.isNullOrBlank()) put("interactionId", finalRecord.interactionId)
                 put("width", finalRecord.width)
                 put("height", finalRecord.height)
-                if (!finalRecord.imageUri.isNullOrBlank()) put("imageUri", finalRecord.imageUri)
                 if (!finalRecord.mimeType.isNullOrBlank()) put("mimeType", finalRecord.mimeType)
                 if (!finalRecord.savedRelativePath.isNullOrBlank()) put("savedRelativePath", finalRecord.savedRelativePath)
                 if (!finalRecord.errorMessage.isNullOrBlank()) put("errorMessage", finalRecord.errorMessage)
+                if (capabilityWarnings.isNotEmpty()) {
+                    putJsonArray("warnings") { capabilityWarnings.forEach { add(it) } }
+                }
                 put("results", buildJsonArray {
                     add(buildJsonObject {
                         put("jobId", jobId)
-                        if (!finalRecord.imageUri.isNullOrBlank()) put("imageUri", finalRecord.imageUri)
+                        if (!finalRecord.interactionId.isNullOrBlank()) put("interactionId", finalRecord.interactionId)
                         if (!finalRecord.mimeType.isNullOrBlank()) put("mimeType", finalRecord.mimeType)
                         if (!finalRecord.savedRelativePath.isNullOrBlank()) put("savedRelativePath", finalRecord.savedRelativePath)
                     })
@@ -223,7 +319,7 @@ class GenerateImageTool(
                 put(
                     "message",
                     if (finalRecord.status == ImageJobStatus.SUCCESS) {
-                        "Image generation completed. Use imageUri or savedRelativePath for downstream tools (e.g. import_asset_sheet_pipeline or remove_background)."
+                        "Image generation completed. Use savedRelativePath for downstream tools (e.g. edit_view_layout). The generated image is attached as visual content for inspection."
                     } else {
                         "Image generation failed: ${finalRecord.errorMessage ?: "Unknown error"}"
                     }
@@ -247,11 +343,111 @@ class GenerateImageTool(
             put("jobId", jobId)
             put("prompt", prompt)
             put("aspectRatio", aspectRatio)
-            put("message", "Image generation job submitted asynchronously. Call query_image_job(jobId = '$jobId') to poll the result before running dependent tasks.")
+            put("modelUsed", targetModel.modelName)
+            put("imageSize", effectiveImageSize)
+            if (!editMode.isNullOrBlank()) put("editMode", editMode)
+            if (capabilityWarnings.isNotEmpty()) {
+                putJsonArray("warnings") { capabilityWarnings.forEach { add(it) } }
+            }
+            put("message", "Image generation job submitted asynchronously. Call query_image_job(jobId = '$jobId') to poll the result before running dependent tasks. When several jobs are in flight, call query_image_job(jobIds = [...], waitSeconds = 30) once to wait for the whole batch instead of sleeping in a script.")
         }
 
         onProgress?.invoke(1.0f, "Image job submitted asynchronously, JobId: $jobId")
         return ToolResult.text(responseJson.toString())
+    }
+
+    /**
+     * 解析参考图路径：依次支持本地绝对路径、项目相对路径与素材库 assetHash
+     */
+    private suspend fun resolveReferenceImagePath(rawInput: String, projectName: String): String? {
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) return null
+
+        // 1. 直接作为本地文件路径尝试读取
+        if (readLocalFileBytes(trimmed)?.isNotEmpty() == true) {
+            return trimmed
+        }
+
+        // 2. 尝试作为存储相对路径（原样、templates/<project>/<rel>、templates/<project>/assets/image/<rel>）
+        val relNormalized = trimmed.trimStart('/', '\\')
+        val candidateRelPaths = listOf(
+            relNormalized,
+            "templates/$projectName/$relNormalized",
+            "templates/$projectName/assets/image/$relNormalized"
+        )
+        for (rel in candidateRelPaths) {
+            if (storage.exists(rel)) {
+                val absPath = storage.getFilePath(rel)
+                if (readLocalFileBytes(absPath)?.isNotEmpty() == true) {
+                    return absPath
+                }
+            }
+        }
+
+        // 3. 尝试作为 assetHash 通过活跃 UI Studio 的资产库解析
+        val assetItem = McpUiActionPipeline.getActiveUiStudioViewModel()?.assetLibrary?.findAssetByHash(trimmed)
+        if (assetItem != null && assetItem.relativePath.isNotBlank()) {
+            val assetRel = assetItem.relativePath.trimStart('/', '\\')
+            val studioProject = McpUiActionPipeline.getActiveUiStudioViewModel()?.state?.project?.projectId
+                ?.takeIf { it.isNotBlank() } ?: projectName
+            val assetCandidates = listOf(
+                assetRel,
+                "templates/$studioProject/$assetRel"
+            )
+            for (rel in assetCandidates) {
+                if (storage.exists(rel)) {
+                    val absPath = storage.getFilePath(rel)
+                    if (readLocalFileBytes(absPath)?.isNotEmpty() == true) {
+                        return absPath
+                    }
+                }
+            }
+        }
+
+        return null
+    }
+
+    private data class ModelImageCapability(
+        val supportsReferenceImages: Boolean,
+        val maxReferenceImages: Int,
+        val supportedImageSizes: Set<String>,
+        val supportsInteractions: Boolean
+    )
+
+    /**
+     * 读取模型元数据中声明的生图能力约束，若未配置则按模型名称特征兜底推断
+     */
+    private fun inferModelImageCapability(model: AiModelInfo): ModelImageCapability {
+        model.imageCapabilities?.let { caps ->
+            return ModelImageCapability(
+                supportsReferenceImages = caps.supportsReferenceImages,
+                maxReferenceImages = caps.maxReferenceImages,
+                supportedImageSizes = caps.supportedImageSizes.map { it.lowercase() }.toSet().ifEmpty { setOf("1k") },
+                supportsInteractions = caps.supportsPreviousInteractionId
+            )
+        }
+        val id = model.modelName.lowercase()
+        val display = model.displayName.lowercase()
+        return when {
+            id.contains("imagen") -> ModelImageCapability(
+                supportsReferenceImages = false,
+                maxReferenceImages = 0,
+                supportedImageSizes = setOf("1k", "2k"),
+                supportsInteractions = false
+            )
+            id.contains("gemini-3") || id.contains("pro-image") || id.contains("nano-banana-3") || display.contains("nano banana 3") -> ModelImageCapability(
+                supportsReferenceImages = true,
+                maxReferenceImages = 14,
+                supportedImageSizes = setOf("1k", "2k", "4k"),
+                supportsInteractions = true
+            )
+            else -> ModelImageCapability(
+                supportsReferenceImages = true,
+                maxReferenceImages = 3,
+                supportedImageSizes = setOf("1k", "2k"),
+                supportsInteractions = true
+            )
+        }
     }
 }
 

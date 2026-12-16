@@ -48,6 +48,7 @@ fun AppDraggableDialog(
 
 - **包名**：`com.uiforge.ui.component.dialog`
 - **源码路径**：`shared/src/commonMain/kotlin/com/uiforge/ui/component/dialog/AppDraggableAlertDialog.kt`
+- **标题排版契约**：所有基于 `AppDraggableAlertDialog` 的 Alert 弹窗标题统一采用水平绝对居中显示（`Box` + `Arrangement.Center` + `TextAlign.Center`），开启 `showCloseButton` 时自动对称预留水平安全边距，防止长标题与关闭按钮重叠。
 
 ```kotlin
 @Composable

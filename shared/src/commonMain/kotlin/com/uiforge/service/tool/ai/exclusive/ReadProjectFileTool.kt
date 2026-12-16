@@ -1,5 +1,6 @@
 package com.uiforge.service.tool.ai.exclusive
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -56,7 +57,14 @@ class ReadProjectFileTool(
 
         if (!isRootListing) {
             onProgress?.invoke(0.3f, "Reading: $normalizedPath...")
-            val content = fileStorage.readFromFile(normalizedPath)
+            // Treat read failures (e.g. directory paths) as empty content so the directory listing fallback below handles them
+            val content = try {
+                fileStorage.readFromFile(normalizedPath)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
             if (content != null) {
                 onProgress?.invoke(1.0f, "Read completed")
                 return ToolResult.success(content)

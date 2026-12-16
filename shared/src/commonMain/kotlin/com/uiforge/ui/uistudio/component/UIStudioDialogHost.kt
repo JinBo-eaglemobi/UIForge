@@ -322,16 +322,14 @@ fun UIStudioDialogHost(
         UIStudioImageEditorDialog(
             target = imageEditTarget,
             onDismiss = { viewModel.assetLibrary.closeImageEditor() },
-            onApplyResult = { editedBytes, resizeMode, ninePatchConfig, overwriteOriginal ->
+            onApplyResult = { editedBytes, overwriteOriginal ->
                 viewModel.assetLibrary.applyEditedImage(
                     target = imageEditTarget,
                     editedBytes = editedBytes,
-                    resizeMode = resizeMode,
-                    ninePatchConfig = ninePatchConfig,
                     overwriteOriginal = overwriteOriginal,
                     repo = templateRepository,
-                    onBlockUpdated = { blockId, newHash, rMode, npConfig ->
-                        viewModel.canvasEditor.updateBlockImageBinding(blockId, newHash, rMode, npConfig)
+                    onBlockUpdated = { blockId, newHash ->
+                        viewModel.canvasEditor.updateBlockImageBinding(blockId, newHash)
                     }
                 )
             }
@@ -425,16 +423,17 @@ fun UIStudioDialogHost(
 
                 ListDataEditorDialog(
                     initialItems = listProps.listItems,
+                    initialClearDataOnExport = listProps.clearDataOnExport,
                     defaultItem = listProps.defaultItem,
                     availablePages = state.project?.studioPages?.map { it.id } ?: emptyList(),
                     availableAssetPaths = availableAssetPaths,
                     draggedPageId = state.draggedPageId,
                     draggedAssetHash = state.draggedAssetHash,
                     dragCursorPosition = state.dragCursorPosition,
-                    onConfirm = { updatedItems ->
+                    onConfirm = { updatedItems, clearOnExport ->
                         viewModel.canvasEditor.updateBlockProperties(
                             blockId = targetBlock.id,
-                            properties = listProps.copy(listItems = updatedItems),
+                            properties = listProps.copy(listItems = updatedItems, clearDataOnExport = clearOnExport),
                             repo = templateRepository
                         )
                     },

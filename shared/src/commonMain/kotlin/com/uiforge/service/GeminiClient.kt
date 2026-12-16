@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import com.uiforge.data.remote.NetworkClient
 import com.uiforge.model.chat.TrafficDirection
 import com.uiforge.utils.AppLogger
+import com.uiforge.utils.SecretRedactor
 import com.uiforge.utils.looseJson
 
 /**
@@ -54,8 +55,8 @@ class GeminiClient {
         onRawTraffic: ((direction: TrafficDirection, url: String, body: String) -> Unit)? = null
     ) {
         val client = NetworkClient.shared
-        // ★ 原始档案通道：在任何脱敏/截断前捕获完整请求原文
-        onRawTraffic?.invoke(TrafficDirection.REQ, url, requestBody)
+        // ★ 原始档案通道：在任何脱敏/截断前捕获完整请求原文（仅 URL 中的密钥脱敏）
+        onRawTraffic?.invoke(TrafficDirection.REQ, SecretRedactor.redactUrl(url), requestBody)
         // 打印脱敏后的请求体日志，避免 Base64 刷屏
         logRequest(url, requestBody, onLog)
 
@@ -102,13 +103,14 @@ class GeminiClient {
                     // 流式读取完成后，将聚合的原始完整响应原文回调归档
                     if (rawResponses.isNotEmpty()) {
                         val fullRawResp = if (rawResponses.size == 1) rawResponses.first() else "[\n" + rawResponses.joinToString(",\n") + "\n]"
-                        onRawTraffic?.invoke(TrafficDirection.RESP, url, fullRawResp)
+                        onRawTraffic?.invoke(TrafficDirection.RESP, SecretRedactor.redactUrl(url), fullRawResp)
                     }
                 } else {
                     // HTTP 非 20x 时，记录详细的错误 Body 并向上抛出
                     val errorBody = response.bodyAsText()
-                    AppLogger.e(TAG, "API 响应失败: ${response.status}\n$errorBody")
-                    throw Exception("API 失败: ${response.status}")
+                    onRawTraffic?.invoke(TrafficDirection.RESP, SecretRedactor.redactUrl(url), errorBody)
+                    AppLogger.e(TAG, "API 响应失败: ${response.status}\n${SecretRedactor.redact(errorBody)}")
+                    throw Exception("API 失败: ${response.status} - ${SecretRedactor.redact(errorBody)}")
                 }
             }
         } catch (e: Exception) {
@@ -177,8 +179,10 @@ class GeminiClient {
             // 替换 inlineData 中的 data 节点
             .replace(Regex("\"data\"\\s*:\\s*\"[^\"]+\""), "\"data\": \"<BASE64_IMAGE_DATA_OMITTED>\"")
 
-        val logMessage = "---- [AI REQUEST] ----\nURL: $url\nBody: \n$sanitizedBody\n------------------------"
-        onLog(logMessage)
+        val safeUrl = SecretRedactor.redactUrl(url)
+        val logMessage = "---- [AI REQUEST] ----\nURL: $safeUrl\nBody: \n$sanitizedBody\n------------------------"
+        // onLog 面向 UI 状态栏与任务详情，仅回传单行摘要；完整报文只落本地日志
+        onLog("[AI REQUEST] POST $safeUrl (body=${requestBody.length} chars)")
         AppLogger.i(TAG, logMessage)
     }
 
@@ -212,7 +216,7 @@ class GeminiClient {
         onRawTraffic: ((direction: TrafficDirection, url: String, body: String) -> Unit)? = null
     ): String {
         val client = NetworkClient.shared
-        onRawTraffic?.invoke(TrafficDirection.REQ, url, requestBody)
+        onRawTraffic?.invoke(TrafficDirection.REQ, SecretRedactor.redactUrl(url), requestBody)
         logRequest(url, requestBody, onLog)
 
         try {
@@ -226,7 +230,7 @@ class GeminiClient {
             }
 
             val respBody = response.bodyAsText()
-            onRawTraffic?.invoke(TrafficDirection.RESP, url, respBody)
+            onRawTraffic?.invoke(TrafficDirection.RESP, SecretRedactor.redactUrl(url), respBody)
 
             if (response.status.isSuccess()) {
                 return respBody
@@ -258,7 +262,7 @@ class GeminiClient {
         onRawTraffic: ((direction: TrafficDirection, url: String, body: String) -> Unit)? = null
     ) {
         val client = NetworkClient.shared
-        onRawTraffic?.invoke(TrafficDirection.REQ, url, requestBody)
+        onRawTraffic?.invoke(TrafficDirection.REQ, SecretRedactor.redactUrl(url), requestBody)
         logRequest(url, requestBody, onLog)
 
         try {
@@ -306,13 +310,13 @@ class GeminiClient {
 
                     if (rawResponses.isNotEmpty()) {
                         val fullRawResp = if (rawResponses.size == 1) rawResponses.first() else "[\n" + rawResponses.joinToString(",\n") + "\n]"
-                        onRawTraffic?.invoke(TrafficDirection.RESP, url, fullRawResp)
+                        onRawTraffic?.invoke(TrafficDirection.RESP, SecretRedactor.redactUrl(url), fullRawResp)
                     }
                 } else {
                     val errorBody = response.bodyAsText()
-                    onRawTraffic?.invoke(TrafficDirection.RESP, url, errorBody)
-                    AppLogger.e(TAG, "Interactions API 流式响应失败: ${response.status}\n$errorBody")
-                    throw Exception("Interactions API 失败: ${response.status} - $errorBody")
+                    onRawTraffic?.invoke(TrafficDirection.RESP, SecretRedactor.redactUrl(url), errorBody)
+                    AppLogger.e(TAG, "Interactions API 流式响应失败: ${response.status}\n${SecretRedactor.redact(errorBody)}")
+                    throw Exception("Interactions API 失败: ${response.status} - ${SecretRedactor.redact(errorBody)}")
                 }
             }
         } catch (e: Exception) {

@@ -110,7 +110,7 @@ class DiagnoseViewDataTool(
                     put("message", err.message)
                     put("repairGuidance", when (err.errorType) {
                         UIStudioDataErrorType.INLINE_PAGE_NESTED ->
-                            "界面级复合单元必须拆分为独立页面！请使用 edit_view_layout 的 operations 流水线：① 以 REPLACE_PAGE 模式新建目标独立页面 (例如 '${err.blockId.replaceFirstChar { it.uppercase() }}View')，将该组件的 children 作为新页面的顶层 blocks 迁入；② 在当前页面中将该组件改为 'type: \"COMPONENT\", targetPageId: \"<新建页面ID>\", children: []' 引用实例。画布横幅亦提供一键自动拆分修复入口。"
+                            "界面级复合单元必须拆分为独立页面！请使用 edit_view_layout 的 operations 流水线：① 以 REPLACE_PAGE 模式新建目标独立页面 (例如 '${err.blockId.replaceFirstChar { it.uppercase() }}View')，将该组件的 children 作为新页面的顶层 elements 迁入；② 在当前页面中将该组件改为 'type: \"COMPONENT\", targetPageId: \"<新建页面ID>\", children: []' 引用实例。画布横幅亦提供一键自动拆分修复入口。"
                         UIStudioDataErrorType.CONTRACT_CHILD_INVALID ->
                             "该图元违反官方复合组件契约：仅 BUTTON/PROGRESS_BAR/SLIDER/SCROLL_BAR 契约子节点与 LIST 预置 item 允许携带 children，且契约子节点必须为叶子。请移除多余 children 或将其重构成叶子图元。"
                         UIStudioDataErrorType.CONTROLLER_ON_NON_ROOT ->

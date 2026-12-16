@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -59,9 +60,12 @@ import com.uiforge.ui.component.SelectAllOutlinedTextField
 import com.uiforge.ui.component.dialog.AppDialogHeader
 import com.uiforge.ui.component.dialog.AppDraggableDialog
 import com.uiforge.ui.component.dialog.rememberDraggableDialogState
+import com.uiforge.ui.component.tip
 import com.uiforge.ui.theme.LocalAppSpacing
 import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
+import uiforge.composeapp.generated.resources.list_data_clear_on_export
+import uiforge.composeapp.generated.resources.list_data_clear_on_export_tip
 import uiforge.composeapp.generated.resources.list_data_col_icon
 import uiforge.composeapp.generated.resources.list_data_col_name
 import uiforge.composeapp.generated.resources.list_data_col_selected_icon
@@ -81,17 +85,19 @@ import uiforge.composeapp.generated.resources.list_data_col_url
 @Composable
 fun ListDataEditorDialog(
     initialItems: List<BlockProperties.ListItemData>,
+    initialClearDataOnExport: Boolean = false,
     defaultItem: String,
     availablePages: List<String>,
     availableAssetPaths: List<String>,
     draggedPageId: String? = null,
     draggedAssetHash: String? = null,
     dragCursorPosition: Offset? = null,
-    onConfirm: (List<BlockProperties.ListItemData>) -> Unit,
+    onConfirm: (List<BlockProperties.ListItemData>, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val spacing = LocalAppSpacing.current
     val items = remember { mutableStateListOf<BlockProperties.ListItemData>().apply { addAll(initialItems) } }
+    var clearDataOnExport by remember { mutableStateOf(initialClearDataOnExport) }
     var selectedRowIndex by remember { mutableStateOf(if (initialItems.isNotEmpty()) 0 else -1) }
     val listState = rememberLazyListState()
     val draggableState = rememberDraggableDialogState()
@@ -470,26 +476,46 @@ fun ListDataEditorDialog(
                             .fillMaxWidth()
                             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                             .padding(horizontal = spacing.medium, vertical = spacing.small),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(onClick = onDismiss) {
-                            Text("取消")
-                        }
-                        Spacer(Modifier.width(spacing.small))
-                        Button(
-                            onClick = { onConfirm(items.toList()) }
+                        Row(
+                            modifier = Modifier
+                                .clickable { clearDataOnExport = !clearDataOnExport }
+                                .tip(stringResource(Res.string.list_data_clear_on_export_tip))
+                                .padding(end = spacing.small),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("应用")
+                            Checkbox(
+                                checked = clearDataOnExport,
+                                onCheckedChange = { clearDataOnExport = it }
+                            )
+                            Text(
+                                text = stringResource(Res.string.list_data_clear_on_export),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                         }
-                        Spacer(Modifier.width(spacing.small))
-                        Button(
-                            onClick = {
-                                onConfirm(items.toList())
-                                onDismiss()
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = onDismiss) {
+                                Text("取消")
                             }
-                        ) {
-                            Text("保存")
+                            Spacer(Modifier.width(spacing.small))
+                            Button(
+                                onClick = { onConfirm(items.toList(), clearDataOnExport) }
+                            ) {
+                                Text("应用")
+                            }
+                            Spacer(Modifier.width(spacing.small))
+                            Button(
+                                onClick = {
+                                    onConfirm(items.toList(), clearDataOnExport)
+                                    onDismiss()
+                                }
+                            ) {
+                                Text("保存")
+                            }
                         }
                     }
                 }

@@ -1,0 +1,119 @@
+package com.uiforge.ui.uistudio.delegate
+
+import com.uiforge.model.chat.ChatToolCallRecord
+import com.uiforge.service.ai.GeminiChatHistoryItem
+import com.uiforge.service.ai.GeminiFunctionCallRecord
+import com.uiforge.service.ai.GeminiFunctionImage
+import com.uiforge.service.ai.GeminiFunctionResponse
+import com.uiforge.service.tool.ToolContent
+import com.uiforge.service.tool.ToolResult
+import com.uiforge.service.tool.ai.AiToolRegistry
+import com.uiforge.utils.AppLogger
+import com.uiforge.utils.ImageDownscaler
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+
+/**
+ * AI 智能体工具反馈子域：承载 viewName 注入判定、execute_script 后置完整性校验，
+ * 以及本轮工具执行记录到模型回传轮（FunctionResponse 与历史项）的装配。
+ */
+object AiAgentToolFeedback {
+
+    /** schema 顶层未声明 viewName、但执行链仍读取顶层 viewName 作为兜底目标视图的工具：保持注入旧行为，待其 schema 补齐声明后移除 */
+    val VIEW_NAME_INJECTION_EXCEPTIONS: Set<String> = setOf("edit_view_layout")
+
+    /** 仅向 schema 顶层声明了 viewName 的工具（及例外集合）注入当前视图名，避免向无关工具塞入未声明参数 */
+    fun acceptsViewNameInjection(toolName: String): Boolean {
+        if (toolName in VIEW_NAME_INJECTION_EXCEPTIONS) return true
+        val properties = (AiToolRegistry.findTool(toolName)?.inputSchema?.get("properties")) as? JsonObject
+        return properties?.containsKey("viewName") == true
+    }
+
+    /**
+     * execute_script 执行后的工程文件完整性校验：脚本可能绕过官方工具直接改写素材文件，
+     * 此处只做「可检测 + 自愈 + 回传模型警示」而不硬拦截；校验自身的任何异常都不得影响工具结果与主流程
+     */
+    suspend fun withScriptIntegrityCheck(toolName: String, result: ToolResult, assetLibrary: AssetLibraryDelegate): ToolResult {
+        if (toolName != "execute_script") return result
+        val repaired = try {
+            assetLibrary.revalidateAssetHashes("execute_script").repaired
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.w("AiAgentDelegate", "execute_script 后置素材完整性校验失败，已跳过", e)
+            0
+        }
+        if (repaired <= 0) return result
+        return result.copy(
+            content = result.content + ToolContent.Text(
+                "[系统警告] 检测到脚本执行期间 $repaired 个素材文件被外部改写，已自动重算哈希并迁移页面引用。" +
+                    "请勿使用脚本直接改写工程文件，应使用 save_image_to_asset_library / edit_view_layout 等官方工具。"
+            )
+        )
+    }
+
+    /**
+     * 把本轮工具执行记录映射为模型回传轮的 FunctionResponse（主循环 / 断点恢复 / 重新生成三路共用）
+     *
+     * 失败项统一包成 {"error": <JSON 字符串>}；工具产出的缩略图解码为图片载荷随结果内联，
+     * 单次调用（即单次模型请求）内全部响应的图片合计不超过 [imageBudget] 张，超出部分丢弃。
+     */
+    fun buildFunctionResponses(
+        records: List<ChatToolCallRecord>,
+        imageBudget: Int = 6
+    ): List<GeminiFunctionResponse> {
+        var remainingImageBudget = imageBudget.coerceAtLeast(0)
+        return records.map { rec ->
+            val raw = rec.rawOutput?.ifBlank { null } ?: rec.resultSummary ?: "{}"
+            val finalRespJson = if (rec.isSuccess) {
+                raw
+            } else {
+                "{\"error\":${Json.encodeToString(raw)}}"
+            }
+            val images = mutableListOf<GeminiFunctionImage>()
+            for (uri in rec.modelImageUris) {
+                if (remainingImageBudget <= 0) break
+                val (previewBase64, previewMime) = ImageDownscaler.decodeDataUri(uri) ?: continue
+                if (previewBase64.isBlank()) continue
+                images.add(GeminiFunctionImage(base64Data = previewBase64, mimeType = previewMime))
+                remainingImageBudget--
+            }
+            GeminiFunctionResponse(
+                name = rec.toolName,
+                callId = rec.callId,
+                responseJson = finalRespJson,
+                images = images
+            )
+        }
+    }
+
+    /**
+     * 追加本轮「model + user(functionResults)」历史项
+     *
+     * 视觉上下文窗口：每次模型请求只携带最近一轮（即当前轮）的工具图片。既有历史项只清空 functionResults 的 images
+     * （text / responseJson / callId 一律不变）；本轮图片仅由 GeminiChatRequest.functionResults 携带，history 副本不存 images，
+     * 否则 GenerateContent 回放 history 后再追加 functionResults 时同一批图片会被发送两次。
+     */
+    fun appendToolRoundHistory(
+        history: List<GeminiChatHistoryItem>,
+        modelText: String,
+        functionCalls: List<GeminiFunctionCallRecord>,
+        functionResponses: List<GeminiFunctionResponse>
+    ): List<GeminiChatHistoryItem> {
+        val windowed = history.map { item ->
+            item.copy(functionResults = item.functionResults.map { it.copy(images = emptyList()) })
+        }
+        return windowed + listOf(
+            GeminiChatHistoryItem(
+                role = "model",
+                text = modelText,
+                functionCalls = functionCalls
+            ),
+            GeminiChatHistoryItem(
+                role = "user",
+                text = "",
+                functionResults = functionResponses.map { it.copy(images = emptyList()) }
+            )
+        )
+    }
+}

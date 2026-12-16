@@ -28,6 +28,7 @@ data class PipPackageJson(
  * @property description 依赖包用途概述与中文简短说明
  * @property projectUrl 依赖包在 PyPI 或 GitHub 的主页链接
  */
+@Serializable
 data class PipPackageInfo(
     val name: String,
     val version: String? = null,

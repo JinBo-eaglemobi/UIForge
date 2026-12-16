@@ -33,6 +33,8 @@ import uiforge.composeapp.generated.resources.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.uiforge.manager.BackgroundTaskManager
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.assetsheet.NormalizedAssetItem
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.ui.component.ToastType
@@ -193,26 +195,43 @@ fun AssetSliceVerifyDialog(
         val imgH = effectiveBitmap?.height?.toFloat() ?: 720f
 
         coroutineScope.launch(Dispatchers.Default) {
+            val taskId = "slice_smart_snap"
+            BackgroundTaskManager.startTask(
+                id = taskId,
+                title = "智能边缘吸附",
+                detail = "正在吸附图元「${targetItem.name}」...",
+                category = BackgroundTaskCategory.ASSET
+            )
             recordSnapshot()
             isSnapping = true
-            val result = SmartEdgeSnapper.snapBounds(
-                imageBytes = bytes,
-                logicalBounds = targetItem.bounds,
-                canvasWidth = imgW,
-                canvasHeight = imgH,
-                searchRadius = 64,
-                maxExpansionRatio = 1.85f
-            )
-            isSnapping = false
-            if (result != null) {
-                val idx = editableItems.indexOfFirst { it.id == targetItem.id }
-                if (idx != -1) {
-                    editableItems[idx] = targetItem.copy(bounds = result.logicalRect)
-                    autoPersistDraft()
-                    Toast.show("已自适应贴合图元「${targetItem.name}」边缘与宽高", ToastType.SUCCESS)
+            try {
+                val result = SmartEdgeSnapper.snapBounds(
+                    imageBytes = bytes,
+                    logicalBounds = targetItem.bounds,
+                    canvasWidth = imgW,
+                    canvasHeight = imgH,
+                    searchRadius = 64,
+                    maxExpansionRatio = 1.85f
+                )
+                if (result != null) {
+                    val idx = editableItems.indexOfFirst { it.id == targetItem.id }
+                    if (idx != -1) {
+                        editableItems[idx] = targetItem.copy(bounds = result.logicalRect)
+                        autoPersistDraft()
+                        Toast.show("已自适应贴合图元「${targetItem.name}」边缘与宽高", ToastType.SUCCESS)
+                    }
+                    BackgroundTaskManager.completeTask(taskId, "已贴合「${targetItem.name}」")
+                } else {
+                    Toast.show("当前图元轮廓已完全贴合，无需调整", ToastType.INFO)
+                    BackgroundTaskManager.completeTask(taskId, "轮廓已贴合，无需调整")
                 }
-            } else {
-                Toast.show("当前图元轮廓已完全贴合，无需调整", ToastType.INFO)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消智能吸附")
+                throw e
+            } catch (e: Exception) {
+                BackgroundTaskManager.failTask(taskId, e.message ?: "吸附失败")
+            } finally {
+                isSnapping = false
             }
         }
     }
@@ -225,55 +244,89 @@ fun AssetSliceVerifyDialog(
         val imgH = effectiveBitmap?.height?.toFloat() ?: 720f
 
         coroutineScope.launch(Dispatchers.Default) {
+            val taskId = "slice_smart_snap"
+            val total = editableItems.size.coerceAtLeast(1)
+            BackgroundTaskManager.startTask(
+                id = taskId,
+                title = "批量智能边缘吸附",
+                detail = "正在校对 $total 个图元边缘 (0/$total)...",
+                category = BackgroundTaskCategory.ASSET,
+                progress = 0f
+            )
             recordSnapshot()
             isSnapping = true
             var snappedCount = 0
+            var processedCount = 0
 
-            val currentSelectedId = selectedItemId
-            if (currentSelectedId != null) {
-                val targetIdx = editableItems.indexOfFirst { it.id == currentSelectedId }
-                if (targetIdx >= 0) {
-                    val item = editableItems[targetIdx]
-                    val result = SmartEdgeSnapper.snapBounds(
-                        imageBytes = bytes,
-                        logicalBounds = item.bounds,
-                        canvasWidth = imgW,
-                        canvasHeight = imgH,
-                        searchRadius = 64,
-                        maxExpansionRatio = 1.85f
-                    )
-                    if (result != null) {
-                        editableItems[targetIdx] = item.copy(bounds = result.logicalRect)
-                        snappedCount++
+            try {
+                val currentSelectedId = selectedItemId
+                if (currentSelectedId != null) {
+                    val targetIdx = editableItems.indexOfFirst { it.id == currentSelectedId }
+                    if (targetIdx >= 0) {
+                        val item = editableItems[targetIdx]
+                        val result = SmartEdgeSnapper.snapBounds(
+                            imageBytes = bytes,
+                            logicalBounds = item.bounds,
+                            canvasWidth = imgW,
+                            canvasHeight = imgH,
+                            searchRadius = 64,
+                            maxExpansionRatio = 1.85f
+                        )
+                        if (result != null) {
+                            editableItems[targetIdx] = item.copy(bounds = result.logicalRect)
+                            snappedCount++
+                        }
+                        processedCount++
+                        BackgroundTaskManager.updateTask(
+                            id = taskId,
+                            detail = "正在校对图元 ($processedCount/$total): ${item.name}",
+                            progress = processedCount.toFloat() / total
+                        )
                     }
                 }
-            }
 
-            editableItems.indices.forEach { idx ->
-                val item = editableItems[idx]
-                if (item.id != currentSelectedId) {
-                    val result = SmartEdgeSnapper.snapBounds(
-                        imageBytes = bytes,
-                        logicalBounds = item.bounds,
-                        canvasWidth = imgW,
-                        canvasHeight = imgH,
-                        maxExpansionRatio = 1.65f
-                    )
-                    if (result != null) {
-                        editableItems[idx] = item.copy(bounds = result.logicalRect)
-                        snappedCount++
+                editableItems.indices.forEach { idx ->
+                    val item = editableItems[idx]
+                    if (item.id != currentSelectedId) {
+                        val result = SmartEdgeSnapper.snapBounds(
+                            imageBytes = bytes,
+                            logicalBounds = item.bounds,
+                            canvasWidth = imgW,
+                            canvasHeight = imgH,
+                            maxExpansionRatio = 1.65f
+                        )
+                        if (result != null) {
+                            editableItems[idx] = item.copy(bounds = result.logicalRect)
+                            snappedCount++
+                        }
+                        processedCount++
+                        BackgroundTaskManager.updateTask(
+                            id = taskId,
+                            detail = "正在校对图元 ($processedCount/$total): ${item.name}",
+                            progress = processedCount.toFloat() / total
+                        )
                     }
                 }
-            }
 
-            isSnapping = false
-            autoPersistDraft()
-            if (currentSelectedId != null && snappedCount > 0) {
-                Toast.show("智能吸附完成，已自适应贴合选中图元及关联项 (共 $snappedCount 项)", ToastType.SUCCESS)
-            } else if (snappedCount > 0) {
-                Toast.show("边缘微观吸附完成，已智能校对 $snappedCount 个图元", ToastType.SUCCESS)
-            } else {
-                Toast.show("所有图元轮廓均已贴合，无需调整", ToastType.INFO)
+                autoPersistDraft()
+                if (currentSelectedId != null && snappedCount > 0) {
+                    Toast.show("智能吸附完成，已自适应贴合选中图元及关联项 (共 $snappedCount 项)", ToastType.SUCCESS)
+                } else if (snappedCount > 0) {
+                    Toast.show("边缘微观吸附完成，已智能校对 $snappedCount 个图元", ToastType.SUCCESS)
+                } else {
+                    Toast.show("所有图元轮廓均已贴合，无需调整", ToastType.INFO)
+                }
+                BackgroundTaskManager.completeTask(
+                    taskId,
+                    if (snappedCount > 0) "已智能校对 $snappedCount 个图元" else "所有图元均已贴合"
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消智能吸附")
+                throw e
+            } catch (e: Exception) {
+                BackgroundTaskManager.failTask(taskId, e.message ?: "智能吸附失败")
+            } finally {
+                isSnapping = false
             }
         }
     }
@@ -326,6 +379,14 @@ fun AssetSliceVerifyDialog(
             mattingSteps[0] = mattingSteps[0].copy(status = MattingStepStatus.RUNNING)
             mattingElapsedSeconds = 0f
             mattingProgressRatio = null
+            val mattingTaskId = "slice_source_matting"
+            BackgroundTaskManager.startTask(
+                id = mattingTaskId,
+                title = "整图 AI 去背",
+                detail = "正在准备原图数据...",
+                category = BackgroundTaskCategory.ASSET,
+                progress = null
+            )
 
             val startTotalTime = getCurrentTimeMillis()
             var curStepIndex = 1
@@ -366,39 +427,58 @@ fun AssetSliceVerifyDialog(
                 }
             }
 
-            val result = withContext(Dispatchers.Default) {
-                mattingSourceImage(original) { log ->
-                    val clean = log.removePrefix("[LocalRembg]").removePrefix("[BatchRembg]").trim()
-                    if (clean.isNotBlank()) {
-                        when {
-                            clean.contains("正在读取", ignoreCase = true) || clean.contains("原图分辨率", ignoreCase = true) -> {
-                                mattingSteps[0] = mattingSteps[0].copy(detail = clean)
-                            }
-                            clean.contains("正在加载 Rembg", ignoreCase = true) || clean.contains("深度学习模型", ignoreCase = true) -> {
-                                advanceStep(2, clean)
-                            }
-                            clean.contains("识别到雪碧图模式", ignoreCase = true) || clean.contains("正在高精度去背推理", ignoreCase = true) || clean.contains("单主体", ignoreCase = true) -> {
-                                advanceStep(3, clean)
-                                val match = Regex("""\[(\d+)/(\d+)\]""").find(clean)
-                                if (match != null) {
-                                    val cur = match.groupValues[1].toFloatOrNull()
-                                    val total = match.groupValues[2].toFloatOrNull()
-                                    if (cur != null && total != null && total > 0f) {
-                                        val ratio = (cur / total).coerceIn(0f, 1f)
-                                        mattingProgressRatio = ratio
-                                        mattingSteps[2] = mattingSteps[2].copy(
-                                            detail = clean,
-                                            progressRatio = ratio
-                                        )
+            val result = try {
+                withContext(Dispatchers.Default) {
+                    mattingSourceImage(original) { log ->
+                        val clean = log.removePrefix("[LocalRembg]").removePrefix("[BatchRembg]").trim()
+                        if (clean.isNotBlank()) {
+                            when {
+                                clean.contains("正在读取", ignoreCase = true) || clean.contains("原图分辨率", ignoreCase = true) -> {
+                                    mattingSteps[0] = mattingSteps[0].copy(detail = clean)
+                                    BackgroundTaskManager.updateTask(mattingTaskId, detail = clean)
+                                }
+                                clean.contains("正在加载 Rembg", ignoreCase = true) || clean.contains("深度学习模型", ignoreCase = true) -> {
+                                    advanceStep(2, clean)
+                                    BackgroundTaskManager.updateTask(mattingTaskId, detail = clean)
+                                }
+                                clean.contains("识别到雪碧图模式", ignoreCase = true) || clean.contains("正在高精度去背推理", ignoreCase = true) || clean.contains("单主体", ignoreCase = true) -> {
+                                    advanceStep(3, clean)
+                                    val match = Regex("""\[(\d+)/(\d+)\]""").find(clean)
+                                    if (match != null) {
+                                        val cur = match.groupValues[1].toFloatOrNull()
+                                        val total = match.groupValues[2].toFloatOrNull()
+                                        if (cur != null && total != null && total > 0f) {
+                                            val ratio = (cur / total).coerceIn(0f, 1f)
+                                            mattingProgressRatio = ratio
+                                            mattingSteps[2] = mattingSteps[2].copy(
+                                                detail = clean,
+                                                progressRatio = ratio
+                                            )
+                                            BackgroundTaskManager.updateTask(
+                                                id = mattingTaskId,
+                                                detail = clean,
+                                                progress = ratio
+                                            )
+                                        } else {
+                                            BackgroundTaskManager.updateTask(mattingTaskId, detail = clean)
+                                        }
+                                    } else {
+                                        BackgroundTaskManager.updateTask(mattingTaskId, detail = clean)
                                     }
                                 }
-                            }
-                            clean.contains("正在编码保存", ignoreCase = true) || clean.contains("原图去背完成", ignoreCase = true) || clean.contains("Success", ignoreCase = true) -> {
-                                advanceStep(4, clean)
+                                clean.contains("正在编码保存", ignoreCase = true) || clean.contains("原图去背完成", ignoreCase = true) || clean.contains("Success", ignoreCase = true) -> {
+                                    advanceStep(4, clean)
+                                    BackgroundTaskManager.updateTask(mattingTaskId, detail = clean, progress = 0.98f)
+                                }
                             }
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                timerJob.cancel()
+                isMattingSource = false
+                BackgroundTaskManager.cancelTask(mattingTaskId, "已取消整图去背")
+                throw e
             }
 
             val finalNow = getCurrentTimeMillis()
@@ -413,10 +493,12 @@ fun AssetSliceVerifyDialog(
             if (result != null) {
                 transparentBytes = result
                 transparentBitmap = result.toImageBitmap()
+                BackgroundTaskManager.completeTask(mattingTaskId, "原图整体去背完成")
             } else {
                 // 去背失败兜底：使用原始图，防止卡死
                 transparentBytes = original
                 transparentBitmap = imageBitmap
+                BackgroundTaskManager.failTask(mattingTaskId, "原图去背失败，已回退原图")
             }
             isMattingSource = false
         }

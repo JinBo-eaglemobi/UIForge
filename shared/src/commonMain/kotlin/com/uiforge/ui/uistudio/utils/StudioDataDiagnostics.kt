@@ -46,8 +46,13 @@ object StudioDataDiagnostics {
                     )
                 }
 
-                // 2. 检查引用图元是否包含了冗余历史 children（LIST 预置 item 模式合法豁免）
-                if (block.children.isNotEmpty() && block.type != UIBlockType.LIST) {
+                // 2. 检查引用图元是否包含了冗余历史 children（含 LIST 静态 children）
+                if (block.children.isNotEmpty()) {
+                    val message = if (block.type == UIBlockType.LIST) {
+                        "视图「${page.id}」中的 LIST「$currentPath」已引用独立页面「$targetId」，但仍包含 ${block.children.size} 个静态 children 配置数据（渲染时已全部忽略，请改用 defaultItem + listItems 列表数据，不阻碍界面继续渲染）"
+                    } else {
+                        "视图「${page.id}」中的组件「$currentPath」数据异常：已引用独立页面「$targetId」，但自身仍包含 ${block.children.size} 个历史子图元数据 (渲染时已全部忽略，不阻碍界面继续渲染)"
+                    }
                     errors.add(
                         UIStudioDataError(
                             pageId = page.id,
@@ -55,7 +60,7 @@ object StudioDataDiagnostics {
                             blockId = block.id,
                             targetPageId = targetId,
                             errorType = UIStudioDataErrorType.REFERENCE_WITH_CHILDREN,
-                            message = "视图「${page.id}」中的组件「$currentPath」数据异常：已引用独立页面「$targetId」，但自身仍包含 ${block.children.size} 个历史子图元数据 (渲染时已自动忽略，数据已原样保留未破坏)"
+                            message = message
                         )
                     )
                 }

@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -37,6 +38,7 @@ import com.uiforge.ui.common.VerticalScrollbarAdapter
 import kotlinx.coroutines.launch
 import com.uiforge.model.ui.*
 import com.uiforge.ui.theme.AppShapes
+import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.canvasBackground
 import com.uiforge.ui.theme.canvasSelection
 import com.uiforge.ui.theme.success
@@ -52,21 +54,21 @@ private enum class DragTarget {
     NONE, PAN, LEFT, TOP, RIGHT, BOTTOM
 }
 
-private enum class EditorTab {
-    CROP, BAKE
+private enum class EditorMode {
+    VIEW, CROP, BAKE
 }
 
 /**
  * 统一图片编辑器弹窗。
  * 
- * 整合了“适配裁剪区域”和“物理加工 (烘焙)”功能。
- * 支持链式处理：裁剪后的结果可直接进入加工模式，反之亦然。
+ * 整合了“原图查看”、“适配裁剪区域”和“物理加工 (烘焙)”功能。
+ * 默认以只读查看模式开启，支持链式处理：裁剪后的结果可直接进入加工模式，反之亦然。
  *
  * @param initialImageUri 初始加载的图片 URI。
  * @param targetWidth 目标的预期宽度。
  * @param targetHeight 目标的预期高度。
  * @param onDismiss 点击取消时的回调。
- * @param onConfirm 确认应用编辑时的回调，返回处理后的图片字节流、尺寸调整模式和九宫格配置。
+ * @param onConfirm 确认应用编辑时的回调，返回处理后的图片字节流与可选的原始裁剪图字节流。
  */
 @Composable
 fun ImageEditorDialog(
@@ -74,12 +76,13 @@ fun ImageEditorDialog(
     targetWidth: Float? = null,
     targetHeight: Float? = null,
     onDismiss: () -> Unit,
-    onConfirm: (ByteArray, ImageResizeMode, NinePatchConfig, ByteArray?) -> Unit
+    onConfirm: (ByteArray, ByteArray?) -> Unit
 ) {
 // ...
 
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val spacing = LocalAppSpacing.current
 
     // 基础参数初始化
     val finalTargetW = targetWidth ?: 100f
@@ -105,8 +108,8 @@ fun ImageEditorDialog(
         value = currentBytes?.toImageBitmap()
     }
 
-    // 编辑器状态
-    var selectedTab by remember { mutableStateOf(if (initialImageUri != null) EditorTab.CROP else EditorTab.BAKE) }
+    // 编辑器状态（默认只读查看模式）
+    var selectedMode by remember { mutableStateOf(EditorMode.VIEW) }
     var isProcessing by remember { mutableStateOf(false) }
     var saveOriginalCrop by remember { mutableStateOf(false) }
 
@@ -198,8 +201,8 @@ fun ImageEditorDialog(
     }
 
     // 当容器尺寸或位图变化时，重新初始化裁剪框
-    LaunchedEffect(containerSize, imageBitmap, selectedTab) {
-        if (selectedTab != EditorTab.CROP) return@LaunchedEffect
+    LaunchedEffect(containerSize, imageBitmap, selectedMode) {
+        if (selectedMode != EditorMode.CROP) return@LaunchedEffect
         val img = imageBitmap ?: return@LaunchedEffect
         if (containerSize.width <= 0 || containerSize.height <= 0) return@LaunchedEffect
 
@@ -241,7 +244,11 @@ fun ImageEditorDialog(
         onDismissRequest = onDismiss
     ) { draggableState ->
         Surface(
-            modifier = Modifier.fillMaxWidth(0.98f).fillMaxHeight(0.98f),
+            modifier = Modifier
+                .fillMaxWidth(0.90f)
+                .widthIn(max = spacing.dialogLargeWidth)
+                .fillMaxHeight(0.84f)
+                .heightIn(max = 680.dp),
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface
         ) {
@@ -262,130 +269,138 @@ fun ImageEditorDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         if (imageBitmap != null) {
-                            if (selectedTab == EditorTab.BAKE) {
-                                EditorStage(
-                                    imageBitmap = imageBitmap!!,
-                                    mode = bakeMode,
-                                    config = ninePatchConfig,
-                                    canvasW = canvasWidth,
-                                    canvasH = canvasHeight,
-                                    contentW = contentWidth,
-                                    contentH = contentHeight,
-                                    onConfigChange = { ninePatchConfig = it }
-                                )
-                            } else {
-                                // 裁剪交互层
-                                Image(
-                                    bitmap = imageBitmap!!,
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Fit
-                                )
+                            when (selectedMode) {
+                                EditorMode.VIEW -> {
+                                    ViewImageStage(imageBitmap = imageBitmap!!)
+                                }
 
-                                if (imageDisplayRect != Rect.Zero && cropSize.width > 0) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .offset { IntOffset(cropOffset.x.roundToInt(), cropOffset.y.roundToInt()) }
-                                            .size(
-                                                width = with(density) { cropSize.width.toDp() },
-                                                height = with(density) { cropSize.height.toDp() }
-                                            )
-                                            .border(2.dp, MaterialTheme.colorScheme.canvasSelection, RoundedCornerShape(2.dp))
-                                            .background(MaterialTheme.colorScheme.canvasSelection.copy(alpha = 0.15f))
-                                            .pointerInput(imageDisplayRect) {
-                                                detectDragGestures { change, dragAmount ->
-                                                    change.consume()
-                                                    val newX = (cropOffset.x + dragAmount.x).coerceIn(
-                                                        imageDisplayRect.left,
-                                                        imageDisplayRect.right - cropSize.width
-                                                    )
-                                                    val newY = (cropOffset.y + dragAmount.y).coerceIn(
-                                                        imageDisplayRect.top,
-                                                        imageDisplayRect.bottom - cropSize.height
-                                                    )
-                                                    cropOffset = Offset(newX, newY)
-                                                    hasUnappliedCrop = true
-                                                }
-                                            }
-                                    ) {
-                                        // 右下角缩放手柄
+                                EditorMode.BAKE -> {
+                                    EditorStage(
+                                        imageBitmap = imageBitmap!!,
+                                        mode = bakeMode,
+                                        config = ninePatchConfig,
+                                        canvasW = canvasWidth,
+                                        canvasH = canvasHeight,
+                                        contentW = contentWidth,
+                                        contentH = contentHeight,
+                                        onConfigChange = { ninePatchConfig = it }
+                                    )
+                                }
+
+                                EditorMode.CROP -> {
+                                    // 裁剪交互层
+                                    Image(
+                                        bitmap = imageBitmap!!,
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Fit
+                                    )
+
+                                    if (imageDisplayRect != Rect.Zero && cropSize.width > 0) {
                                         Box(
                                             modifier = Modifier
-                                                .align(Alignment.BottomEnd)
-                                                .size(32.dp)
-                                                .background(MaterialTheme.colorScheme.canvasSelection, RoundedCornerShape(topStart = 8.dp))
+                                                .align(Alignment.TopStart)
+                                                .offset { IntOffset(cropOffset.x.roundToInt(), cropOffset.y.roundToInt()) }
+                                                .size(
+                                                    width = with(density) { cropSize.width.toDp() },
+                                                    height = with(density) { cropSize.height.toDp() }
+                                                )
+                                                .border(2.dp, MaterialTheme.colorScheme.canvasSelection, RoundedCornerShape(2.dp))
+                                                .background(MaterialTheme.colorScheme.canvasSelection.copy(alpha = 0.15f))
                                                 .pointerInput(imageDisplayRect) {
-                                                    awaitPointerEventScope {
-                                                        while (true) {
-                                                            val down = awaitFirstDown()
-                                                            var pointerId = down.id
-                                                            while (true) {
-                                                                val event = awaitPointerEvent()
-                                                                val change =
-                                                                    event.changes.find { it.id == pointerId } ?: break
-                                                                if (change.changedToUp()) break
-                                                                val isAlt = event.keyboardModifiers.isAltPressed
-                                                                val dragAmount = change.positionChange()
-                                                                change.consume()
-
-                                                                val currentS = cropSize
-                                                                val currentO = cropOffset
-
-                                                                if (isAlt) {
-                                                                    // 居中缩放
-                                                                    val delta =
-                                                                        if (abs(dragAmount.x) > abs(dragAmount.y)) dragAmount.x else dragAmount.y * targetRatio
-                                                                    val maxDX = minOf(
-                                                                        currentO.x - imageDisplayRect.left,
-                                                                        imageDisplayRect.right - (currentO.x + currentS.width)
-                                                                    )
-                                                                    val maxDY = minOf(
-                                                                        currentO.y - imageDisplayRect.top,
-                                                                        imageDisplayRect.bottom - (currentO.y + currentS.height)
-                                                                    )
-                                                                    val safeD = delta.coerceIn(
-                                                                        -(currentS.width / 2 - 20f),
-                                                                        minOf(maxDX, maxDY * targetRatio)
-                                                                    )
-                                                                    cropSize = Size(
-                                                                        currentS.width + 2 * safeD,
-                                                                        (currentS.width + 2 * safeD) / targetRatio
-                                                                    )
-                                                                    cropOffset = Offset(
-                                                                        currentO.x - safeD,
-                                                                        currentO.y - safeD / targetRatio
-                                                                    )
-                                                                } else {
-                                                                    // 边缘缩放
-                                                                    val maxW = imageDisplayRect.right - currentO.x
-                                                                    val maxH = imageDisplayRect.bottom - currentO.y
-                                                                    var dX = dragAmount.x
-                                                                    var dY = dX / targetRatio
-                                                                    if (currentS.width + dX > maxW) {
-                                                                        dX = maxW - currentS.width; dY =
-                                                                            dX / targetRatio
-                                                                    }
-                                                                    if (currentS.height + dY > maxH) {
-                                                                        dY = maxH - currentS.height; dX =
-                                                                            dY * targetRatio
-                                                                    }
-                                                                    val finalW =
-                                                                        (currentS.width + dX).coerceAtLeast(40f)
-                                                                    cropSize = Size(finalW, finalW / targetRatio)
-                                                                }
-                                                                hasUnappliedCrop = true
-                                                            }
-                                                        }
+                                                    detectDragGestures { change, dragAmount ->
+                                                        change.consume()
+                                                        val newX = (cropOffset.x + dragAmount.x).coerceIn(
+                                                            imageDisplayRect.left,
+                                                            imageDisplayRect.right - cropSize.width
+                                                        )
+                                                        val newY = (cropOffset.y + dragAmount.y).coerceIn(
+                                                            imageDisplayRect.top,
+                                                            imageDisplayRect.bottom - cropSize.height
+                                                        )
+                                                        cropOffset = Offset(newX, newY)
+                                                        hasUnappliedCrop = true
                                                     }
                                                 }
                                         ) {
-                                            Icon(
-                                                Icons.Default.AspectRatio,
-                                                null,
-                                                Modifier.size(16.dp).align(Alignment.Center),
-                                                tint = MaterialTheme.colorScheme.scrim
-                                            )
+                                            // 右下角缩放手柄
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.BottomEnd)
+                                                    .size(32.dp)
+                                                    .background(MaterialTheme.colorScheme.canvasSelection, RoundedCornerShape(topStart = 8.dp))
+                                                    .pointerInput(imageDisplayRect) {
+                                                        awaitPointerEventScope {
+                                                            while (true) {
+                                                                val down = awaitFirstDown()
+                                                                var pointerId = down.id
+                                                                while (true) {
+                                                                    val event = awaitPointerEvent()
+                                                                    val change =
+                                                                        event.changes.find { it.id == pointerId } ?: break
+                                                                    if (change.changedToUp()) break
+                                                                    val isAlt = event.keyboardModifiers.isAltPressed
+                                                                    val dragAmount = change.positionChange()
+                                                                    change.consume()
+
+                                                                    val currentS = cropSize
+                                                                    val currentO = cropOffset
+
+                                                                    if (isAlt) {
+                                                                        // 居中缩放
+                                                                        val delta =
+                                                                            if (abs(dragAmount.x) > abs(dragAmount.y)) dragAmount.x else dragAmount.y * targetRatio
+                                                                        val maxDX = minOf(
+                                                                            currentO.x - imageDisplayRect.left,
+                                                                            imageDisplayRect.right - (currentO.x + currentS.width)
+                                                                        )
+                                                                        val maxDY = minOf(
+                                                                            currentO.y - imageDisplayRect.top,
+                                                                            imageDisplayRect.bottom - (currentO.y + currentS.height)
+                                                                        )
+                                                                        val safeD = delta.coerceIn(
+                                                                            -(currentS.width / 2 - 20f),
+                                                                            minOf(maxDX, maxDY * targetRatio)
+                                                                        )
+                                                                        cropSize = Size(
+                                                                            currentS.width + 2 * safeD,
+                                                                            (currentS.width + 2 * safeD) / targetRatio
+                                                                        )
+                                                                        cropOffset = Offset(
+                                                                            currentO.x - safeD,
+                                                                            currentO.y - safeD / targetRatio
+                                                                        )
+                                                                    } else {
+                                                                        // 边缘缩放
+                                                                        val maxW = imageDisplayRect.right - currentO.x
+                                                                        val maxH = imageDisplayRect.bottom - currentO.y
+                                                                        var dX = dragAmount.x
+                                                                        var dY = dX / targetRatio
+                                                                        if (currentS.width + dX > maxW) {
+                                                                            dX = maxW - currentS.width; dY =
+                                                                                dX / targetRatio
+                                                                        }
+                                                                        if (currentS.height + dY > maxH) {
+                                                                            dY = maxH - currentS.height; dX =
+                                                                                dY * targetRatio
+                                                                        }
+                                                                        val finalW =
+                                                                            (currentS.width + dX).coerceAtLeast(40f)
+                                                                        cropSize = Size(finalW, finalW / targetRatio)
+                                                                    }
+                                                                    hasUnappliedCrop = true
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.AspectRatio,
+                                                    null,
+                                                    Modifier.size(16.dp).align(Alignment.Center),
+                                                    tint = MaterialTheme.colorScheme.scrim
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -407,7 +422,7 @@ fun ImageEditorDialog(
                                     )
                                     Text(sizeText, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
                                     
-                                    if (selectedTab == EditorTab.CROP && cropSize.width > 0 && cropSize.height > 0 && imageDisplayRect.width > 0) {
+                                    if (selectedMode == EditorMode.CROP && cropSize.width > 0 && cropSize.height > 0 && imageDisplayRect.width > 0) {
                                         val img = imageBitmap
                                         if (img != null) {
                                             val scaleX = img.width / imageDisplayRect.width
@@ -462,19 +477,35 @@ fun ImageEditorDialog(
                                 }
                             }
 
-                            // 标签页切换
-                            SecondaryTabRow(selectedTabIndex = selectedTab.ordinal) {
-                                Tab(
-                                    selected = selectedTab == EditorTab.CROP,
-                                    onClick = { selectedTab = EditorTab.CROP }) {
-                                    Box(Modifier.padding(12.dp)) { Text(stringResource(Res.string.editor_tab_crop)) }
-                                }
-                                Tab(
-                                    selected = selectedTab == EditorTab.BAKE,
-                                    onClick = { selectedTab = EditorTab.BAKE }) {
-                                    Box(Modifier.padding(12.dp)) { Text(stringResource(Res.string.editor_tab_bake)) }
+                            // 单页模式分段切换控制器 (查看 / 裁剪 / 烘焙)
+                            SingleChoiceSegmentedButtonRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
+                                EditorMode.entries.forEachIndexed { index, mode ->
+                                    SegmentedButton(
+                                        selected = selectedMode == mode,
+                                        onClick = { selectedMode = mode },
+                                        shape = SegmentedButtonDefaults.itemShape(
+                                            index = index,
+                                            count = EditorMode.entries.size
+                                        ),
+                                        icon = {}
+                                    ) {
+                                        Text(
+                                            text = when (mode) {
+                                                EditorMode.VIEW -> stringResource(Res.string.editor_mode_view)
+                                                EditorMode.CROP -> stringResource(Res.string.editor_mode_crop)
+                                                EditorMode.BAKE -> stringResource(Res.string.editor_mode_bake)
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
+                            HorizontalDivider()
 
                             val sidebarScrollState = rememberScrollState()
                             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -484,8 +515,58 @@ fun ImageEditorDialog(
                                         .verticalScroll(sidebarScrollState)
                                         .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 24.dp)
                                 ) {
-                                when (selectedTab) {
-                                    EditorTab.CROP -> {
+                                when (selectedMode) {
+                                    EditorMode.VIEW -> {
+                                        Text(
+                                            text = stringResource(Res.string.editor_mode_view),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        val bmp = imageBitmap
+                                        if (bmp != null) {
+                                            Text(
+                                                text = stringResource(
+                                                    Res.string.editor_current_base_size,
+                                                    bmp.width,
+                                                    bmp.height
+                                                ),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        } else {
+                                            Text(
+                                                text = stringResource(Res.string.editor_no_image),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(
+                                            text = stringResource(
+                                                Res.string.editor_target_size_ref,
+                                                finalTargetW.roundToInt(),
+                                                finalTargetH.roundToInt()
+                                            ),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(Modifier.height(16.dp))
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                            shape = AppShapes.medium,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        ) {
+                                            Text(
+                                                text = stringResource(Res.string.editor_view_hint),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(12.dp)
+                                            )
+                                        }
+                                    }
+
+                                    EditorMode.CROP -> {
                                         Text(
                                             stringResource(Res.string.editor_crop_options),
                                             style = MaterialTheme.typography.titleSmall,
@@ -603,13 +684,19 @@ fun ImageEditorDialog(
                                         }
                                     }
 
-                                    EditorTab.BAKE -> {
+                                    EditorMode.BAKE -> {
                                         Text(
                                             stringResource(Res.string.editor_bake_mode_title),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
-                                        Spacer(Modifier.height(16.dp))
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = "离线像素加工烘焙：直接修改导出图片像素尺寸与拉伸填充，与画布组件实时渲染缩放属性无关。",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(Modifier.height(12.dp))
                                         ImageResizeMode.entries.forEach { mode ->
                                             Row(
                                                 Modifier.fillMaxWidth().clickable { bakeMode = mode; hasUnappliedBake = true },
@@ -706,7 +793,7 @@ fun ImageEditorDialog(
                                                 showUnappliedWarning = true
                                             } else {
                                                 val bytes = currentBytes ?: return@Button
-                                                onConfirm(bytes, bakeMode, ninePatchConfig, originalCropBytes)
+                                                onConfirm(bytes, originalCropBytes)
                                             }
                                         },
                                         Modifier.weight(1f),
@@ -748,7 +835,7 @@ fun ImageEditorDialog(
                             isProcessing = false
                             if (success) {
                                 val bytes = currentBytes ?: return@launch
-                                onConfirm(bytes, bakeMode, ninePatchConfig, originalCropBytes)
+                                onConfirm(bytes, originalCropBytes)
                             }
                         }
                     }) {
@@ -759,13 +846,88 @@ fun ImageEditorDialog(
                     TextButton(onClick = {
                         showUnappliedWarning = false
                         val bytes = currentBytes ?: return@TextButton
-                        onConfirm(bytes, bakeMode, ninePatchConfig, originalCropBytes)
+                        onConfirm(bytes, originalCropBytes)
                     }) {
                         Text("忽略并保存")
                     }
                 }
             )
         }
+    }
+}
+
+@Composable
+private fun ViewImageStage(imageBitmap: ImageBitmap) {
+    var viewZoom by remember(imageBitmap) { mutableStateOf(1f) }
+    var viewOffset by remember(imageBitmap) { mutableStateOf(Offset.Zero) }
+    var stageSize by remember { mutableStateOf(IntSize.Zero) }
+    var isRightMouseDragging by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .onGloballyPositioned { stageSize = it.size }
+            .pointerInput(imageBitmap) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.type == PointerEventType.Scroll) {
+                            val change = event.changes.firstOrNull() ?: continue
+                            val delta = change.scrollDelta.y
+                            val factor = if (delta > 0) 0.9f else 1.1f
+                            val oldZoom = viewZoom
+                            val newZoom = (oldZoom * factor).coerceIn(0.1f, 10f)
+                            val center = Offset(stageSize.width / 2f, stageSize.height / 2f)
+                            val relCursor = change.position - center
+                            viewZoom = newZoom
+                            viewOffset = relCursor - (relCursor - viewOffset) * (newZoom / oldZoom)
+                            change.consume()
+                        }
+                    }
+                }
+            }
+            .pointerInput(imageBitmap) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.buttons.isSecondaryPressed) {
+                            isRightMouseDragging = true
+                            if (event.type == PointerEventType.Move) {
+                                val change = event.changes.firstOrNull()
+                                if (change != null) {
+                                    viewOffset += change.position - change.previousPosition
+                                    change.consume()
+                                }
+                            }
+                        } else if (isRightMouseDragging) {
+                            isRightMouseDragging = false
+                        }
+                    }
+                }
+            }
+            .pointerInput(imageBitmap) {
+                detectDragGestures { change, dragAmount ->
+                    if (isRightMouseDragging) return@detectDragGestures
+                    change.consume()
+                    viewOffset += dragAmount
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            bitmap = imageBitmap,
+            contentDescription = null,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(
+                    scaleX = viewZoom,
+                    scaleY = viewZoom,
+                    translationX = viewOffset.x,
+                    translationY = viewOffset.y
+                ),
+            contentScale = ContentScale.Fit
+        )
     }
 }
 

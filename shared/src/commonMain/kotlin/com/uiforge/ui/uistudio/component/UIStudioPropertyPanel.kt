@@ -29,8 +29,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.extend.copyOnClick
+import com.uiforge.model.ui.BlockProperties
+import com.uiforge.model.ui.CommonElementProperties
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
+import com.uiforge.model.ui.createDefaultPropertiesForType
 import com.uiforge.ui.common.VerticalScrollbarAdapter
 import com.uiforge.ui.component.AppButton
 import com.uiforge.ui.component.AppButtonTier
@@ -42,6 +45,7 @@ import com.uiforge.ui.component.NumberOutlinedTextField
 import com.uiforge.ui.component.SelectAllOutlinedTextField
 import com.uiforge.ui.component.getDisplayNameRes
 import com.uiforge.ui.component.getIcon
+import com.uiforge.ui.uistudio.component.property.CommonPropertiesSection
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.*
 import kotlinx.serialization.json.contentOrNull
@@ -306,6 +310,25 @@ fun UIStudioPropertyPanel(
                                         enabled = false,
                                         modifier = Modifier.fillMaxWidth()
                                     )
+                                }
+
+                                // 行 3：可见性
+                                InspectorPropRow(label = stringResource(Res.string.visible_checkbox)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.clickable {
+                                            viewModel.canvasEditor.toggleBlockVisibility(selectedBlock.id, templateRepo)
+                                        }
+                                    ) {
+                                        Checkbox(
+                                            checked = selectedBlock.isVisible,
+                                            onCheckedChange = {
+                                                viewModel.canvasEditor.toggleBlockVisibility(selectedBlock.id, templateRepo)
+                                            }
+                                        )
+                                        Spacer(modifier = Modifier.width(spacing.extraSmall))
+                                        Text(stringResource(Res.string.visible_checkbox), style = dynamicBodyStyle)
+                                    }
                                 }
                             }
                         }
@@ -657,9 +680,18 @@ fun UIStudioPropertyPanel(
                             }
                         }
 
+                        // 4. 通用属性配置（效果：混合模式与颜色滤镜，其它：自定义数据）
+                        CommonPropertiesSection(
+                            common = selectedBlock.properties?.common ?: CommonElementProperties(),
+                            onCommonChanged = { updatedCommon ->
+                                val newProps = updateBlockPropertiesCommon(selectedBlock.properties, selectedBlock.type, updatedCommon)
+                                viewModel.canvasEditor.updateBlockProperties(selectedBlock.id, newProps, templateRepo)
+                            }
+                        )
+
                         Spacer(modifier = Modifier.height(spacing.small))
 
-                        // 4. 危险操作：删除当前组件
+                        // 5. 危险操作：删除当前组件
                         OutlinedButton(
                             onClick = { viewModel.canvasEditor.requestDeleteBlock(selectedBlock.id, templateRepo) },
                             colors = ButtonDefaults.outlinedButtonColors(
@@ -682,5 +714,31 @@ fun UIStudioPropertyPanel(
             }
             }
         }
+    }
+}
+
+/**
+ * 辅助函数：根据当前组件属性或默认属性更新其 [CommonElementProperties]。
+ */
+private fun updateBlockPropertiesCommon(
+    currentProps: BlockProperties?,
+    type: UIBlockType,
+    updatedCommon: CommonElementProperties
+): BlockProperties {
+    val base = currentProps ?: createDefaultPropertiesForType(type)
+    return when (base) {
+        is BlockProperties.ImageProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.ButtonProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.TextProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.ViewProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.InputProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.ListProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.ProgressBarProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.SliderProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.ComboBoxProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.LoaderProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.SpineProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.ScrollBarProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.GraphProperties -> base.copy(common = updatedCommon)
     }
 }

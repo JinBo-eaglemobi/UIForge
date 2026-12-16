@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.uiforge.formatTimestamp
+import com.uiforge.manager.BackgroundTaskManager
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.ui.common.VerticalScrollbarAdapter
 import com.uiforge.ui.component.AppButton
 import com.uiforge.ui.component.AppButtonTier
@@ -356,8 +358,24 @@ fun UIStudioAiAssetGalleryDialog(
                                                         onClick = {
                                                             coroutineScope.launch {
                                                                 processingUri = entry.imageUri
+                                                                val taskId = "gallery_matting"
+                                                                val displayName = entry.promptSummary
+                                                                    .ifBlank { entry.imageUri.substringAfterLast('/').substringAfterLast('\\') }
+                                                                    .take(30)
+                                                                BackgroundTaskManager.startTask(
+                                                                    id = taskId,
+                                                                    title = "画廊图片 AI 去背",
+                                                                    detail = "正在处理: $displayName",
+                                                                    category = BackgroundTaskCategory.ASSET
+                                                                )
                                                                 try {
                                                                     onRemoveBackground(entry)
+                                                                    BackgroundTaskManager.completeTask(taskId, "已完成去背: $displayName")
+                                                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                                                    BackgroundTaskManager.cancelTask(taskId, "已取消去背")
+                                                                    throw e
+                                                                } catch (e: Exception) {
+                                                                    BackgroundTaskManager.failTask(taskId, e.message ?: "去背失败")
                                                                 } finally {
                                                                     processingUri = null
                                                                     refreshTick++

@@ -72,6 +72,7 @@ class GeminiImageGenerator(
                     model = model,
                     params = params,
                     fullPrompt = fullPrompt,
+                    aspectRatio = aspectRatio,
                     onLog = onLog,
                     onImageGenerated = onImageGenerated,
                     onRawTraffic = onRawTraffic,
@@ -103,15 +104,56 @@ class GeminiImageGenerator(
             ""
         }
 
-        val aspectRatio = calculateAspectRatio(params.targetWidth, params.targetHeight)
+        val editInstruction = buildEditModeInstruction(params.editMode)
+        val effectiveUserPrompt = if (editInstruction.isNotBlank()) {
+            "$editInstruction\n${params.userPrompt}"
+        } else {
+            params.userPrompt
+        }
+
+        val aspectRatio = calculateAspectRatio(
+            width = params.targetWidth,
+            height = params.targetHeight,
+            aspectRatioOverride = params.aspectRatioOverride
+        )
         val template = promptManager.getPrompt(PromptKey.GEMINI_IMAGE_GEN)
         val fullPrompt = template
             .replace("{0}", params.blockType)
             .replace("{1}", stylePart)
-            .replace("{2}", params.userPrompt)
+            .replace("{2}", effectiveUserPrompt)
             .replace("{3}", aspectRatio)
 
         return fullPrompt to aspectRatio
+    }
+
+    /** 合并单参考图与多参考图列表并保持顺序去重 */
+    private fun collectReferenceUris(params: GenParams): List<String> = buildList {
+        if (!params.referenceImageUri.isNullOrBlank()) {
+            add(params.referenceImageUri.trim())
+        }
+        params.referenceImageUris.forEach { uri ->
+            val trimmed = uri.trim()
+            if (trimmed.isNotBlank() && !contains(trimmed)) {
+                add(trimmed)
+            }
+        }
+    }
+
+    /** 规范化 Gemini imageSize 参数为官方标准值 (1K / 2K / 4K) */
+    private fun normalizeGeminiImageSize(imageSize: String): String {
+        val normalized = imageSize.trim().uppercase()
+        return when {
+            normalized == "4K" || normalized.contains("4K") -> "4K"
+            normalized == "2K" || normalized.contains("2K") -> "2K"
+            else -> "1K"
+        }
+    }
+
+    /** 解析最终生效比例（显式覆盖优先） */
+    private fun resolveEffectiveAspectRatio(params: GenParams, fallbackAspectRatio: String): String {
+        val override = params.aspectRatioOverride?.trim()
+            ?.takeIf { it.isNotBlank() && !it.equals("auto", ignoreCase = true) }
+        return override ?: fallbackAspectRatio
     }
 
     /**
@@ -122,12 +164,16 @@ class GeminiImageGenerator(
         model: String,
         params: GenParams,
         fullPrompt: String,
+        aspectRatio: String,
         onLog: (String) -> Unit,
         onImageGenerated: (String) -> Unit,
         onRawTraffic: ((TrafficDirection, String, String) -> Unit)?,
         onResult: ((UnifiedAiResult) -> Unit)?
     ): List<String> {
         val url = ApiConfig.getStreamGenerateContentEndpoint(params.apiKey, model)
+        val referenceUris = collectReferenceUris(params)
+        val effectiveAspectRatio = resolveEffectiveAspectRatio(params, aspectRatio)
+        val normalizedImageSize = normalizeGeminiImageSize(params.imageSize)
 
         val requestBody = buildJsonObject {
             put("contents", buildJsonArray {
@@ -138,8 +184,8 @@ class GeminiImageGenerator(
                             put("text", fullPrompt)
                         })
 
-                        if (!params.referenceImageUri.isNullOrBlank()) {
-                            val rawBytes = readLocalFileBytes(params.referenceImageUri)
+                        referenceUris.forEachIndexed { index, refUri ->
+                            val rawBytes = readLocalFileBytes(refUri)
                             if (rawBytes != null && rawBytes.isNotEmpty()) {
                                 val transcodeRes = transcodeForUpload(rawBytes)
                                 val finalBytes = transcodeRes.bytes
@@ -152,9 +198,9 @@ class GeminiImageGenerator(
                                     })
                                 }
                                 add(imagePart)
-                                syncLog(TAG, "📎 已将参考底图转码优化打包至请求 (格式: $mime, 体积: ${finalBytes.size / 1024} KB)", onLog)
+                                syncLog(TAG, "📎 已将参考图 #${index + 1} 转码优化打包至请求 (格式: $mime, 体积: ${finalBytes.size / 1024} KB)", onLog)
                             } else {
-                                syncLog(TAG, "⚠️ 未能读取到参考图本地文件: ${params.referenceImageUri}", onLog)
+                                syncLog(TAG, "⚠️ 未能读取到参考图本地文件: $refUri", onLog)
                             }
                         }
                     })
@@ -164,6 +210,10 @@ class GeminiImageGenerator(
                 if (params.thinkingConfigJson != null) {
                     put("thinkingConfig", params.thinkingConfigJson)
                 }
+                put("imageConfig", buildJsonObject {
+                    put("aspectRatio", effectiveAspectRatio)
+                    put("imageSize", normalizedImageSize)
+                })
             })
         }.toString()
 
@@ -243,6 +293,9 @@ class GeminiImageGenerator(
         onResult: ((UnifiedAiResult) -> Unit)?
     ): List<String> {
         val url = ApiConfig.getInteractionsEndpoint(params.apiKey)
+        val referenceUris = collectReferenceUris(params)
+        val effectiveAspectRatio = resolveEffectiveAspectRatio(params, aspectRatio)
+        val normalizedImageSize = normalizeGeminiImageSize(params.imageSize)
 
         val requestBody = buildJsonObject {
             put("model", model)
@@ -255,21 +308,23 @@ class GeminiImageGenerator(
                 })
 
                 // 2. 多模态图片输入项 (当未继承上一轮且存在参考图时上传；若有 previous_interaction_id 则服务端已保活，自动免传)
-                if (params.previousInteractionId.isNullOrBlank() && !params.referenceImageUri.isNullOrBlank()) {
-                    val rawBytes = readLocalFileBytes(params.referenceImageUri)
-                    if (rawBytes != null && rawBytes.isNotEmpty()) {
-                        val transcodeRes = transcodeForUpload(rawBytes)
-                        val finalBytes = transcodeRes.bytes
-                        val mime = transcodeRes.mimeType
+                if (params.previousInteractionId.isNullOrBlank() && referenceUris.isNotEmpty()) {
+                    referenceUris.forEachIndexed { index, refUri ->
+                        val rawBytes = readLocalFileBytes(refUri)
+                        if (rawBytes != null && rawBytes.isNotEmpty()) {
+                            val transcodeRes = transcodeForUpload(rawBytes)
+                            val finalBytes = transcodeRes.bytes
+                            val mime = transcodeRes.mimeType
 
-                        add(buildJsonObject {
-                            put("type", "image")
-                            put("data", Base64.encode(finalBytes))
-                            put("mime_type", mime)
-                        })
-                        syncLog(TAG, "📎 [Interactions API] 注入参考图多模态载荷 (格式: $mime, 体积: ${finalBytes.size / 1024} KB)", onLog)
-                    } else {
-                        syncLog(TAG, "⚠️ 未能读取到参考图本地文件: ${params.referenceImageUri}", onLog)
+                            add(buildJsonObject {
+                                put("type", "image")
+                                put("data", Base64.encode(finalBytes))
+                                put("mime_type", mime)
+                            })
+                            syncLog(TAG, "📎 [Interactions API] 注入参考图 #${index + 1} 多模态载荷 (格式: $mime, 体积: ${finalBytes.size / 1024} KB)", onLog)
+                        } else {
+                            syncLog(TAG, "⚠️ 未能读取到参考图本地文件: $refUri", onLog)
+                        }
                     }
                 } else if (!params.previousInteractionId.isNullOrBlank()) {
                     syncLog(TAG, "🔗 [Interactions API] 继承上一轮会话 (${params.previousInteractionId})，自动跳过底图重复上传", onLog)
@@ -291,8 +346,8 @@ class GeminiImageGenerator(
 
                 // 图像尺寸与比例 (Google Interactions API 规范为 image_config)
                 put("image_config", buildJsonObject {
-                    put("aspect_ratio", aspectRatio)
-                    put("image_size", params.imageSize.uppercase())
+                    put("aspect_ratio", effectiveAspectRatio)
+                    put("image_size", normalizedImageSize)
                 })
             })
 
@@ -360,6 +415,7 @@ class GeminiImageGenerator(
                     model = model,
                     params = params,
                     fullPrompt = fullPrompt,
+                    aspectRatio = aspectRatio,
                     onLog = onLog,
                     onImageGenerated = onImageGenerated,
                     onRawTraffic = onRawTraffic,
@@ -402,6 +458,7 @@ class GeminiImageGenerator(
                     model = model,
                     params = params,
                     fullPrompt = fullPrompt,
+                    aspectRatio = aspectRatio,
                     onLog = onLog,
                     onImageGenerated = onImageGenerated,
                     onRawTraffic = onRawTraffic,

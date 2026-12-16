@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import com.uiforge.extend.rememberClipboardAction
+import com.uiforge.model.chat.ChatTimelineStepType
 import com.uiforge.model.chat.VisualChatMessage
 import com.uiforge.service.chat.ChatErrorClassifier
 import com.uiforge.ui.component.markdown.AppMarkdown
@@ -131,35 +132,84 @@ fun CommonModelBubble(
                     }
                 ) {
                     Column(modifier = Modifier.padding(spacing.medium)) {
-                        // 1. 思维链思考过程 (Thought Chain，高阶折叠与耗时呈现)
-                        // 去伪存真铁律：
-                        // ① 仅当模型真正输出了明文思维链内容时 (!message.thought.isNullOrBlank())，生成结束后才展示思考卡片并支持折叠；
-                        // ② 若模型未输出明文思维链，绝不凭空拼凑伪造凭据卡片；
-                        // ③ 若当前正处于生成中且正文尚未输出，呈现微光呼吸脉冲动画与秒表计时，绝不展现空 Surface
-                        val hasRealThought = !message.thought.isNullOrBlank()
-                        val isThinkingNow = isGenerating && effectiveDisplayText.isBlank() && !message.isError
-                        val shouldShowThinking = hasRealThought || (isThinkingNow && message.toolCalls.isEmpty())
-                        if (shouldShowThinking) {
-                            ThinkingProcessCard(
-                                thought = message.thought ?: "",
-                                isThinking = isThinkingNow,
-                                durationMs = message.durationMs,
-                                modifier = Modifier.padding(bottom = if (effectiveDisplayText.isNotBlank() || message.toolCalls.isNotEmpty()) spacing.small else 0.dp)
-                            )
-                        }
-
-                        // 1.5 工具调用状态与结果卡片
-                        if (message.toolCalls.isNotEmpty()) {
+                        if (message.timelineSteps.isNotEmpty()) {
+                            // 按实际产出顺序穿插渲染：思考链 / 工具调用 / 中间正文
                             Column(
                                 modifier = Modifier.padding(bottom = if (effectiveDisplayText.isNotBlank() || isGenerating) spacing.small else 0.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(spacing.small)
                             ) {
-                                message.toolCalls.forEach { record ->
-                                    ToolExecutionStatusCard(
-                                        record = record,
-                                        onImageClick = onImageClick,
-                                        imageActions = imageActions
-                                    )
+                                message.timelineSteps.forEach { step ->
+                                    when (step.type) {
+                                        ChatTimelineStepType.THINKING -> {
+                                            val stepThought = step.thought.orEmpty()
+                                            val stepThinking = isGenerating && !step.isThinkingComplete && !message.isError
+                                            if (stepThought.isNotBlank() || stepThinking) {
+                                                ThinkingProcessCard(
+                                                    thought = stepThought,
+                                                    isThinking = stepThinking,
+                                                    durationMs = step.durationMs,
+                                                    cardKey = "${message.id}_${step.id}"
+                                                )
+                                            }
+                                        }
+                                        ChatTimelineStepType.TOOL_CALL -> {
+                                            val matchedRecord = step.toolCallIndex?.let { message.toolCalls.getOrNull(it) }
+                                                ?: step.toolCallId?.let { targetId ->
+                                                    message.toolCalls.firstOrNull {
+                                                        (it.callId != null && it.callId == targetId) ||
+                                                            (it.id.isNotBlank() && it.id == targetId)
+                                                    }
+                                                }
+                                            if (matchedRecord != null) {
+                                                ToolExecutionStatusCard(
+                                                    record = matchedRecord,
+                                                    onImageClick = onImageClick,
+                                                    imageActions = imageActions
+                                                )
+                                            }
+                                        }
+                                        ChatTimelineStepType.TEXT -> {
+                                            val stepText = step.text?.takeIf { it.isNotBlank() }
+                                            if (stepText != null && stepText != effectiveDisplayText) {
+                                                AppMarkdown(content = stepText)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            // 兼容历史旧会话 JSON：顶部汇总思维链 + 工具调用卡片列表
+                            // 1. 思维链思考过程 (Thought Chain，高阶折叠与耗时呈现)
+                            // 去伪存真铁律：
+                            // ① 仅当模型真正输出了明文思维链内容时 (!message.thought.isNullOrBlank())，生成结束后才展示思考卡片并支持折叠；
+                            // ② 若模型未输出明文思维链，绝不凭空拼凑伪造凭据卡片；
+                            // ③ 若当前正处于生成中且正文尚未输出，呈现微光呼吸脉冲动画与秒表计时，绝不展现空 Surface
+                            val hasRealThought = !message.thought.isNullOrBlank()
+                            val isThinkingNow = isGenerating && effectiveDisplayText.isBlank() && !message.isError
+                            val shouldShowThinking = hasRealThought || (isThinkingNow && message.toolCalls.isEmpty())
+                            if (shouldShowThinking) {
+                                ThinkingProcessCard(
+                                    thought = message.thought ?: "",
+                                    isThinking = isThinkingNow,
+                                    durationMs = message.durationMs,
+                                    cardKey = "${message.id}_legacy",
+                                    modifier = Modifier.padding(bottom = if (effectiveDisplayText.isNotBlank() || message.toolCalls.isNotEmpty()) spacing.small else 0.dp)
+                                )
+                            }
+
+                            // 1.5 工具调用状态与结果卡片
+                            if (message.toolCalls.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier.padding(bottom = if (effectiveDisplayText.isNotBlank() || isGenerating) spacing.small else 0.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    message.toolCalls.forEach { record ->
+                                        ToolExecutionStatusCard(
+                                            record = record,
+                                            onImageClick = onImageClick,
+                                            imageActions = imageActions
+                                        )
+                                    }
                                 }
                             }
                         }

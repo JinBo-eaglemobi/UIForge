@@ -5,15 +5,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.uiforge.AppWindowHolder
 import com.uiforge.data.TemplateFile
+import com.uiforge.model.ui.BlockProperties
+import com.uiforge.model.ui.ImageScaleMode
 import com.uiforge.model.ui.SerialRect
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.ui.component.chat.CommonChatAttachment
+import com.uiforge.ui.uistudio.model.StudioBlendMode
 import com.uiforge.utils.CompactImage
 import com.uiforge.utils.ImageCacheManager
 import com.uiforge.utils.compressToCompactImage
 import com.uiforge.utils.readLocalFileBytes
 import org.jetbrains.skia.*
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
@@ -90,48 +94,58 @@ class CanvasScreenshotService {
         canvas.drawRect(Rect.makeWH(width.toFloat(), height.toFloat()), bgPaint)
 
         // 2. 收集所有可见图元及其绝对坐标（递归支持 targetPageId 子页面动态投影）
-        val allBlocksWithBounds = mutableListOf<Pair<UIStudioBlock, SerialRect>>()
+        val allBlocksWithBounds = mutableListOf<Triple<UIStudioBlock, SerialRect, Float>>()
         fun collect(
             blocks: List<UIStudioBlock>,
             offsetX: Float,
             offsetY: Float,
-            visitedPages: Set<String>
+            visitedPages: Set<String>,
+            inheritedOpacity: Float = 1.0f
         ) {
             for (b in blocks) {
                 if (!b.isVisible) continue
                 val absLeft = offsetX + b.bounds.left
                 val absTop = offsetY + b.bounds.top
                 val absRect = SerialRect(absLeft, absTop, absLeft + b.bounds.width, absTop + b.bounds.height)
-                allBlocksWithBounds.add(b to absRect)
+                val effectiveAlpha = (b.effectiveOpacity * inheritedOpacity).coerceIn(0.0f, 1.0f)
+                allBlocksWithBounds.add(Triple(b, absRect, effectiveAlpha))
 
                 val targetId = b.targetPageId
                 val listProps = b.properties as? com.uiforge.model.ui.BlockProperties.ListProperties
-                if (b.type == com.uiforge.model.ui.UIBlockType.LIST && listProps != null && listProps.listItems.isNotEmpty()) {
-                    val placements = ListPreviewExpander.computePlacements(
-                        listBlock = b,
-                        listProps = listProps,
-                        availablePages = availablePages,
-                        visitedPageIds = visitedPages
-                    )
-                    for (placement in placements) {
-                        val previewBlocks = ListPreviewExpander.applyItemDataToBlocks(
-                            blocks = placement.page.blocks,
-                            page = placement.page,
-                            targetWidth = placement.targetWidth,
-                            targetHeight = placement.targetHeight,
-                            itemData = placement.itemData
+                if (b.type == com.uiforge.model.ui.UIBlockType.LIST) {
+                    if (listProps != null && listProps.listItems.isNotEmpty()) {
+                        val placements = ListPreviewExpander.computePlacements(
+                            listBlock = b,
+                            listProps = listProps,
+                            availablePages = availablePages,
+                            visitedPageIds = visitedPages
                         )
-                        collect(previewBlocks, absLeft + placement.relLeft, absTop + placement.relTop, visitedPages + placement.page.id)
+                        for (placement in placements) {
+                            val previewBlocks = ListPreviewExpander.applyItemDataToBlocks(
+                                blocks = placement.page.blocks,
+                                page = placement.page,
+                                targetWidth = placement.targetWidth,
+                                targetHeight = placement.targetHeight,
+                                itemData = placement.itemData
+                            )
+                            collect(
+                                previewBlocks,
+                                absLeft + placement.relLeft,
+                                absTop + placement.relTop,
+                                visitedPages + placement.page.id,
+                                effectiveAlpha
+                            )
+                        }
                     }
                 } else if (!targetId.isNullOrBlank()) {
                     val refPage = availablePages.find { it.id == targetId }
                     if (refPage != null && targetId !in visitedPages) {
-                        collect(refPage.blocks, absLeft, absTop, visitedPages + targetId)
+                        collect(refPage.blocks, absLeft, absTop, visitedPages + targetId, effectiveAlpha)
                     } else if (b.children.isNotEmpty()) {
-                        collect(b.children, absLeft, absTop, visitedPages)
+                        collect(b.children, absLeft, absTop, visitedPages, effectiveAlpha)
                     }
                 } else if (b.children.isNotEmpty()) {
-                    collect(b.children, absLeft, absTop, visitedPages)
+                    collect(b.children, absLeft, absTop, visitedPages, effectiveAlpha)
                 }
             }
         }
@@ -145,7 +159,7 @@ class CanvasScreenshotService {
             strokeWidth = 2f
         }
 
-        for ((block, bounds) in allBlocksWithBounds) {
+        for ((block, bounds, effectiveAlpha) in allBlocksWithBounds) {
             val imgPath = assetPathResolver(block.assetHash)?.let { rel ->
                 TemplateFile(rel).getAbsolutePath()
             }
@@ -163,9 +177,88 @@ class CanvasScreenshotService {
                 }
 
                 if (skiaImg != null) {
+                    val imgProps = block.properties as? BlockProperties.ImageProperties
+                    val scaleMode = imgProps?.scaleMode ?: ImageScaleMode.NONE
                     val dst = Rect.makeXYWH(bounds.left, bounds.top, bounds.width, bounds.height)
-                    val paint = Paint().apply { isAntiAlias = true }
-                    canvas.drawImageRect(skiaImg, dst, paint)
+                    val paint = Paint().apply {
+                        isAntiAlias = true
+                        blendMode = StudioBlendMode.toSkia(block.properties?.common?.blendMode)
+                        alpha = (effectiveAlpha * 255f).roundToInt().coerceIn(0, 255)
+                    }
+                    when (scaleMode) {
+                        ImageScaleMode.NONE -> {
+                            canvas.drawImageRect(skiaImg, dst, paint)
+                        }
+                        ImageScaleMode.NINE_PATCH -> {
+                            val srcW = skiaImg.width.toFloat()
+                            val srcH = skiaImg.height.toFloat()
+                            val dstW = bounds.width
+                            val dstH = bounds.height
+                            if (srcW > 0f && srcH > 0f && dstW > 0f && dstH > 0f) {
+                                val patch = imgProps?.ninePatchConfig
+                                val sl = (patch?.left ?: 0).toFloat().coerceIn(0f, srcW)
+                                val sr = (patch?.right ?: 0).toFloat().coerceIn(0f, (srcW - sl).coerceAtLeast(0f))
+                                val st = (patch?.top ?: 0).toFloat().coerceIn(0f, srcH)
+                                val sb = (patch?.bottom ?: 0).toFloat().coerceIn(0f, (srcH - st).coerceAtLeast(0f))
+                                val dl = sl.coerceIn(0f, dstW)
+                                val dr = sr.coerceIn(0f, (dstW - dl).coerceAtLeast(0f))
+                                val dt = st.coerceIn(0f, dstH)
+                                val db = sb.coerceIn(0f, (dstH - dt).coerceAtLeast(0f))
+                                val scw = (srcW - sl - sr).coerceAtLeast(0f)
+                                val sch = (srcH - st - sb).coerceAtLeast(0f)
+                                val dcw = (dstW - dl - dr).coerceAtLeast(0f)
+                                val dch = (dstH - dt - db).coerceAtLeast(0f)
+
+                                val srcXs = floatArrayOf(0f, sl, sl + scw, srcW)
+                                val srcYs = floatArrayOf(0f, st, st + sch, srcH)
+                                val dstXs = floatArrayOf(bounds.left, bounds.left + dl, bounds.left + dl + dcw, bounds.left + dstW)
+                                val dstYs = floatArrayOf(bounds.top, bounds.top + dt, bounds.top + dt + dch, bounds.top + dstH)
+                                val filter = FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR)
+                                for (row in 0..2) {
+                                    for (col in 0..2) {
+                                        val sw = srcXs[col + 1] - srcXs[col]
+                                        val sh = srcYs[row + 1] - srcYs[row]
+                                        val dw = dstXs[col + 1] - dstXs[col]
+                                        val dh = dstYs[row + 1] - dstYs[row]
+                                        if (sw > 0f && sh > 0f && dw > 0f && dh > 0f) {
+                                            canvas.drawImageRect(
+                                                skiaImg,
+                                                Rect.makeXYWH(srcXs[col], srcYs[row], sw, sh),
+                                                Rect.makeXYWH(dstXs[col], dstYs[row], dw, dh),
+                                                filter,
+                                                paint,
+                                                true
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        ImageScaleMode.TILED -> {
+                            val tileW = skiaImg.width.toFloat().coerceAtLeast(1f)
+                            val tileH = skiaImg.height.toFloat().coerceAtLeast(1f)
+                            val dstW = bounds.width
+                            val dstH = bounds.height
+                            if (dstW > 0f && dstH > 0f) {
+                                val cols = ceil(dstW / tileW).toInt().coerceAtLeast(1)
+                                val rows = ceil(dstH / tileH).toInt().coerceAtLeast(1)
+                                canvas.save()
+                                canvas.clipRect(dst)
+                                for (r in 0 until rows) {
+                                    val y = bounds.top + r * tileH
+                                    for (c in 0 until cols) {
+                                        val x = bounds.left + c * tileW
+                                        canvas.drawImageRect(
+                                            skiaImg,
+                                            Rect.makeXYWH(x, y, tileW, tileH),
+                                            paint
+                                        )
+                                    }
+                                }
+                                canvas.restore()
+                            }
+                        }
+                    }
                     continue
                 }
             }

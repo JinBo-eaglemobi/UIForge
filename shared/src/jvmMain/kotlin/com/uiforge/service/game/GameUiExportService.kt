@@ -7,6 +7,8 @@ import com.uiforge.model.export.UIExportConfig
 import com.uiforge.model.export.UIExportFormat
 import com.uiforge.model.export.UIExportManifest
 import com.uiforge.model.gameproject.ForgeGameProjectConfig
+import com.uiforge.model.ui.BlockProperties
+import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.model.ui.UIViewFolder
@@ -193,35 +195,53 @@ object GameUiExportService {
         // 2. 扫描图元并同步切片图片资源（散图拷贝 vs 合并图集打包）
         val copiedFiles = mutableSetOf<String>()
         val blockAssetNames = mutableMapOf<String, String>() // block.id -> fileName
+        val blockAssetDimensions = mutableMapOf<String, Pair<Int, Int>>() // block.id -> (width, height)
+        val assetHashToFileName = mutableMapOf<String, String>() // assetHash -> fileName
         val atlasInputMap = linkedMapOf<String, File>() // fileName -> sourceFile
         val exportedAtlasFiles = mutableListOf<String>()
+
+        fun syncAssetByHash(hash: String): String? {
+            val assetItem = assetHashMap[hash] ?: return null
+            val relativePath = assetItem.relativePath
+            val sourceFile = File(appDataDir, relativePath)
+            val fileName = File(relativePath).name
+            assetHashToFileName[hash] = fileName
+
+            if (exportConfig.packAtlas) {
+                if (sourceFile.exists() && !atlasInputMap.containsKey(fileName)) {
+                    atlasInputMap[fileName] = sourceFile
+                }
+            } else {
+                val targetFile = File(outputAssetDir, fileName)
+                if (sourceFile.exists() && (
+                        !targetFile.exists() ||
+                        targetFile.length() != sourceFile.length() ||
+                        sourceFile.lastModified() > targetFile.lastModified()
+                    )
+                ) {
+                    sourceFile.copyTo(targetFile, overwrite = true)
+                    copiedFiles.add(fileName)
+                    onLog("📦 同步切片: $fileName (${assetItem.width}x${assetItem.height})")
+                }
+            }
+            return fileName
+        }
 
         fun scanBlockAssets(block: UIStudioBlock) {
             val hash = block.assetHash
             if (!hash.isNullOrBlank()) {
-                val assetItem = assetHashMap[hash]
-                if (assetItem != null) {
-                    val relativePath = assetItem.relativePath
-                    val sourceFile = File(appDataDir, relativePath)
-                    val fileName = File(relativePath).name
+                val fileName = syncAssetByHash(hash)
+                if (fileName != null) {
                     blockAssetNames[block.id] = fileName
-
-                    if (exportConfig.packAtlas) {
-                        if (sourceFile.exists() && !atlasInputMap.containsKey(fileName)) {
-                            atlasInputMap[fileName] = sourceFile
-                        }
-                    } else {
-                        val targetFile = File(outputAssetDir, fileName)
-                        if (sourceFile.exists() && (
-                                !targetFile.exists() ||
-                                targetFile.length() != sourceFile.length() ||
-                                sourceFile.lastModified() > targetFile.lastModified()
-                            )
-                        ) {
-                            sourceFile.copyTo(targetFile, overwrite = true)
-                            copiedFiles.add(fileName)
-                            onLog("📦 同步切片: $fileName (${assetItem.width}x${assetItem.height})")
-                        }
+                }
+                assetHashMap[hash]?.let { blockAssetDimensions[block.id] = it.width to it.height }
+            }
+            if (block.type == UIBlockType.LIST) {
+                val listProps = block.properties as? BlockProperties.ListProperties
+                if (listProps != null && !listProps.clearDataOnExport) {
+                    for (item in listProps.listItems) {
+                        if (item.icon.isNotBlank()) syncAssetByHash(item.icon)
+                        if (item.selectedIcon.isNotBlank()) syncAssetByHash(item.selectedIcon)
                     }
                 }
             }
@@ -322,8 +342,17 @@ object GameUiExportService {
             .map { it.id }
             .toSet()
 
+        val allPagesMap = pagesToExport.associateBy { it.id }
         for (p in pagesToExport) {
-            val pageJson = serializePageToJson(p, blockAssetNames, serializeLayoutDir, bundledPageIds)
+            val pageJson = serializePageToJson(
+                page = p,
+                assetNameMap = blockAssetNames,
+                layoutDir = serializeLayoutDir,
+                bundledPageIds = bundledPageIds,
+                allPagesMap = allPagesMap,
+                assetHashToFileName = assetHashToFileName,
+                assetDimensionsMap = blockAssetDimensions
+            )
             val pathKey = "${dirs.layoutDirRelToBuild}/${p.id}.json"
             layoutMap[pathKey] = pageJson
         }
@@ -691,8 +720,21 @@ if (mainPanel && fgui.GRoot && fgui.GRoot.inst) {
         page: UIStudioPage,
         assetNameMap: Map<String, String>,
         layoutDir: String = "res/layout",
-        bundledPageIds: Set<String> = emptySet()
-    ): JsonObject = GameUiLayoutSerializer.serializePageToJson(page, assetNameMap, layoutDir, bundledPageIds)
+        bundledPageIds: Set<String> = emptySet(),
+        allPagesMap: Map<String, UIStudioPage> = emptyMap(),
+        assetHashToFileName: Map<String, String> = emptyMap(),
+        visitingPageIds: Set<String> = emptySet(),
+        assetDimensionsMap: Map<String, Pair<Int, Int>> = emptyMap()
+    ): JsonObject = GameUiLayoutSerializer.serializePageToJson(
+        page = page,
+        assetNameMap = assetNameMap,
+        layoutDir = layoutDir,
+        bundledPageIds = bundledPageIds,
+        allPagesMap = allPagesMap,
+        assetHashToFileName = assetHashToFileName,
+        visitingPageIds = visitingPageIds,
+        assetDimensionsMap = assetDimensionsMap
+    )
 
     /**
      * 递归将单个 UIStudioBlock 序列化为符合 UIFactory 标准的 JsonObject
@@ -701,8 +743,21 @@ if (mainPanel && fgui.GRoot && fgui.GRoot.inst) {
         block: UIStudioBlock,
         assetNameMap: Map<String, String>,
         layoutDir: String = "res/layout",
-        bundledPageIds: Set<String> = emptySet()
-    ): JsonObject = GameUiLayoutSerializer.serializeBlockToJson(block, assetNameMap, layoutDir, bundledPageIds)
+        bundledPageIds: Set<String> = emptySet(),
+        allPagesMap: Map<String, UIStudioPage> = emptyMap(),
+        assetHashToFileName: Map<String, String> = emptyMap(),
+        visitingPageIds: Set<String> = emptySet(),
+        assetDimensionsMap: Map<String, Pair<Int, Int>> = emptyMap()
+    ): JsonObject = GameUiLayoutSerializer.serializeBlockToJson(
+        block = block,
+        assetNameMap = assetNameMap,
+        layoutDir = layoutDir,
+        bundledPageIds = bundledPageIds,
+        allPagesMap = allPagesMap,
+        assetHashToFileName = assetHashToFileName,
+        visitingPageIds = visitingPageIds,
+        assetDimensionsMap = assetDimensionsMap
+    )
 
     /**
      * 将原始合包 JSON 字节流封包为标准的 28 字节头部 + Raw-Deflate 高压二进制文件流 (ui_bundle.bin)。

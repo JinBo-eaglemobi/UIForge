@@ -29,6 +29,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
+import com.uiforge.ui.component.BackgroundTaskCapsule
+import com.uiforge.ui.component.dialog.BackgroundTasksDialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -41,9 +43,12 @@ import uiforge.composeapp.generated.resources.screen_home
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.manager.CloudAssetManager
 import com.uiforge.manager.ConfigManager
+import com.uiforge.manager.EnvironmentCacheManager
+import com.uiforge.manager.GameProjectManager
 import com.uiforge.model.app.AppScreen
 import com.uiforge.model.app.SettingCategory
 import com.uiforge.model.app.UpdateStatus
+import com.uiforge.model.gameproject.GameProjectInfo
 import com.uiforge.service.AIGenerationService
 import com.uiforge.service.sandbox.ExternalSandboxManager
 import com.uiforge.ui.component.*
@@ -130,10 +135,24 @@ fun App(typography: Typography? = null) {
                 )
             }
             val updateViewModel: AppUpdateViewModel = viewModel { AppUpdateViewModel(templateRepo = templateRepo) }
-            val envViewModel: AppEnvViewModel = viewModel { AppEnvViewModel() }
-            // 游戏项目管理模块 ViewModel
-            val gameProjectViewModel: GameProjectViewModel = viewModel {
-                GameProjectViewModel(storage = storage, configManager = configManager)
+            val envViewModel: AppEnvViewModel = viewModel { AppEnvViewModel(storage = storage) }
+            // 游戏项目大厅轻量管理器与按需懒初始化的 ViewModel（不在启动时实例化，打开或新建项目时再创建）
+            val gameProjectManager = remember { GameProjectManager(storage, configManager) }
+            var homeGameProjects by remember { mutableStateOf<List<GameProjectInfo>>(emptyList()) }
+            var gameProjectViewModel by remember { mutableStateOf<GameProjectViewModel?>(null) }
+            val appScope = rememberCoroutineScope()
+            fun ensureGameProjectViewModel(): GameProjectViewModel {
+                return gameProjectViewModel ?: GameProjectViewModel(
+                    storage = storage,
+                    configManager = configManager
+                ).also { gameProjectViewModel = it }
+            }
+
+            // 集中环境检测与缓存管线：启动先校验设备码并读取本地缓存（0 外部 CLI）；进入主界面后错峰异步验证
+            LaunchedEffect(Unit) {
+                EnvironmentCacheManager.loadBoundCache(storage)
+                delay(1500)
+                EnvironmentCacheManager.verifyAllInBackground(storage)
             }
 
             // 外部文件只读隔离沙盒管理器（与工程主状态完全解耦）
@@ -150,6 +169,7 @@ fun App(typography: Typography? = null) {
             var showSettingsDialog by remember { mutableStateOf(false) }
             var showMcpDialog by remember { mutableStateOf(false) }
             var showMcpTrafficDialog by remember { mutableStateOf(false) }
+            var showBackgroundTasksDialog by remember { mutableStateOf(false) }
             var showHelpDialog by remember { mutableStateOf(false) }
             var settingsInitialCategory by remember { mutableStateOf(SettingCategory.GENERAL) }
 
@@ -397,6 +417,12 @@ fun App(typography: Typography? = null) {
                         )
                     }
 
+                    if (showBackgroundTasksDialog) {
+                        BackgroundTasksDialog(
+                            onDismissRequest = { showBackgroundTasksDialog = false }
+                        )
+                    }
+
                     if (showCloudAssetDialog) {
                         CloudAssetDialog(
                             cloudAssetManager = appViewModel.cloudAssetManager,
@@ -527,11 +553,16 @@ fun App(typography: Typography? = null) {
                                         )
                                     }
 
-                                    // 右侧：系统与进程资源监视胶囊 + MCP 监控胶囊 (仅开启时显示) + 全局系统日志按钮
+                                    // 右侧：后台任务进度胶囊 + 系统与进程资源监视胶囊 + MCP 监控胶囊 (仅开启时显示) + 全局系统日志按钮
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
+                                        // 0. IDEA 风格后台异步任务进度胶囊
+                                        BackgroundTaskCapsule(
+                                            onClick = { showBackgroundTasksDialog = !showBackgroundTasksDialog }
+                                        )
+
                                         // 1. 系统与进程性能监控微胶囊 (常驻显示实时 RAM/CPU，Hover 展开 Bento 详情面板)
                                         SystemResourceCapsule()
 
@@ -597,19 +628,34 @@ fun App(typography: Typography? = null) {
                                     HomeScreen(
                                         appViewModel = appViewModel,
                                         templateRepo = templateRepo,
-                                        gameProjectViewModel = gameProjectViewModel
+                                        gameProjects = homeGameProjects,
+                                        onRefreshGameProjects = {
+                                            appScope.launch {
+                                                homeGameProjects = gameProjectManager.listProjects()
+                                            }
+                                        },
+                                        onOpenGameProject = { info ->
+                                            ensureGameProjectViewModel().openProject(info)
+                                        },
+                                        onDeleteGameProject = { id, deleteFiles ->
+                                            appScope.launch {
+                                                gameProjectManager.deleteProject(id, deleteFiles)
+                                                homeGameProjects = gameProjectManager.listProjects()
+                                                gameProjectViewModel?.refreshProjects()
+                                            }
+                                        }
                                     )
                                 }
 
                                 AppScreen.GAME_PROJECT_MANAGER -> {
                                     GameProjectCreateScreen(
-                                        viewModel = gameProjectViewModel,
+                                        viewModel = ensureGameProjectViewModel(),
                                         appViewModel = appViewModel
                                     )
                                 }
 
                                 AppScreen.GAME_PROJECT_WORKSPACE -> {
-                                    GameProjectWorkspaceScreen(viewModel = gameProjectViewModel)
+                                    GameProjectWorkspaceScreen(viewModel = ensureGameProjectViewModel())
                                 }
 
                                 AppScreen.UI_STUDIO -> {

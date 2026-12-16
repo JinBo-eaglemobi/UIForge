@@ -12,9 +12,11 @@ import androidx.compose.material.icons.filled.AlignHorizontalCenter
 import androidx.compose.material.icons.filled.AlignVerticalBottom
 import androidx.compose.material.icons.filled.AlignVerticalCenter
 import androidx.compose.material.icons.filled.AlignVerticalTop
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
@@ -43,6 +45,7 @@ fun ListPropertiesSection(
     draggedAssetHash: String? = null,
     dragCursorPosition: androidx.compose.ui.geometry.Offset? = null,
     onOpenEditListData: (() -> Unit)? = null,
+    ignoredChildrenCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
@@ -75,6 +78,31 @@ fun ListPropertiesSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.inspectorRowSpacing)
     ) {
+        if (ignoredChildrenCount > 0) {
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(spacing.inspectorFieldCornerRadius)
+            ) {
+                Row(
+                    modifier = Modifier.padding(spacing.small),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ErrorOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = stringResource(Res.string.list_prop_ignored_children_error, ignoredChildrenCount),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
         // 1. 列表布局
         val layoutOptions = listOf(
             "SingleRow" to "单行横排 (SingleRow)",

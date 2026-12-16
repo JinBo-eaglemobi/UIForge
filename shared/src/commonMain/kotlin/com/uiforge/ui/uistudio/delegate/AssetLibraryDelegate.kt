@@ -8,9 +8,8 @@ import com.uiforge.data.TemplateFile
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.getCurrentTimeMillis
 import com.uiforge.getPlatform
-import com.uiforge.model.ui.BlockProperties
-import com.uiforge.model.ui.ImageResizeMode
-import com.uiforge.model.ui.NinePatchConfig
+import com.uiforge.manager.BackgroundTaskManager
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.ui.SerialRect
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
@@ -19,6 +18,8 @@ import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioLeftBottomTab
 import com.uiforge.ui.uistudio.UIStudioState
 import com.uiforge.ui.uistudio.UIStudioToolWindow
+import com.uiforge.ui.uistudio.model.AssetHashRemapper
+import com.uiforge.ui.uistudio.model.AssetHashRevalidateResult
 import com.uiforge.ui.uistudio.model.UIAssetFolder
 import com.uiforge.ui.uistudio.model.UIAssetItem
 import com.uiforge.ui.uistudio.model.UIAssetLibrary
@@ -44,7 +45,7 @@ import org.jetbrains.skia.Image
 import kotlin.random.Random
 
 /**
- * 素材库域委托：承载素材库加载与物理磁盘自愈扫描、一键去背、素材库持久化、
+ * 素材库域委托：承载素材库加载、物理磁盘自愈扫描与哈希一致性重校验、一键去背、素材库持久化、
  * 文件夹与素材 CRUD、哈希检索、外部统一导入管道、素材树交互（展开折叠/重命名/
  * 资源管理器定位）、素材画布挂载以及 AI 生成图片入库等素材资产管理核心操作。
  *
@@ -66,12 +67,21 @@ class AssetLibraryDelegate(
         get() = getState()
         set(value) = setState(value)
 
+    /** 素材哈希一致性重校验子域引擎：串行锁、对账算法与页面引用迁移均在 [AssetHashRevalidator]，本委托经构造器注入状态桥接与账本落盘动作 */
+    private val assetHashRevalidator = AssetHashRevalidator(
+        getState = getState,
+        setState = setState,
+        saveAssetLibrary = { saveAssetLibrary() }
+    )
+
     /**
      * 读取项目本地的 asset_library.json 加载素材库，并自动触发本地物理切片自愈扫描。
+     * 账本就绪后顺带在后台重校验素材哈希一致性，纠偏外部改写文件导致的账本失配与页面悬挂引用。
      */
     fun loadAssetLibrary(projectId: String) {
         scope.launch(Dispatchers.Default) {
             loadAssetLibraryFromDisk(projectId)
+            revalidateAssetHashes("load")
         }
     }
 
@@ -314,6 +324,13 @@ class AssetLibraryDelegate(
     }
 
     /**
+     * 素材哈希一致性重校验门面：对账、账本纠偏、页面引用迁移与磁盘回写算法见 [AssetHashRevalidator.revalidate]。
+     *
+     * @param reason 触发来源标识（如 load / refresh / execute_script），仅用于日志追踪
+     */
+    suspend fun revalidateAssetHashes(reason: String): AssetHashRevalidateResult = assetHashRevalidator.revalidate(reason)
+
+    /**
      * 对素材库中指定的单个素材执行一键去除背景生成透明 PNG。
      */
     fun removeAssetBackground(assetHash: String) {
@@ -324,6 +341,13 @@ class AssetLibraryDelegate(
             isMattingAsset = true,
             mattingAssetHash = assetHash
         )
+        val taskId = "asset_matting_$assetHash"
+        BackgroundTaskManager.startTask(
+            id = taskId,
+            title = "素材 AI 去背",
+            detail = "正在处理 ${asset.name}...",
+            category = BackgroundTaskCategory.ASSET
+        )
 
         scope.launch(Dispatchers.Default) {
             try {
@@ -333,11 +357,16 @@ class AssetLibraryDelegate(
                 if (rawBytes == null || rawBytes.isEmpty()) {
                     Toast.show("无法读取素材文件: ${asset.relativePath}", ToastType.ERROR)
                     state = state.copy(isMattingAsset = false, mattingAssetHash = null)
+                    BackgroundTaskManager.failTask(taskId, "无法读取素材文件: ${asset.relativePath}")
                     return@launch
                 }
 
                 val transparentBytes = mattingService.removeBackground(rawBytes) { log ->
                     AppLogger.d("UIStudioViewModel", log)
+                    val cleanLog = log.trim()
+                    if (cleanLog.isNotBlank()) {
+                        BackgroundTaskManager.updateTask(taskId, detail = cleanLog.take(80))
+                    }
                 }
 
                 if (transparentBytes != null && transparentBytes.isNotEmpty()) {
@@ -370,14 +399,21 @@ class AssetLibraryDelegate(
                         mattingAssetHash = null
                     )
                     saveAssetLibrary()
+                    BackgroundTaskManager.completeTask(taskId, "${asset.name} 去背完成")
                     Toast.show("✨ 成功去除背景并更新为透明图片！", ToastType.SUCCESS)
                 } else {
                     state = state.copy(isMattingAsset = false, mattingAssetHash = null)
+                    BackgroundTaskManager.failTask(taskId, "抠图处理失败，请检查本地 Python 环境")
                     Toast.show("抠图处理失败，请检查本地 Python 环境", ToastType.ERROR)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消素材去背")
+                state = state.copy(isMattingAsset = false, mattingAssetHash = null)
+                throw e
             } catch (e: Exception) {
                 AppLogger.e("UIStudioViewModel", "去除背景异常", e)
                 state = state.copy(isMattingAsset = false, mattingAssetHash = null)
+                BackgroundTaskManager.failTask(taskId, e.message ?: "去背异常")
                 Toast.show("去背异常: ${e.message}", ToastType.ERROR)
             }
         }
@@ -403,6 +439,14 @@ class AssetLibraryDelegate(
         val sanitized = proj.projectId.trim().replace(" ", "_")
 
         state = state.copy(isRefreshingAssetLibrary = true)
+        val taskId = "asset_refresh_lib"
+        BackgroundTaskManager.startTask(
+            id = taskId,
+            title = "刷新素材库索引",
+            detail = "正在校验物理文件...",
+            category = BackgroundTaskCategory.ASSET,
+            progress = 0.2f
+        )
 
         scope.launch(Dispatchers.Default) {
             try {
@@ -441,6 +485,11 @@ class AssetLibraryDelegate(
                 }
 
                 // 2. 磁盘物理新增扫描自愈
+                BackgroundTaskManager.updateTask(
+                    id = taskId,
+                    detail = "正在扫描磁盘新增素材...",
+                    progress = 0.6f
+                )
                 val intermediateLib = currentLib.copy(items = validItems)
                 val healedLib = healAssetLibrary(sanitized, intermediateLib)
                 val addedCount = (healedLib.items.size - validItems.size).coerceAtLeast(0)
@@ -484,10 +533,22 @@ class AssetLibraryDelegate(
                 // 6. 弹出统计 Toast
                 val msg =
                     "素材库已刷新：有效 ${healedLib.items.size} 项 (清理失效 $prunedCount 项，同步新增 $addedCount 项)"
+                BackgroundTaskManager.completeTask(
+                    taskId,
+                    "有效 ${healedLib.items.size} 项 (清理 $prunedCount，新增 $addedCount)"
+                )
                 Toast.show(msg, ToastType.SUCCESS)
                 AppLogger.i("UIStudioViewModel", "✅ $msg")
+
+                // 7. 刷新完成后后台重校验素材哈希一致性，纠偏外部改写文件导致的账本失配与页面悬挂引用
+                scope.launch(Dispatchers.Default) { revalidateAssetHashes("refresh") }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消刷新")
+                state = state.copy(isRefreshingAssetLibrary = false)
+                throw e
             } catch (e: Exception) {
                 AppLogger.e("UIStudioViewModel", "刷新素材库失败", e)
+                BackgroundTaskManager.failTask(taskId, e.message ?: "刷新失败")
                 Toast.show("素材库刷新失败: ${e.message}", ToastType.ERROR)
                 state = state.copy(isRefreshingAssetLibrary = false)
             }
@@ -824,115 +885,148 @@ class AssetLibraryDelegate(
         }
         if (paths.isEmpty()) return
         val sanitized = proj.projectId.trim().replace(" ", "_")
+        val taskId = "asset_import_ext"
+        BackgroundTaskManager.startTask(
+            id = taskId,
+            title = "批量导入外部素材",
+            detail = "正在扫描所选路径 (${paths.size} 项)...",
+            category = BackgroundTaskCategory.ASSET,
+            progress = 0f
+        )
         scope.launch(Dispatchers.Default) {
-            // 1. 展开路径集合：文件直接收集，文件夹递归扫描，统一过滤受支持的图片扩展名
-            val candidateFiles = mutableListOf<String>()
-            for (rawPath in paths) {
-                val cleanPath = rawPath.replace("\\", "/")
-                try {
-                    // 优先按目录递归展开（非目录或空目录返回空列表），否则按单图片文件兜底收录
-                    val nested = listFilesRecursively(cleanPath)
-                    if (nested.isNotEmpty()) {
-                        candidateFiles.addAll(nested.filter { isSupportedImageFile(it) })
-                    } else if (isSupportedImageFile(cleanPath) && TemplateFile(cleanPath).exists()) {
-                        candidateFiles.add(cleanPath)
+            try {
+                // 1. 展开路径集合：文件直接收集，文件夹递归扫描，统一过滤受支持的图片扩展名
+                val candidateFiles = mutableListOf<String>()
+                for (rawPath in paths) {
+                    val cleanPath = rawPath.replace("\\", "/")
+                    try {
+                        // 优先按目录递归展开（非目录或空目录返回空列表），否则按单图片文件兜底收录
+                        val nested = listFilesRecursively(cleanPath)
+                        if (nested.isNotEmpty()) {
+                            candidateFiles.addAll(nested.filter { isSupportedImageFile(it) })
+                        } else if (isSupportedImageFile(cleanPath) && TemplateFile(cleanPath).exists()) {
+                            candidateFiles.add(cleanPath)
+                        }
+                    } catch (e: Exception) {
+                        AppLogger.w("UIStudioViewModel", "导入路径解析跳过: $cleanPath (${e.message})")
                     }
-                } catch (e: Exception) {
-                    AppLogger.w("UIStudioViewModel", "导入路径解析跳过: $cleanPath (${e.message})")
                 }
-            }
-            if (candidateFiles.isEmpty()) {
-                Toast.show("未在所选路径中发现可导入的图片文件", ToastType.INFO)
-                return@launch
-            }
+                if (candidateFiles.isEmpty()) {
+                    Toast.show("未在所选路径中发现可导入的图片文件", ToastType.INFO)
+                    BackgroundTaskManager.completeTask(taskId, "未发现可导入的图片文件")
+                    return@launch
+                }
 
-            // 2. 逐文件处理：内容去重（保留）→ 文件名改用源文件名 → 冲突分流
-            val existingHashes = state.assetLibrary.items.mapNotNull { it.hash.trim().lowercase() }.toMutableSet()
-            val importDirRel = "templates/$sanitized/assets/import"
-            val readyList = mutableListOf<Triple<String, String, String>>() // sourcePath, desiredFileName, fileHash
-            val conflictList = mutableListOf<ImportConflictFile>()
-            var skippedCount = 0
+                BackgroundTaskManager.updateTask(
+                    id = taskId,
+                    detail = "正在校验 ${candidateFiles.size} 个候选文件...",
+                    progress = 0.2f
+                )
 
-            for (filePath in candidateFiles) {
-                try {
-                    val fileHash = calculateShortFileHash(filePath) ?: continue
-                    // ① 内容级去重快速通道保留：内容相同时覆盖/别名均无意义，静默跳过
-                    if (existingHashes.any { it == fileHash || it.startsWith(fileHash) || fileHash.startsWith(it) }) {
-                        skippedCount++
-                        continue
-                    }
-                    // ② 文件名改用源文件名（原 hash 文件名废弃；清洗 + blank 兜底 hash）
-                    val rawName = filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
-                    val safeBase = AssetFileNameGuard.sanitizeFileName(rawName).ifBlank { fileHash }
-                    val extension = filePath.substringAfterLast('.', "png").lowercase()
-                    val desired = "$safeBase.$extension"
+                // 2. 逐文件处理：内容去重（保留）→ 文件名改用源文件名 → 冲突分流
+                val existingHashes = state.assetLibrary.items.mapNotNull { it.hash.trim().lowercase() }.toMutableSet()
+                val importDirRel = "templates/$sanitized/assets/import"
+                val readyList = mutableListOf<Triple<String, String, String>>() // sourcePath, desiredFileName, fileHash
+                val conflictList = mutableListOf<ImportConflictFile>()
+                var skippedCount = 0
 
-                    // ③ 与目标目录已有条目 + 批内准备列表 + 磁盘物理文件做不区分大小写同名检测
-                    val taken = state.assetLibrary.items.any {
-                        it.relativePath.equals(
-                            "$importDirRel/$desired",
-                            ignoreCase = true
-                        )
-                    } ||
-                            readyList.any { it.second.equals(desired, ignoreCase = true) } ||
-                            AssetFileNameGuard.isFileNameTakenInDir(storage, importDirRel, desired)
+                for (filePath in candidateFiles) {
+                    try {
+                        val fileHash = calculateShortFileHash(filePath) ?: continue
+                        // ① 内容级去重快速通道保留：内容相同时覆盖/别名均无意义，静默跳过
+                        if (existingHashes.any { it == fileHash || it.startsWith(fileHash) || fileHash.startsWith(it) }) {
+                            skippedCount++
+                            continue
+                        }
+                        // ② 文件名改用源文件名（原 hash 文件名废弃；清洗 + blank 兜底 hash）
+                        val rawName = filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
+                        val safeBase = AssetFileNameGuard.sanitizeFileName(rawName).ifBlank { fileHash }
+                        val extension = filePath.substringAfterLast('.', "png").lowercase()
+                        val desired = "$safeBase.$extension"
 
-                    if (taken) {
-                        conflictList.add(
-                            ImportConflictFile(
-                                sourcePath = filePath,
-                                desiredFileName = desired,
-                                fileHash = fileHash
+                        // ③ 与目标目录已有条目 + 批内准备列表 + 磁盘物理文件做不区分大小写同名检测
+                        val taken = state.assetLibrary.items.any {
+                            it.relativePath.equals(
+                                "$importDirRel/$desired",
+                                ignoreCase = true
                             )
-                        )
-                    } else {
-                        readyList.add(Triple(filePath, desired, fileHash))
-                        existingHashes.add(fileHash)
+                        } ||
+                                readyList.any { it.second.equals(desired, ignoreCase = true) } ||
+                                AssetFileNameGuard.isFileNameTakenInDir(storage, importDirRel, desired)
+
+                        if (taken) {
+                            conflictList.add(
+                                ImportConflictFile(
+                                    sourcePath = filePath,
+                                    desiredFileName = desired,
+                                    fileHash = fileHash
+                                )
+                            )
+                        } else {
+                            readyList.add(Triple(filePath, desired, fileHash))
+                            existingHashes.add(fileHash)
+                        }
+                    } catch (e: Exception) {
+                        AppLogger.w("UIStudioViewModel", "导入单文件解析失败: $filePath (${e.message})")
                     }
-                } catch (e: Exception) {
-                    AppLogger.w("UIStudioViewModel", "导入单文件解析失败: $filePath (${e.message})")
                 }
-            }
 
-            // 无冲突项立即物理拷贝入库
-            val newItems = mutableListOf<UIAssetItem>()
-            for ((sourcePath, desired, fileHash) in readyList) {
-                val relPath = "$importDirRel/$desired"
-                val item = importSingleFile(sourcePath, relPath, targetFolderId, fileHash)
-                if (item != null) {
-                    newItems.add(item)
-                }
-            }
-
-            // 3. 挂起重名冲突弹窗（若存在同名异内容冲突）
-            if (conflictList.isNotEmpty()) {
-                state = state.copy(
-                    importConflictState = ImportConflictState(
-                        conflicts = conflictList,
-                        targetFolderId = targetFolderId,
-                        projectSanitizedName = sanitized
+                // 无冲突项立即物理拷贝入库
+                val newItems = mutableListOf<UIAssetItem>()
+                val totalReady = readyList.size.coerceAtLeast(1)
+                readyList.forEachIndexed { idx, (sourcePath, desired, fileHash) ->
+                    val relPath = "$importDirRel/$desired"
+                    val item = importSingleFile(sourcePath, relPath, targetFolderId, fileHash)
+                    if (item != null) {
+                        newItems.add(item)
+                    }
+                    BackgroundTaskManager.updateTask(
+                        id = taskId,
+                        detail = "正在拷贝入库 (${idx + 1}/$totalReady): $desired",
+                        progress = 0.2f + 0.75f * ((idx + 1).toFloat() / totalReady)
                     )
-                )
-            }
+                }
 
-            if (newItems.isNotEmpty()) {
-                state = state.copy(
-                    assetLibrary = state.assetLibrary.copy(items = state.assetLibrary.items + newItems),
-                    leftBottomTab = UIStudioLeftBottomTab.ASSETS,
-                    toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.ASSETS)
-                )
-                saveAssetLibrary()
-            }
+                // 3. 挂起重名冲突弹窗（若存在同名异内容冲突）
+                if (conflictList.isNotEmpty()) {
+                    state = state.copy(
+                        importConflictState = ImportConflictState(
+                            conflicts = conflictList,
+                            targetFolderId = targetFolderId,
+                            projectSanitizedName = sanitized
+                        )
+                    )
+                }
 
-            if (newItems.isEmpty() && conflictList.isEmpty()) {
-                Toast.show(
-                    if (skippedCount > 0) "所选素材均已存在（跳过 $skippedCount 个重复项）" else "导入失败，未新增任何素材",
-                    ToastType.INFO
-                )
-            } else if (newItems.isNotEmpty()) {
-                val dupHint = if (skippedCount > 0) "，跳过重复 $skippedCount 个" else ""
-                val conflictHint = if (conflictList.isNotEmpty()) "，发现 ${conflictList.size} 个重名冲突待决策" else ""
-                Toast.show("成功导入 ${newItems.size} 个素材$dupHint$conflictHint", ToastType.SUCCESS)
+                if (newItems.isNotEmpty()) {
+                    state = state.copy(
+                        assetLibrary = state.assetLibrary.copy(items = state.assetLibrary.items + newItems),
+                        leftBottomTab = UIStudioLeftBottomTab.ASSETS,
+                        toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.ASSETS)
+                    )
+                    saveAssetLibrary()
+                }
+
+                if (newItems.isEmpty() && conflictList.isEmpty()) {
+                    val emptyMsg = if (skippedCount > 0) "所选素材均已存在（跳过 $skippedCount 个重复项）" else "导入失败，未新增任何素材"
+                    Toast.show(emptyMsg, ToastType.INFO)
+                    BackgroundTaskManager.completeTask(taskId, emptyMsg)
+                } else if (newItems.isNotEmpty()) {
+                    val dupHint = if (skippedCount > 0) "，跳过重复 $skippedCount 个" else ""
+                    val conflictHint = if (conflictList.isNotEmpty()) "，发现 ${conflictList.size} 个重名冲突待决策" else ""
+                    val okMsg = "成功导入 ${newItems.size} 个素材$dupHint$conflictHint"
+                    Toast.show(okMsg, ToastType.SUCCESS)
+                    BackgroundTaskManager.completeTask(taskId, okMsg)
+                } else {
+                    BackgroundTaskManager.completeTask(taskId, "发现 ${conflictList.size} 个重名冲突待决策")
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消外部素材导入")
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e("UIStudioViewModel", "批量导入外部素材失败", e)
+                BackgroundTaskManager.failTask(taskId, e.message ?: "批量导入失败")
+                Toast.show("批量导入失败: ${e.message}", ToastType.ERROR)
             }
         }
     }
@@ -987,90 +1081,114 @@ class AssetLibraryDelegate(
     fun resolveImportConflicts(strategy: ImportConflictStrategy) {
         val conflict = state.importConflictState ?: return
         state = state.copy(importConflictState = null)
+        val taskId = "asset_import_ext"
+        val totalConflicts = conflict.conflicts.size.coerceAtLeast(1)
+        BackgroundTaskManager.startTask(
+            id = taskId,
+            title = "批量导入外部素材",
+            detail = "正在处理 ${conflict.conflicts.size} 个重名冲突...",
+            category = BackgroundTaskCategory.ASSET,
+            progress = 0f
+        )
         scope.launch(Dispatchers.Default) {
-            val importDirRel = "templates/${conflict.projectSanitizedName}/assets/import"
-            var overwritten = 0
-            var added = 0
-            val newItems = mutableListOf<UIAssetItem>()
-            var currentItems = state.assetLibrary.items
+            try {
+                val importDirRel = "templates/${conflict.projectSanitizedName}/assets/import"
+                var overwritten = 0
+                var added = 0
+                val newItems = mutableListOf<UIAssetItem>()
+                var currentItems = state.assetLibrary.items
 
-            for (c in conflict.conflicts) {
-                try {
-                    when (strategy) {
-                        ImportConflictStrategy.SKIP -> Unit
-                        ImportConflictStrategy.KEEP_BOTH -> {
-                            val existingByHash = currentItems.find { it.hash == c.fileHash }
-                            if (existingByHash != null) {
-                                AppLogger.i(
-                                    "UIStudioViewModel",
-                                    "♻️ 导入文件内容与已有素材 [${existingByHash.name}] 完全一致 (hash=${c.fileHash})，保留既有项，跳过冗余别名导入"
-                                )
-                                continue
-                            }
-                            val base = c.desiredFileName.substringBeforeLast('.')
-                            val ext = c.desiredFileName.substringAfterLast('.', "")
-                            var n = 1
-                            var candidate = c.desiredFileName
-                            while (
-                                currentItems.any {
-                                    it.relativePath.equals(
-                                        "$importDirRel/$candidate",
-                                        ignoreCase = true
+                conflict.conflicts.forEachIndexed { idx, c ->
+                    try {
+                        when (strategy) {
+                            ImportConflictStrategy.SKIP -> Unit
+                            ImportConflictStrategy.KEEP_BOTH -> {
+                                val existingByHash = currentItems.find { it.hash == c.fileHash }
+                                if (existingByHash != null) {
+                                    AppLogger.i(
+                                        "UIStudioViewModel",
+                                        "♻️ 导入文件内容与已有素材 [${existingByHash.name}] 完全一致 (hash=${c.fileHash})，保留既有项，跳过冗余别名导入"
                                     )
-                                } ||
-                                AssetFileNameGuard.isFileNameTakenInDir(storage, importDirRel, candidate)
-                            ) {
-                                candidate = if (ext.isBlank()) "${base}_$n" else "${base}_$n.$ext"
-                                n++
+                                    return@forEachIndexed
+                                }
+                                val base = c.desiredFileName.substringBeforeLast('.')
+                                val ext = c.desiredFileName.substringAfterLast('.', "")
+                                var n = 1
+                                var candidate = c.desiredFileName
+                                while (
+                                    currentItems.any {
+                                        it.relativePath.equals(
+                                            "$importDirRel/$candidate",
+                                            ignoreCase = true
+                                        )
+                                    } ||
+                                    AssetFileNameGuard.isFileNameTakenInDir(storage, importDirRel, candidate)
+                                ) {
+                                    candidate = if (ext.isBlank()) "${base}_$n" else "${base}_$n.$ext"
+                                    n++
+                                }
+                                val relPath = "$importDirRel/$candidate"
+                                val item = importSingleFile(c.sourcePath, relPath, conflict.targetFolderId, c.fileHash)
+                                if (item != null) {
+                                    newItems.add(item)
+                                    currentItems = currentItems + item
+                                    added++
+                                }
                             }
-                            val relPath = "$importDirRel/$candidate"
-                            val item = importSingleFile(c.sourcePath, relPath, conflict.targetFolderId, c.fileHash)
-                            if (item != null) {
-                                newItems.add(item)
-                                currentItems = currentItems + item
-                                added++
-                            }
-                        }
 
-                        ImportConflictStrategy.OVERWRITE -> {
-                            val targetItem = currentItems.firstOrNull {
-                                it.relativePath.equals("$importDirRel/${c.desiredFileName}", ignoreCase = true)
-                            }
-                            if (targetItem != null) {
-                                val bytes = readLocalFileBytes(c.sourcePath)
-                                if (bytes != null) {
-                                    storage.saveBytesToFile(targetItem.relativePath, bytes)
-                                    val (w, h) = decodeImageSize(targetItem.relativePath)
-                                    currentItems = currentItems.map {
-                                        if (it.hash == targetItem.hash) {
-                                            it.copy(width = w, height = h, updatedAt = getCurrentTimeMillis())
-                                        } else it
+                            ImportConflictStrategy.OVERWRITE -> {
+                                val targetItem = currentItems.firstOrNull {
+                                    it.relativePath.equals("$importDirRel/${c.desiredFileName}", ignoreCase = true)
+                                }
+                                if (targetItem != null) {
+                                    val bytes = readLocalFileBytes(c.sourcePath)
+                                    if (bytes != null) {
+                                        storage.saveBytesToFile(targetItem.relativePath, bytes)
+                                        val (w, h) = decodeImageSize(targetItem.relativePath)
+                                        currentItems = currentItems.map {
+                                            if (it.hash == targetItem.hash) {
+                                                it.copy(width = w, height = h, updatedAt = getCurrentTimeMillis())
+                                            } else it
+                                        }
+                                        overwritten++
                                     }
-                                    overwritten++
                                 }
                             }
                         }
+                    } catch (e: Exception) {
+                        AppLogger.w("UIStudioViewModel", "冲突处理失败: ${c.sourcePath} (${e.message})")
                     }
-                } catch (e: Exception) {
-                    AppLogger.w("UIStudioViewModel", "冲突处理失败: ${c.sourcePath} (${e.message})")
+                    BackgroundTaskManager.updateTask(
+                        id = taskId,
+                        detail = "正在处理冲突 (${idx + 1}/$totalConflicts): ${c.desiredFileName}",
+                        progress = (idx + 1).toFloat() / totalConflicts
+                    )
                 }
-            }
 
-            if (overwritten > 0 || added > 0) {
-                state = state.copy(
-                    assetLibrary = state.assetLibrary.copy(items = currentItems),
-                    leftBottomTab = UIStudioLeftBottomTab.ASSETS,
-                    toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.ASSETS)
-                )
-                saveAssetLibrary()
-            }
+                if (overwritten > 0 || added > 0) {
+                    state = state.copy(
+                        assetLibrary = state.assetLibrary.copy(items = currentItems),
+                        leftBottomTab = UIStudioLeftBottomTab.ASSETS,
+                        toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.ASSETS)
+                    )
+                    saveAssetLibrary()
+                }
 
-            val msg = when (strategy) {
-                ImportConflictStrategy.OVERWRITE -> "冲突处理完成：替换 $overwritten 个文件"
-                ImportConflictStrategy.KEEP_BOTH -> "冲突处理完成：别名新增 $added 个文件"
-                ImportConflictStrategy.SKIP -> "冲突处理完成：已跳过"
+                val msg = when (strategy) {
+                    ImportConflictStrategy.OVERWRITE -> "冲突处理完成：替换 $overwritten 个文件"
+                    ImportConflictStrategy.KEEP_BOTH -> "冲突处理完成：别名新增 $added 个文件"
+                    ImportConflictStrategy.SKIP -> "冲突处理完成：已跳过"
+                }
+                BackgroundTaskManager.completeTask(taskId, msg)
+                Toast.show(msg, ToastType.SUCCESS)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消冲突处理")
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e("UIStudioViewModel", "处理导入冲突失败", e)
+                BackgroundTaskManager.failTask(taskId, e.message ?: "冲突处理失败")
+                Toast.show("冲突处理失败: ${e.message}", ToastType.ERROR)
             }
-            Toast.show(msg, ToastType.SUCCESS)
         }
     }
 
@@ -1372,9 +1490,7 @@ class AssetLibraryDelegate(
                 displayName = asset.name,
                 imagePath = absPath,
                 targetWidth = asset.width.toFloat().coerceAtLeast(1f),
-                targetHeight = asset.height.toFloat().coerceAtLeast(1f),
-                resizeMode = ImageResizeMode.STRETCH,
-                ninePatchConfig = NinePatchConfig()
+                targetHeight = asset.height.toFloat().coerceAtLeast(1f)
             )
         )
     }
@@ -1389,7 +1505,6 @@ class AssetLibraryDelegate(
             Toast.show("该图片图元尚未绑定本地素材，请先绑定图片资源", ToastType.INFO)
             return
         }
-        val imgProps = block.properties as? BlockProperties.ImageProperties
         val absPath = TemplateFile(asset.relativePath).getAbsolutePath()
         state = state.copy(
             editingImageTarget = UIStudioImageEditTarget(
@@ -1398,9 +1513,7 @@ class AssetLibraryDelegate(
                 displayName = block.id.ifBlank { asset.name },
                 imagePath = absPath,
                 targetWidth = block.bounds.width.coerceAtLeast(1f),
-                targetHeight = block.bounds.height.coerceAtLeast(1f),
-                resizeMode = imgProps?.resizeMode ?: ImageResizeMode.STRETCH,
-                ninePatchConfig = imgProps?.ninePatchConfig ?: NinePatchConfig()
+                targetHeight = block.bounds.height.coerceAtLeast(1f)
             )
         )
     }
@@ -1412,16 +1525,14 @@ class AssetLibraryDelegate(
     /**
      * 应用图片编辑结果：
      * - overwriteOriginal == true：覆写原素材物理文件、更新像素尺寸与哈希，并同步刷新所有引用该原哈希的图元；
-     * - overwriteOriginal == false：另存为新素材入库；若从画布图元打开，则自动将图元绑定切换为新素材并应用拉伸/九宫格配置。
+     * - overwriteOriginal == false：另存为新素材入库；若从画布图元打开，则自动将图元绑定切换为新素材。
      */
     fun applyEditedImage(
         target: UIStudioImageEditTarget,
         editedBytes: ByteArray,
-        resizeMode: ImageResizeMode,
-        ninePatchConfig: NinePatchConfig,
         overwriteOriginal: Boolean,
         repo: TemplateRepository = TemplateRepository(),
-        onBlockUpdated: (blockId: String, newHash: String, ImageResizeMode, NinePatchConfig) -> Unit
+        onBlockUpdated: (blockId: String, newHash: String) -> Unit
     ) {
         val proj = state.project?.projectId ?: return
         scope.launch {
@@ -1449,14 +1560,14 @@ class AssetLibraryDelegate(
 
                     // 同步更新画布中引用该旧哈希的图元（含当前编辑图元与全工程同哈希图元）
                     if (target.blockId != null) {
-                        onBlockUpdated(target.blockId, newHash, resizeMode, ninePatchConfig)
+                        onBlockUpdated(target.blockId, newHash)
                     }
                     if (newHash != originAsset.hash) {
                         val currentProject = state.project
                         if (currentProject != null) {
                             val newlyDirtyPageIds = mutableSetOf<String>()
                             val updatedPages = currentProject.studioPages.map { page ->
-                                val replaced = replaceAssetHashRecursive(page.blocks, originAsset.hash, newHash)
+                                val replaced = AssetHashRemapper.replaceAssetHashRecursive(page.blocks, originAsset.hash, newHash)
                                 if (replaced != page.blocks) {
                                     newlyDirtyPageIds.add(page.id)
                                     page.copy(blocks = replaced)
@@ -1496,7 +1607,7 @@ class AssetLibraryDelegate(
                     val savedItem = saveResult.getOrNull()
                     if (savedItem != null) {
                         if (target.blockId != null) {
-                            onBlockUpdated(target.blockId, savedItem.hash, resizeMode, ninePatchConfig)
+                            onBlockUpdated(target.blockId, savedItem.hash)
                         }
                         state = state.copy(editingImageTarget = null)
                         Toast.show("已另存为新素材: ${savedItem.name}", ToastType.SUCCESS)
@@ -1529,19 +1640,5 @@ class AssetLibraryDelegate(
             Toast.show("去背景失败: ${e.message}", ToastType.ERROR)
             null
         }
-    }
-
-    private fun replaceAssetHashRecursive(
-        blocks: List<UIStudioBlock>,
-        oldHash: String,
-        newHash: String
-    ): List<UIStudioBlock> = blocks.map { blk ->
-        val nextHash = if (blk.assetHash == oldHash) newHash else blk.assetHash
-        val nextChildren = if (blk.children.isNotEmpty()) {
-            replaceAssetHashRecursive(blk.children, oldHash, newHash)
-        } else blk.children
-        if (nextHash != blk.assetHash || nextChildren !== blk.children) {
-            blk.copy(assetHash = nextHash, children = nextChildren)
-        } else blk
     }
 }

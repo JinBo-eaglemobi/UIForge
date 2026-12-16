@@ -1,11 +1,14 @@
 package com.uiforge.ui.uistudio.delegate
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import com.uiforge.data.TemplateFile
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.getCurrentTimeMillis
 import com.uiforge.getPlatform
+import com.uiforge.manager.BackgroundTaskManager
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIPageExtensionType
@@ -1143,21 +1146,49 @@ class PageManagerDelegate(
             toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY)
         )
         scope.launch {
-            repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
-            val assetBytesMap = BuiltInTemplateResourceLoader.loadAssetBytes(type.packageKey)
-            for ((fileName, bytes) in assetBytesMap) {
-                StudioAssetManagerService.saveImageToLibrary(
-                    projectName = updatedProject.projectId,
-                    imageBytes = bytes,
-                    fileName = fileName,
-                    folderPath = type.packageKey,
-                    isTransparent = true,
-                    autoRemoveBg = false,
-                    conflictPolicy = NameConflictPolicy.OVERWRITE,
-                    storage = repo.fileStorage,
-                    syncActiveWorkspace = true,
-                    showToast = false
+            BackgroundTaskManager.startTask(
+                id = "page_add_template",
+                title = "导入内置模板包",
+                detail = "正在写入模板「${type.packageKey}」及素材资源...",
+                category = BackgroundTaskCategory.SYSTEM,
+                progress = 0.1f
+            )
+            try {
+                repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
+                val assetBytesMap = BuiltInTemplateResourceLoader.loadAssetBytes(type.packageKey)
+                val totalAssets = assetBytesMap.size
+                var index = 0
+                for ((fileName, bytes) in assetBytesMap) {
+                    index++
+                    val progress = if (totalAssets > 0) 0.2f + 0.8f * (index.toFloat() / totalAssets.toFloat()) else 0.9f
+                    BackgroundTaskManager.updateTask(
+                        id = "page_add_template",
+                        detail = "正在导入素材 ($index/$totalAssets): $fileName",
+                        progress = progress
+                    )
+                    StudioAssetManagerService.saveImageToLibrary(
+                        projectName = updatedProject.projectId,
+                        imageBytes = bytes,
+                        fileName = fileName,
+                        folderPath = type.packageKey,
+                        isTransparent = true,
+                        autoRemoveBg = false,
+                        conflictPolicy = NameConflictPolicy.OVERWRITE,
+                        storage = repo.fileStorage,
+                        syncActiveWorkspace = true,
+                        showToast = false
+                    )
+                }
+                BackgroundTaskManager.completeTask(
+                    "page_add_template",
+                    "已导入模板「${type.packageKey}」(${addedPages.size} 个视图)"
                 )
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask("page_add_template", "已取消")
+                throw e
+            } catch (e: Exception) {
+                BackgroundTaskManager.failTask("page_add_template", e.message ?: "导入内置模板包失败")
+                throw e
             }
         }
         viewport.saveWorkspaceLayout()
@@ -1285,8 +1316,24 @@ class PageManagerDelegate(
         )
 
         scope.launch {
-            repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
-            Toast.show("修复完成：已自动新建 ${newPageIds.size} 个独立页面，双击组件即可编辑", ToastType.SUCCESS)
+            BackgroundTaskManager.startTask(
+                id = "page_repair_nesting",
+                title = "修复嵌套子页面",
+                detail = "正在持久化修复后的工程数据（新建 ${newPageIds.size} 个独立页面）...",
+                category = BackgroundTaskCategory.SYSTEM,
+                progress = 0.6f
+            )
+            try {
+                repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
+                Toast.show("修复完成：已自动新建 ${newPageIds.size} 个独立页面，双击组件即可编辑", ToastType.SUCCESS)
+                BackgroundTaskManager.completeTask("page_repair_nesting", "修复完成：已新建 ${newPageIds.size} 个独立页面")
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask("page_repair_nesting", "已取消")
+                throw e
+            } catch (e: Exception) {
+                BackgroundTaskManager.failTask("page_repair_nesting", e.message ?: "保存修复结果失败")
+                throw e
+            }
         }
     }
 }

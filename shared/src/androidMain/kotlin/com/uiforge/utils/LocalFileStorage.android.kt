@@ -86,12 +86,12 @@ actual class LocalFileStorage {
 
     actual suspend fun readFromFile(fileName: String): String? = withContext(Dispatchers.IO) {
         val file = File(currentDir, fileName)
-        return@withContext if (file.exists()) file.readText() else null
+        return@withContext if (file.exists() && file.isFile) file.readText() else null
     }
 
     actual suspend fun readBytesFromFile(fileName: String): ByteArray? = withContext(Dispatchers.IO) {
         val file = File(currentDir, fileName)
-        return@withContext if (file.exists()) file.readBytes() else null
+        return@withContext if (file.exists() && file.isFile) file.readBytes() else null
     }
 
     actual suspend fun listFiles(): List<String> = withContext(Dispatchers.IO) {

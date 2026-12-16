@@ -5,8 +5,6 @@ import kotlinx.coroutines.launch
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.getCurrentTimeMillis
 import com.uiforge.model.ui.BlockProperties
-import com.uiforge.model.ui.ImageResizeMode
-import com.uiforge.model.ui.NinePatchConfig
 import com.uiforge.model.ui.createDefaultPropertiesForType
 import com.uiforge.model.ui.DropPosition
 import com.uiforge.model.ui.SerialRect
@@ -202,10 +200,16 @@ class CanvasEditorDelegate(
         } else {
             blockId
         }
+        val targetBlock = if (state.activeContainerId != null) {
+            state.activeContainerBlock?.children?.findBlockById(effectiveId) as? UIStudioBlock
+        } else {
+            currentV?.blocks?.findBlockById(effectiveId) as? UIStudioBlock
+        }
+        val isTargetLocked = targetBlock?.isLocked == true
         val selectionChanged = effectiveId != state.selectedBlockId
         state = state.copy(
             selectedBlockId = effectiveId,
-            isTransformMode = if (selectionChanged) false else state.isTransformMode,
+            isTransformMode = if (selectionChanged) !isTargetLocked else state.isTransformMode,
             selectedAssetHash = null
         )
     }
@@ -306,25 +310,17 @@ class CanvasEditorDelegate(
     }
 
     /**
-     * 更新指定 IMAGE 图元绑定的素材哈希及图片拉伸/九宫格属性，并记录撤销快照。
+     * 更新指定 IMAGE 图元绑定的素材哈希，完整保留既有图片属性，并记录撤销快照。
      */
     fun updateBlockImageBinding(
         blockId: String,
-        newAssetHash: String,
-        resizeMode: ImageResizeMode,
-        ninePatchConfig: NinePatchConfig
+        newAssetHash: String
     ) {
         val viewId = state.currentViewId ?: return
         val view = state.currentView ?: return
         saveSnapshot("编辑图片属性")
         val updatedBlocks = view.blocks.updateBlockInList(blockId) { blk ->
-            blk.copy(
-                assetHash = newAssetHash,
-                properties = BlockProperties.ImageProperties(
-                    resizeMode = resizeMode,
-                    ninePatchConfig = ninePatchConfig
-                )
-            )
+            blk.copy(assetHash = newAssetHash)
         }
         val proj = state.project ?: return
         val updatedPages = proj.studioPages.map { p -> if (p.id == viewId) p.copy(blocks = updatedBlocks) else p }
@@ -531,6 +527,7 @@ class CanvasEditorDelegate(
             kotlin.math.abs(oldBounds.right - newBounds.right) < 1e-4f &&
             kotlin.math.abs(oldBounds.bottom - newBounds.bottom) < 1e-4f
         if (boundsUnchanged) return
+        saveSnapshot("调整组件尺寸/坐标")
         val updatedBlocks = updateBlockInTreeRecursively(view.blocks, blockId) { b ->
             var updatedProps = b.properties
             // 联动规则：当文本组件处于 autoSize == "both"（宽度和高度自适应）时，
@@ -896,6 +893,7 @@ class CanvasEditorDelegate(
         val view = state.currentView ?: return
         val existingBlock = view.blocks.findBlockById(blockId) as? UIStudioBlock ?: return
         if (existingBlock.properties == properties) return
+        saveSnapshot("修改组件属性")
         val updatedBlocks = updateBlockInTreeRecursively(view.blocks, blockId) { b ->
             var finalBounds = b.bounds
             if (b.type == UIBlockType.TEXT && properties is BlockProperties.TextProperties) {
@@ -1425,6 +1423,7 @@ class CanvasEditorDelegate(
      */
     fun toggleBlockVisibility(blockId: String, repo: TemplateRepository = TemplateRepository()) {
         val view = state.currentView ?: return
+        saveSnapshot("切换可见性")
         val updatedBlocks = updateBlockInTreeRecursively(view.blocks, blockId) { b ->
             val newVisible = !b.isVisible
             if (b.children.isNotEmpty()) {

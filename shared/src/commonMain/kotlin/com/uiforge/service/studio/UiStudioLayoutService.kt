@@ -3,6 +3,7 @@ package com.uiforge.service.studio
 import kotlinx.serialization.json.*
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.model.ui.*
+import com.uiforge.model.ui.ImageScaleMode
 import com.uiforge.ui.uistudio.model.UIAssetItem
 import com.uiforge.ui.uistudio.model.UIAssetLibrary
 import com.uiforge.utils.AppLogger
@@ -136,8 +137,13 @@ object UiStudioLayoutService {
                             ?: targetPage?.height
                             ?: 720f
 
-                        // 数据审核
-                        val validationError = validateViewLayoutData(rawElements, workingPages, assetLibrary)
+                        // 数据审核（REPLACE_PAGE 允许空画布 elements: [] 清空页面图元）
+                        val validationError = validateViewLayoutData(
+                            rawElements,
+                            workingPages,
+                            assetLibrary,
+                            allowEmpty = true
+                        )
                         if (validationError != null) {
                             return EditLayoutResult(
                                 isSuccess = false,
@@ -219,7 +225,7 @@ object UiStudioLayoutService {
                                 errorMessage = "在视图 [${page.id}] 中未找到目标容器图元 '$targetContainerId'"
                             )
                         }
-                        if (!existingContainer.targetPageId.isNullOrBlank() && existingContainer.type != UIBlockType.LIST) {
+                        if (!existingContainer.targetPageId.isNullOrBlank()) {
                             return EditLayoutResult(
                                 isSuccess = false,
                                 summary = "",
@@ -569,9 +575,9 @@ object UiStudioLayoutService {
             SerialRect(x, y, x + finalW, y + finalH)
         }
 
-        // 解析嵌套子组件：若声明了 targetPageId，页面引用图元严禁内联 children（LIST 预置 item 模式合法豁免）
+        // 解析嵌套子组件：若声明了 targetPageId 或为 LIST 类型，严禁内联 children
         val childBlocks = mutableListOf<UIStudioBlock>()
-        if (targetPageId == null || finalType == UIBlockType.LIST) {
+        if (targetPageId == null && finalType != UIBlockType.LIST) {
             val rawChildren = obj["children"]?.jsonArray
             if (rawChildren != null && rawChildren.isNotEmpty()) {
                 for (childElement in rawChildren) {
@@ -794,6 +800,39 @@ object UiStudioLayoutService {
     }
 
     /**
+     * 解析 UI 元件通用配置属性 (CommonElementProperties)
+     */
+    private fun parseCommonProperties(
+        propObj: JsonObject,
+        existingCommon: CommonElementProperties = CommonElementProperties()
+    ): CommonElementProperties {
+        val commonObj = propObj["common"] as? JsonObject
+        val blendMode = (commonObj?.get("blendMode") ?: propObj["blendMode"])?.jsonPrimitive?.contentOrNull
+            ?: existingCommon.blendMode
+        val customData = (commonObj?.get("customData") ?: propObj["customData"])?.jsonPrimitive?.contentOrNull
+            ?: existingCommon.customData
+
+        val filterObj = (commonObj?.get("colorFilter") ?: propObj["colorFilter"]) as? JsonObject
+        val colorFilter = if (filterObj != null) {
+            val baseFilter = existingCommon.colorFilter ?: ColorFilterConfig()
+            ColorFilterConfig(
+                brightness = filterObj["brightness"]?.jsonPrimitive?.floatOrNull ?: baseFilter.brightness,
+                contrast = filterObj["contrast"]?.jsonPrimitive?.floatOrNull ?: baseFilter.contrast,
+                saturation = filterObj["saturation"]?.jsonPrimitive?.floatOrNull ?: baseFilter.saturation,
+                hue = filterObj["hue"]?.jsonPrimitive?.floatOrNull ?: baseFilter.hue
+            )
+        } else {
+            existingCommon.colorFilter
+        }
+
+        return CommonElementProperties(
+            blendMode = blendMode,
+            colorFilter = colorFilter,
+            customData = customData
+        )
+    }
+
+    /**
      * 解析基础图元专属的高级配置属性 (BlockProperties)，覆盖全量 13 个基础组件类型
      */
     fun parseBlockProperties(
@@ -805,6 +844,8 @@ object UiStudioLayoutService {
             return existingProps ?: createDefaultPropertiesForType(type)
         }
 
+        val common = parseCommonProperties(propObj, existingProps?.common ?: CommonElementProperties())
+
         return when (type) {
             UIBlockType.LIST -> {
                 val base = (existingProps as? BlockProperties.ListProperties) ?: BlockProperties.ListProperties()
@@ -815,7 +856,6 @@ object UiStudioLayoutService {
                         title = itemObj["title"]?.jsonPrimitive?.contentOrNull ?: "",
                         icon = itemObj["icon"]?.jsonPrimitive?.contentOrNull ?: "",
                         name = itemObj["name"]?.jsonPrimitive?.contentOrNull ?: "",
-                        selected = itemObj["selected"]?.jsonPrimitive?.booleanOrNull ?: false,
                         selectedTitle = itemObj["selectedTitle"]?.jsonPrimitive?.contentOrNull ?: "",
                         selectedIcon = itemObj["selectedIcon"]?.jsonPrimitive?.contentOrNull ?: ""
                     )
@@ -841,7 +881,9 @@ object UiStudioLayoutService {
                     pageController = propObj["pageController"]?.jsonPrimitive?.contentOrNull ?: base.pageController,
                     margin = propObj["margin"]?.jsonPrimitive?.contentOrNull ?: base.margin,
                     treeView = propObj["treeView"]?.jsonPrimitive?.booleanOrNull ?: base.treeView,
-                    listItems = parsedItems
+                    clearDataOnExport = propObj["clearDataOnExport"]?.jsonPrimitive?.booleanOrNull ?: base.clearDataOnExport,
+                    listItems = parsedItems,
+                    common = common
                 )
             }
             UIBlockType.BUTTON -> {
@@ -854,7 +896,8 @@ object UiStudioLayoutService {
                     mode = propObj["mode"]?.jsonPrimitive?.contentOrNull ?: base.mode,
                     relatedController = propObj["relatedController"]?.jsonPrimitive?.contentOrNull ?: base.relatedController,
                     pageId = propObj["pageId"]?.jsonPrimitive?.contentOrNull ?: base.pageId,
-                    sound = propObj["sound"]?.jsonPrimitive?.contentOrNull ?: base.sound
+                    sound = propObj["sound"]?.jsonPrimitive?.contentOrNull ?: base.sound,
+                    common = common
                 )
             }
             UIBlockType.COMPONENT -> {
@@ -872,7 +915,8 @@ object UiStudioLayoutService {
                     paddingTop = propObj["paddingTop"]?.jsonPrimitive?.intOrNull ?: base.paddingTop,
                     paddingBottom = propObj["paddingBottom"]?.jsonPrimitive?.intOrNull ?: base.paddingBottom,
                     paddingLeft = propObj["paddingLeft"]?.jsonPrimitive?.intOrNull ?: base.paddingLeft,
-                    paddingRight = propObj["paddingRight"]?.jsonPrimitive?.intOrNull ?: base.paddingRight
+                    paddingRight = propObj["paddingRight"]?.jsonPrimitive?.intOrNull ?: base.paddingRight,
+                    common = common
                 )
             }
             UIBlockType.PROGRESS_BAR -> {
@@ -880,7 +924,8 @@ object UiStudioLayoutService {
                 base.copy(
                     max = propObj["max"]?.jsonPrimitive?.doubleOrNull ?: base.max,
                     value = propObj["value"]?.jsonPrimitive?.doubleOrNull ?: base.value,
-                    titleType = propObj["titleType"]?.jsonPrimitive?.contentOrNull ?: base.titleType
+                    titleType = propObj["titleType"]?.jsonPrimitive?.contentOrNull ?: base.titleType,
+                    common = common
                 )
             }
             UIBlockType.SLIDER -> {
@@ -890,7 +935,8 @@ object UiStudioLayoutService {
                     max = propObj["max"]?.jsonPrimitive?.doubleOrNull ?: base.max,
                     value = propObj["value"]?.jsonPrimitive?.doubleOrNull ?: base.value,
                     step = propObj["step"]?.jsonPrimitive?.doubleOrNull ?: base.step,
-                    wholeNumbers = propObj["wholeNumbers"]?.jsonPrimitive?.booleanOrNull ?: base.wholeNumbers
+                    wholeNumbers = propObj["wholeNumbers"]?.jsonPrimitive?.booleanOrNull ?: base.wholeNumbers,
+                    common = common
                 )
             }
             UIBlockType.COMBO_BOX, UIBlockType.POPUP_MENU -> {
@@ -899,7 +945,8 @@ object UiStudioLayoutService {
                 base.copy(
                     items = itemsList,
                     selectedIndex = propObj["selectedIndex"]?.jsonPrimitive?.intOrNull ?: base.selectedIndex,
-                    visibleItemCount = propObj["visibleItemCount"]?.jsonPrimitive?.intOrNull ?: base.visibleItemCount
+                    visibleItemCount = propObj["visibleItemCount"]?.jsonPrimitive?.intOrNull ?: base.visibleItemCount,
+                    common = common
                 )
             }
             UIBlockType.LOADER -> {
@@ -909,7 +956,8 @@ object UiStudioLayoutService {
                     fill = propObj["fill"]?.jsonPrimitive?.contentOrNull ?: base.fill,
                     clip = propObj["clip"]?.jsonPrimitive?.booleanOrNull ?: base.clip,
                     align = propObj["align"]?.jsonPrimitive?.contentOrNull ?: base.align,
-                    verticalAlign = propObj["verticalAlign"]?.jsonPrimitive?.contentOrNull ?: base.verticalAlign
+                    verticalAlign = propObj["verticalAlign"]?.jsonPrimitive?.contentOrNull ?: base.verticalAlign,
+                    common = common
                 )
             }
             UIBlockType.SPINE -> {
@@ -918,7 +966,8 @@ object UiStudioLayoutService {
                     animationName = propObj["animationName"]?.jsonPrimitive?.contentOrNull ?: base.animationName,
                     skinName = propObj["skinName"]?.jsonPrimitive?.contentOrNull ?: base.skinName,
                     loop = propObj["loop"]?.jsonPrimitive?.booleanOrNull ?: base.loop,
-                    timeScale = propObj["timeScale"]?.jsonPrimitive?.floatOrNull ?: base.timeScale
+                    timeScale = propObj["timeScale"]?.jsonPrimitive?.floatOrNull ?: base.timeScale,
+                    common = common
                 )
             }
             UIBlockType.TEXT -> {
@@ -959,23 +1008,50 @@ object UiStudioLayoutService {
                     letterSpacing = propObj["letterSpacing"]?.jsonPrimitive?.intOrNull ?: base.letterSpacing,
                     autoSize = propObj["autoSize"]?.jsonPrimitive?.contentOrNull ?: base.autoSize,
                     underline = propObj["underline"]?.jsonPrimitive?.booleanOrNull ?: base.underline,
-                    singleLine = propObj["singleLine"]?.jsonPrimitive?.booleanOrNull ?: base.singleLine
+                    singleLine = propObj["singleLine"]?.jsonPrimitive?.booleanOrNull ?: base.singleLine,
+                    common = common
                 )
             }
             UIBlockType.IMAGE -> {
                 val base = (existingProps as? BlockProperties.ImageProperties) ?: BlockProperties.ImageProperties()
-                val resizeModeStr = propObj["resizeMode"]?.jsonPrimitive?.contentOrNull?.uppercase()
-                val resizeMode = when (resizeModeStr) {
-                    "NINE_PATCH", "9PATCH" -> ImageResizeMode.NINE_PATCH
-                    else -> base.resizeMode
+                val scaleModeStr = propObj["scaleMode"]?.jsonPrimitive?.contentOrNull?.uppercase()
+                val legacyResizeModeStr = propObj["resizeMode"]?.jsonPrimitive?.contentOrNull?.uppercase()
+                val scaleMode = when {
+                    scaleModeStr == "NONE" -> ImageScaleMode.NONE
+                    scaleModeStr == "NINE_PATCH" || scaleModeStr == "9PATCH" -> ImageScaleMode.NINE_PATCH
+                    scaleModeStr == "TILED" || scaleModeStr == "TILE" -> ImageScaleMode.TILED
+                    scaleModeStr == null && (legacyResizeModeStr == "NINE_PATCH" || legacyResizeModeStr == "9PATCH") -> ImageScaleMode.NINE_PATCH
+                    else -> base.scaleMode
                 }
-                base.copy(resizeMode = resizeMode)
+                val npObj = propObj["ninePatchConfig"] as? JsonObject
+                val ninePatch = if (npObj != null) {
+                    NinePatchConfig(
+                        left = npObj["left"]?.jsonPrimitive?.intOrNull ?: base.ninePatchConfig.left,
+                        top = npObj["top"]?.jsonPrimitive?.intOrNull ?: base.ninePatchConfig.top,
+                        right = npObj["right"]?.jsonPrimitive?.intOrNull ?: base.ninePatchConfig.right,
+                        bottom = npObj["bottom"]?.jsonPrimitive?.intOrNull ?: base.ninePatchConfig.bottom
+                    )
+                } else base.ninePatchConfig
+
+                base.copy(
+                    scaleMode = scaleMode,
+                    ninePatchConfig = ninePatch,
+                    color = propObj["color"]?.jsonPrimitive?.contentOrNull ?: base.color,
+                    brightness = propObj["brightness"]?.jsonPrimitive?.intOrNull ?: base.brightness,
+                    flip = propObj["flip"]?.jsonPrimitive?.intOrNull ?: base.flip,
+                    fillMethod = propObj["fillMethod"]?.jsonPrimitive?.intOrNull ?: base.fillMethod,
+                    fillOrigin = propObj["fillOrigin"]?.jsonPrimitive?.intOrNull ?: base.fillOrigin,
+                    fillClockwise = propObj["fillClockwise"]?.jsonPrimitive?.booleanOrNull ?: base.fillClockwise,
+                    fillAmount = propObj["fillAmount"]?.jsonPrimitive?.floatOrNull ?: base.fillAmount,
+                    common = common
+                )
             }
             UIBlockType.SCROLL_BAR -> {
                 val base = (existingProps as? BlockProperties.ScrollBarProperties) ?: BlockProperties.ScrollBarProperties()
                 base.copy(
                     fixedGripSize = propObj["fixedGripSize"]?.jsonPrimitive?.booleanOrNull ?: base.fixedGripSize,
-                    arrowButton = propObj["arrowButton"]?.jsonPrimitive?.booleanOrNull ?: base.arrowButton
+                    arrowButton = propObj["arrowButton"]?.jsonPrimitive?.booleanOrNull ?: base.arrowButton,
+                    common = common
                 )
             }
             UIBlockType.INPUT -> {
@@ -1017,7 +1093,8 @@ object UiStudioLayoutService {
                     strokeColor = propObj["strokeColor"]?.jsonPrimitive?.contentOrNull ?: base.strokeColor,
                     strokeWidth = propObj["strokeWidth"]?.jsonPrimitive?.floatOrNull ?: base.strokeWidth,
                     isPassword = rawPassword,
-                    singleLine = propObj["singleLine"]?.jsonPrimitive?.booleanOrNull ?: base.singleLine
+                    singleLine = propObj["singleLine"]?.jsonPrimitive?.booleanOrNull ?: base.singleLine,
+                    common = common
                 )
             }
         }
@@ -1094,13 +1171,16 @@ object UiStudioLayoutService {
                     val existingBlock = findBlockRecursively(targetPage.blocks, id)
                     val effectiveTargetPageId = targetPageId ?: existingBlock?.targetPageId
                     val effectiveType = patch["type"]?.jsonPrimitive?.contentOrNull?.let { parseBlockType(it) } ?: existingBlock?.type ?: UIBlockType.COMPONENT
-                    if (!effectiveTargetPageId.isNullOrBlank() && effectiveType != UIBlockType.LIST) {
+                    if (!effectiveTargetPageId.isNullOrBlank()) {
                         if (children != null && children.isNotEmpty()) {
                             return "$step: 图元 '$id' 为页面引用实例 (targetPageId='$effectiveTargetPageId')，架构红线严禁在 children 中内联塞入子图元！其子组件必须在独立页面内维护"
                         }
                     }
-                    // S1/S2 契约拦截：非白名单类型携带 children 报错
-                    if (children != null && children.isNotEmpty() && effectiveTargetPageId.isNullOrBlank() && effectiveType != UIBlockType.LIST) {
+                    // S1/S2 契约拦截：非白名单类型（含 LIST）携带 children 报错
+                    if (children != null && children.isNotEmpty() && effectiveTargetPageId.isNullOrBlank()) {
+                        if (effectiveType == UIBlockType.LIST) {
+                            return "$step: 图元 '$id' (类型 LIST) 禁止携带静态 children！列表项请通过 properties.defaultItem 指定 Item 模板页，并通过 properties.listItems 填充列表数据。"
+                        }
                         if (!com.uiforge.model.ui.UIStudioNestingContract.allowsContractChildren(effectiveType)) {
                             return "$step: 图元 '$id' (类型 $effectiveType) 不在官方复合组件白名单内，禁止携带 children！界面级复合单元请拆分为独立页面。"
                         }
@@ -1142,7 +1222,10 @@ object UiStudioLayoutService {
                             return "$step: ADD 指定的父容器 parentBlockId '$parentBlockId' 在当前页面中不存在"
                         }
                         val parentBlock = findBlockRecursively(targetPage.blocks, parentBlockId)
-                        if (parentBlock != null && parentBlock.targetPageId.isNullOrBlank() && parentBlock.type != UIBlockType.LIST) {
+                        if (parentBlock != null && parentBlock.targetPageId.isNullOrBlank()) {
+                            if (parentBlock.type == UIBlockType.LIST) {
+                                return "$step: ADD 指定的父容器 '$parentBlockId' (类型 LIST) 禁止向其注入静态 children！请改用 properties.defaultItem 指定 Item 模板页，并通过 properties.listItems 填充列表数据。"
+                            }
                             if (!com.uiforge.model.ui.UIStudioNestingContract.allowsContractChildren(parentBlock.type)) {
                                 return "$step: ADD 指定的父容器 '$parentBlockId' (类型 ${parentBlock.type}) 不在官方复合组件白名单内，禁止向其注入子组件！"
                             }
@@ -1152,6 +1235,10 @@ object UiStudioLayoutService {
                     val children = patch["children"]?.jsonArray
                     if (!newTargetPageId.isNullOrBlank() && children != null && children.isNotEmpty()) {
                         return "$step: 新图元 '$id' 为页面引用实例 (targetPageId='$newTargetPageId')，严禁在 children 中内联塞入子图元"
+                    }
+                    val newBlockType = parseBlockType(newType ?: "COMPONENT")
+                    if (newBlockType == UIBlockType.LIST && children != null && children.isNotEmpty()) {
+                        return "$step: 新图元 '$id' (类型 LIST) 禁止携带静态 children！请改用 properties.defaultItem 指定 Item 模板页，并通过 properties.listItems 填充列表数据。"
                     }
                     val newAssetHash = patch["assetHash"]?.jsonPrimitive?.contentOrNull?.trim()
                     if (!newAssetHash.isNullOrBlank() && validAssetHashes.isNotEmpty() && newAssetHash.lowercase() !in validAssetHashes) {
@@ -1164,21 +1251,22 @@ object UiStudioLayoutService {
     }
 
     /**
-     * 前置刚性数据格式审核：验证 apply_view_layout 全量排版 blocks
+     * 前置刚性数据格式审核：验证排版 elements 数据
      */
     private fun validateViewLayoutData(
-        rawBlocks: JsonArray,
+        rawElements: JsonArray,
         availablePages: List<UIStudioPage>,
-        assetLibrary: UIAssetLibrary
+        assetLibrary: UIAssetLibrary,
+        allowEmpty: Boolean = false
     ): String? {
-        if (rawBlocks.isEmpty()) {
-            return "全量排版数据中 blocks 数组不能为空"
+        if (!allowEmpty && rawElements.isEmpty()) {
+            return "全量排版数据中 elements 数组不能为空"
         }
         val availablePageIds = availablePages.map { it.id }.toSet()
         val visitedIds = mutableSetOf<String>()
         val validAssetHashes = assetLibrary.items.mapNotNull { it.hash?.lowercase() }.toSet()
 
-        fun validateBlockNode(obj: JsonObject, path: String, isListItemChild: Boolean): String? {
+        fun validateBlockNode(obj: JsonObject, path: String): String? {
             val id = obj["id"]?.jsonPrimitive?.contentOrNull?.trim()
             if (id.isNullOrBlank()) {
                 return "$path: 图元缺少必填的 'id' 字段"
@@ -1213,46 +1301,31 @@ object UiStudioLayoutService {
                 if (availablePageIds.isNotEmpty() && targetPageId !in availablePageIds) {
                     return "$path (图元 '$id'): 指定的引用页面 targetPageId '$targetPageId' 不存在"
                 }
-                // v3 裁定：带 targetPageId 的节点 children 必须为空——LIST 除外！
-                if (children != null && children.isNotEmpty() && type != UIBlockType.LIST) {
+                if (children != null && children.isNotEmpty()) {
                     return "$path (图元 '$id'): 是页面引用实例 (targetPageId='$targetPageId')，严禁在 children 中内联塞入子图元！" +
-                        "组件内容必须在其独立子页面中维护。（唯一例外：LIST 无论有无引用均可预置 item 数据）"
+                        "组件内容必须在其独立子页面中维护。"
                 }
             }
 
-            // ★ 规范 S1/S2/S2-1 扁平化架构契约校验（LIST 无论有无引用均走 item 规则）
+            // ★ 规范 S1/S2 扁平化架构契约校验
             if (children != null && children.isNotEmpty()) {
-                // S1 红线：无引用的 COMPONENT 禁止内联 children（唯一豁免：LIST 直接子节点 item 位）
-                if (type == UIBlockType.COMPONENT && targetPageId.isNullOrBlank() && !isListItemChild) {
+                if (type == UIBlockType.LIST) {
+                    return "$path (图元 '$id', 类型 LIST): 架构红线！LIST 禁止携带静态 children。" +
+                        "请改用 properties.defaultItem 指定 Item 模板页，并通过 properties.listItems 填充列表数据。"
+                }
+                // S1 红线：无引用的 COMPONENT 禁止内联 children
+                if (type == UIBlockType.COMPONENT && targetPageId.isNullOrBlank()) {
                     return "$path (图元 '$id'): 架构红线！无引用的 COMPONENT 禁止内联 children。" +
                         "界面级复合单元必须拆分为独立页面 (REPLACE_PAGE 新建 viewName) 并通过 targetPageId 外部引用，" +
-                        "严禁在当前页面内内联子页面数据。（唯一豁免位：LIST 的直接子节点 item）"
+                        "严禁在当前页面内内联子页面数据。"
                 }
-                if (type != UIBlockType.LIST && !com.uiforge.model.ui.UIStudioNestingContract.allowsContractChildren(type)) {
+                if (!com.uiforge.model.ui.UIStudioNestingContract.allowsContractChildren(type)) {
                     return "$path (图元 '$id', 类型 ${typeStr}): 架构红线！该类型不允许内嵌子图元。" +
-                        "仅官方复合组件 (BUTTON/PROGRESS_BAR/SLIDER/SCROLL_BAR 契约子节点) 与 LIST (预置 item 定制数据) 允许携带子节点"
+                        "仅官方复合组件 (BUTTON/PROGRESS_BAR/SLIDER/SCROLL_BAR 契约子节点) 允许携带子节点"
                 }
                 // S2：BUTTON/PB/SLIDER/SB 子节点必须全为叶子
-                if (type != UIBlockType.LIST && children.any { (it as? JsonObject)?.get("children")?.jsonArray?.isNotEmpty() == true }) {
+                if (children.any { (it as? JsonObject)?.get("children")?.jsonArray?.isNotEmpty() == true }) {
                     return "$path (图元 '$id'): 官方复合组件的契约子节点必须为叶子图元，检测到二次嵌套子树！"
-                }
-                // S2-1：LIST 预置 item 孙层封死——item 的 children 中不得再嵌无引用 COMPONENT 容器
-                if (type == UIBlockType.LIST) {
-                    val deepContainer = children.withIndex().firstOrNull { (_, c) ->
-                        val co = c as? JsonObject
-                        co != null && co["targetPageId"]?.jsonPrimitive?.contentOrNull.isNullOrBlank() &&
-                            co["type"]?.jsonPrimitive?.contentOrNull?.uppercase() == "COMPONENT" &&
-                            co["children"]?.jsonArray?.any { gc ->
-                                val gco = gc as? JsonObject
-                                gco != null && gco["targetPageId"]?.jsonPrimitive?.contentOrNull.isNullOrBlank() &&
-                                    gco["type"]?.jsonPrimitive?.contentOrNull?.uppercase() == "COMPONENT" &&
-                                    !gco["children"]?.jsonArray.isNullOrEmpty()
-                            } == true
-                    }
-                    if (deepContainer != null) {
-                        return "$path (图元 '$id') -> children[${deepContainer.index}]: 孙层封死约束！" +
-                            "内联定制 item 内部只能平铺叶子图元或页面引用实例，item 内的界面级复合单元仍须拆分独立页面"
-                    }
                 }
             }
 
@@ -1265,17 +1338,17 @@ object UiStudioLayoutService {
                 for ((cIdx, child) in children.withIndex()) {
                     val childObj = child as? JsonObject
                         ?: return "$path (图元 '$id') -> children[$cIdx]: 格式错误，必须为 JSON 对象"
-                    val childErr = validateBlockNode(childObj, "$path -> $id -> children[$cIdx]", isListItemChild = type == UIBlockType.LIST)
+                    val childErr = validateBlockNode(childObj, "$path -> $id -> children[$cIdx]")
                     if (childErr != null) return childErr
                 }
             }
             return null
         }
 
-        for ((idx, item) in rawBlocks.withIndex()) {
+        for ((idx, item) in rawElements.withIndex()) {
             val blockObj = item as? JsonObject
-                ?: return "blocks[$idx]: 格式错误，必须为 JSON 对象"
-            val err = validateBlockNode(blockObj, "blocks[$idx]", isListItemChild = false)
+                ?: return "elements[$idx]: 格式错误，必须为 JSON 对象"
+            val err = validateBlockNode(blockObj, "elements[$idx]")
             if (err != null) return err
         }
         return null
@@ -1413,11 +1486,11 @@ object UiStudioLayoutService {
 
                         // 外部显式处理 children 规则：
                         // 1. 若未在 patch 中触碰 children 且未新设 targetPageId，则保持 existing.children 原样不变；
-                        // 2. 若外部在 patch 中显式传入了 "children"（如 children: [] 清理冗余子图元）或显式设置了 "targetPageId"，则彻底清空或更新 children，不再保留历史冗余子图元（LIST 预置 item 模式合法豁免）。
+                        // 2. 若外部在 patch 中显式传入了 "children"（如 children: [] 清理冗余子图元）或显式设置了 "targetPageId"，或类型为 LIST，则彻底清空或更新 children，不再保留历史冗余子图元。
                         var updatedChildren = existing.children
                         if (patch.containsKey("children")) {
                             val rawChildArr = patch["children"]?.jsonArray
-                            if (rawChildArr == null || rawChildArr.isEmpty() || (targetPageId != null && type != UIBlockType.LIST)) {
+                            if (rawChildArr == null || rawChildArr.isEmpty() || targetPageId != null || type == UIBlockType.LIST) {
                                 updatedChildren = emptyList()
                             } else {
                                 val parsedChildren = mutableListOf<UIStudioBlock>()
@@ -1427,7 +1500,7 @@ object UiStudioLayoutService {
                                 }
                                 updatedChildren = parsedChildren
                             }
-                        } else if (patch.containsKey("targetPageId") && targetPageId != null && type != UIBlockType.LIST) {
+                        } else if (patch.containsKey("targetPageId") && targetPageId != null) {
                             updatedChildren = emptyList()
                         }
 

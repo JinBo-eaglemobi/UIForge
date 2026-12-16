@@ -86,7 +86,8 @@ data class GeminiFunctionCallRecord(
 data class GeminiFunctionResponse(
     val name: String,
     val callId: String? = null,
-    val responseJson: String     // 官方要求 JSON 序列化结果
+    val responseJson: String,    // 官方要求 JSON 序列化结果
+    val images: List<GeminiFunctionImage> = emptyList() // 随回传轮内联给模型的图片（映射为 image part）
 )
 
 /**

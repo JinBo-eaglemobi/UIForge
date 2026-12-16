@@ -43,19 +43,16 @@ fun ThinkingProcessCard(
     thought: String,
     isThinking: Boolean = false,
     durationMs: Long? = null,
+    cardKey: String = "default",
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
-    var isExpanded by remember { mutableStateOf(false) }
+    var isExpanded by remember(cardKey) { mutableStateOf(false) }
 
     val hasThoughtContent = thought.isNotBlank()
 
-    // 顶栏标题自适应：思考中 → 查看/收起深度思考过程
-    val headerTitle = when {
-        isThinking -> "深度思考与逻辑推演中..."
-        hasThoughtContent -> if (isExpanded) "收起深度思考过程" else "查看深度思考过程"
-        else -> if (isExpanded) "收起思考过程" else "查看思考过程"
-    }
+    // 顶栏标题统一为短标题
+    val headerTitle = "思考"
 
     // 思考中秒表计时器
     var elapsedSeconds by remember { mutableStateOf(0f) }
@@ -134,7 +131,7 @@ fun ThinkingProcessCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
-                    // 耗时指示器
+                    // 耗时与字符数摘要指示器
                     val displayTime = when {
                         isThinking -> "${((elapsedSeconds * 10).roundToInt() / 10f)}s"
                         durationMs != null -> "${((durationMs / 100f).roundToInt() / 10f)}s"
@@ -144,6 +141,14 @@ fun ThinkingProcessCard(
                         Spacer(Modifier.width(spacing.extraSmall))
                         Text(
                             text = "· $displayTime",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
+                    if (hasThoughtContent) {
+                        Spacer(Modifier.width(spacing.extraSmall))
+                        Text(
+                            text = "· ${thought.length} 字",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )

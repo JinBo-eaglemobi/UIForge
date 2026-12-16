@@ -24,7 +24,8 @@ class ComposePageScreenshotTool(
     override val name: String = "compose_page_screenshot"
 
     override val description: String =
-        "Render a complete UI Studio view page (including referenced sub-pages and bound textures) offscreen via Skia into a full-page screenshot."
+        "Render a complete UI Studio view page (including referenced sub-pages and bound textures) offscreen via Skia into a full-page screenshot. " +
+            "The rendered image is automatically sent back to the model for visual comparison against the reference image."
 
     override val annotations: ToolAnnotations = ToolAnnotations(
         readOnlyHint = true,

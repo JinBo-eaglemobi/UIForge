@@ -67,8 +67,10 @@ This specification governs **prompt engineering and optical framing for cutout-r
 
 ### Phase 2 — Generate & Route to Alpha Extraction
 
-1. Submit the constructed prompt to the active image generation tool (`generate_image`).
-2. Route the generated raster output through the background-removal / alpha-unmultiplication pipeline (`remove_background` or `process_image_skia`) and save clean transparent slices into the project asset library.
+1. **Native Transparent & Reference-Edit Models (e.g. Nano Banana 3)**:
+   When using a model that natively supports alpha-channel PNG output and reference image editing (such as Nano Banana 3), **directly invoke `generate_image(isPng = true, referenceImagePaths = [...], editMode = "SPLIT_CUT" / "GENERATE")` to generate transparent assets in one step**—there is no need to additionally call `remove_background`.
+2. **Standard RGB Diffusion Models (Fallback)**:
+   Submit the constructed solid-backdrop prompt to `generate_image`, then route the generated raster output through the background-removal / alpha-unmultiplication pipeline (`remove_background` or `process_image_skia`) and save clean transparent slices into the project asset library.
 
 ---
 

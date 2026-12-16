@@ -6,14 +6,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.manager.ConfigManager
+import com.uiforge.manager.EnvironmentCacheManager
 import com.uiforge.manager.GameProjectManager
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.gameproject.CloneProgress
 import com.uiforge.model.gameproject.DebugBridgeMessage
 import com.uiforge.model.gameproject.DebugPropertyRow
@@ -54,7 +58,7 @@ import com.uiforge.utils.looseJson
  * 以及已纳管项目列表的增删查。
  */
 class GameProjectViewModel(
-    storage: LocalFileStorage,
+    private val storage: LocalFileStorage,
     configManager: ConfigManager
 ) : ViewModel() {
 
@@ -206,9 +210,15 @@ class GameProjectViewModel(
     private var pendingProjectInfo: GameProjectInfo? = null
 
     init {
-        // 进入模块即预探测本机凭据与 Node 环境
+        // 仅在打开或创建游戏项目时按需实例化：订阅集中环境缓存中心并探测本机 git 凭据
+        vmScope.launch {
+            EnvironmentCacheManager.nodeEnvStatus.collect { cached ->
+                if (!envChecking) {
+                    envStatus = cached
+                }
+            }
+        }
         detectCredential()
-        checkEnv()
         refreshProjects()
     }
 
@@ -273,12 +283,30 @@ class GameProjectViewModel(
         }
     }
 
-    /** 重新执行 Node 环境检测 */
+    /** 重新执行 Node 环境检测并同步刷新集中缓存 */
     fun checkEnv() {
         vmScope.launch {
             envChecking = true
-            envStatus = nodeEnvService.checkNodeEnv()
-            envChecking = false
+            BackgroundTaskManager.startTask(
+                id = "gp_check_env",
+                title = "检测 Node 环境",
+                detail = "正在检测 Node / pnpm 环境...",
+                category = BackgroundTaskCategory.GAME_PROJECT
+            )
+            try {
+                val fresh = nodeEnvService.checkNodeEnv()
+                envStatus = fresh
+                EnvironmentCacheManager.updateNodeEnv(storage, fresh)
+                BackgroundTaskManager.completeTask("gp_check_env", "环境检测完成")
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask("gp_check_env", "已取消")
+                throw e
+            } catch (e: Exception) {
+                BackgroundTaskManager.failTask("gp_check_env", e.message ?: "环境检测失败")
+                throw e
+            } finally {
+                envChecking = false
+            }
         }
     }
 
@@ -345,10 +373,32 @@ class GameProjectViewModel(
             testing = true
             testSuccess = null
             testMessage = null
-            val error = gitService.testConnection(form.repoUrl.trim(), credential)
-            testSuccess = error == null
-            testMessage = error
-            testing = false
+            val repoUrl = form.repoUrl.trim()
+            BackgroundTaskManager.startTask(
+                id = "gp_test_conn",
+                title = "测试仓库连通性",
+                detail = repoUrl,
+                category = BackgroundTaskCategory.GAME_PROJECT
+            )
+            try {
+                val error = gitService.testConnection(repoUrl, credential)
+                testSuccess = error == null
+                testMessage = error
+                if (error == null) {
+                    BackgroundTaskManager.completeTask("gp_test_conn", "仓库连接成功")
+                } else {
+                    BackgroundTaskManager.failTask("gp_test_conn", error)
+                }
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask("gp_test_conn", "已取消")
+                throw e
+            } catch (e: Exception) {
+                testSuccess = false
+                testMessage = e.message ?: "连接异常"
+                BackgroundTaskManager.failTask("gp_test_conn", e.message ?: "连接异常")
+            } finally {
+                testing = false
+            }
         }
     }
 
@@ -409,27 +459,50 @@ class GameProjectViewModel(
                 targetDir = targetDir,
                 credential = credential
             )
-            val error = cloneService.clone(
-                request,
-                ::onCloneProgress,
-                selectVersion = { catalog -> awaitVersionChoice(catalog) },
-                selectGame = { games -> awaitGameChoice(games) }
+            BackgroundTaskManager.startTask(
+                id = "gp_clone_create",
+                title = "克隆游戏工程",
+                detail = "正在准备克隆 $name...",
+                category = BackgroundTaskCategory.GAME_PROJECT,
+                progress = 0.05f
             )
-            if (error != null) {
-                cloneErrorMessage = error
-                return@launch
+            try {
+                val error = cloneService.clone(
+                    request,
+                    ::onCloneProgress,
+                    selectVersion = { catalog -> awaitVersionChoice(catalog) },
+                    selectGame = { games -> awaitGameChoice(games) }
+                )
+                if (error != null) {
+                    cloneErrorMessage = error
+                    BackgroundTaskManager.failTask("gp_clone_create", error)
+                    return@launch
+                }
+                // 克隆成功：执行 pnpm 依赖检查
+                updateProgress(CloneProgress(step = CloneStep.CHECK_DEPENDENCIES))
+                BackgroundTaskManager.updateTask(
+                    id = "gp_clone_create",
+                    detail = "正在检查 pnpm 依赖...",
+                    progress = 0.9f
+                )
+                dependencies = pnpmService.checkDependencies(targetDir)
+                // 写入注册表与令牌
+                manager.saveProject(pendingProjectInfo ?: info)
+                if (credential.source == GitCredentialSource.MANUAL) {
+                    manager.saveGitToken(info.id, credential.token)
+                }
+                manager.updateLastOpened(info.id)
+                refreshProjects()
+                updateProgress(CloneProgress(step = CloneStep.COMPLETE))
+                BackgroundTaskManager.completeTask("gp_clone_create", "工程「$name」克隆完成")
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask("gp_clone_create", "已取消")
+                throw e
+            } catch (e: Exception) {
+                val msg = e.message ?: "克隆异常"
+                cloneErrorMessage = msg
+                BackgroundTaskManager.failTask("gp_clone_create", msg)
             }
-            // 克隆成功：执行 pnpm 依赖检查
-            updateProgress(CloneProgress(step = CloneStep.CHECK_DEPENDENCIES))
-            dependencies = pnpmService.checkDependencies(targetDir)
-            // 写入注册表与令牌
-            manager.saveProject(pendingProjectInfo ?: info)
-            if (credential.source == GitCredentialSource.MANUAL) {
-                manager.saveGitToken(info.id, credential.token)
-            }
-            manager.updateLastOpened(info.id)
-            refreshProjects()
-            updateProgress(CloneProgress(step = CloneStep.COMPLETE))
         }
     }
 
@@ -437,6 +510,24 @@ class GameProjectViewModel(
     private fun onCloneProgress(progress: CloneProgress) {
         updateProgress(progress)
         progress.logLine?.let { appendLog(it) }
+        val (stageLabel, pct) = when (progress.step) {
+            CloneStep.CREATE_FOLDER -> "创建本地项目目录" to 0.1f
+            CloneStep.CONNECT_FETCH -> "连接远端并拉取目录树" to 0.25f
+            CloneStep.SELECT_VERSION -> "等待选择检出版本" to 0.35f
+            CloneStep.SCAN_GAMES -> "扫描游戏列表" to 0.45f
+            CloneStep.WAIT_SELECT_GAME -> "等待选择目标游戏" to 0.55f
+            CloneStep.APPLY_FILTER -> "应用过滤配置" to 0.65f
+            CloneStep.DOWNLOAD_ASSETS -> "下载游戏资源" to 0.8f
+            CloneStep.CHECK_DEPENDENCIES -> "检查 pnpm 依赖" to 0.9f
+            CloneStep.COMPLETE -> "克隆完成" to 1f
+            CloneStep.FAILED -> "克隆失败" to null
+        }
+        val detail = progress.stepDetail?.takeIf { it.isNotBlank() }?.let { "$stageLabel: $it" } ?: stageLabel
+        BackgroundTaskManager.updateTask(
+            id = "gp_clone_create",
+            detail = detail,
+            progress = pct
+        )
     }
 
     /** 更新进度状态（保留日志由 appendLog 管理） */
@@ -634,18 +725,40 @@ class GameProjectViewModel(
         vmScope.launch {
             depsInstalling = true
             installLogs = emptyList()
-            val error = pnpmService.installDependencies(dir) { line ->
-                // 安装日志写入独立列表（依赖面板内实时展示），并限长裁剪
-                installLogs = (installLogs + line).takeLast(MAX_INSTALL_LOG_LINES)
-            }
-            depsInstalling = false
-            if (error == null) {
-                installLogs = (installLogs + "—— 依赖安装完成 ——").takeLast(MAX_INSTALL_LOG_LINES)
-                Toast.show("依赖安装完成", ToastType.INFO)
-                dependencies = pnpmService.checkDependencies(dir)
-            } else {
-                installLogs = (installLogs + "—— 安装失败: $error ——").takeLast(MAX_INSTALL_LOG_LINES)
-                Toast.show(error, ToastType.INFO)
+            BackgroundTaskManager.startTask(
+                id = "gp_pnpm_install",
+                title = "安装游戏工程依赖",
+                detail = "正在执行 pnpm install...",
+                category = BackgroundTaskCategory.GAME_PROJECT
+            )
+            try {
+                val error = pnpmService.installDependencies(dir) { line ->
+                    // 安装日志写入独立列表（依赖面板内实时展示），并限长裁剪
+                    installLogs = (installLogs + line).takeLast(MAX_INSTALL_LOG_LINES)
+                    if (line.isNotBlank()) {
+                        BackgroundTaskManager.updateTask("gp_pnpm_install", detail = line.trim())
+                    }
+                }
+                if (error == null) {
+                    installLogs = (installLogs + "—— 依赖安装完成 ——").takeLast(MAX_INSTALL_LOG_LINES)
+                    Toast.show("依赖安装完成", ToastType.INFO)
+                    dependencies = pnpmService.checkDependencies(dir)
+                    BackgroundTaskManager.completeTask("gp_pnpm_install", "依赖安装完成")
+                } else {
+                    installLogs = (installLogs + "—— 安装失败: $error ——").takeLast(MAX_INSTALL_LOG_LINES)
+                    Toast.show(error, ToastType.INFO)
+                    BackgroundTaskManager.failTask("gp_pnpm_install", error)
+                }
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask("gp_pnpm_install", "已取消")
+                throw e
+            } catch (e: Exception) {
+                val msg = e.message ?: "依赖安装异常"
+                installLogs = (installLogs + "—— 安装失败: $msg ——").takeLast(MAX_INSTALL_LOG_LINES)
+                Toast.show(msg, ToastType.INFO)
+                BackgroundTaskManager.failTask("gp_pnpm_install", msg)
+            } finally {
+                depsInstalling = false
             }
         }
     }

@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -86,19 +87,21 @@ fun AppDraggableAlertDialog(
             Column(
                 modifier = Modifier.fillMaxWidth()
             ) {
-                // 1. 顶部与标题栏区域（从弹窗最顶边到标题下沿整体挂载拖拽抓手与双击居中复位）
+                // 1. 顶部与标题栏区域（从弹窗最顶边到标题下沿整体挂载拖拽抓手与双击居中复位，标题统一居中）
                 if (title != null || icon != null) {
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .draggableDialogHandle(draggableState)
-                            .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 16.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .fillMaxWidth()
+                                .padding(horizontal = if (showCloseButton) 40.dp else 0.dp)
                         ) {
                             if (icon != null) {
                                 Box(modifier = Modifier.padding(end = 12.dp)) {
@@ -106,7 +109,11 @@ fun AppDraggableAlertDialog(
                                 }
                             }
                             if (title != null) {
-                                ProvideTextStyle(value = MaterialTheme.typography.titleLarge) {
+                                ProvideTextStyle(
+                                    value = MaterialTheme.typography.titleLarge.copy(
+                                        textAlign = TextAlign.Center
+                                    )
+                                ) {
                                     title()
                                 }
                             }
@@ -116,7 +123,7 @@ fun AppDraggableAlertDialog(
                         if (showCloseButton) {
                             IconButton(
                                 onClick = onDismissRequest,
-                                modifier = Modifier.padding(start = 8.dp)
+                                modifier = Modifier.align(Alignment.CenterEnd)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,

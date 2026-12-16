@@ -2,6 +2,7 @@ package com.uiforge.state.app
 
 import com.uiforge.model.app.ApiFlavor
 import com.uiforge.model.app.AppScreen
+import com.uiforge.model.app.DeviceIdentity
 import com.uiforge.model.app.PromptLanguage
 import com.uiforge.model.app.ShortcutAction
 import com.uiforge.model.app.ThemeMode
@@ -21,6 +22,7 @@ import com.uiforge.model.app.LayoutMode
  * @property shortcuts 快捷键映射表 (Action -> 组合键描述)
  * @property layoutMode 视口与人机工程学排版模式 (AUTO, TOUCH, COMPACT)
  * @property apiFlavor Gemini API 通信风格 (INTERACTIONS, GENERATE_CONTENT)
+ * @property deviceIdentity 当前设备唯一标识及多维指纹摘要
  */
 data class AppGlobalState(
     val currentScreen: AppScreen = AppScreen.HOME,
@@ -38,5 +40,6 @@ data class AppGlobalState(
     val defaultImageGenModel: String? = null,
     val isAutoSwitchImageGenModelEnabled: Boolean = true,
     val promptOptimizeModel: String? = null,
-    val maxHistorySteps: Int = 500
+    val maxHistorySteps: Int = 500,
+    val deviceIdentity: DeviceIdentity = DeviceIdentity()
 )

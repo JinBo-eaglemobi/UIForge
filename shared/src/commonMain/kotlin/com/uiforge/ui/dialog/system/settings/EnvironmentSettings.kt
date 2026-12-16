@@ -30,7 +30,7 @@ import com.uiforge.ui.component.SelectAllOutlinedTextField
 import com.uiforge.ui.dialog.system.settings.component.EnvironmentCoreItemCard
 import com.uiforge.ui.dialog.system.settings.component.EnvironmentMarketPackageCard
 import com.uiforge.ui.dialog.system.settings.component.EnvironmentPipPackageCard
-import com.uiforge.ui.dialog.system.settings.component.SettingGroupHeader
+import com.uiforge.ui.dialog.system.settings.component.SettingSectionCard
 import com.uiforge.ui.theme.AppShapes
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.selectedBackground
@@ -112,13 +112,9 @@ fun EnvironmentSettings(
                 collapsedLogItems[it.name] == true
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SettingGroupHeader(stringResource(Res.string.env_python_check_title), modifier = Modifier.weight(1f))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            SettingSectionCard(
+                title = stringResource(Res.string.env_python_check_title),
+                actions = {
                     if (itemsWithOutput.size >= 2) {
                         AppIconButton(
                             imageVector = if (allOutputCollapsed) Icons.Default.UnfoldMore else Icons.Default.UnfoldLess,
@@ -134,7 +130,6 @@ fun EnvironmentSettings(
                                 }
                             }
                         )
-                        Spacer(Modifier.width(spacing.extraSmall))
                     }
                     AppButton(
                         text = stringResource(Res.string.env_action_check),
@@ -145,9 +140,7 @@ fun EnvironmentSettings(
                         onClick = { envViewModel.checkEnvironment() }
                     )
                 }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
+            ) {
                 status.items.forEach { item ->
                     val hasOutputPanel = item.isInstalling || item.installLogs.isNotEmpty() || item.lastError != null
                     val isLogCollapsed = collapsedLogItems[item.name] == true
@@ -172,35 +165,35 @@ fun EnvironmentSettings(
                         }
                     )
                 }
-            }
 
-            if (status.items.any { it.name == "python" && !it.isInstalled }) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().padding(top = spacing.small),
-                    shape = AppShapes.small,
-                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
-                ) {
-                    Column(Modifier.padding(spacing.medium)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(spacing.small))
-                            Text(
-                                text = stringResource(Res.string.env_error_missing_python),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.error
+                if (status.items.any { it.name == "python" && !it.isInstalled }) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = AppShapes.small,
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+                    ) {
+                        Column(Modifier.padding(spacing.medium)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(spacing.small))
+                                Text(
+                                    text = stringResource(Res.string.env_error_missing_python),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            Spacer(Modifier.height(spacing.small))
+                            AppButton(
+                                text = stringResource(Res.string.env_action_install),
+                                icon = Icons.Default.Download,
+                                tier = AppButtonTier.STANDARD,
+                                variant = AppButtonVariant.DESTRUCTIVE,
+                                onClick = { envViewModel.installEnvironmentItem("python") },
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
-                        Spacer(Modifier.height(spacing.small))
-                        AppButton(
-                            text = stringResource(Res.string.env_action_install),
-                            icon = Icons.Default.Download,
-                            tier = AppButtonTier.STANDARD,
-                            variant = AppButtonVariant.DESTRUCTIVE,
-                            onClick = { envViewModel.installEnvironmentItem("python") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
                     }
                 }
             }
@@ -210,16 +203,9 @@ fun EnvironmentSettings(
             // Tab 1: Python 本地包管理
             var selectedPackages by remember { mutableStateOf(setOf<String>()) }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SettingGroupHeader("Python 本地包管理", modifier = Modifier.weight(1f))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(spacing.small),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            SettingSectionCard(
+                title = "Python 本地包管理",
+                actions = {
                     if (selectedPackages.isNotEmpty()) {
                         AppButton(
                             text = "卸载已选 (${selectedPackages.size})",
@@ -252,63 +238,62 @@ fun EnvironmentSettings(
                         onClick = { envViewModel.checkEnvironment() }
                     )
                 }
-            }
-
-            if (isPipActionInProgress && pipLogs.isNotEmpty()) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 220.dp),
-                    shape = AppShapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.success.copy(alpha = 0.35f))
-                ) {
-                    val logScroll = rememberScrollState()
-                    Text(
-                        text = pipLogs.joinToString("\n"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.success,
-                        modifier = Modifier.verticalScroll(logScroll).padding(spacing.small)
-                    )
-                    LaunchedEffect(pipLogs.size) { logScroll.animateScrollTo(logScroll.maxValue) }
-                }
-                Spacer(Modifier.height(spacing.small))
-            }
-
-            if (pipPackages.isEmpty() && !isPipLoading) {
-                Text("没有检测到 Python 环境或没有安装包。", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            } else {
-                val installed = pipPackages.filter { it.isInstalled }
-                if (installed.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (isPipActionInProgress && pipLogs.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 220.dp),
+                        shape = AppShapes.small,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.success.copy(alpha = 0.35f))
                     ) {
+                        val logScroll = rememberScrollState()
                         Text(
-                            text = "已安装的包 (${installed.size})",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = pipLogs.joinToString("\n"),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.success,
+                            modifier = Modifier.verticalScroll(logScroll).padding(spacing.small)
                         )
-                        TextButton(onClick = {
-                            selectedPackages = if (selectedPackages.containsAll(installed.map { it.name })) emptySet()
-                            else selectedPackages + installed.map { it.name }
-                        }) {
-                            Text(if (selectedPackages.containsAll(installed.map { it.name })) "全不选" else "全选", style = MaterialTheme.typography.labelSmall)
-                        }
+                        LaunchedEffect(pipLogs.size) { logScroll.animateScrollTo(logScroll.maxValue) }
                     }
+                }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
-                        installed.forEach { pkg ->
-                            EnvironmentPipPackageCard(
-                                pkg = pkg,
-                                isSelected = selectedPackages.contains(pkg.name),
-                                isActionInProgress = isPipActionInProgress,
-                                onToggleSelect = {
-                                    selectedPackages = if (selectedPackages.contains(pkg.name)) selectedPackages - pkg.name else selectedPackages + pkg.name
-                                },
-                                onOpenHome = { envViewModel.openPackageHome(pkg.name) },
-                                onUpdate = { envViewModel.batchInstallPipPackages(listOf(pkg.name)) }
+                if (pipPackages.isEmpty() && !isPipLoading) {
+                    Text("没有检测到 Python 环境或没有安装包。", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    val installed = pipPackages.filter { it.isInstalled }
+                    if (installed.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "已安装的包 (${installed.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
+                            TextButton(onClick = {
+                                selectedPackages = if (selectedPackages.containsAll(installed.map { it.name })) emptySet()
+                                else selectedPackages + installed.map { it.name }
+                            }) {
+                                Text(if (selectedPackages.containsAll(installed.map { it.name })) "全不选" else "全选", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
+                            installed.forEach { pkg ->
+                                EnvironmentPipPackageCard(
+                                    pkg = pkg,
+                                    isSelected = selectedPackages.contains(pkg.name),
+                                    isActionInProgress = isPipActionInProgress,
+                                    onToggleSelect = {
+                                        selectedPackages = if (selectedPackages.contains(pkg.name)) selectedPackages - pkg.name else selectedPackages + pkg.name
+                                    },
+                                    onOpenHome = { envViewModel.openPackageHome(pkg.name) },
+                                    onUpdate = { envViewModel.batchInstallPipPackages(listOf(pkg.name)) }
+                                )
+                            }
                         }
                     }
                 }
@@ -320,148 +305,144 @@ fun EnvironmentSettings(
             var searchQuery by remember { mutableStateOf("") }
             var selectedPackages by remember { mutableStateOf(setOf<String>()) }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SettingGroupHeader("探索 PyPI 扩展市场", modifier = Modifier.weight(1f))
-                if (selectedPackages.isNotEmpty()) {
-                    AppButton(
-                        text = "安装已选 (${selectedPackages.size})",
-                        tier = AppButtonTier.COMPACT,
-                        variant = AppButtonVariant.PRIMARY,
-                        enabled = !isPipActionInProgress,
-                        onClick = {
-                            envViewModel.batchInstallPipPackages(selectedPackages.toList())
-                            selectedPackages = emptySet()
-                        }
-                    )
-                }
-            }
-
-            // 搜索栏
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.small)
-            ) {
-                SelectAllOutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("搜索 PyPI 全网扩展包...", style = MaterialTheme.typography.bodySmall) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    onEnterConfirm = { envViewModel.searchPipPackage(searchQuery) }
-                )
-                if (searchQuery.isNotEmpty()) {
-                    AppIconButton(
-                        imageVector = Icons.Default.Clear,
-                        tier = AppIconButtonTier.STANDARD,
-                        variant = AppIconButtonVariant.GHOST,
-                        tooltip = "清空搜索",
-                        onClick = { searchQuery = ""; envViewModel.clearSearchResult() }
-                    )
-                }
-                AppButton(
-                    text = "搜索",
-                    icon = Icons.AutoMirrored.Filled.ArrowForward,
-                    tier = AppButtonTier.STANDARD,
-                    variant = AppButtonVariant.PRIMARY,
-                    isLoading = isSearching,
-                    onClick = { envViewModel.searchPipPackage(searchQuery) }
-                )
-            }
-
-            val result = searchResult
-            if (result != null) {
-                Spacer(Modifier.height(spacing.small))
-                EnvironmentMarketPackageCard(
-                    pkg = result,
-                    isSelected = selectedPackages.contains(result.name),
-                    isAlreadyInstalled = pipPackages.any { it.name.equals(result.name, ignoreCase = true) && it.isInstalled },
-                    isActionInProgress = isPipActionInProgress,
-                    onToggleSelect = {
-                        selectedPackages = if (selectedPackages.contains(result.name)) selectedPackages - result.name else selectedPackages + result.name
-                    },
-                    onOpenHome = { envViewModel.openPackageHome(result.name) },
-                    onInstallSingle = { envViewModel.batchInstallPipPackages(listOf(result.name)) }
-                )
-            }
-
-            if (isPipActionInProgress && pipLogs.isNotEmpty()) {
-                Spacer(Modifier.height(spacing.small))
-                Surface(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 180.dp),
-                    shape = AppShapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest
-                ) {
-                    val logScroll = rememberScrollState()
-                    Text(
-                        text = pipLogs.joinToString("\n"),
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        color = MaterialTheme.colorScheme.success,
-                        modifier = Modifier.verticalScroll(logScroll).padding(spacing.small)
-                    )
-                    LaunchedEffect(pipLogs.size) { logScroll.animateScrollTo(logScroll.maxValue) }
-                }
-            }
-
-            Spacer(Modifier.height(spacing.small))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("🔥 热门排行榜", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
-                    if (marketPage > 0) {
+            SettingSectionCard(
+                title = "探索 PyPI 扩展市场",
+                actions = if (selectedPackages.isNotEmpty()) {
+                    {
                         AppButton(
-                            text = "上一页",
+                            text = "安装已选 (${selectedPackages.size})",
+                            tier = AppButtonTier.COMPACT,
+                            variant = AppButtonVariant.PRIMARY,
+                            enabled = !isPipActionInProgress,
+                            onClick = {
+                                envViewModel.batchInstallPipPackages(selectedPackages.toList())
+                                selectedPackages = emptySet()
+                            }
+                        )
+                    }
+                } else {
+                    null
+                }
+            ) {
+                // 搜索栏
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.small)
+                ) {
+                    SelectAllOutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("搜索 PyPI 全网扩展包...", style = MaterialTheme.typography.bodySmall) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        onEnterConfirm = { envViewModel.searchPipPackage(searchQuery) }
+                    )
+                    if (searchQuery.isNotEmpty()) {
+                        AppIconButton(
+                            imageVector = Icons.Default.Clear,
+                            tier = AppIconButtonTier.STANDARD,
+                            variant = AppIconButtonVariant.GHOST,
+                            tooltip = "清空搜索",
+                            onClick = { searchQuery = ""; envViewModel.clearSearchResult() }
+                        )
+                    }
+                    AppButton(
+                        text = "搜索",
+                        icon = Icons.AutoMirrored.Filled.ArrowForward,
+                        tier = AppButtonTier.STANDARD,
+                        variant = AppButtonVariant.PRIMARY,
+                        isLoading = isSearching,
+                        onClick = { envViewModel.searchPipPackage(searchQuery) }
+                    )
+                }
+
+                val result = searchResult
+                if (result != null) {
+                    EnvironmentMarketPackageCard(
+                        pkg = result,
+                        isSelected = selectedPackages.contains(result.name),
+                        isAlreadyInstalled = pipPackages.any { it.name.equals(result.name, ignoreCase = true) && it.isInstalled },
+                        isActionInProgress = isPipActionInProgress,
+                        onToggleSelect = {
+                            selectedPackages = if (selectedPackages.contains(result.name)) selectedPackages - result.name else selectedPackages + result.name
+                        },
+                        onOpenHome = { envViewModel.openPackageHome(result.name) },
+                        onInstallSingle = { envViewModel.batchInstallPipPackages(listOf(result.name)) }
+                    )
+                }
+
+                if (isPipActionInProgress && pipLogs.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 180.dp),
+                        shape = AppShapes.small,
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest
+                    ) {
+                        val logScroll = rememberScrollState()
+                        Text(
+                            text = pipLogs.joinToString("\n"),
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                            color = MaterialTheme.colorScheme.success,
+                            modifier = Modifier.verticalScroll(logScroll).padding(spacing.small)
+                        )
+                        LaunchedEffect(pipLogs.size) { logScroll.animateScrollTo(logScroll.maxValue) }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("🔥 热门排行榜", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
+                        if (marketPage > 0) {
+                            AppButton(
+                                text = "上一页",
+                                tier = AppButtonTier.COMPACT,
+                                variant = AppButtonVariant.GHOST,
+                                enabled = !isMarketLoading,
+                                onClick = { envViewModel.loadMarketPage(marketPage - 1) }
+                            )
+                        }
+                        Text("第 ${marketPage + 1} 页", style = MaterialTheme.typography.labelSmall)
+                        AppButton(
+                            text = "下一页",
                             tier = AppButtonTier.COMPACT,
                             variant = AppButtonVariant.GHOST,
                             enabled = !isMarketLoading,
-                            onClick = { envViewModel.loadMarketPage(marketPage - 1) }
+                            onClick = { envViewModel.loadMarketPage(marketPage + 1) }
                         )
                     }
-                    Text("第 ${marketPage + 1} 页", style = MaterialTheme.typography.labelSmall)
-                    AppButton(
-                        text = "下一页",
-                        tier = AppButtonTier.COMPACT,
-                        variant = AppButtonVariant.GHOST,
-                        enabled = !isMarketLoading,
-                        onClick = { envViewModel.loadMarketPage(marketPage + 1) }
-                    )
                 }
-            }
 
-            if (isMarketLoading) {
-                Box(Modifier.fillMaxWidth().padding(spacing.extraLarge), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(strokeWidth = 2.dp)
-                }
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 240.dp),
-                    verticalArrangement = Arrangement.spacedBy(spacing.small),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.small),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp, max = 540.dp)
-                ) {
-                    items(topMarketPackages) { pkg ->
-                        val isAlreadyInstalled = pipPackages.any { it.name.equals(pkg.name, ignoreCase = true) && it.isInstalled }
-                        EnvironmentMarketPackageCard(
-                            pkg = pkg,
-                            isSelected = selectedPackages.contains(pkg.name),
-                            isAlreadyInstalled = isAlreadyInstalled,
-                            isActionInProgress = isPipActionInProgress,
-                            onToggleSelect = {
-                                if (!isAlreadyInstalled) {
-                                    selectedPackages = if (selectedPackages.contains(pkg.name)) selectedPackages - pkg.name else selectedPackages + pkg.name
-                                }
-                            },
-                            onOpenHome = { envViewModel.openPackageHome(pkg.name) },
-                            onInstallSingle = { envViewModel.batchInstallPipPackages(listOf(pkg.name)) }
-                        )
+                if (isMarketLoading) {
+                    Box(Modifier.fillMaxWidth().padding(spacing.extraLarge), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(strokeWidth = 2.dp)
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 240.dp),
+                        verticalArrangement = Arrangement.spacedBy(spacing.small),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.small),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp, max = 540.dp)
+                    ) {
+                        items(topMarketPackages) { pkg ->
+                            val isAlreadyInstalled = pipPackages.any { it.name.equals(pkg.name, ignoreCase = true) && it.isInstalled }
+                            EnvironmentMarketPackageCard(
+                                pkg = pkg,
+                                isSelected = selectedPackages.contains(pkg.name),
+                                isAlreadyInstalled = isAlreadyInstalled,
+                                isActionInProgress = isPipActionInProgress,
+                                onToggleSelect = {
+                                    if (!isAlreadyInstalled) {
+                                        selectedPackages = if (selectedPackages.contains(pkg.name)) selectedPackages - pkg.name else selectedPackages + pkg.name
+                                    }
+                                },
+                                onOpenHome = { envViewModel.openPackageHome(pkg.name) },
+                                onInstallSingle = { envViewModel.batchInstallPipPackages(listOf(pkg.name)) }
+                            )
+                        }
                     }
                 }
             }

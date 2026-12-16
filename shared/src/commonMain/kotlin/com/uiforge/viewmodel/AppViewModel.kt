@@ -13,10 +13,12 @@ import com.uiforge.model.app.*
 import com.uiforge.service.AIGenerationService
 import com.uiforge.manager.CloudAssetManager
 import com.uiforge.manager.ConfigManager
+import com.uiforge.manager.DeviceIdManager
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.Toast
 
 import com.uiforge.ui.component.ToastType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -77,6 +79,20 @@ class AppViewModel(
      * 初始化加载全局配置
      */
     fun syncInitialSettings(configManager: ConfigManager) {
+        // ★ 启动即异步采集跨平台设备唯一标识（后台调度，不阻塞首帧渲染）
+        viewModelScope.launch(Dispatchers.Default) {
+            try {
+                val identity = DeviceIdManager.ensureInitialized()
+                _state.update {
+                    it.copy(
+                        globalState = it.globalState.copy(deviceIdentity = identity)
+                    )
+                }
+            } catch (e: Exception) {
+                AppLogger.w("AppViewModel", "启动采集设备唯一标识失败", e)
+            }
+        }
+
         viewModelScope.launch {
             val apiKey = configManager.loadKey("GEMINI_API_KEY") ?: ""
             val globalKey = configManager.loadGlobalGeminiKey() ?: ""

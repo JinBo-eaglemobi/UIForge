@@ -1,8 +1,13 @@
 package com.uiforge.service.tool.shared
 
 import kotlinx.serialization.json.*
+import com.uiforge.manager.ConfigManager
+import com.uiforge.model.ai.AiModelRole
+import com.uiforge.service.ai.AiModelRegistry
 import com.uiforge.service.tool.ToolAnnotations
 import com.uiforge.service.tool.ToolDefinition
+import com.uiforge.service.tool.ToolExposurePolicy
+import com.uiforge.service.tool.ToolGatePolicyEvaluator
 import com.uiforge.service.tool.ToolHub
 import com.uiforge.service.tool.ToolResult
 
@@ -81,8 +86,16 @@ class DiscoverToolsTool : ToolDefinition {
         }
         val expandedKeywords = expandKeywords(rawKeywords)
 
+        ToolGatePolicyEvaluator.ensureLoaded()
+        val activeImageModel = ConfigManager().loadKey("DEFAULT_IMAGE_GEN_MODEL")?.ifBlank { null }
+            ?: AiModelRegistry.getDefaultModelId(AiModelRole.IMAGE)
+        val blockedTools = ToolGatePolicyEvaluator.evaluateBlockedTools(
+            activeChatModel = null,
+            activeImageModel = activeImageModel
+        ).keys
+
         val allTools = ToolHub.getAllTools().filter {
-            it.name !in com.uiforge.service.tool.ToolExposurePolicy.EXCLUDED_AI_TOOL_NAMES
+            it.name !in ToolExposurePolicy.EXCLUDED_AI_TOOL_NAMES && it.name !in blockedTools
         }
 
         val matchedTools = allTools.filter { tool ->

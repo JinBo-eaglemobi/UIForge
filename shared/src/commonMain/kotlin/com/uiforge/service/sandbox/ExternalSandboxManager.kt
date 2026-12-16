@@ -2,7 +2,9 @@ package com.uiforge.service.sandbox
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.uiforge.getCurrentTimeMillis
+import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.model.app.AppScreen
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.sandbox.SandboxContentType
 import com.uiforge.model.sandbox.SandboxDocumentTab
 import com.uiforge.model.sandbox.SandboxLayoutFormat
@@ -18,6 +20,7 @@ import com.uiforge.utils.getLocalFileSize
 import com.uiforge.utils.readLocalFileBytes
 import com.uiforge.utils.toComposeImageBitmap
 import com.uiforge.utils.toImageBitmap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -82,44 +85,59 @@ class ExternalSandboxManager {
         if (paths.isEmpty()) return
 
         scope.launch {
-            val acceptedPaths = mutableListOf<String>()
-            val rejectedNames = mutableListOf<String>()
+            val taskId = "sandbox_drop_${getCurrentTimeMillis()}"
+            BackgroundTaskManager.startTask(
+                id = taskId,
+                title = "校验拖入文件",
+                detail = "正在检查 ${paths.size} 个文件...",
+                category = BackgroundTaskCategory.SYSTEM
+            )
+            try {
+                val acceptedPaths = mutableListOf<String>()
+                val rejectedNames = mutableListOf<String>()
 
-            for (rawPath in paths) {
-                if (SandboxSecurityConfig.isTextLayoutOrDocExtension(rawPath)) {
-                    acceptedPaths += rawPath
-                    continue
+                for (rawPath in paths) {
+                    if (SandboxSecurityConfig.isTextLayoutOrDocExtension(rawPath)) {
+                        acceptedPaths += rawPath
+                        continue
+                    }
+                    // 其它格式：先探测体积并检验是否为程序导出的 UIFB 二进制格式
+                    val fileName = SandboxSecurityConfig.extractFileName(rawPath)
+                    val fileSize = withContext(Dispatchers.Default) { getLocalFileSize(rawPath) }
+                    if (fileSize <= 0L || fileSize > SandboxSecurityConfig.MAX_FILE_SIZE_BYTES) {
+                        rejectedNames += fileName
+                        continue
+                    }
+                    val bytes = withContext(Dispatchers.Default) { readLocalFileBytes(rawPath) }
+                    if (bytes != null && hasUifbMagicHeader(bytes)) {
+                        acceptedPaths += rawPath
+                    } else {
+                        rejectedNames += fileName
+                    }
                 }
-                // 其它格式：先探测体积并检验是否为程序导出的 UIFB 二进制格式
-                val fileName = SandboxSecurityConfig.extractFileName(rawPath)
-                val fileSize = withContext(Dispatchers.Default) { getLocalFileSize(rawPath) }
-                if (fileSize <= 0L || fileSize > SandboxSecurityConfig.MAX_FILE_SIZE_BYTES) {
-                    rejectedNames += fileName
-                    continue
+
+                if (rejectedNames.isNotEmpty()) {
+                    val msg = getString(
+                        Res.string.sandbox_unsupported_format_exact,
+                        rejectedNames.joinToString(", ")
+                    )
+                    Toast.show(message = msg, type = ToastType.INFO)
                 }
-                val bytes = withContext(Dispatchers.Default) { readLocalFileBytes(rawPath) }
-                if (bytes != null && hasUifbMagicHeader(bytes)) {
-                    acceptedPaths += rawPath
-                } else {
-                    rejectedNames += fileName
+
+                BackgroundTaskManager.completeTask(taskId, "已接收 ${acceptedPaths.size} 个文件")
+                if (acceptedPaths.isEmpty()) return@launch
+
+                if (currentScreen != AppScreen.EXTERNAL_SANDBOX) {
+                    _state.update { it.copy(returnScreen = currentScreen) }
                 }
+                onNavigateToSandbox()
+                acceptedPaths.forEach { path -> loadExternalFileIntoTab(path) }
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消")
+                throw e
+            } catch (e: Exception) {
+                BackgroundTaskManager.failTask(taskId, e.message ?: "校验失败")
             }
-
-            if (rejectedNames.isNotEmpty()) {
-                val msg = getString(
-                    Res.string.sandbox_unsupported_format_exact,
-                    rejectedNames.joinToString(", ")
-                )
-                Toast.show(message = msg, type = ToastType.INFO)
-            }
-
-            if (acceptedPaths.isEmpty()) return@launch
-
-            if (currentScreen != AppScreen.EXTERNAL_SANDBOX) {
-                _state.update { it.copy(returnScreen = currentScreen) }
-            }
-            onNavigateToSandbox()
-            acceptedPaths.forEach { path -> loadExternalFileIntoTab(path) }
         }
     }
 
@@ -179,11 +197,28 @@ class ExternalSandboxManager {
         }
 
         scope.launch {
+            val taskId = "sandbox_parse_$tabId"
+            BackgroundTaskManager.startTask(
+                id = taskId,
+                title = "解析沙盒文件: $fileName",
+                detail = "正在读取并解析...",
+                category = BackgroundTaskCategory.SYSTEM
+            )
             val loadedTab = try {
-                parseFileSafely(tabId, filePath, fileName, baseDir, ext)
+                val parsed = parseFileSafely(tabId, filePath, fileName, baseDir, ext)
+                if (parsed.contentType == SandboxContentType.ERROR) {
+                    BackgroundTaskManager.failTask(taskId, parsed.errorMessage ?: "解析失败")
+                } else {
+                    BackgroundTaskManager.completeTask(taskId, "解析完成")
+                }
+                parsed
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消")
+                throw e
             } catch (e: Exception) {
                 AppLogger.w("ExternalSandbox", "沙盒解析外部文件异常 [$filePath]: ${e.message}")
                 val fallbackDetail = e.message ?: getString(Res.string.sandbox_unknown_error)
+                BackgroundTaskManager.failTask(taskId, fallbackDetail)
                 SandboxDocumentTab(
                     tabId = tabId,
                     fileName = fileName,

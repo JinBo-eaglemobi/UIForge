@@ -1,9 +1,12 @@
 package com.uiforge.model.gameproject
 
+import kotlinx.serialization.Serializable
+
 /**
  * 本地 Node.js 相关环境的检测结果快照。
  * 由 NodeEnvService 在用户选择包管理模式后自动检测填充。
  */
+@Serializable
 data class NodeEnvStatus(
     /** nodejs 是否已安装 */
     val nodeInstalled: Boolean = false,

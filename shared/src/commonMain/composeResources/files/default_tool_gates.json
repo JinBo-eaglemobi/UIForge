@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "nano_banana_3_native_cut_edit",
+      "targetModelScope": "image",
+      "modelNamePattern": ".*nano-banana-3.*",
+      "disabledTools": [
+        "remove_background",
+        "process_image_skia"
+      ],
+      "reason": "当前生图模型为 Nano Banana 3，已原生支持高保真参考图切割、编辑与透明通道生成，禁止调用本地后处理/抠图工具，请直接通过 generate_image 传入 referenceImagePaths 与 editMode 完成。",
+      "enabled": true
+    }
+  ]
+}

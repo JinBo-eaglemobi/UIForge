@@ -21,6 +21,7 @@ data class ChatMentionTag(
  * @param resultSummary 执行返回的内容概要摘要
  * @param isSuccess 是否成功执行
  * @param durationMs 工具耗时 (毫秒)
+ * @param modelImageUris 回传给模型做视觉核对的缩略图 Data URI 列表（长边受限，不进入文本结算）
  */
 @Serializable
 data class ChatToolCallRecord(
@@ -32,7 +33,8 @@ data class ChatToolCallRecord(
     val durationMs: Long = 0L,
     val rawOutput: String? = null,
     val callId: String? = null,
-    val imageUri: String? = null
+    val imageUri: String? = null,
+    val modelImageUris: List<String> = emptyList()
 )
 
 /**
@@ -88,7 +90,9 @@ data class VisualChatMessage(
     /** 本轮提问所附带引用的 @ 工程上下文实体列表 (用于在用户气泡中直观呈现) */
     val attachedMentions: List<ChatMentionTag> = emptyList(),
     /** 本轮 AI 执行的工具调用清单与结果记录 */
-    val toolCalls: List<ChatToolCallRecord> = emptyList()
+    val toolCalls: List<ChatToolCallRecord> = emptyList(),
+    /** 按实际产出顺序记录的思考链、工具调用与正文时间线步骤 */
+    val timelineSteps: List<ChatTimelineStep> = emptyList()
 ) {
     /** 自愈清洗后的有效非空变体列表 (自动剔除无意义空版本，防止翻页出现空白重复) */
     val effectiveVariants: List<String>

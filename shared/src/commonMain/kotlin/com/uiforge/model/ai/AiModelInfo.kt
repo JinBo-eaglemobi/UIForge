@@ -21,6 +21,7 @@ import kotlinx.serialization.Serializable
  * @property topP 服务端默认核采样概率阈值（null 表示未披露）
  * @property topK 服务端默认 Top-K 采样候选数（null 表示未披露）
  * @property supportsThinking 是否具备思考/推理能力
+ * @property imageCapabilities 生图模型精细化能力元数据（非生图模型或未披露时为 null）
  */
 @Serializable
 data class AiModelInfo(
@@ -37,7 +38,8 @@ data class AiModelInfo(
     val maxTemperature: Float? = null,
     val topP: Float? = null,
     val topK: Int? = null,
-    val supportsThinking: Boolean = false
+    val supportsThinking: Boolean = false,
+    val imageCapabilities: ImageModelCapabilities? = null
 ) {
     /**
      * 以逗号拼接的支持方法描述文本

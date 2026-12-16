@@ -13,10 +13,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import com.uiforge.ResizeHorizontalIcon
@@ -65,10 +69,15 @@ fun NumberOutlinedTextField(
     }
 
     val focusRequester = remember { FocusRequester() }
-    var accumulatedDrag by remember { mutableStateOf(0f) }
+    val windowInfo = LocalWindowInfo.current
+    var componentWindowOffset by remember { mutableStateOf(Offset.Zero) }
 
     Box(
-        modifier = modifier.then(
+        modifier = modifier
+            .onGloballyPositioned { coords ->
+                componentWindowOffset = coords.positionInWindow()
+            }
+            .then(
             if (enabled) {
                 Modifier.pointerInput(Unit) {
                     awaitPointerEventScope {
@@ -174,7 +183,7 @@ fun NumberOutlinedTextField(
                 modifier = Modifier
                     .matchParentSize()
                     .pointerHoverIcon(ResizeHorizontalIcon)
-                    .pointerInput(isFloat, enabled) {
+                    .pointerInput(isFloat, enabled, step, effectiveMinVal, effectiveMaxVal) {
                         awaitEachGesture {
                             // 1. 等待按下事件，并立即消费以防止底层文本框瞬间获焦
                             val down = awaitFirstDown()
@@ -182,9 +191,14 @@ fun NumberOutlinedTextField(
 
                             val startTime = getCurrentTimeMillis()
                             val startPosition = down.position
+                            val startGlobalX = componentWindowOffset.x + startPosition.x
+                            val startVal = if (isFloat) {
+                                localText.toFloatOrNull() ?: 0f
+                            } else {
+                                (localText.toIntOrNull() ?: 0).toFloat()
+                            }
                             var isDragging = false
-                            var currentPointerId = down.id
-                            accumulatedDrag = 0f
+                            val currentPointerId = down.id
 
                             // 2. 循环处理直到指针释放或手势结束
                             while (true) {
@@ -205,30 +219,48 @@ fun NumberOutlinedTextField(
                                     }
 
                                     if (isDragging) {
-                                        // 处于拖拽状态，消费当前事件，计算位移并累加
+                                        // 处于拖拽状态，消费当前事件，按绝对比例自适应动态计算当前值
                                         change.consume()
-                                        val dragDelta = change.position.x - change.previousPosition.x
-                                        accumulatedDrag += dragDelta
+                                        val currentGlobalX = componentWindowOffset.x + currentPosition.x
+                                        val windowWidth = windowInfo.containerSize.width.toFloat().takeIf { it > 0f } ?: 1920f
 
-                                        val threshold = 5f // 每移动 5 像素对数值执行一次增减
-                                        if (kotlin.math.abs(accumulatedDrag) >= threshold) {
-                                            val steps = (accumulatedDrag / threshold).toInt()
-                                            accumulatedDrag -= steps * threshold
+                                        val newVal: Float = if (currentGlobalX < startGlobalX) {
+                                            // 往左拖拽：距离屏幕左边剩余 20% 时绝对归零（或达到最小值），按比例自适应动态计算
+                                            val leftZeroBoundary = windowWidth * 0.2f
+                                            val rawDistance = startGlobalX - leftZeroBoundary
+                                            val distanceToZero = if (rawDistance > 0f) rawDistance.coerceAtLeast(50f) else 100f
+                                            val ratio = (startGlobalX - currentGlobalX) / distanceToZero
+                                            val targetMin = effectiveMinVal ?: 0f
 
-                                            val formatted = if (isFloat) {
-                                                val currentVal = localText.toFloatOrNull() ?: 0f
-                                                var newVal = currentVal + steps * step
-                                                if (effectiveMinVal != null) newVal = maxOf(effectiveMinVal, newVal)
-                                                if (effectiveMaxVal != null) newVal = minOf(effectiveMaxVal, newVal)
-                                                normalizeNumberString(newVal.toString(), isFloat = true, effectiveMinVal, effectiveMaxVal)
+                                            if (currentGlobalX <= leftZeroBoundary || ratio >= 1.0f) {
+                                                targetMin
                                             } else {
-                                                val currentVal = localText.toIntOrNull() ?: 0
-                                                val intStep = kotlin.math.round(step).toInt().coerceAtLeast(1)
-                                                var newVal = currentVal + steps * intStep
-                                                if (effectiveMinVal != null) newVal = maxOf(effectiveMinVal.toInt(), newVal)
-                                                if (effectiveMaxVal != null) newVal = minOf(effectiveMaxVal.toInt(), newVal)
-                                                newVal.toString()
+                                                val boundedRatio = ratio.coerceIn(0f, 1f)
+                                                val calculated = startVal - (startVal - targetMin) * boundedRatio
+                                                var v = if (effectiveMinVal != null) maxOf(effectiveMinVal, calculated) else calculated
+                                                if (effectiveMaxVal != null) v = minOf(effectiveMaxVal, v)
+                                                v
                                             }
+                                        } else {
+                                            // 往右拖拽：按平滑比例增加
+                                            val deltaX = currentGlobalX - startGlobalX
+                                            var v = startVal + (deltaX / 10f) * step
+                                            if (effectiveMaxVal != null) v = minOf(effectiveMaxVal, v)
+                                            if (effectiveMinVal != null) v = maxOf(effectiveMinVal, v)
+                                            v
+                                        }
+
+                                        val formatted = if (isFloat) {
+                                            normalizeNumberString(newVal.toString(), isFloat = true, effectiveMinVal, effectiveMaxVal)
+                                        } else {
+                                            val intVal = kotlin.math.round(newVal).toInt()
+                                            val boundedInt = intVal
+                                                .let { if (effectiveMinVal != null) maxOf(effectiveMinVal.toInt(), it) else it }
+                                                .let { if (effectiveMaxVal != null) minOf(effectiveMaxVal.toInt(), it) else it }
+                                            boundedInt.toString()
+                                        }
+
+                                        if (formatted != localText) {
                                             localText = formatted
                                             currentOnValueChange(formatted)
                                         }
@@ -244,7 +276,7 @@ fun NumberOutlinedTextField(
                                     if (!isDragging && duration < 300L && finalDistance < 8f) {
                                         focusRequester.requestFocus()
                                     }
-                                    
+
                                     if (isDragging) {
                                         focusInitialValue = localText
                                     }

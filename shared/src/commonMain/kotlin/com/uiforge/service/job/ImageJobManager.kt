@@ -8,14 +8,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.uiforge.getCurrentTimeMillis
+import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.manager.CloudAssetManager
 import com.uiforge.manager.ConfigManager
 import com.uiforge.model.ai.AiModelInfo
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.service.AIGenerationService
 import com.uiforge.service.LocalMattingService
 import com.uiforge.service.mcp.McpUiActionPipeline
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.LocalFileStorage
+import com.uiforge.utils.SecretRedactor
 import com.uiforge.utils.readLocalFileBytes
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -51,7 +54,12 @@ object ImageJobManager {
         customSubPath: String,
         customFileName: String?,
         addToView: Boolean,
-        storage: LocalFileStorage = LocalFileStorage()
+        storage: LocalFileStorage = LocalFileStorage(),
+        referenceImagePaths: List<String> = emptyList(),
+        imageSize: String = "1k",
+        style: String = "",
+        editMode: String? = null,
+        previousInteractionId: String? = null
     ): String {
         val randomSuffix = Random.nextInt(100000, 999999)
         val jobId = "img_job_${getCurrentTimeMillis()}_$randomSuffix"
@@ -77,6 +85,7 @@ object ImageJobManager {
                 jobId = jobId,
                 prompt = prompt,
                 projectName = projectName,
+                aspectRatio = aspectRatio,
                 targetWidth = targetWidth,
                 targetHeight = targetHeight,
                 isPng = isPng,
@@ -86,7 +95,12 @@ object ImageJobManager {
                 customSubPath = customSubPath,
                 customFileName = customFileName,
                 addToView = addToView,
-                storage = storage
+                storage = storage,
+                referenceImagePaths = referenceImagePaths,
+                imageSize = imageSize,
+                style = style,
+                editMode = editMode,
+                previousInteractionId = previousInteractionId
             )
         }
 
@@ -122,8 +136,14 @@ object ImageJobManager {
         val clampedTimeoutSeconds = timeoutSeconds.coerceIn(5, 300)
         val deadline = getCurrentTimeMillis() + clampedTimeoutSeconds * 1000L
 
+        var registrationTolerated = false
         while (getCurrentTimeMillis() < deadline) {
-            val record = getJob(jobId)
+            var record = getJob(jobId)
+            // submitJob 的记录注册发生在独立协程内，首轮未命中时容忍短暂的注册竞态窗口
+            if (record == null && !registrationTolerated) {
+                registrationTolerated = true
+                record = awaitJobRegistration(jobId)
+            }
             if (record == null) {
                 // 任务记录可能被清理策略回收，视为异常终态
                 throw IllegalStateException("生图任务记录不存在或已被清理: $jobId")
@@ -134,6 +154,21 @@ object ImageJobManager {
             delay(pollIntervalMs)
         }
         throw IllegalStateException("等待生图任务完成超时（${clampedTimeoutSeconds}s）: $jobId")
+    }
+
+    /**
+     * 等待任务记录完成注册（容忍 submitJob 的注册竞态）
+     *
+     * @param maxWaitMs 最长等待毫秒数，每 50ms 重试一次
+     * @return 窗口内出现的任务记录；超时仍不可见则返回 null
+     */
+    private suspend fun awaitJobRegistration(jobId: String, maxWaitMs: Long = 3000L): ImageJobRecord? {
+        val deadline = getCurrentTimeMillis() + maxWaitMs
+        while (true) {
+            getJob(jobId)?.let { return it }
+            if (getCurrentTimeMillis() >= deadline) return null
+            delay(50L)
+        }
     }
 
     private suspend fun updateJob(jobId: String, transform: (ImageJobRecord) -> ImageJobRecord) {
@@ -147,6 +182,7 @@ object ImageJobManager {
         jobId: String,
         prompt: String,
         projectName: String,
+        aspectRatio: String,
         targetWidth: Float,
         targetHeight: Float,
         isPng: Boolean,
@@ -156,170 +192,240 @@ object ImageJobManager {
         customSubPath: String,
         customFileName: String?,
         addToView: Boolean,
-        storage: LocalFileStorage
+        storage: LocalFileStorage,
+        referenceImagePaths: List<String> = emptyList(),
+        imageSize: String = "1k",
+        style: String = "",
+        editMode: String? = null,
+        previousInteractionId: String? = null
     ) {
         val configManager = ConfigManager()
         val cloudAssetManager = CloudAssetManager(configManager)
         val aiService = AIGenerationService(storage, cloudAssetManager, configManager)
         val mattingService = LocalMattingService(storage)
+        val bgTaskId = "img_job_$jobId"
+        var bgTaskTerminalReported = false
 
-        updateJob(jobId) {
-            it.copy(
-                status = ImageJobStatus.RUNNING,
-                progress = 0.15f,
-                statusMessage = "正在初始化生图请求，调用模型: ${targetModel.displayName}..."
-            )
-        }
+        BackgroundTaskManager.startTask(
+            id = bgTaskId,
+            title = "AI 生成图片",
+            detail = "正在初始化生图请求，调用模型: ${targetModel.displayName}...",
+            category = BackgroundTaskCategory.AI,
+            progress = 0.15f
+        )
 
-        var rawResultUri: String? = null
         try {
             updateJob(jobId) {
-                it.copy(progress = 0.35f, statusMessage = "正在通过 AI 模型生成图像...")
-            }
-
-            aiService.generateImages(
-                model = targetModel,
-                blockType = "IMAGE",
-                userPrompt = prompt,
-                apiKey = apiKey,
-                targetWidth = targetWidth,
-                targetHeight = targetHeight,
-                isPng = isPng,
-                generationCount = 1,
-                onLog = { logMsg ->
-                    scope.launch {
-                        updateJob(jobId) { it.copy(progress = 0.5f, statusMessage = logMsg) }
-                    }
-                },
-                onImageGenerated = { rawResultUri = it }
-            )
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "文生图后台执行失败, jobId=$jobId", e)
-            updateJob(jobId) {
                 it.copy(
-                    status = ImageJobStatus.FAILED,
-                    errorMessage = "AI 模型生图失败: ${e.message}",
-                    completedAt = getCurrentTimeMillis()
+                    status = ImageJobStatus.RUNNING,
+                    progress = 0.15f,
+                    statusMessage = "正在初始化生图请求，调用模型: ${targetModel.displayName}..."
                 )
             }
-            return
-        }
 
-        val finalRaw = rawResultUri
-        if (finalRaw.isNullOrBlank()) {
-            updateJob(jobId) {
-                it.copy(
-                    status = ImageJobStatus.FAILED,
-                    errorMessage = "AI 生图服务未返回有效图像数据",
-                    completedAt = getCurrentTimeMillis()
-                )
-            }
-            return
-        }
-
-        @OptIn(ExperimentalEncodingApi::class)
-        val initialBytes = if (finalRaw.startsWith("data:image")) {
-            val pureB64 = if (finalRaw.contains(",")) finalRaw.substringAfter(",") else finalRaw
-            Base64.decode(pureB64)
-        } else {
-            readLocalFileBytes(finalRaw)
-        }
-
-        if (initialBytes == null) {
-            updateJob(jobId) {
-                it.copy(
-                    status = ImageJobStatus.FAILED,
-                    errorMessage = "无法解析生成的图像字节数据",
-                    completedAt = getCurrentTimeMillis()
-                )
-            }
-            return
-        }
-
-        val processedBytes = if (isPng) {
-            updateJob(jobId) {
-                it.copy(progress = 0.75f, statusMessage = "正在执行本地 AI 透明抠图去背...")
-            }
+            var rawResultUri: String? = null
+            var capturedInteractionId: String? = null
+            val aspectRatioOverride = aspectRatio.takeIf { it.isNotBlank() && !it.equals("auto", ignoreCase = true) }
             try {
-                mattingService.removeBackground(initialBytes) ?: initialBytes
-            } catch (e: Throwable) {
-                AppLogger.w(TAG, "透明抠图去背失败，保留原始图片, jobId=$jobId", e)
-                initialBytes
-            }
-        } else {
-            initialBytes
-        }
-
-        val ext = if (isPng) "png" else "jpg"
-        var savedRelativePath: String? = null
-
-        // 若调用方显式指定了 customFileName，则持久化落盘至 assets/image/
-        if (!customFileName.isNullOrBlank()) {
-            updateJob(jobId) {
-                it.copy(progress = 0.9f, statusMessage = "正在保存图片至项目素材库...")
-            }
-            val cleanFileName = if (customFileName.endsWith(".$ext", ignoreCase = true)) customFileName else "$customFileName.$ext"
-            val targetRelDir = if (customSubPath.isBlank()) {
-                "templates/$projectName/assets/image"
-            } else {
-                "templates/$projectName/assets/image/$customSubPath"
-            }
-            val targetFullPath = "$targetRelDir/$cleanFileName"
-
-            savedRelativePath = try {
-                storage.saveBytesToFile(targetFullPath, processedBytes)
-            } catch (e: Exception) {
-                AppLogger.e(TAG, "保存资产至素材库失败: $targetFullPath", e)
-                null
-            }
-
-            if (savedRelativePath != null) {
-                try {
-                    McpUiActionPipeline.getActiveUiStudioViewModel()?.assetLibrary?.refreshAssetLibrary()
-                } catch (e: Throwable) {
-                    AppLogger.w(TAG, "刷新素材库失败", e)
+                updateJob(jobId) {
+                    it.copy(progress = 0.35f, statusMessage = "正在通过 AI 模型生成图像...")
                 }
-            }
-        }
+                BackgroundTaskManager.updateTask(
+                    id = bgTaskId,
+                    detail = "正在通过 AI 模型生成图像...",
+                    progress = 0.45f
+                )
 
-        // 若指定了 addToView
-        if (addToView && savedRelativePath != null) {
-            try {
-                val studioVm = McpUiActionPipeline.getActiveUiStudioViewModel()
-                if (studioVm != null) {
-                    val blockName = customFileName?.ifBlank { "ai_img_${getCurrentTimeMillis()}" } ?: "ai_img_${getCurrentTimeMillis()}"
-                    studioVm.assetLibrary.addChatImageToCurrentView(
-                        imageBytes = processedBytes,
-                        fileName = blockName,
-                        width = targetWidth,
-                        height = targetHeight,
-                        subPath = customSubPath,
-                        isPng = isPng
+                aiService.generateImages(
+                    model = targetModel,
+                    blockType = "IMAGE",
+                    userPrompt = prompt,
+                    apiKey = apiKey,
+                    targetWidth = targetWidth,
+                    targetHeight = targetHeight,
+                    isPng = isPng,
+                    imageSize = imageSize,
+                    style = style,
+                    referenceImageUris = referenceImagePaths,
+                    aspectRatioOverride = aspectRatioOverride,
+                    editMode = editMode,
+                    generationCount = 1,
+                    previousInteractionId = previousInteractionId,
+                    onLog = { logMsg ->
+                        // 上游日志可能内嵌请求 URL，落任务状态与后台任务详情前统一脱敏并截断
+                        val safeLogMsg = SecretRedactor.redact(logMsg).take(300)
+                        scope.launch {
+                            updateJob(jobId) { it.copy(progress = 0.5f, statusMessage = safeLogMsg) }
+                            BackgroundTaskManager.updateTask(id = bgTaskId, detail = safeLogMsg)
+                        }
+                    },
+                    onImageGenerated = { rawResultUri = it },
+                    onResult = { result ->
+                        if (!result.interactionId.isNullOrBlank()) {
+                            capturedInteractionId = result.interactionId
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "文生图后台执行失败, jobId=$jobId", e)
+                val errMsg = "AI 模型生图失败: ${e.message}"
+                updateJob(jobId) {
+                    it.copy(
+                        status = ImageJobStatus.FAILED,
+                        errorMessage = errMsg,
+                        completedAt = getCurrentTimeMillis()
                     )
                 }
-            } catch (e: Throwable) {
-                AppLogger.w(TAG, "添加图元到当前页面失败", e)
+                BackgroundTaskManager.failTask(id = bgTaskId, errorDetail = errMsg)
+                bgTaskTerminalReported = true
+                return
+            }
+
+            val finalRaw = rawResultUri
+            if (finalRaw.isNullOrBlank()) {
+                val errMsg = "AI 生图服务未返回有效图像数据"
+                updateJob(jobId) {
+                    it.copy(
+                        status = ImageJobStatus.FAILED,
+                        errorMessage = errMsg,
+                        completedAt = getCurrentTimeMillis()
+                    )
+                }
+                BackgroundTaskManager.failTask(id = bgTaskId, errorDetail = errMsg)
+                bgTaskTerminalReported = true
+                return
+            }
+
+            @OptIn(ExperimentalEncodingApi::class)
+            val initialBytes = if (finalRaw.startsWith("data:image")) {
+                val pureB64 = if (finalRaw.contains(",")) finalRaw.substringAfter(",") else finalRaw
+                Base64.decode(pureB64)
+            } else {
+                readLocalFileBytes(finalRaw)
+            }
+
+            if (initialBytes == null) {
+                val errMsg = "无法解析生成的图像字节数据"
+                updateJob(jobId) {
+                    it.copy(
+                        status = ImageJobStatus.FAILED,
+                        errorMessage = errMsg,
+                        completedAt = getCurrentTimeMillis()
+                    )
+                }
+                BackgroundTaskManager.failTask(id = bgTaskId, errorDetail = errMsg)
+                bgTaskTerminalReported = true
+                return
+            }
+
+            val processedBytes = if (isPng) {
+                updateJob(jobId) {
+                    it.copy(progress = 0.75f, statusMessage = "正在执行本地 AI 透明抠图去背...")
+                }
+                BackgroundTaskManager.updateTask(
+                    id = bgTaskId,
+                    detail = "正在执行本地 AI 透明抠图去背...",
+                    progress = 0.75f
+                )
+                try {
+                    mattingService.removeBackground(initialBytes) ?: initialBytes
+                } catch (e: Throwable) {
+                    AppLogger.w(TAG, "透明抠图去背失败，保留原始图片, jobId=$jobId", e)
+                    initialBytes
+                }
+            } else {
+                initialBytes
+            }
+
+            val ext = if (isPng) "png" else "jpg"
+            var savedRelativePath: String? = null
+
+            // 若调用方显式指定了 customFileName，则持久化落盘至 assets/image/
+            if (!customFileName.isNullOrBlank()) {
+                updateJob(jobId) {
+                    it.copy(progress = 0.9f, statusMessage = "正在保存图片至项目素材库...")
+                }
+                BackgroundTaskManager.updateTask(
+                    id = bgTaskId,
+                    detail = "正在保存图片至项目素材库...",
+                    progress = 0.95f
+                )
+                val cleanFileName = if (customFileName.endsWith(".$ext", ignoreCase = true)) customFileName else "$customFileName.$ext"
+                val targetRelDir = if (customSubPath.isBlank()) {
+                    "templates/$projectName/assets/image"
+                } else {
+                    "templates/$projectName/assets/image/$customSubPath"
+                }
+                val targetFullPath = "$targetRelDir/$cleanFileName"
+
+                savedRelativePath = try {
+                    storage.saveBytesToFile(targetFullPath, processedBytes)
+                } catch (e: Exception) {
+                    AppLogger.e(TAG, "保存资产至素材库失败: $targetFullPath", e)
+                    null
+                }
+
+                if (savedRelativePath != null) {
+                    try {
+                        McpUiActionPipeline.getActiveUiStudioViewModel()?.assetLibrary?.refreshAssetLibrary()
+                    } catch (e: Throwable) {
+                        AppLogger.w(TAG, "刷新素材库失败", e)
+                    }
+                }
+            }
+
+            // 若指定了 addToView
+            if (addToView && savedRelativePath != null) {
+                try {
+                    val studioVm = McpUiActionPipeline.getActiveUiStudioViewModel()
+                    if (studioVm != null) {
+                        val blockName = customFileName?.ifBlank { "ai_img_${getCurrentTimeMillis()}" } ?: "ai_img_${getCurrentTimeMillis()}"
+                        studioVm.assetLibrary.addChatImageToCurrentView(
+                            imageBytes = processedBytes,
+                            fileName = blockName,
+                            width = targetWidth,
+                            height = targetHeight,
+                            subPath = customSubPath,
+                            isPng = isPng
+                        )
+                    }
+                } catch (e: Throwable) {
+                    AppLogger.w(TAG, "添加图元到当前页面失败", e)
+                }
+            }
+
+            @OptIn(ExperimentalEncodingApi::class)
+            val returnBase64 = Base64.encode(processedBytes)
+            val mimeType = if (isPng) "image/png" else "image/jpeg"
+            val dataUri = "data:$mimeType;base64,$returnBase64"
+
+            updateJob(jobId) {
+                it.copy(
+                    status = ImageJobStatus.SUCCESS,
+                    progress = 1.0f,
+                    statusMessage = "生图成功完成",
+                    base64Data = returnBase64,
+                    mimeType = mimeType,
+                    imageUri = dataUri,
+                    savedRelativePath = savedRelativePath,
+                    interactionId = capturedInteractionId,
+                    completedAt = getCurrentTimeMillis()
+                )
+            }
+            BackgroundTaskManager.completeTask(id = bgTaskId, detail = "生图成功完成")
+            bgTaskTerminalReported = true
+            AppLogger.i(TAG, "文生图任务成功完成, jobId=$jobId")
+        } catch (t: Throwable) {
+            if (!bgTaskTerminalReported) {
+                BackgroundTaskManager.failTask(id = bgTaskId, errorDetail = t.message ?: "生图任务异常")
+                bgTaskTerminalReported = true
+            }
+            throw t
+        } finally {
+            if (!bgTaskTerminalReported) {
+                BackgroundTaskManager.failTask(id = bgTaskId, errorDetail = "生图任务意外终止")
             }
         }
-
-        @OptIn(ExperimentalEncodingApi::class)
-        val returnBase64 = Base64.encode(processedBytes)
-        val mimeType = if (isPng) "image/png" else "image/jpeg"
-        val dataUri = "data:$mimeType;base64,$returnBase64"
-
-        updateJob(jobId) {
-            it.copy(
-                status = ImageJobStatus.SUCCESS,
-                progress = 1.0f,
-                statusMessage = "生图成功完成",
-                base64Data = returnBase64,
-                mimeType = mimeType,
-                imageUri = dataUri,
-                savedRelativePath = savedRelativePath,
-                completedAt = getCurrentTimeMillis()
-            )
-        }
-        AppLogger.i(TAG, "文生图任务成功完成, jobId=$jobId")
     }
 
     private fun cleanupOldJobsLocked() {

@@ -163,7 +163,6 @@ fun UIStudioCanvasArea(
     val currentPanOffset by rememberUpdatedState(state.panOffset)
     val currentScale by rememberUpdatedState(state.scale)
     val currentSafeDensity by rememberUpdatedState(safeDensity)
-    val currentAvailablePages by rememberUpdatedState(state.project?.studioPages ?: emptyList())
     val currentIsTransformMode by rememberUpdatedState(state.isTransformMode)
     val currentSelectedBlockId by rememberUpdatedState(state.selectedBlockId)
     val currentSelectedBlock by rememberUpdatedState(selectedBlockInScope)
@@ -464,46 +463,6 @@ fun UIStudioCanvasArea(
                 }
                 .pointerInput(Unit) {
                     detectTapGestures(
-                        onDoubleTap = { tapOffset ->
-                            if (currentIsPanMode || currentIsSpaceDragging || isRightButtonDragging) {
-                                return@detectTapGestures
-                            }
-                            val currentV = currentViewState ?: return@detectTapGestures
-                            val logicalX = ((tapOffset.x - currentPanOffset.x) / currentScale) / currentSafeDensity
-                            val logicalY = ((tapOffset.y - currentPanOffset.y) / currentScale) / currentSafeDensity
-
-                            if (currentActiveContainerId == null) {
-                                // 主视图视口下：双击绑定了独立页面 (targetPageId) 的组件，或配置了有效子项单页 (defaultItem) 的 LIST 组件，打开对应页面 Tab
-                                val hitRoot = currentV.blocks.findLast { b ->
-                                    if (!b.isVisible || b.isLocked) return@findLast false
-                                    val r = b.bounds
-                                    logicalX >= r.left && logicalX <= r.right &&
-                                    logicalY >= r.top && logicalY <= r.bottom
-                                }
-                                if (hitRoot != null) {
-                                    val listDefaultItem = if (hitRoot.type == UIBlockType.LIST) {
-                                        (hitRoot.properties as? BlockProperties.ListProperties)?.defaultItem?.takeIf { it.isNotBlank() }
-                                    } else null
-                                    val refPageId = hitRoot.targetPageId?.takeIf { it.isNotBlank() } ?: listDefaultItem
-                                    if (refPageId != null && currentAvailablePages.any { it.id == refPageId }) {
-                                        viewModel.pageManager.openContainerTab(hitRoot.id)
-                                    } else if (hitRoot.type == UIBlockType.IMAGE) {
-                                        viewModel.assetLibrary.openImageEditorForBlock(hitRoot)
-                                    }
-                                }
-                            } else {
-                                val activeContainer = currentActiveContainerBlock
-                                val hitChild = activeContainer?.children?.findLast { b ->
-                                    if (!b.isVisible || b.isLocked) return@findLast false
-                                    val r = b.bounds
-                                    logicalX >= r.left && logicalX <= r.right &&
-                                    logicalY >= r.top && logicalY <= r.bottom
-                                }
-                                if (hitChild != null && hitChild.type == UIBlockType.IMAGE) {
-                                    viewModel.assetLibrary.openImageEditorForBlock(hitChild)
-                                }
-                            }
-                        },
                         onTap = { tapOffset ->
                             if (currentIsPanMode || currentIsSpaceDragging || isRightButtonDragging) return@detectTapGestures
                             val currentV = currentViewState
@@ -527,7 +486,7 @@ fun UIStudioCanvasArea(
                                 if (hitChild != null) {
                                     viewModel.canvasEditor.selectBlock(hitChild.id)
                                 } else {
-                                    viewModel.canvasEditor.selectBlock(activeContainer.id)
+                                    viewModel.pageManager.clearSelection()
                                 }
                             } else {
                                 // 模式 B：全局主视图视口：严禁绕过父组件选中子组件，点击任何子组件返回父组件本身
@@ -669,10 +628,7 @@ fun UIStudioCanvasArea(
                         .fillMaxSize()
                         .wrapContentSize(align = Alignment.TopStart, unbounded = true)
                 ) {
-                    Surface(
-                        color = canvasBgColor,
-                        shape = RoundedCornerShape(2.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.artboardBorder),
+                    Box(
                         modifier = Modifier
                             .graphicsLayer {
                                 translationX = state.panOffset.x
@@ -685,128 +641,146 @@ fun UIStudioCanvasArea(
                                 width = effectiveWidth.dp,
                                 height = effectiveHeight.dp
                             )
-                            .shadow(
-                                elevation = 20.dp,
-                                shape = RoundedCornerShape(2.dp),
-                                ambientColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f),
-                                spotColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.9f)
-                            )
-                    ) {
-                    val availablePages = state.project?.studioPages ?: emptyList()
-                    val renderableBlocks = remember(currentView.blocks, activeContainer?.id, activeContainer?.opacity, availablePages) {
-                        if (activeContainer != null) {
-                            // 容器独立编辑视口模式：仅渲染容器内部子组件（局部坐标，继承容器透明度）
-                            collectRenderableBlocks(
-                                blocks = activeContainer.children,
-                                availablePages = availablePages,
-                                parentOffsetX = 0f,
-                                parentOffsetY = 0f,
-                                parentLocked = activeContainer.isLocked,
-                                parentVisible = true,
-                                parentOpacity = activeContainer.effectiveOpacity
-                            )
-                        } else {
-                            // 全局主视图模式：全层级递归展平（纯动态解析页面引用）
-                            collectRenderableBlocks(
-                                blocks = currentView.blocks,
-                                availablePages = availablePages
-                            )
-                        }
-                    }
-                    if (renderableBlocks.isEmpty()) {
-                        // 当前视图内图元为空的引导状态
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(spacing.large)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CropFree,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                                    modifier = Modifier.size(64.dp)
-                                )
-                                Spacer(modifier = Modifier.height(spacing.small))
-                                Text(
-                                    text = "「${currentView.id}」视图暂无图元",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.outline
-                                )
-                                Text(
-                                    text = "从左下方素材库选择素材，或点击右下角「✨ AI Chat」智能排版",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onTap = {
+                                        if (!currentIsPanMode && !currentIsSpaceDragging && !isRightButtonDragging) {
+                                            viewModel.pageManager.clearSelection()
+                                        }
+                                    }
                                 )
                             }
-                        }
-                    } else {
-                        // 渲染该视图中的所有可见图元实体（全层级递归展平绝对坐标）
+                    ) {
+                        // 1. 画板背景与阴影层（独立底层，不包裹图元，避免裁剪溢出画板的图元）
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .shadow(
+                                    elevation = 20.dp,
+                                    shape = RoundedCornerShape(2.dp),
+                                    ambientColor = Color.Black.copy(alpha = 0.5f),
+                                    spotColor = Color.Black.copy(alpha = 0.5f)
+                                )
+                                .background(canvasBgColor, RoundedCornerShape(2.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.artboardBorder, RoundedCornerShape(2.dp))
+                        )
+
+                        // 2. 图元与选框层（不带 Surface / clip / shadow）
                         Box(modifier = Modifier.fillMaxSize()) {
-                            renderableBlocks.forEachIndexed { index, info ->
-                                key(info.rootBlockId, info.block.id, index) {
-                                    val isBlockSelected = !info.isFromReferencePage && info.block.id == state.selectedBlockId
-                                    UIStudioBlockItem(
-                                        block = info.block,
-                                        absBounds = info.absBounds,
-                                        inheritedOpacity = info.inheritedOpacity,
-                                        isSelected = isBlockSelected,
-                                        isBordersVisible = state.isBlockBordersVisible,
-                                        isSpacePressed = currentIsPanMode,
-                                        scale = state.scale,
-                                        assetPathResolver = assetPathResolver,
-                                        assetUpdatedAtResolver = assetUpdatedAtResolver,
-                                        modifier = Modifier.zIndex(if (isBlockSelected) 1000f else (index + 1).toFloat()),
-                                        onClick = {
-                                            if (activeContainer == null) {
-                                                // 主视图模式层级门禁：严禁绕过父容器直接选中子组件，点击必须选中所属顶层根父容器
-                                                viewModel.canvasEditor.selectBlock(info.rootBlockId)
-                                            } else {
-                                                // 容器专属独立编辑视口下：允许直接选中该容器内的子组件
-                                                viewModel.canvasEditor.selectBlock(info.block.id)
-                                            }
-                                        },
-                                        onDoubleTap = {
-                                            if (activeContainer == null) {
-                                                // 主视图模式下：双击绑定了独立页面 (targetPageId) 的组件，或配置了有效子项单页 (defaultItem) 的 LIST 组件，打开对应页面标签
-                                                val rootBlock = currentView.blocks.find { it.id == info.rootBlockId } ?: info.block
-                                                val listDefaultItem = if (rootBlock.type == UIBlockType.LIST) {
-                                                    (rootBlock.properties as? BlockProperties.ListProperties)?.defaultItem?.takeIf { it.isNotBlank() }
-                                                } else null
-                                                val refPageId = rootBlock.targetPageId?.takeIf { it.isNotBlank() } ?: listDefaultItem
-                                                if (refPageId != null && availablePages.any { it.id == refPageId }) {
-                                                    viewModel.pageManager.openContainerTab(rootBlock.id)
-                                                } else if (info.block.type == UIBlockType.IMAGE) {
-                                                    viewModel.assetLibrary.openImageEditorForBlock(info.block)
-                                                }
-                                            } else if (info.block.type == UIBlockType.IMAGE) {
-                                                viewModel.assetLibrary.openImageEditorForBlock(info.block)
-                                            }
-                                        },
-                                        onDragDelta = { dx, dy ->
-                                            val targetDragId = if (activeContainer == null) info.rootBlockId else info.block.id
-                                            viewModel.canvasEditor.moveBlockDelta(targetDragId, dx, dy)
-                                        },
-                                        onDragEnd = {
-                                            // 移动操作已在内存中实时更新并标记 isDirty，绝不执行任何自动刷盘或 Toast 弹窗
-                                        }
+                            val availablePages = state.project?.studioPages ?: emptyList()
+                            val renderableBlocks = remember(currentView.blocks, activeContainer?.id, activeContainer?.opacity, availablePages) {
+                                if (activeContainer != null) {
+                                    // 容器独立编辑视口模式：仅渲染容器内部子组件（局部坐标，继承容器透明度）
+                                    collectRenderableBlocks(
+                                        blocks = activeContainer.children,
+                                        availablePages = availablePages,
+                                        parentOffsetX = 0f,
+                                        parentOffsetY = 0f,
+                                        parentLocked = activeContainer.isLocked,
+                                        parentVisible = true,
+                                        parentOpacity = activeContainer.effectiveOpacity
+                                    )
+                                } else {
+                                    // 全局主视图模式：全层级递归展平（纯动态解析页面引用）
+                                    collectRenderableBlocks(
+                                        blocks = currentView.blocks,
+                                        availablePages = availablePages
                                     )
                                 }
                             }
-                            if (state.isTransformMode && selectedAbsBoundsInScope != null) {
-                                UIStudioBlockSelectionOverlay(
-                                    selectedAbsBounds = selectedAbsBoundsInScope,
-                                    zoom = state.scale,
-                                    pageWidth = effectiveWidth,
-                                    pageHeight = effectiveHeight,
-                                    modifier = Modifier.zIndex(2000f)
-                                )
+                            if (renderableBlocks.isEmpty()) {
+                                // 当前视图内图元为空的引导状态
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.padding(spacing.large)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CropFree,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                                            modifier = Modifier.size(64.dp)
+                                        )
+                                        Spacer(modifier = Modifier.height(spacing.small))
+                                        Text(
+                                            text = "「${currentView.id}」视图暂无图元",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.outline
+                                        )
+                                        Text(
+                                            text = "从左下方素材库选择素材，或点击右下角「✨ AI Chat」智能排版",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                                        )
+                                    }
+                                }
+                            } else {
+                                // 渲染该视图中的所有可见图元实体（全层级递归展平绝对坐标）
+                                renderableBlocks.forEachIndexed { index, info ->
+                                    key(info.rootBlockId, info.block.id, index) {
+                                        val isBlockSelected = !info.isFromReferencePage && info.block.id == state.selectedBlockId
+                                        UIStudioBlockItem(
+                                            block = info.block,
+                                            absBounds = info.absBounds,
+                                            inheritedOpacity = info.inheritedOpacity,
+                                            isSelected = isBlockSelected,
+                                            isBordersVisible = state.isBlockBordersVisible,
+                                            isSpacePressed = currentIsPanMode,
+                                            scale = state.scale,
+                                            assetPathResolver = assetPathResolver,
+                                            assetUpdatedAtResolver = assetUpdatedAtResolver,
+                                            modifier = Modifier.zIndex(if (isBlockSelected) 1000f else (index + 1).toFloat()),
+                                            onClick = {
+                                                if (activeContainer == null) {
+                                                    // 主视图模式层级门禁：严禁绕过父容器直接选中子组件，点击必须选中所属顶层根父容器
+                                                    viewModel.canvasEditor.selectBlock(info.rootBlockId)
+                                                } else {
+                                                    // 容器专属独立编辑视口下：允许直接选中该容器内的子组件
+                                                    viewModel.canvasEditor.selectBlock(info.block.id)
+                                                }
+                                            },
+                                            onDoubleTap = {
+                                                if (activeContainer == null) {
+                                                    // 主视图模式下：双击绑定了独立页面 (targetPageId) 的组件，或配置了有效子项单页 (defaultItem) 的 LIST 组件，打开对应页面标签
+                                                    val rootBlock = currentView.blocks.find { it.id == info.rootBlockId } ?: info.block
+                                                    val listDefaultItem = if (rootBlock.type == UIBlockType.LIST) {
+                                                        (rootBlock.properties as? BlockProperties.ListProperties)?.defaultItem?.takeIf { it.isNotBlank() }
+                                                    } else null
+                                                    val refPageId = rootBlock.targetPageId?.takeIf { it.isNotBlank() } ?: listDefaultItem
+                                                    if (refPageId != null && availablePages.any { it.id == refPageId }) {
+                                                        viewModel.pageManager.openContainerTab(rootBlock.id)
+                                                    } else if (info.block.type == UIBlockType.IMAGE) {
+                                                        viewModel.assetLibrary.openImageEditorForBlock(info.block)
+                                                    }
+                                                } else if (info.block.type == UIBlockType.IMAGE) {
+                                                    viewModel.assetLibrary.openImageEditorForBlock(info.block)
+                                                }
+                                            },
+                                            onDragDelta = { dx, dy ->
+                                                val targetDragId = if (activeContainer == null) info.rootBlockId else info.block.id
+                                                viewModel.canvasEditor.moveBlockDelta(targetDragId, dx, dy)
+                                            },
+                                            onDragEnd = {
+                                                // 移动操作已在内存中实时更新并标记 isDirty，绝不执行任何自动刷盘或 Toast 弹窗
+                                            }
+                                        )
+                                    }
+                                }
+                                if (selectedAbsBoundsInScope != null && (state.isTransformMode || selectedBlockInScope?.isLocked == false)) {
+                                    UIStudioBlockSelectionOverlay(
+                                        selectedAbsBounds = selectedAbsBoundsInScope,
+                                        zoom = state.scale,
+                                        pageWidth = effectiveWidth,
+                                        pageHeight = effectiveHeight,
+                                        modifier = Modifier.zIndex(2000f)
+                                    )
+                                }
                             }
                         }
                     }
-                }
                 }
             }
         }
@@ -948,35 +922,37 @@ private fun collectRenderableBlocks(
 
         val targetId = b.targetPageId
         val listProps = b.properties as? BlockProperties.ListProperties
-        if (b.type == UIBlockType.LIST && listProps != null && listProps.listItems.isNotEmpty()) {
-            val placements = com.uiforge.service.canvas.ListPreviewExpander.computePlacements(
-                listBlock = b,
-                listProps = listProps,
-                availablePages = availablePages,
-                visitedPageIds = visitedPageIds
-            )
-            for (placement in placements) {
-                val previewBlocks = com.uiforge.service.canvas.ListPreviewExpander.applyItemDataToBlocks(
-                    blocks = placement.page.blocks,
-                    page = placement.page,
-                    targetWidth = placement.targetWidth,
-                    targetHeight = placement.targetHeight,
-                    itemData = placement.itemData
+        if (b.type == UIBlockType.LIST) {
+            if (listProps != null && listProps.listItems.isNotEmpty()) {
+                val placements = com.uiforge.service.canvas.ListPreviewExpander.computePlacements(
+                    listBlock = b,
+                    listProps = listProps,
+                    availablePages = availablePages,
+                    visitedPageIds = visitedPageIds
                 )
-                result.addAll(
-                    collectRenderableBlocks(
-                        blocks = previewBlocks,
-                        availablePages = availablePages,
-                        parentOffsetX = absLeft + placement.relLeft,
-                        parentOffsetY = absTop + placement.relTop,
-                        parentLocked = currentLocked,
-                        parentVisible = currentVisible,
-                        parentOpacity = currentCumulativeOpacity,
-                        currentRootBlockId = effectiveRootId,
-                        visitedPageIds = visitedPageIds + placement.page.id,
-                        isReferenceScope = true
+                for (placement in placements) {
+                    val previewBlocks = com.uiforge.service.canvas.ListPreviewExpander.applyItemDataToBlocks(
+                        blocks = placement.page.blocks,
+                        page = placement.page,
+                        targetWidth = placement.targetWidth,
+                        targetHeight = placement.targetHeight,
+                        itemData = placement.itemData
                     )
-                )
+                    result.addAll(
+                        collectRenderableBlocks(
+                            blocks = previewBlocks,
+                            availablePages = availablePages,
+                            parentOffsetX = absLeft + placement.relLeft,
+                            parentOffsetY = absTop + placement.relTop,
+                            parentLocked = currentLocked,
+                            parentVisible = currentVisible,
+                            parentOpacity = currentCumulativeOpacity,
+                            currentRootBlockId = effectiveRootId,
+                            visitedPageIds = visitedPageIds + placement.page.id,
+                            isReferenceScope = true
+                        )
+                    )
+                }
             }
         } else if (!targetId.isNullOrBlank()) {
             val refPage = availablePages.find { it.id == targetId }

@@ -118,6 +118,13 @@
 
 ## 🔗 快速穿梭导航
 
+### 5. 全局后台异步任务监控中心（IDEA 风格）
+
+- **状态中枢**：`com.uiforge.manager.BackgroundTaskManager` 统一汇聚 **6 大业务域 18 类后台异步任务**（环境与依赖、AI 生图与智能体、切片抠图与素材库、游戏工程与导出、UI Studio 保存与历史、云端资产与沙盒/MCP/脚本），支持任务启动、进度更新、完成/失败/取消及最近 15 条历史保留。
+- **底部栏微胶囊与管理弹窗**：`BackgroundTaskCapsule` 常驻于底部状态栏（`App.kt`），空闲态提供轻量入口，运行态展示主任务标题、确定/脉冲进度条与多任务角标；点击弹出 `BackgroundTasksDialog`，支持实时耗时追踪、单任务取消与清除已完成记录。
+
+---
+
 - 🏠 **[返回功能说明总入口 (README.md)](README.md)**
 - ◀ 上一篇：**[首页 (00_系统架构与功能图谱总览)](00_architecture_overview.md)**
 - ▶ 下一篇：**[01_工程大厅与项目管理体系](01_project_lobby_and_management.md)**

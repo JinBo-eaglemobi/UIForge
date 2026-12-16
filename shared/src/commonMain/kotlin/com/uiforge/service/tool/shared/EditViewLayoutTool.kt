@@ -44,7 +44,7 @@ class EditViewLayoutTool : ToolDefinition {
                         })
                         put("targetId", buildJsonObject {
                             put("type", "string")
-                            put("description", "Required when mode='REPLACE_CONTAINER': Target container block ID.")
+                            put("description", "Required when mode='REPLACE_CONTAINER': Target container element ID.")
                         })
                         put("canvasWidth", buildJsonObject {
                             put("type", "number")
@@ -70,11 +70,11 @@ class EditViewLayoutTool : ToolDefinition {
                         })
                         put("elements", buildJsonObject {
                             put("type", "array")
-                            put("description", "List of UI block elements for the operation (required for REPLACE_PAGE, REPLACE_CONTAINER, and PATCH; omitted for DELETE_PAGE).")
+                            put("description", "List of UI elements for the operation (required for REPLACE_PAGE, REPLACE_CONTAINER, and PATCH; omitted for DELETE_PAGE).")
                             put("items", buildJsonObject {
                                 put("type", "object")
                                 put("properties", buildJsonObject {
-                                    put("id", buildJsonObject { put("type", "string"); put("description", "Required: Unique block ID.") })
+                                    put("id", buildJsonObject { put("type", "string"); put("description", "Required: Unique element ID.") })
                                     put("type", buildJsonObject { put("type", "string"); put("description", "Component type: BUTTON, VIEW, TEXT, IMAGE, LIST, SPINE, COMBO_BOX, PROGRESS_BAR, POPUP_MENU, LOADER, SCROLL_BAR, SLIDER, INPUT.") })
                                     put("x", buildJsonObject { put("type", "number"); put("description", "Local X relative to direct parent.") })
                                     put("y", buildJsonObject { put("type", "number"); put("description", "Local Y relative to direct parent.") })
@@ -93,7 +93,7 @@ class EditViewLayoutTool : ToolDefinition {
                                     })
                                     put("children", buildJsonObject {
                                         put("type", "array")
-                                        put("description", "Nested child blocks. Only allowed for official composite leaves (BUTTON/PROGRESS_BAR/SLIDER/SCROLL_BAR) and LIST items; never on reference nodes.")
+                                        put("description", "Nested child elements. Only allowed for official composite leaves (BUTTON/PROGRESS_BAR/SLIDER/SCROLL_BAR) and LIST items; never on reference nodes.")
                                         put("items", buildJsonObject { put("type", "object") })
                                     })
                                 })
@@ -107,6 +107,10 @@ class EditViewLayoutTool : ToolDefinition {
                         add("mode")
                     })
                 })
+            })
+            put("viewName", buildJsonObject {
+                put("type", "string")
+                put("description", "Optional: Fallback target view ID applied to every operation that omits its own viewName (defaults to the active canvas view).")
             })
         })
         put("required", buildJsonArray {

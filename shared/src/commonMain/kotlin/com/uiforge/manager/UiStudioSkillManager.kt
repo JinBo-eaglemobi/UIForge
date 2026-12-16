@@ -9,6 +9,7 @@ import com.uiforge.model.skill.SkillActivationMode
 import com.uiforge.model.skill.SkillMarkdownParser
 import com.uiforge.model.skill.UiStudioSkill
 import com.uiforge.service.ai.GeminiToolConfig
+import com.uiforge.service.tool.ToolGatePolicyEvaluator
 import com.uiforge.service.tool.ai.AiToolRegistry
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.LocalFileStorage
@@ -53,12 +54,7 @@ object UiStudioSkillManager {
             val builtinSkillDirs = json.decodeFromString<List<String>>(manifestContent)
             for (dirName in builtinSkillDirs) {
                 try {
-                    val relativePath = "$SKILLS_DIR/$dirName/$SKILL_ENTRY_FILE"
-                    if (!storage.exists(relativePath)) {
-                        // 外部缺失时，通过 resourceLoader 自动从内置出厂资源释放到本地磁盘对应子目录
-                        resourceLoader.loadText(SKILLS_DIR, "$dirName/$SKILL_ENTRY_FILE", bypassCache = true)
-                        AppLogger.i(TAG, "🌱 成功自愈释放出厂技能至本地: $relativePath")
-                    }
+                    resourceLoader.syncBuiltinText(SKILLS_DIR, "$dirName/$SKILL_ENTRY_FILE")
                 } catch (e: Exception) {
                     AppLogger.w(TAG, "自愈释放出厂技能 [$dirName/$SKILL_ENTRY_FILE] 失败: ${e.message}")
                 }
@@ -203,11 +199,13 @@ object UiStudioSkillManager {
      * 仅下发：专属界面排版装配工具 (apply_view_layout) + 工作区核心工具 + 4 个探索发现元工具 (search_tools, list_tools, search_skills, read_skill_spec)。
      * 大模型如同人类大脑，遇到未掌握的细节通过元工具自主搜索与索取。
      */
-    fun buildToolConfigs(skills: List<UiStudioSkill> = emptyList(), enableGoogleSearch: Boolean = true): List<GeminiToolConfig> {
+    suspend fun buildToolConfigs(skills: List<UiStudioSkill> = emptyList(), enableGoogleSearch: Boolean = true): List<GeminiToolConfig> {
+        ToolGatePolicyEvaluator.ensureLoaded()
         val extraExplicitToolNames = skills.flatMap { it.toolNames }.toSet()
         val coreConfigs = AiToolRegistry.buildStudioCoreGeminiTools(
             enableGoogleSearch = enableGoogleSearch,
-            extraExplicitToolNames = extraExplicitToolNames
+            extraExplicitToolNames = extraExplicitToolNames,
+            activeImageModel = ToolGatePolicyEvaluator.resolveActiveImageModelName()
         )
         val declarations = mutableListOf<JsonObject>()
 

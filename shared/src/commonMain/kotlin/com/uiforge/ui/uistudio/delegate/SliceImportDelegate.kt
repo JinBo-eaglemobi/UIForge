@@ -15,6 +15,8 @@ import kotlinx.coroutines.withContext
 import com.uiforge.data.TemplateFile
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.getCurrentTimeMillis
+import com.uiforge.manager.BackgroundTaskManager
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.assetsheet.NormalizedAssetItem
 import com.uiforge.state.ui.ProjectState
 import com.uiforge.service.LocalMattingService
@@ -191,6 +193,14 @@ class SliceImportDelegate(
      */
     fun parseJsonFile(path: String) {
         state = state.copy(isParsingJson = true)
+        val taskId = "slice_parse_json"
+        val fileName = path.substringAfterLast('/').substringAfterLast('\\')
+        BackgroundTaskManager.startTask(
+            id = taskId,
+            title = "解析图集坐标 JSON",
+            detail = "正在读取 $fileName...",
+            category = BackgroundTaskCategory.ASSET
+        )
         scope.launch {
             try {
                 val content = readLocalFileBytes(path)?.decodeToString()
@@ -202,17 +212,34 @@ class SliceImportDelegate(
                         sourceJsonError = "JSON 文件内容为空或无法读取",
                         parseResult = null
                     )
+                    BackgroundTaskManager.failTask(taskId, "JSON 文件内容为空或无法读取")
                     return@launch
                 }
-                parseJsonContent(content)
+                BackgroundTaskManager.updateTask(taskId, detail = "正在解析图元坐标结构...")
+                val result = AssetSheetNormalizer.normalizeJsonOffline(content)
+                state = state.copy(
+                    parseResult = result,
+                    isParsingJson = false
+                )
+                if (result.items.isNotEmpty()) {
+                    Toast.show("成功识别 ${result.items.size} 个图元组件", ToastType.SUCCESS)
+                    BackgroundTaskManager.completeTask(taskId, "成功识别 ${result.items.size} 个图元组件")
+                } else {
+                    Toast.show("未能从内容中识别出有效的图元坐标", ToastType.INFO)
+                    BackgroundTaskManager.completeTask(taskId, "未识别出有效图元坐标")
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消解析")
+                throw e
             } catch (e: Exception) {
-                Toast.show("读取文件失败: ${e.message}", ToastType.ERROR)
+                Toast.show("读取或解析文件失败: ${e.message}", ToastType.ERROR)
                 state = state.copy(
                     isParsingJson = false,
                     isSourceJsonFileExists = false,
                     sourceJsonError = "读取文件失败: ${e.message}",
                     parseResult = null
                 )
+                BackgroundTaskManager.failTask(taskId, e.message ?: "读取或解析文件失败")
             }
         }
     }
@@ -454,6 +481,14 @@ class SliceImportDelegate(
             }
 
             val startTime = getCurrentTimeMillis()
+            val sliceTaskId = "slice_import_assets"
+            BackgroundTaskManager.startTask(
+                id = sliceTaskId,
+                title = "图集切片与入库",
+                detail = "正在读取图集大图 (${items.size} 个图元)...",
+                category = BackgroundTaskCategory.ASSET,
+                progress = 0f
+            )
 
             state = state.copy(
                 isVerifySliceDialogVisible = false,
@@ -472,6 +507,7 @@ class SliceImportDelegate(
                 if (imageBytes == null || imageBytes.isEmpty()) {
                     Toast.show("无法读取图集文件: $imagePath", ToastType.ERROR)
                     state = state.copy(isSlicingAssets = false)
+                    BackgroundTaskManager.failTask(sliceTaskId, "无法读取图集文件: $imagePath")
                     return@launch
                 }
 
@@ -492,6 +528,7 @@ class SliceImportDelegate(
                 if (baseImage == null) {
                     Toast.show("无法解析图集图像数据", ToastType.ERROR)
                     state = state.copy(isSlicingAssets = false)
+                    BackgroundTaskManager.failTask(sliceTaskId, "无法解析图集图像数据")
                     return@launch
                 }
                 val imgWidth = baseImage.width
@@ -502,12 +539,18 @@ class SliceImportDelegate(
 
                 val total = items.size
                 val shouldRemoveBg = if (mattingSource != null) true else removeBgAfterSlice
+                val hasBatchMattingPhase = shouldRemoveBg && mattingSource == null
 
                 // ★ 阶段一：极速物理多核切片（零大图重复解码，切片流水线全量保底落盘）
                 state = state.copy(
                     sliceCurrentStage = SliceStage.SLICING,
                     sliceProgress = 0f,
                     sliceStatusText = "正在执行微秒级物理多核切片 (0/$total)..."
+                )
+                BackgroundTaskManager.updateTask(
+                    id = sliceTaskId,
+                    detail = "正在执行物理多核切片 (0/$total)...",
+                    progress = 0f
                 )
 
                 val concurrencyLimit = 8
@@ -582,6 +625,16 @@ class SliceImportDelegate(
                                             sliceProgress = slicePartProgress,
                                             sliceStatusText = "正在并发切片 ($slicedCount/$total): ${item.name}"
                                         )
+                                        val overallProgress = if (hasBatchMattingPhase) {
+                                            slicePartProgress * 0.45f
+                                        } else {
+                                            slicePartProgress * 0.90f
+                                        }
+                                        BackgroundTaskManager.updateTask(
+                                            id = sliceTaskId,
+                                            detail = "正在并发切片 ($slicedCount/$total): ${item.name}",
+                                            progress = overallProgress
+                                        )
                                     }
                                 }
 
@@ -608,6 +661,11 @@ class SliceImportDelegate(
                         sliceCurrentItemName = "",
                         sliceStatusText = "⚡ 正在初始化常驻 AI 去背引擎并批量处理..."
                     )
+                    BackgroundTaskManager.updateTask(
+                        id = sliceTaskId,
+                        detail = "正在初始化常驻 AI 去背引擎并批量处理...",
+                        progress = 0.45f
+                    )
 
                     val mattingTasks = slicedMetas.map { meta ->
                         MattingTaskItem(
@@ -633,6 +691,11 @@ class SliceImportDelegate(
                                 sliceCurrentItemName = itemName,
                                 sliceStatusText = "正在批量 AI 去背景 ($current/$totalCount): $itemName"
                             )
+                            BackgroundTaskManager.updateTask(
+                                id = sliceTaskId,
+                                detail = "正在批量 AI 去背景 ($current/$totalCount): $itemName",
+                                progress = 0.45f + 0.50f * mattingProgress
+                            )
                         },
                         onLog = { logLine ->
                             AppLogger.d("UIStudioViewModel", "[BatchMattingLog] $logLine")
@@ -649,6 +712,11 @@ class SliceImportDelegate(
                     sliceCurrentStage = SliceStage.REGISTERING,
                     sliceProgress = 0.96f,
                     sliceStatusText = "正在登记素材库并持久化..."
+                )
+                BackgroundTaskManager.updateTask(
+                    id = sliceTaskId,
+                    detail = "正在登记素材库并持久化...",
+                    progress = 0.96f
                 )
 
                 val newAssetItems = mutableListOf<UIAssetItem>()
@@ -756,11 +824,22 @@ class SliceImportDelegate(
                 } else {
                     "🎉 成功切片并入库 ${newAssetItems.size} 个素材到素材库中！"
                 }
+                val completeDetail = if (reusedCount > 0) {
+                    "已入库 ${newAssetItems.size} 个新素材（复用 $reusedCount 个）"
+                } else {
+                    "已入库 ${newAssetItems.size} 个素材"
+                }
+                BackgroundTaskManager.completeTask(sliceTaskId, completeDetail)
                 Toast.show(toastMessage, ToastType.SUCCESS)
                 AppLogger.i("UIStudioViewModel", "✅ 物理切片与素材库持久化完成: 共 ${newAssetItems.size} 个新素材入库，复用/跳过 $reusedCount 个相同切片")
 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                BackgroundTaskManager.cancelTask(sliceTaskId, "已取消图集切片")
+                state = state.copy(isSlicingAssets = false)
+                throw e
             } catch (e: Exception) {
                 AppLogger.e("UIStudioViewModel", "❌ 切图入库失败", e)
+                BackgroundTaskManager.failTask(sliceTaskId, e.message ?: "切片入库失败")
                 Toast.show("切片入库失败: ${e.message}", ToastType.ERROR)
                 state = state.copy(isSlicingAssets = false)
             }

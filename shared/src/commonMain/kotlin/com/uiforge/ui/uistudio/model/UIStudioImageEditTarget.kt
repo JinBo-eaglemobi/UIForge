@@ -1,8 +1,5 @@
 package com.uiforge.ui.uistudio.model
 
-import com.uiforge.model.ui.ImageResizeMode
-import com.uiforge.model.ui.NinePatchConfig
-
 /**
  * UI Studio 图片编辑器打开目标上下文。
  * 支持从素材库双击图片或从画布双击 IMAGE 图元两种方式打开。
@@ -13,8 +10,6 @@ import com.uiforge.model.ui.NinePatchConfig
  * @property imagePath 待编辑图片的本地物理路径或工程相对路径
  * @property targetWidth 目标预期宽度（像素）
  * @property targetHeight 目标预期高度（像素）
- * @property resizeMode 初始图片拉伸模式
- * @property ninePatchConfig 初始九宫格切分配置
  */
 data class UIStudioImageEditTarget(
     val assetHash: String? = null,
@@ -22,7 +17,5 @@ data class UIStudioImageEditTarget(
     val displayName: String,
     val imagePath: String,
     val targetWidth: Float,
-    val targetHeight: Float,
-    val resizeMode: ImageResizeMode = ImageResizeMode.STRETCH,
-    val ninePatchConfig: NinePatchConfig = NinePatchConfig()
+    val targetHeight: Float
 )

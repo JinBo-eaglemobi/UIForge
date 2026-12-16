@@ -5,8 +5,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import com.uiforge.model.ui.ImageResizeMode
-import com.uiforge.model.ui.NinePatchConfig
 import com.uiforge.ui.component.AppButton
 import com.uiforge.ui.component.AppButtonTier
 import com.uiforge.ui.component.AppButtonVariant
@@ -34,13 +32,11 @@ fun UIStudioImageEditorDialog(
     onDismiss: () -> Unit,
     onApplyResult: (
         editedBytes: ByteArray,
-        resizeMode: ImageResizeMode,
-        ninePatchConfig: NinePatchConfig,
         overwriteOriginal: Boolean
     ) -> Unit
 ) {
     var pendingSavePayload by remember {
-        mutableStateOf<Triple<ByteArray, ImageResizeMode, NinePatchConfig>?>(null)
+        mutableStateOf<ByteArray?>(null)
     }
 
     ImageEditorDialog(
@@ -48,11 +44,11 @@ fun UIStudioImageEditorDialog(
         targetWidth = target.targetWidth,
         targetHeight = target.targetHeight,
         onDismiss = onDismiss,
-        onConfirm = { bytes, resizeMode, ninePatchConfig, _ ->
+        onConfirm = { bytes, _ ->
             if (target.assetHash != null) {
-                pendingSavePayload = Triple(bytes, resizeMode, ninePatchConfig)
+                pendingSavePayload = bytes
             } else {
-                onApplyResult(bytes, resizeMode, ninePatchConfig, false)
+                onApplyResult(bytes, false)
             }
         }
     )
@@ -88,7 +84,7 @@ fun UIStudioImageEditorDialog(
                         text = stringResource(Res.string.uistudio_image_editor_save_as_new),
                         onClick = {
                             pendingSavePayload = null
-                            onApplyResult(payload.first, payload.second, payload.third, false)
+                            onApplyResult(payload, false)
                         },
                         tier = AppButtonTier.COMPACT,
                         variant = AppButtonVariant.OUTLINED
@@ -97,7 +93,7 @@ fun UIStudioImageEditorDialog(
                         text = stringResource(Res.string.uistudio_image_editor_overwrite),
                         onClick = {
                             pendingSavePayload = null
-                            onApplyResult(payload.first, payload.second, payload.third, true)
+                            onApplyResult(payload, true)
                         },
                         tier = AppButtonTier.COMPACT,
                         variant = AppButtonVariant.PRIMARY

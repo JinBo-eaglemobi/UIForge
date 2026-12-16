@@ -4,6 +4,7 @@ import kotlinx.serialization.json.*
 import com.uiforge.service.ai.GeminiToolConfig
 import com.uiforge.service.tool.ToolDefinition
 import com.uiforge.service.tool.ToolExposurePolicy
+import com.uiforge.service.tool.ToolGatePolicyEvaluator
 import com.uiforge.service.tool.ToolHub
 import com.uiforge.service.tool.ai.exclusive.*
 import com.uiforge.service.tool.shared.*
@@ -166,15 +167,22 @@ object AiToolRegistry {
      * UI Studio 默认下发的精炼核心工具与元工具集（严格遵循 ToolExposurePolicy 核心清单）
      * 过滤一切噪声工具，仅下发系统核心交互工具与 DiscoverToolsTool 元工具。
      */
-    fun buildStudioCoreGeminiTools(
+    suspend fun buildStudioCoreGeminiTools(
         enableGoogleSearch: Boolean = true,
         presetImageModel: String? = null,
-        extraExplicitToolNames: Set<String> = emptySet()
+        extraExplicitToolNames: Set<String> = emptySet(),
+        activeChatModel: String? = null,
+        activeImageModel: String? = presetImageModel
     ): List<GeminiToolConfig> {
-        val coreNames = ToolExposurePolicy.CORE_TOOL_NAMES + extraExplicitToolNames
+        ToolGatePolicyEvaluator.ensureLoaded()
+        val effectiveImageModel = activeImageModel ?: presetImageModel
+        val blockedTools = ToolGatePolicyEvaluator.evaluateBlockedTools(
+            activeChatModel = activeChatModel,
+            activeImageModel = effectiveImageModel
+        ).keys
         val allTools = getAllAvailableTools()
         val filteredTools = allTools.filter { tool ->
-            ToolExposurePolicy.isCoreExposed(tool.name) || tool.name in extraExplicitToolNames
+            ToolExposurePolicy.isExposedWithExtra(tool.name, extraExplicitToolNames, blockedTools)
         }
         val declarations = filteredTools.map { toGeminiFunctionDeclaration(it, presetImageModel) }
 

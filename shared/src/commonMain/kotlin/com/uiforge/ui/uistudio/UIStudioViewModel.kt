@@ -4,16 +4,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import com.uiforge.data.TemplateFile
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.getCurrentTimeMillis
+import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.manager.ConfigManager
 import com.uiforge.manager.SessionTrafficStore
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.assetsheet.AssetImportDraft
 import com.uiforge.model.assetsheet.NormalizedAssetItem
 import com.uiforge.model.ui.UIStudioPage
@@ -35,10 +40,13 @@ import com.uiforge.utils.Toast
  * UI Studio 独立工作室的视图模型。
  * 负责画布交互、视口变换矩阵、工程生命周期、素材库联动、草稿暂存自愈与切片入库。
  */
-class UIStudioViewModel {
+class UIStudioViewModel : ViewModel() {
 
     /** 专属后台协程作用域 */
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+    /** 记录最近一次从外部（AppViewModel）加载或已同步的工程快照引用，避免热重载/重建时被旧快照覆盖 */
+    private var lastExternalProjectRef: ProjectState? = null
 
     private val jsonHelper = Json {
         ignoreUnknownKeys = true
@@ -78,11 +86,26 @@ class UIStudioViewModel {
     val scaffoldBridge: GameScaffoldBridge = createGameScaffoldBridge()
 
     /**
+     * 判断外部传入的 [ProjectState] 是否为新的工程快照，避免热重载或组合树重建时用旧快照重复覆盖内存状态。
+     */
+    fun shouldReloadFromExternal(incoming: ProjectState): Boolean {
+        return lastExternalProjectRef !== incoming
+    }
+
+    /**
+     * 标记指定工程快照已与外部同步，防止生命周期重建后的二次误重载。
+     */
+    fun markExternalProjectSynced(synced: ProjectState) {
+        lastExternalProjectRef = synced
+    }
+
+    /**
      * 初始化或重新加载 UI Studio 工程。
      *
      * @param project 传入的工程对象，若为 null 则自动创建默认空白工程
      */
     fun loadProject(project: ProjectState?) {
+        lastExternalProjectRef = project
         canvasEditor.clearUnsavedTypeCache()
         val rawProject = project ?: createDefaultBlankProject("NewUIStudioProject", 1920f, 1080f)
         val effectiveProject = pageManager.healStudioPagesAndComponents(rawProject)
@@ -282,6 +305,12 @@ class UIStudioViewModel {
 
         state = state.copy(isSaving = true)
         scope.launch {
+            BackgroundTaskManager.startTask(
+                id = "uistudio_save_project",
+                title = "保存 UI 工程",
+                detail = "正在保存工程「${proj.projectId}」...",
+                category = BackgroundTaskCategory.SYSTEM
+            )
             try {
                 repo.saveTemplate(proj.projectId, proj, unloadedPageIds = state.unloadedPageIds)
                 viewport.saveViewportCache(proj.projectId)
@@ -294,8 +323,13 @@ class UIStudioViewModel {
                     dirtyPageIds = emptySet()
                 )
                 Toast.show("项目保存成功", ToastType.SUCCESS)
+                BackgroundTaskManager.completeTask("uistudio_save_project", "工程「${proj.projectId}」保存成功")
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask("uistudio_save_project", "已取消")
+                throw e
             } catch (e: Exception) {
                 Toast.show("保存失败: ${e.message}", ToastType.ERROR)
+                BackgroundTaskManager.failTask("uistudio_save_project", e.message ?: "保存失败")
             } finally {
                 state = state.copy(isSaving = false)
             }
@@ -473,4 +507,9 @@ class UIStudioViewModel {
         assetLibrary = assetLibrary,
         saveProject = ::saveProject
     )
+
+    override fun onCleared() {
+        super.onCleared()
+        scope.cancel()
+    }
 }

@@ -1,6 +1,7 @@
 package com.uiforge.service.mcp
 
 import kotlin.concurrent.Volatile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +16,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import com.uiforge.getCurrentTimeMillis
+import com.uiforge.manager.BackgroundTaskManager
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.service.tool.ToolContent
 import com.uiforge.service.tool.ToolResult
 import com.uiforge.utils.AppLogger
@@ -158,10 +161,22 @@ object McpJobManager {
             jobs[id] = handle
         }
 
+        val bgTaskId = "mcp_job_$id"
+        BackgroundTaskManager.startTask(
+            id = bgTaskId,
+            title = "MCP 后台作业: $toolName",
+            detail = "任务已提交...",
+            category = BackgroundTaskCategory.SYSTEM,
+            progress = 0f,
+            cancellable = true,
+            onCancel = { scope.launch { cancelJob(id) } }
+        )
+
         handle.coroutineJob = scope.launch {
             try {
                 handle.state = McpJobState.RUNNING
                 handle.stageMessage = "任务开始执行..."
+                BackgroundTaskManager.updateTask(bgTaskId, detail = "任务开始执行...")
                 AppLogger.i("McpJobManager", "[$id] 作业启动: $toolName")
 
                 val res = block { p, msg ->
@@ -169,6 +184,11 @@ object McpJobManager {
                     if (!msg.isNullOrBlank()) {
                         handle.stageMessage = msg
                     }
+                    BackgroundTaskManager.updateTask(
+                        id = bgTaskId,
+                        detail = if (!msg.isNullOrBlank()) msg else null,
+                        progress = handle.progress
+                    )
                     AppLogger.d("McpJobManager", "[$id] 进度: ${(handle.progress * 100).toInt()}% - ${handle.stageMessage}")
                 }
 
@@ -178,16 +198,24 @@ object McpJobManager {
                     val errText = res.content.filterIsInstance<ToolContent.Text>().firstOrNull()?.text
                     handle.error = errText ?: "执行失败"
                     handle.stageMessage = "任务执行失败: ${handle.error}"
+                    BackgroundTaskManager.failTask(bgTaskId, handle.error ?: "执行失败")
                 } else {
                     handle.state = McpJobState.COMPLETED
                     handle.progress = 1.0f
                     handle.stageMessage = "任务执行成功"
+                    BackgroundTaskManager.completeTask(bgTaskId, "任务执行成功")
                 }
                 AppLogger.i("McpJobManager", "[$id] 作业完成: state=${handle.state}")
+            } catch (e: CancellationException) {
+                handle.state = McpJobState.CANCELLED
+                handle.stageMessage = "任务已取消"
+                BackgroundTaskManager.cancelTask(bgTaskId, "任务已取消")
+                throw e
             } catch (e: Throwable) {
                 handle.state = McpJobState.FAILED
                 handle.error = e.message ?: "未知异常"
                 handle.stageMessage = "任务异常中断: ${handle.error}"
+                BackgroundTaskManager.failTask(bgTaskId, handle.error ?: "未知异常")
                 AppLogger.e("McpJobManager", "[$id] 作业执行异常: ${e.message}", e)
             } finally {
                 // 瞬时唤醒所有长轮询等待者
@@ -238,6 +266,7 @@ object McpJobManager {
         handle.coroutineJob?.cancel()
         handle.state = McpJobState.CANCELLED
         handle.stageMessage = "任务已被手动取消"
+        BackgroundTaskManager.cancelTask("mcp_job_$jobId", "任务已被手动取消")
         handle.signal.complete(Unit)
         AppLogger.i("McpJobManager", "[$jobId] 作业已被手动取消")
         return true

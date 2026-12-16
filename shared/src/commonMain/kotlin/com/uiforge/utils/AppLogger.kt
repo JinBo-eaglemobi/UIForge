@@ -20,6 +20,8 @@ expect fun printToConsole(level: String, tag: String, message: String, throwable
  * 全平台统一的异步高性能日志系统
  */
 object AppLogger {
+    private const val MAX_REDACTED_CAUSE_DEPTH = 16
+
     private val logChannel = Channel<LogEvent>(Channel.UNLIMITED)
     private val loggerScope = CoroutineScope(Dispatchers.Default)
     private var justStarted = true
@@ -78,7 +80,7 @@ object AppLogger {
     }
 
     /**
-     * 将 LogEvent 转换为包含完整时间戳、级别、标签、消息及全量堆栈的字符串
+     * 将 LogEvent 转换为包含完整时间戳、级别、标签、消息及全量堆栈的字符串（堆栈文本落盘前统一脱敏）
      */
     private fun formatForFile(event: LogEvent): String {
         val timeStr = com.uiforge.formatTimestamp(event.timestamp)
@@ -86,11 +88,17 @@ object AppLogger {
             append("[$timeStr] [${event.level}] ${event.tag} - ${event.message}")
             event.throwable?.let {
                 append("\n--- STACK TRACE START ---\n")
-                append(it.getPlatformStackTrace())
+                append(redactedStackTraceOf(it) ?: "")
                 append("\n--- STACK TRACE END ---")
             }
         }
     }
+
+    /**
+     * 序列化异常堆栈并脱敏；序列化失败返回 null，避免日志出口反向干扰业务侧异常处理。
+     */
+    private fun redactedStackTraceOf(throwable: Throwable): String? =
+        runCatching { SecretRedactor.redact(throwable.getPlatformStackTrace()) }.getOrNull()
 
     private suspend fun flushToDisk(
         debugBuf: StringBuilder,
@@ -185,11 +193,35 @@ object AppLogger {
     }
 
     private fun log(level: String, tag: String, message: String, throwable: Throwable?) {
-        // 1. 同步控制台打印
-        printToConsole(level, tag, message, throwable)
+        // 密钥脱敏红线：message 与异常 message 在进入任一出口（控制台 / 持久化队列）前统一脱敏
+        val safeMessage = SecretRedactor.redact(message)
 
-        // 2. 异步投递原始对象至持久化队列
-        logChannel.trySend(LogEvent(level, tag, message, throwable))
+        // 1. 同步控制台打印：异常改为脱敏描述并入消息体，平台打印器不再接触原始异常对象
+        val consoleMessage = throwable?.let { "$safeMessage\n${redactedConsoleDescription(it)}" } ?: safeMessage
+        printToConsole(level, tag, consoleMessage, null)
+
+        // 2. 异步投递原始对象至持久化队列（堆栈文本由 formatForFile 落盘前脱敏）
+        logChannel.trySend(LogEvent(level, tag, safeMessage, throwable))
+    }
+
+    /**
+     * 控制台用脱敏异常描述：平台堆栈文本，外加堆栈文本未涵盖的 message 因果链
+     * （如 iOS 堆栈仅含调用帧，需单独补出异常 message）。
+     */
+    private fun redactedConsoleDescription(throwable: Throwable): String = buildString {
+        val stackText = redactedStackTraceOf(throwable).orEmpty()
+        generateSequence(throwable) { it.cause }
+            .take(MAX_REDACTED_CAUSE_DEPTH + 1)
+            .forEachIndexed { index, current ->
+                val safeDetail = current.message?.let(SecretRedactor::redact) ?: return@forEachIndexed
+                if (stackText.contains(safeDetail)) return@forEachIndexed
+                if (isNotEmpty()) append('\n')
+                append(if (index == 0) "💥 Exception: " else "⛓️ Caused by: ").append(safeDetail)
+            }
+        if (stackText.isNotBlank()) {
+            if (isNotEmpty()) append('\n')
+            append(stackText)
+        }
     }
 
     fun d(tag: String, message: String, throwable: Throwable? = null) = log("DEBUG", tag, message, throwable)

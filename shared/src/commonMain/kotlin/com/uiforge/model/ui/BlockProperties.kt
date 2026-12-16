@@ -1,6 +1,7 @@
 package com.uiforge.model.ui
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import com.uiforge.data.TemplateFile
 
 /**
@@ -30,22 +31,53 @@ interface TextStyled {
 }
 
 /**
+ * 颜色滤镜配置信息（亮度、对比度、饱和度、色相）。
+ */
+@Serializable
+data class ColorFilterConfig(
+    val brightness: Float = 0f,
+    val contrast: Float = 0f,
+    val saturation: Float = 0f,
+    val hue: Float = 0f
+)
+
+/**
+ * UI 元件通用通用属性（混合模式、颜色滤镜、自定义元数据）。
+ */
+@Serializable
+data class CommonElementProperties(
+    val blendMode: String = "normal",
+    val colorFilter: ColorFilterConfig? = null,
+    val customData: String = ""
+)
+
+/**
  * 定义不同 UI 组件特有的属性配置模型。
  * 这是一个密封类，每个子类对应一种特定类型的 UI 组件属性。
  */
 @Serializable
 sealed class BlockProperties {
+    @Transient
+    open val common: CommonElementProperties = CommonElementProperties()
 
     /**
      * 图片或图标组件的属性配置。
      *
-     * @property resizeMode 图片的缩放模式，默认为 [ImageResizeMode.STRETCH]。
-     * @property ninePatchConfig 当缩放模式为 [ImageResizeMode.NINE_PATCH] 时使用的九宫格配置信息。
+     * @property scaleMode 图片缩放绘制模式，默认为 [ImageScaleMode.NONE]。
+     * @property ninePatchConfig 当缩放模式为 [ImageScaleMode.NINE_PATCH] 时使用的九宫格配置信息。
      */
     @Serializable
     data class ImageProperties(
-        val resizeMode: ImageResizeMode = ImageResizeMode.STRETCH,
-        val ninePatchConfig: NinePatchConfig = NinePatchConfig()
+        val scaleMode: ImageScaleMode = ImageScaleMode.NONE,
+        val ninePatchConfig: NinePatchConfig = NinePatchConfig(),
+        val color: String = "#FFFFFF",
+        val brightness: Int = 255,
+        val flip: Int = 0,
+        val fillMethod: Int = 0,
+        val fillOrigin: Int = 0,
+        val fillClockwise: Boolean = true,
+        val fillAmount: Float = 1.0f,
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties()
 
     /**
@@ -77,7 +109,8 @@ sealed class BlockProperties {
         val mode: String = "Common",
         val relatedController: String = "",
         val pageId: String = "",
-        val sound: String = ""
+        val sound: String = "",
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties()
 
     /**
@@ -111,7 +144,8 @@ sealed class BlockProperties {
         val paddingTop: Int = 0,
         val paddingBottom: Int = 0,
         val paddingLeft: Int = 0,
-        val paddingRight: Int = 0
+        val paddingRight: Int = 0,
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties()
 
     /**
@@ -148,7 +182,8 @@ sealed class BlockProperties {
         override val letterSpacing: Int = 0,
         val autoSize: String = "both",
         val underline: Boolean = false,
-        val singleLine: Boolean = false
+        val singleLine: Boolean = false,
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties(), TextStyled
 
     /**
@@ -180,7 +215,8 @@ sealed class BlockProperties {
         override val strokeColor: String = "",
         override val strokeWidth: Float = 0f,
         val isPassword: Boolean = false,
-        val singleLine: Boolean = true
+        val singleLine: Boolean = true,
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties(), TextStyled {
         override val text: String get() = hintText
     }
@@ -194,7 +230,6 @@ sealed class BlockProperties {
         val title: String = "",
         val icon: String = "",
         val name: String = "",
-        val selected: Boolean = false,
         val selectedTitle: String = "",
         val selectedIcon: String = ""
     )
@@ -218,6 +253,7 @@ sealed class BlockProperties {
      * @property pageController 分页控制关联的控制器名。
      * @property margin 列表四周边距（"top,bottom,left,right"，默认 "0,0,0,0"）。
      * @property treeView 是否激活树视图模式。
+     * @property clearDataOnExport 导出时是否清空静态列表数据（仅用于设计期预览，不写入导出结果）。
      * @property listItems 静态编辑列表数据条目集合（用于在画布与截图中直接按数据多实例展开预览）。
      */
     @Serializable
@@ -242,7 +278,9 @@ sealed class BlockProperties {
         val pageController: String = "",
         val margin: String = "0,0,0,0",
         val treeView: Boolean = false,
-        val listItems: List<ListItemData> = emptyList()
+        val clearDataOnExport: Boolean = false,
+        val listItems: List<ListItemData> = emptyList(),
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties() {
         /** 确保行距非负 */
         val safeLineGap: Int get() = lineGap.coerceAtLeast(0)
@@ -267,7 +305,8 @@ sealed class BlockProperties {
     data class ProgressBarProperties(
         val max: Double = 100.0,
         val value: Double = 50.0,
-        val titleType: String = "Percent"
+        val titleType: String = "Percent",
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties()
 
     /**
@@ -285,7 +324,8 @@ sealed class BlockProperties {
         val max: Double = 100.0,
         val value: Double = 50.0,
         val step: Double = 1.0,
-        val wholeNumbers: Boolean = true
+        val wholeNumbers: Boolean = true,
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties()
 
     /**
@@ -299,7 +339,8 @@ sealed class BlockProperties {
     data class ComboBoxProperties(
         val items: List<String> = emptyList(),
         val selectedIndex: Int = 0,
-        val visibleItemCount: Int = 5
+        val visibleItemCount: Int = 5,
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties()
 
     /**
@@ -317,7 +358,8 @@ sealed class BlockProperties {
         val fill: String = "none",
         val clip: Boolean = false,
         val align: String = "center",
-        val verticalAlign: String = "middle"
+        val verticalAlign: String = "middle",
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties()
 
     /**
@@ -333,7 +375,8 @@ sealed class BlockProperties {
         val animationName: String = "idle",
         val skinName: String = "default",
         val loop: Boolean = true,
-        val timeScale: Float = 1.0f
+        val timeScale: Float = 1.0f,
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties()
 
     /**
@@ -345,7 +388,8 @@ sealed class BlockProperties {
     @Serializable
     data class ScrollBarProperties(
         val fixedGripSize: Boolean = false,
-        val arrowButton: Boolean = false
+        val arrowButton: Boolean = false,
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties()
 
     /**
@@ -361,13 +405,14 @@ sealed class BlockProperties {
         val fillColor: String = "",
         val lineSize: Int = 0,
         val lineColor: String = "",
-        val cornerRadius: Int = 0
+        val cornerRadius: Int = 0,
+        override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties()
 }
 
 /**
- * 图片缩放模式。
- * 用于指定图片在目标区域内的显示和拉伸行为。
+ * 图片编辑器物理烘焙缩放模式。
+ * 专供图片编辑器物理烘焙及 `BakeNinePatchTool` 使用。
  */
 @Serializable
 enum class ImageResizeMode {
@@ -390,6 +435,19 @@ enum class ImageResizeMode {
      * 等比铺满裁剪：保持图片的原始宽高比进行缩放，使其填满整个目标区域。如果比例不一致，超出目标区域的部分将被裁剪。
      */
     CROP_TO_FILL
+}
+
+/**
+ * 图片元件画布渲染与导出缩放模式。
+ */
+@Serializable
+enum class ImageScaleMode {
+    /** 无缩放切割（默认）：按组件目标宽高直接整图填充渲染，不输出 scale9Grid/scaleByTile */
+    NONE,
+    /** 九宫格：保护四角不拉伸并拉伸边心，导出 scale9Grid */
+    NINE_PATCH,
+    /** 平铺：按原图自然尺寸重复平铺填满目标区域，导出 scaleByTile: true */
+    TILED
 }
 
 /**

@@ -74,7 +74,7 @@ class PromptManager(
      * 按需获取指定枚举键的提示词内容（外部本地优先 -> 内置资源兜底 -> 内存缓存）
      */
     suspend fun getPrompt(key: PromptKey): String {
-        return resourceLoader.loadText(PROMPTS_DIR, key.fileName)
+        return resourceLoader.syncBuiltinText(PROMPTS_DIR, key.fileName)
     }
 
     /**
@@ -169,16 +169,12 @@ class PromptManager(
     // ==========================================
 
     /**
-     * 启动时自检并同步 Agent 人设（仅在外部不存在时自愈释放出厂备份）
+     * 启动时自检并同步 Agent 人设（自动同步未定制的内置更新，同时保护用户手动定制版本）
      */
     suspend fun ensurePromptsSyncedToCache() {
         val agentPromptRel = "$PROMPTS_DIR/${PromptKey.UI_STUDIO_AGENT_PROMPT.fileName}"
         try {
-            if (!storage.exists(agentPromptRel)) {
-                val content = getDefaultResourcePrompt(PromptKey.UI_STUDIO_AGENT_PROMPT)
-                storage.saveToFile(agentPromptRel, content)
-                AppLogger.i(TAG, "🌱 成功将出厂 Agent 人设释放至外部缓存: $agentPromptRel")
-            }
+            resourceLoader.syncBuiltinText(PROMPTS_DIR, PromptKey.UI_STUDIO_AGENT_PROMPT.fileName)
         } catch (e: Exception) {
             AppLogger.w(TAG, "启动同步 Agent 人设失败: $agentPromptRel", e)
         }
@@ -189,13 +185,13 @@ class PromptManager(
         private val AGENT_PROMPT_FILE = PromptKey.UI_STUDIO_AGENT_PROMPT.fileName // "ui_studio_agent_prompt.md"
 
         /**
-         * 读取 UI Studio 项目专属 Agent 的全局系统人设提示词（外部缓存优先 -> 内置出厂种子）。
+         * 读取 UI Studio 项目专属 Agent 的全局系统人设提示词（外部缓存优先 -> 内置出厂种子，支持无定制自动升级）。
          * 提示词完全外部化存储于 prompts/ui_studio_agent_prompt.md 中，严禁在代码中硬编码长字符串。
          */
         suspend fun getUiStudioAgentPrompt(storage: LocalFileStorage = LocalFileStorage()): String {
             return try {
                 val loader = ExternalResourceLoader(storage)
-                loader.loadText(PROMPTS_DIR, AGENT_PROMPT_FILE)
+                loader.syncBuiltinText(PROMPTS_DIR, AGENT_PROMPT_FILE)
             } catch (e: Exception) {
                 AppLogger.e("PromptManager", "读取 $AGENT_PROMPT_FILE 失败", e)
                 ""

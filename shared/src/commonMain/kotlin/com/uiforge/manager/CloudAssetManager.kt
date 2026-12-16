@@ -5,6 +5,7 @@ import io.ktor.client.plugins.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,7 @@ import com.uiforge.data.remote.NetworkClient
 import com.uiforge.model.api.gemini.file.GeminiFile
 import com.uiforge.model.api.gemini.file.GeminiFileListResponse
 import com.uiforge.model.api.gemini.file.GeminiFileUploadResponse
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.utils.AppLogger
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -50,6 +52,13 @@ class CloudAssetManager(private val configManager: ConfigManager) {
      * 从云端同步最新的文件列表，并更新本地 StateFlow 缓存。
      */
     suspend fun syncFiles() {
+        val taskId = "cloud_sync_files"
+        BackgroundTaskManager.startTask(
+            id = taskId,
+            title = "同步云端文件列表",
+            detail = "正在拉取云端资产...",
+            category = BackgroundTaskCategory.CLOUD_UPDATE
+        )
         try {
             val apiKey = getApiKeyOrThrow()
             val response: HttpResponse = httpClient.get(ApiConfig.getListFilesEndpoint(apiKey))
@@ -57,11 +66,17 @@ class CloudAssetManager(private val configManager: ConfigManager) {
                 val listResponse = response.body<GeminiFileListResponse>()
                 _assets.update { listResponse.files ?: emptyList() }
                 AppLogger.d("CloudAssetManager", "Successfully synced ${_assets.value.size} files from cloud.")
+                BackgroundTaskManager.completeTask(taskId, "已同步 ${_assets.value.size} 个云端文件")
             } else {
                 AppLogger.e("CloudAssetManager", "Failed to sync files: ${response.status}")
+                BackgroundTaskManager.failTask(taskId, "同步失败: ${response.status}")
             }
+        } catch (e: CancellationException) {
+            BackgroundTaskManager.cancelTask(taskId, "已取消")
+            throw e
         } catch (e: Exception) {
             AppLogger.e("CloudAssetManager", "Error syncing files: ${e.message}", e)
+            BackgroundTaskManager.failTask(taskId, e.message ?: "同步异常")
         }
     }
 
@@ -144,6 +159,15 @@ class CloudAssetManager(private val configManager: ConfigManager) {
         AppLogger.d("CloudAssetManager", "No cloud match. Uploading new file. Fingerprint: $fingerprint")
         val apiKey = getApiKeyOrThrow()
 
+        val taskId = "cloud_upload_$displayName"
+        BackgroundTaskManager.startTask(
+            id = taskId,
+            title = "上传云端资产: $displayName",
+            detail = "准备初始化上传...",
+            category = BackgroundTaskCategory.CLOUD_UPDATE,
+            progress = 0.05f
+        )
+
         try {
             onProgress(0.05f, "准备初始化上传...")
             // 阶段 1: 初始化会话
@@ -156,8 +180,14 @@ class CloudAssetManager(private val configManager: ConfigManager) {
                 setBody("{\"file\": {\"displayName\": \"$uniqueDisplayName\"}}")
             }
 
-            if (!initResponse.status.isSuccess()) return null
-            val uploadUrl = initResponse.headers["x-goog-upload-url"] ?: return null
+            if (!initResponse.status.isSuccess()) {
+                BackgroundTaskManager.failTask(taskId, "初始化上传失败 (${initResponse.status})")
+                return null
+            }
+            val uploadUrl = initResponse.headers["x-goog-upload-url"] ?: run {
+                BackgroundTaskManager.failTask(taskId, "未获取到上传地址")
+                return null
+            }
 
             // 阶段 2: 发送数据并监听进度
             val uploadResponse: HttpResponse = httpClient.post(uploadUrl) {
@@ -170,12 +200,18 @@ class CloudAssetManager(private val configManager: ConfigManager) {
                     val total = totalBytes ?: 0L
                     if (total > 0L) {
                         val p = (bytesSent.toDouble() / total.toDouble()).toFloat()
-                        onProgress(0.1f + (p * 0.8f), "正在同步数据 (${(p * 100).toInt()}%)...")
+                        val overall = 0.1f + (p * 0.8f)
+                        val detail = "正在同步数据 (${(p * 100).toInt()}%)..."
+                        onProgress(overall, detail)
+                        BackgroundTaskManager.updateTask(taskId, detail = detail, progress = overall)
                     }
                 }
             }
 
-            if (!uploadResponse.status.isSuccess()) return null
+            if (!uploadResponse.status.isSuccess()) {
+                BackgroundTaskManager.failTask(taskId, "上传数据失败 (${uploadResponse.status})")
+                return null
+            }
 
             val uploadResponseObj = uploadResponse.body<GeminiFileUploadResponse>()
             var uploadedFile = uploadResponseObj.file
@@ -185,22 +221,33 @@ class CloudAssetManager(private val configManager: ConfigManager) {
             var retries = 0
             while (uploadedFile.state == "PROCESSING" && retries < maxRetries) {
                 val waitSec = (retries + 1) * 2
-                onProgress(0.9f + (retries.toFloat() / maxRetries) * 0.09f, "云端处理中 (${waitSec}s)...")
+                val overall = 0.9f + (retries.toFloat() / maxRetries) * 0.09f
+                val detail = "云端处理中 (${waitSec}s)..."
+                onProgress(overall, detail)
+                BackgroundTaskManager.updateTask(taskId, detail = detail, progress = overall)
                 delay(2000L.milliseconds)
                 val updated = getFileDetail(uploadedFile.name) ?: break
                 uploadedFile = updated
                 retries++
             }
 
-            if (uploadedFile.state != "ACTIVE") return null
+            if (uploadedFile.state != "ACTIVE") {
+                BackgroundTaskManager.failTask(taskId, "云端处理未就绪 (${uploadedFile.state})")
+                return null
+            }
 
             // 更新并返回
             _assets.update { current -> current + uploadedFile }
             onProgress(1.0f, "同步已就绪")
+            BackgroundTaskManager.completeTask(taskId, "上传就绪")
             return uploadedFile.uri
 
+        } catch (e: CancellationException) {
+            BackgroundTaskManager.cancelTask(taskId, "已取消")
+            throw e
         } catch (e: Exception) {
             AppLogger.e("CloudAssetManager", "Upload error: ${e.message}", e)
+            BackgroundTaskManager.failTask(taskId, e.message ?: "上传异常")
             return null
         }
     }

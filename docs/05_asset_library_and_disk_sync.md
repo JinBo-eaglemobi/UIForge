@@ -95,6 +95,12 @@
 自动补齐加入对应文件夹根节点                  防止画布呈现破图或调用崩溃
 ```
 
+**哈希一致性重校验 (`AssetHashRevalidator.revalidate`)**：`healAssetLibrary` 只对账「文件是否存在 / 是否已登记」，对已登记路径不重算内容哈希，因此外部工具改写素材文件内容后，账本 Hash 会与磁盘内容脱节、页面引用随之悬挂。`AssetHashRevalidator.revalidate(reason)`（`ui/uistudio/delegate/AssetHashRevalidator.kt`）作为其补位引擎，遵循「纠偏而非删除」原则（不弹确认框与 Toast）；`AssetLibraryDelegate.revalidateAssetHashes(reason)` 仅保留一行门面转调，宿主的状态读写桥接与账本落盘动作（`saveAssetLibrary()`）经构造器注入：
+- **触发点**：① 素材库加载完成后（`loadAssetLibrary` → `loadAssetLibraryFromDisk` 之后后台执行一次，`reason = "load"`）；② `refreshAssetLibrary` 物理刷新完成后（`reason = "refresh"`）；③ AI `execute_script` 执行完成后（`AiAgentToolFeedback.withScriptIntegrityCheck`，`reason = "execute_script"`，`repaired > 0` 时向工具结果追加「[系统警告]」文本回传模型）。
+- **对账流程**：`revalidateMutex` 串行化（同一时刻仅一轮，重入调用排队等待）；遍历账本每项并以 `calculateShortFileHash` 重算物理文件哈希，单轮上限 3000 项（`MAX_REVALIDATE_ITEMS`，超出部分仅告警不处理）；失配项改写为新 Hash、重读物理宽高并刷新 `updatedAt`；新 Hash 与账本其他素材冲突（内容重复）或物理文件缺失的项跳过并记日志；完成后 `saveAssetLibrary()` 原子刷盘账本，返回 `AssetHashRevalidateResult`（`checked` / `repaired` / `remapped`（旧 → 新映射）/ `skipped`）。
+- **页面引用迁移与磁盘回写**：对全部 `studioPages` 以 `AssetHashRemapper.replaceAssetHashRecursive`（`ui/uistudio/model/AssetHashRemapper.kt`，与图片编辑「覆写原图」`applyEditedImage` 共用同一递归替换实现）迁移图元的 `assetHash` 引用（按映射顺序逐条应用，兼容「某项新哈希恰为另一项旧哈希」的链式接管）：已加载且无未保存编辑的页面迁移内存后直接回写磁盘（回写失败则标脏，交由常规保存落盘）；已有未保存编辑的脏页只迁移内存并保留脏标记，同时把磁盘基线一并迁移（放弃编辑后重载亦不悬挂）；已卸载（`unloadedPageIds`）的页面只在磁盘副本上迁移并回写，内存保持卸载态；期间工程被切换或卸载则放弃本轮纠偏。
+- **与 `healAssetLibrary` 的分工**：`healAssetLibrary` 负责「收录孤儿文件 / 剔除死链项 / 清洗重复 Hash」，作用于条目的增删；`AssetHashRevalidator.revalidate` 负责「已登记条目的内容哈希对账与页面引用迁移」，作用于条目主键的纠正，二者互补且互不替代。
+
 ### 5. 破坏性操作二次确认即时物理落盘与级联删除 (executeConfirmedAction)
 - **通用调度管道架构**：
   - 针对任何需要用户二次确认的破坏性或严肃变更操作，系统统一接入通用调度器 `executeConfirmedAction`；
@@ -132,16 +138,24 @@
 ### 6. AI 专属素材资源查询工具集 (ListAssetsTool & GetAssetsTool)
 - **素材清单全景检索 (List Assets)**：
   - 工具名称：`list_assets`
-  - 核心入参：`projectName: String?`（可选，工程名称）；`query: String?`（可选，按文件名模糊搜索）；`category: String?`（可选，按素材分类过滤）；`folder: String?`（可选，按文件夹路径过滤）
+  - 核心入参：`projectName: String?`（可选，工程名称）；`query: String?`（可选，按文件名模糊搜索）；`category: String?`（可选，按素材分类过滤）；`folder: String?`（可选，按文件夹名或相对路径过滤；大小写不敏感、首尾斜杠忽略，支持「全路径精确 / 父目录前缀 / 末段文件夹名」三种匹配）
   - 核心产出：返回当前工程素材库中所有素材清单（含 `fileName`、`hash`、物理分辨率 `width` x `height`、所属 `category` 与 `folder`），供大模型快速掌握当前库中全部可用素材清单并获取 Hash。
+  - **`folder` 容错匹配**：`ListAssetsTool` 先去除 `folder` 首尾的 `/` 与 `\` 并统一小写，再与素材所属文件夹展示路径（`getFolderDisplayPath`）的小写形式比对，命中任一条件即匹配：① 全路径精确相等；② 以 `"<folder>/"` 为前缀（如 `god_cup` 命中 `god_cup/ui`）；③ 以 `"/<folder>"` 结尾（如 `buttons` 命中 `ui/buttons`）。
   - **核心暴露保证**：`ListAssetsTool` 注册于 AI 核心暴露集（`ToolExposurePolicy.CORE_TOOL_NAMES`），作为默认随请求直接下发的开箱工具。
 - **批量哈希定位能力 (Batch Asset Extraction)**：
   - 工具名称：`get_assets`
-  - 核心入参：`assetHashes: Array<String>`（必填，素材唯一不可变 Hash 列表）；`includeImageData: Boolean = false`（可选，是否携带 Base64 图像数据）；`projectName: String?`（可选）
+  - 核心入参：`assetHashes: Array<String>`（必填，素材唯一不可变 Hash 列表）；`includeImageData: Boolean = false`（可选，是否以视觉内容回传图片缩略图）；`projectName: String?`（可选）
   - 核心产出：
     1. **全套规格参数**：文件名、物理宽高、推断语义角色（`inferAssetRole`）、所属文件夹与展示路径；
     2. **工程图元反查 (usedInBlocks)**：自动反查并统计当前工程各视图画布中哪些图元已引用了该素材；
-    3. **多模态图像本体 (可选 Base64)**：当设置 `includeImageData = true` 时，自动读取物理图片并转码为标准 Data URL，让大模型能直接从视觉上审阅材质与排版契合度；
+    3. **多模态图像本体 (可选视觉回传)**：当设置 `includeImageData = true` 时，自动读取物理图片并以 `ToolContent.Image` 附带回传（经 `AiToolExecutionDispatcher.attachModelImagePreviews` 统一缩略后作为视觉内容送达模型），让大模型能直接从视觉上审阅材质与排版契合度；
+    4. **附图契约 (`includeImageData = true`)**：
+       - **文本永不含 Base64**：响应文本 JSON 彻底删除 `imageData` 字段，Base64 绝不进入文本；
+       - **`imageIndex`**：每个命中项携带 `imageIndex`（从 0 开始的整数，对应该次结果所附图片的顺序；未能附图时为 `null`）；
+       - **`imageOmitted: true`**：超出单次附图配额的项仅返回元数据并标记该字段；
+       - **顶层字段**：`attachedImageCount`（实际附图数量）与 `imageNote`（固定为 `"Images are attached as visual content; base64 data is never returned in text."`）；
+       - **8 张上限**：单次调用最多附带 `MAX_INLINE_IMAGES = 8` 张图片，命中项按 `assetHashes` 的请求顺序优先分配配额；
+       - **返回结构**：`ToolResult = Text(JSON) + 多个 Image`，图片经分发器缩略（长边 ≤768）后进入视觉回传管线（详见 06 册 §四 规则 24）；
 - **双通道一致性保障**：
   - `ListAssetsTool` 与 `GetAssetsTool` 均注册于 AI 核心暴露集（`ToolExposurePolicy.CORE_TOOL_NAMES`）；
   - 同时在通用素材管理工具 `ManageAssetLibraryTool` 中扩充 `action = "get_assets"`，实现 MCP 客户端与大模型对话双通道无缝调用。
@@ -175,7 +189,7 @@
   7. `OVERLAY_FX` (光影/特效层)：前缀 `fx_`/`effect_`/`glow_`/`overlay_` 或后缀 `_fx`/`_glow`；
 - **未识别切片角色彻底留白铁律 (Unrecognized Fallback)**：
   - 凡命名不规范（如 `D02`, `temp_1`, `123` 等）而无法达到 100% 高置信度推断的切片，**角色一律输出为 `null`（清单标注 `(角色未标识，由AI审阅图片)`，表格显示 `未标识 (待AI视觉审阅)`）**；
-  - 坚决杜绝粗暴扣帽子或伪造兜底角色；在大模型系统指令（`spec_to_view.md`）中明确引导智能体：对于未标识角色的切片，必须调用 `get_assets(includeImageData = true)` 直接审阅其 Base64 画面视觉材质，自主决策其排版定位。
+  - 坚决杜绝粗暴扣帽子或伪造兜底角色；在大模型系统指令（`spec_to_view.md`）中明确引导智能体：对于未标识角色的切片，必须调用 `get_assets(includeImageData = true)` 直接审阅其以视觉内容回传的缩略图画面视觉材质（响应文本不含 Base64），自主决策其排版定位。
 
 ---
 
@@ -207,6 +221,11 @@
 3. **【孤儿扫描零遗漏】**：外部手工拖拽拷入的图片，在下一次打开工作台时必须被 100% 自动扫描收录，杜绝资产丢失；
 4. **【二次确认即时物理落盘铁律】**：全项目所有带有显式二次确认的破坏性或严肃变更操作，确认后必须通过 `executeConfirmedAction` 立即完成磁盘物理操作与元数据原子刷盘，严禁依赖手动保存，彻底杜绝冷启动状态回退；
 5. **【高置信度角色识别与未识别留白铁律】**：严禁在素材角色推断中使用无边界单字母或包含系统路径进行正则模糊匹配；凡无法达到 100% 高置信度的非标命名切片，角色必须保持留白为 `null`，严禁强行分配伪造定位，由 AI 大模型结合多模态图像审阅自主决策排版位置。
+6. **【哈希一致性重校验与行为变更声明】**：素材主键以磁盘内容为准——已登记素材被外部改写后，系统在素材库加载、`refreshAssetLibrary` 刷新与 AI `execute_script` 执行完成后自动重算哈希并迁移页面引用（算法位于 `AssetHashRevalidator.revalidate`，`AssetLibraryDelegate.revalidateAssetHashes` 为门面；单轮上限 3000 项，冲突项跳过并记日志，详见 §二.4），该修复属于纠偏而非删除，不触发 `AppConfirmDialog`。随之确立以下行为边界：
+   1. **去背景不再保持原哈希**：`removeAssetBackground` 原地覆盖写入透明 PNG 后仅在当次保持账本 Hash 不变（仅刷新 `updatedAt` 与物理宽高以触发 UI 刷新），由于磁盘内容已改变，下一次素材库加载或刷新时 `revalidateAssetHashes` 会将其改为真实 SHA-256 并迁移全部页面引用——「去背景保持原哈希」不再成立；
+   2. **回滚可能写回旧哈希**：`TurnCheckpoint` 回滚与撤销栈可能把旧哈希写回页面，由下次加载 / 刷新的重校验自愈；
+   3. **UI 状态不重映射**：`selectedAssetHash` 等素材面板选中态不在迁移范围内，哈希纠正后选中可能失效；
+   4. **脚本改写工程文件可被检测**：AI `execute_script` 执行后系统校验素材完整性，发现失配即自动修复并向模型回传「[系统警告]」，但这是纠偏兜底而非许可——工程文件（`asset_library.json`、`assets/**`、页面 JSON）只能经 `save_image_to_asset_library` / `import_asset_sheet_pipeline` / `edit_view_layout` / `save_project` 等官方工具写入，`execute_script` 仅限只读分析。
 
 ---
 

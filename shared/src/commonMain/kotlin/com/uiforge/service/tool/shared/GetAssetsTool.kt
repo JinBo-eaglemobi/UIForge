@@ -25,16 +25,25 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * 核心契约：
  * 遵循资产唯一 Hash 驱动铁律，接收一组素材哈希 [assetHashes]，
  * 批量返回其完备规格（文件名、真实尺寸、推断角色、所属目录树路径、页面图元引用反查）
- * 以及可选的高清 Base64 图像数据（供大模型多模态视觉直接审阅材质）。
+ * 以及可选的图像视觉内容（includeImageData=true 时按请求顺序最多 [MAX_INLINE_IMAGES] 张以 [ToolContent.Image] 附带，
+ * 由分发器统一缩略后供大模型多模态视觉直接审阅材质，响应文本不含 base64）。
  */
 class GetAssetsTool(
     private val fileStorage: LocalFileStorage = LocalFileStorage()
 ) : ToolDefinition {
 
+    companion object {
+        /** 单次调用最多附带为视觉内容的图片数量，超出部分仅返回元数据 */
+        private const val MAX_INLINE_IMAGES = 8
+
+        private const val IMAGE_NOTE =
+            "Images are attached as visual content; base64 data is never returned in text."
+    }
+
     override val name: String = "get_assets"
 
     override val description: String =
-        "Batch query asset metadata (fileName, dimensions, role, folder, page references) by assetHashes, with optional Base64 image data (includeImageData=true) for visual inspection."
+        "Batch query asset metadata (fileName, dimensions, role, folder, page references) by assetHashes. When includeImageData=true, matched images are automatically returned to you as visual content (auto-downscaled thumbnails, up to $MAX_INLINE_IMAGES images per call in request order); the response text never contains base64 data."
 
     override val annotations: ToolAnnotations = ToolAnnotations(
         readOnlyHint = true,
@@ -56,7 +65,7 @@ class GetAssetsTool(
             })
             put("includeImageData", buildJsonObject {
                 put("type", "boolean")
-                put("description", "Optional: Include Base64 image data for visual review, default false.")
+                put("description", "Optional: Return matched images (up to $MAX_INLINE_IMAGES per call, in request order) as visual content thumbnails instead of text; each asset carries a 0-based imageIndex, default false.")
             })
             put("projectName", buildJsonObject {
                 put("type", "string")
@@ -127,7 +136,11 @@ class GetAssetsTool(
         }
 
         val folderMap = library.folders.associateBy { it.id }
+        // includeImageData=true 时按请求顺序排列命中项，使附图配额优先分配给请求靠前的素材
+        val requestOrder = targetHashSet.toList()
         val matchedItems = library.items.filter { it.hash in targetHashSet }
+            .let { hits -> if (includeImage) hits.sortedBy { requestOrder.indexOf(it.hash) } else hits }
+        val attachedImages = mutableListOf<ToolContent.Image>()
 
         val assetsJsonArray = buildJsonArray {
             for (item in matchedItems) {
@@ -136,22 +149,26 @@ class GetAssetsTool(
                 val role = AssetManifestHelper.inferAssetRole(item.name)
                 val usedList = usageMap[item.hash] ?: emptyList()
 
-                var imageDataUri: String? = null
+                var imageIndex: Int? = null
+                var imageOmitted = false
                 if (includeImage && item.relativePath.isNotBlank()) {
-                    try {
-                        val file = TemplateFile(item.relativePath)
-                        val bytes = file.readBytes()
-                        if (bytes != null && bytes.isNotEmpty()) {
-                            val base64 = Base64.encode(bytes)
-                            val mime = when {
-                                item.relativePath.endsWith(".webp", ignoreCase = true) -> "image/webp"
-                                item.relativePath.endsWith(".jpg", ignoreCase = true) || item.relativePath.endsWith(".jpeg", ignoreCase = true) -> "image/jpeg"
-                                else -> "image/png"
+                    if (attachedImages.size < MAX_INLINE_IMAGES) {
+                        try {
+                            val bytes = TemplateFile(item.relativePath).readBytes()
+                            if (bytes != null && bytes.isNotEmpty()) {
+                                val mime = when {
+                                    item.relativePath.endsWith(".webp", ignoreCase = true) -> "image/webp"
+                                    item.relativePath.endsWith(".jpg", ignoreCase = true) || item.relativePath.endsWith(".jpeg", ignoreCase = true) -> "image/jpeg"
+                                    else -> "image/png"
+                                }
+                                attachedImages.add(ToolContent.Image(base64Data = Base64.encode(bytes), mimeType = mime))
+                                imageIndex = attachedImages.size - 1
                             }
-                            imageDataUri = "data:$mime;base64,$base64"
+                        } catch (e: Exception) {
+                            AppLogger.w("GetAssetsTool", "读取素材 [${item.name}] 图像数据失败: ${e.message}")
                         }
-                    } catch (e: Exception) {
-                        AppLogger.w("GetAssetsTool", "读取素材 [${item.name}] 图像数据失败: ${e.message}")
+                    } else {
+                        imageOmitted = true
                     }
                 }
 
@@ -170,8 +187,11 @@ class GetAssetsTool(
                     put("folderName", folder?.name ?: "根目录")
                     put("folderPath", folderDisplayPath.ifBlank { "/" })
                     put("usedInBlocks", JsonArray(usedList))
-                    if (imageDataUri != null) {
-                        put("imageData", imageDataUri)
+                    if (includeImage) {
+                        put("imageIndex", imageIndex?.let { JsonPrimitive(it) } ?: JsonNull)
+                        if (imageOmitted) {
+                            put("imageOmitted", true)
+                        }
                     }
                 })
             }
@@ -186,6 +206,10 @@ class GetAssetsTool(
             put("requestedCount", targetHashSet.size)
             put("foundCount", matchedItems.size)
             put("assets", assetsJsonArray)
+            if (includeImage) {
+                put("attachedImageCount", attachedImages.size)
+                put("imageNote", IMAGE_NOTE)
+            }
             if (notFoundHashes.isNotEmpty()) {
                 put("notFoundHashes", buildJsonArray {
                     notFoundHashes.forEach { add(it) }
@@ -193,6 +217,9 @@ class GetAssetsTool(
             }
         }
 
-        ToolResult(content = listOf(ToolContent.Text(text = resultJson.toString())))
+        ToolResult(content = buildList {
+            add(ToolContent.Text(text = resultJson.toString()))
+            if (includeImage) addAll(attachedImages)
+        })
     }
 }

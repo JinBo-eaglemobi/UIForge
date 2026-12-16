@@ -1,15 +1,18 @@
 package com.uiforge.service.chat
 
+import com.uiforge.service.ai.InteractionsInputSanitizer
+
 /**
  * AI 对话异常类型分类枚举
  */
 enum class ChatErrorType {
-    RATE_LIMIT_429,     // 官方配额受限或并发超限
-    OVERLOADED_503,     // 服务过载或临时不可用
-    TIMEOUT,            // 网络/套接字连接超时
-    SAFETY_BLOCKED,     // 触发 Google 安全合规拦截
-    INVALID_PROTOCOL,   // 协议/参数错误 (如 Interactions API 格式不匹配)
-    UNKNOWN             // 未知/未明确分类的异常
+    RATE_LIMIT_429,        // 官方配额受限或并发超限
+    OVERLOADED_503,        // 服务过载或临时不可用
+    TIMEOUT,               // 网络/套接字连接超时
+    SAFETY_BLOCKED,        // 触发 Google 安全合规拦截
+    INPUT_TOKEN_EXCEEDED,  // 输入 token 超出模型上下文上限
+    INVALID_PROTOCOL,      // 协议/参数错误 (如 Interactions API 格式不匹配)
+    UNKNOWN                // 未知/未明确分类的异常
 }
 
 /**
@@ -46,6 +49,16 @@ object ChatErrorClassifier {
         val lower = msg.lowercase()
 
         return when {
+            // 输入 token 超出模型上下文上限 (须最先判定: 服务端同样返回 400, 切换协议无法自愈; 错误体内的 token 计数还可能含 429/503 数字子串)
+            InteractionsInputSanitizer.isInputTokenExceeded(msg, null) || msg.contains("超出模型上下文上限") -> {
+                ClassifiedChatError(
+                    type = ChatErrorType.INPUT_TOKEN_EXCEEDED,
+                    friendlyTitle = "输入内容超出模型上下文上限",
+                    friendlyAdvice = "减少单次读取的素材数量或拆分任务后重试",
+                    originalMessage = msg,
+                    recommendedAction = ChatErrorAction.RETRY
+                )
+            }
             // 429 配额或速率超限
             lower.contains("429") || lower.contains("resource_exhausted") || lower.contains("quota exceeded") || lower.contains("rate limit") -> {
                 ClassifiedChatError(

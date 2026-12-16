@@ -41,7 +41,7 @@ class ListAssetsTool(
             })
             put("folder", buildJsonObject {
                 put("type", "string")
-                put("description", "Optional: Filter by folder name or relative path (e.g. 'game', 'ui/buttons').")
+                put("description", "Optional: Filter by folder name or relative path (e.g. 'game', 'ui/buttons'). Case-insensitive; also supports parent directory prefix matching (e.g. 'god_cup' matches 'god_cup/ui') and trailing folder name matching (e.g. 'buttons' matches 'ui/buttons'). Leading and trailing slashes are ignored.")
             })
         })
     }
@@ -58,7 +58,7 @@ class ListAssetsTool(
 
         val query = arguments["query"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase()
         val categoryFilter = arguments["category"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase()
-        val folderFilter = arguments["folder"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase()
+        val folderFilter = arguments["folder"]?.jsonPrimitive?.contentOrNull?.trim()?.trim('/', '\\')?.lowercase()?.ifBlank { null }
 
         onProgress?.invoke(0.2f, "正在检索项目 [$projName] 的素材资产清单...")
         val library = StudioAssetManagerService.loadLibrary(projName, fileStorage, preferActiveMemory = true)
@@ -85,9 +85,11 @@ class ListAssetsTool(
             val matchCategory = categoryFilter.isNullOrBlank() ||
                 item.category.lowercase() == categoryFilter
 
+            val lowerFolderPath = folderPath.lowercase()
             val matchFolder = folderFilter.isNullOrBlank() ||
-                folderPath.lowercase() == folderFilter ||
-                folderPath.lowercase().endsWith("/$folderFilter")
+                lowerFolderPath == folderFilter ||
+                lowerFolderPath.startsWith("$folderFilter/") ||
+                lowerFolderPath.endsWith("/$folderFilter")
 
             matchQuery && matchCategory && matchFolder
         }

@@ -59,7 +59,8 @@ fun UIStudioSpecificProperties(
                         draggedPageId = draggedPageId,
                         draggedAssetHash = draggedAssetHash,
                         dragCursorPosition = dragCursorPosition,
-                        onOpenEditListData = onOpenEditListData
+                        onOpenEditListData = onOpenEditListData,
+                        ignoredChildrenCount = block.children.size
                     )
                 }
 

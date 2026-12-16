@@ -58,7 +58,9 @@ fun UIStudioScreen(
     modifier: Modifier = Modifier
 ) {
     val projectState = appViewModel.state.value.project
-    val viewModel = remember(projectState.projectId) {
+    val viewModel: UIStudioViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+        key = "uistudio_${projectState.projectId}"
+    ) {
         UIStudioViewModel()
     }
     val state = viewModel.state
@@ -222,8 +224,8 @@ fun UIStudioScreen(
         if (!isSafe) return@rememberUpdatedState false
 
         when {
-            s.isTransformMode -> {
-                viewModel.canvasEditor.exitTransformMode()
+            s.selectedBlockId != null || s.isTransformMode -> {
+                viewModel.pageManager.clearSelection()
                 true
             }
             s.activeFocusArea == UIStudioFocusArea.ASSET_PANEL && s.selectedAssetHashes.isNotEmpty() -> {
@@ -271,12 +273,20 @@ fun UIStudioScreen(
         com.uiforge.service.mcp.McpUiActionPipeline.registerActiveUiStudioViewModel(viewModel)
         onDispose {
             com.uiforge.service.mcp.McpUiActionPipeline.unregisterActiveUiStudioViewModel(viewModel)
+            viewModel.state.project?.let { currentProj ->
+                if (currentProj !== appViewModel.state.value.project) {
+                    viewModel.markExternalProjectSynced(currentProj)
+                    appViewModel.updateProject(currentProj)
+                }
+            }
         }
     }
 
     LaunchedEffect(projectState) {
-        viewModel.loadProject(projectState)
-        viewModel.checkDraft()
+        if (viewModel.shouldReloadFromExternal(projectState)) {
+            viewModel.loadProject(projectState)
+            viewModel.checkDraft()
+        }
         viewModel.canvasEditor.updateMaxHistorySteps(appViewModel.state.value.globalState.maxHistorySteps)
         try {
             focusRequester.requestFocus()

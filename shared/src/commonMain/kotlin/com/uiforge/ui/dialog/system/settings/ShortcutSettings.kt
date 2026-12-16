@@ -1,12 +1,14 @@
 package com.uiforge.ui.dialog.system.settings
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.uiforge.model.app.ShortcutAction
-import com.uiforge.ui.dialog.system.settings.component.SettingGroupHeader
+import com.uiforge.ui.dialog.system.settings.component.SettingSectionCard
 import com.uiforge.ui.dialog.system.settings.component.ShortcutSettingRow
+import com.uiforge.ui.theme.LocalAppSpacing
 
 /**
  * 快捷键配置设置区块 (工业流线高密度重塑版)。
@@ -22,12 +24,10 @@ fun ShortcutSettings(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(LocalAppSpacing.current.medium)
     ) {
         // ── 1. 历史操作分组 ──
-        SettingGroupHeader("历史撤销与重做")
-
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SettingSectionCard(title = "历史撤销与重做") {
             listOf(ShortcutAction.UNDO, ShortcutAction.REDO).forEach { action ->
                 ShortcutSettingRow(
                     action = action,
@@ -41,21 +41,19 @@ fun ShortcutSettings(
         }
 
         // ── 2. 工程与文件分组 ──
-        SettingGroupHeader("工程与文件")
-
-        ShortcutSettingRow(
-            action = ShortcutAction.SAVE,
-            globalShortcuts = globalState.shortcuts,
-            onSave = { key ->
-                settingsViewModel.saveShortcut(ShortcutAction.SAVE, key)
-                appViewModel.updateShortcutState(ShortcutAction.SAVE, key)
-            }
-        )
+        SettingSectionCard(title = "工程与文件") {
+            ShortcutSettingRow(
+                action = ShortcutAction.SAVE,
+                globalShortcuts = globalState.shortcuts,
+                onSave = { key ->
+                    settingsViewModel.saveShortcut(ShortcutAction.SAVE, key)
+                    appViewModel.updateShortcutState(ShortcutAction.SAVE, key)
+                }
+            )
+        }
 
         // ── 3. 图层编辑分组 ──
-        SettingGroupHeader("图层编辑")
-
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SettingSectionCard(title = "图层编辑") {
             listOf(
                 ShortcutAction.COPY, ShortcutAction.PASTE, ShortcutAction.CUT,
                 ShortcutAction.RENAME, ShortcutAction.DELETE

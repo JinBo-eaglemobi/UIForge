@@ -2,22 +2,28 @@ package com.uiforge.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.uiforge.getPlatform
+import com.uiforge.manager.BackgroundTaskManager
+import com.uiforge.manager.EnvironmentCacheManager
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.app.FullEnvironmentStatus
 import com.uiforge.service.EnvironmentCheckService
 import com.uiforge.service.createEnvironmentCheckService
 import com.uiforge.utils.AppLogger
+import com.uiforge.utils.LocalFileStorage
 
 /**
  * 专门负责 Python 运行环境检测与维护的独立 ViewModel
  */
 class AppEnvViewModel(
-    private val envService: EnvironmentCheckService = createEnvironmentCheckService()
+    private val envService: EnvironmentCheckService = createEnvironmentCheckService(),
+    private val storage: LocalFileStorage? = null
 ) : ViewModel() {
 
     private val _status = MutableStateFlow(FullEnvironmentStatus())
@@ -51,34 +57,79 @@ class AppEnvViewModel(
     val isMarketLoading: StateFlow<Boolean> = _isMarketLoading.asStateFlow()
 
     init {
-        // 启动时自动执行静默自检
-        checkEnvironment()
+        // 订阅集中环境缓存中心：启动时秒级接收绑定缓存，程序进入后接收后台静默验证的增量更新
+        viewModelScope.launch {
+            EnvironmentCacheManager.pythonStatus.collect { cachedStatus ->
+                if (cachedStatus.items.isNotEmpty() && !_status.value.isChecking) {
+                    val currentItems = _status.value.items
+                    val mergedItems = cachedStatus.items.map { newItem ->
+                        val existing = currentItems.find { it.name == newItem.name }
+                        if (existing != null) {
+                            newItem.copy(
+                                installLogs = existing.installLogs,
+                                lastError = existing.lastError,
+                                isSuccess = existing.isSuccess,
+                                isUninstallAction = existing.isUninstallAction
+                            )
+                        } else {
+                            newItem
+                        }
+                    }
+                    _status.update { cachedStatus.copy(items = mergedItems, isChecking = false) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            EnvironmentCacheManager.pipPackages.collect { cachedPip ->
+                if (cachedPip.isNotEmpty() && !_isPipLoading.value) {
+                    _pipPackages.value = cachedPip
+                }
+            }
+        }
     }
 
     /** 执行全量环境检查 */
     fun checkEnvironment() {
         viewModelScope.launch {
+            val taskId = "env_check_all"
+            BackgroundTaskManager.startTask(
+                id = taskId,
+                title = "检测运行环境",
+                detail = "正在检测 Python 与核心依赖...",
+                category = BackgroundTaskCategory.ENVIRONMENT
+            )
             _status.update { it.copy(isChecking = true) }
-            val currentItems = _status.value.items
-            val result = envService.checkAll()
-            // 守恒合并：保留当前已存在的安装/卸载留痕日志与结果状态，防止全量刷新导致错误信息闪烁消失
-            val mergedItems = result.items.map { newItem ->
-                val existing = currentItems.find { it.name == newItem.name }
-                if (existing != null) {
-                    newItem.copy(
-                        installLogs = existing.installLogs,
-                        lastError = existing.lastError,
-                        isSuccess = existing.isSuccess,
-                        isUninstallAction = existing.isUninstallAction
-                    )
-                } else {
-                    newItem
+            try {
+                val currentItems = _status.value.items
+                val result = envService.checkAll()
+                // 守恒合并：保留当前已存在的安装/卸载留痕日志与结果状态，防止全量刷新导致错误信息闪烁消失
+                val mergedItems = result.items.map { newItem ->
+                    val existing = currentItems.find { it.name == newItem.name }
+                    if (existing != null) {
+                        newItem.copy(
+                            installLogs = existing.installLogs,
+                            lastError = existing.lastError,
+                            isSuccess = existing.isSuccess,
+                            isUninstallAction = existing.isUninstallAction
+                        )
+                    } else {
+                        newItem
+                    }
                 }
+                _status.update { result.copy(items = mergedItems, isChecking = false) }
+                EnvironmentCacheManager.updatePythonAndPip(storage, mergedItems, _pipPackages.value)
+                BackgroundTaskManager.completeTask(taskId, "环境检测完成")
+                
+                // 顺便加载 pip 列表
+                loadPipPackages()
+            } catch (e: CancellationException) {
+                _status.update { it.copy(isChecking = false) }
+                BackgroundTaskManager.cancelTask(taskId, "已取消")
+                throw e
+            } catch (e: Exception) {
+                _status.update { it.copy(isChecking = false) }
+                BackgroundTaskManager.failTask(taskId, e.message ?: "环境检测失败")
             }
-            _status.update { result.copy(items = mergedItems, isChecking = false) }
-            
-            // 顺便加载 pip 列表
-            loadPipPackages()
         }
     }
 
@@ -87,6 +138,14 @@ class AppEnvViewModel(
      */
     fun loadPipPackages() {
         viewModelScope.launch {
+            val taskId = "env_pip_load"
+            BackgroundTaskManager.startTask(
+                id = taskId,
+                title = "加载 Pip 依赖列表",
+                detail = "正在读取本地已安装依赖...",
+                category = BackgroundTaskCategory.ENVIRONMENT,
+                progress = 0.2f
+            )
             _isPipLoading.value = true
             try {
                 // 1. 快速读取本地包列表
@@ -94,6 +153,11 @@ class AppEnvViewModel(
                 _pipPackages.value = localPackages
                 
                 // 2. 异步联网查询过期包
+                BackgroundTaskManager.updateTask(
+                    id = taskId,
+                    detail = "正在查询可用更新...",
+                    progress = 0.6f
+                )
                 val outdatedMap = envService.fetchOutdatedPipPackages()
                 if (outdatedMap.isNotEmpty()) {
                     // 更新 Pip 面板数据
@@ -114,6 +178,14 @@ class AppEnvViewModel(
                         s.copy(items = updatedItems)
                     }
                 }
+                EnvironmentCacheManager.updatePythonAndPip(storage, _status.value.items, _pipPackages.value)
+                BackgroundTaskManager.completeTask(taskId, "已加载 ${localPackages.size} 个依赖包")
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消")
+                throw e
+            } catch (e: Exception) {
+                BackgroundTaskManager.failTask(taskId, e.message ?: "加载 Pip 依赖失败")
+                throw e
             } finally {
                 _isPipLoading.value = false
             }
@@ -125,6 +197,13 @@ class AppEnvViewModel(
      */
     fun loadMarketPage(pageIndex: Int = 0) {
         viewModelScope.launch {
+            val taskId = "env_market_load"
+            BackgroundTaskManager.startTask(
+                id = taskId,
+                title = "加载 PyPI 扩展市场",
+                detail = "正在拉取第 ${pageIndex + 1} 页...",
+                category = BackgroundTaskCategory.ENVIRONMENT
+            )
             _isMarketLoading.value = true
             _marketPage.value = pageIndex
             AppLogger.i("AppEnvViewModel", "🌐 开始加载探索市场页面: $pageIndex")
@@ -193,9 +272,15 @@ class AppEnvViewModel(
                 } else {
                      _isMarketLoading.value = false 
                 }
+                BackgroundTaskManager.completeTask(taskId, "已加载第 ${pageIndex + 1} 页")
+            } catch (e: CancellationException) {
+                _isMarketLoading.value = false
+                BackgroundTaskManager.cancelTask(taskId, "已取消")
+                throw e
             } catch (e: Exception) {
                 AppLogger.e("AppEnvViewModel", "❌ 加载探索市场失败", e)
                 _isMarketLoading.value = false 
+                BackgroundTaskManager.failTask(taskId, e.message ?: "加载探索市场失败")
             } finally {
                 AppLogger.i("AppEnvViewModel", "🏁 探索市场页面 $pageIndex 初始渲染结束")
             }
@@ -233,12 +318,32 @@ class AppEnvViewModel(
     fun batchInstallPipPackages(names: List<String>) {
         if (names.isEmpty()) return
         viewModelScope.launch {
+            val taskId = "env_pip_batch"
+            BackgroundTaskManager.startTask(
+                id = taskId,
+                title = "批量安装/更新 Pip 依赖",
+                detail = names.joinToString(", "),
+                category = BackgroundTaskCategory.ENVIRONMENT
+            )
             _isPipActionInProgress.value = true
             _pipLogs.value = listOf("正在开始批量安装/更新: ${names.joinToString(", ")}...")
-            envService.batchInstallPipPackages(names).collect { log ->
-                _pipLogs.update { it + log }
+            try {
+                envService.batchInstallPipPackages(names).collect { log ->
+                    _pipLogs.update { it + log }
+                    val trimmed = log.trim()
+                    if (trimmed.isNotEmpty()) {
+                        BackgroundTaskManager.updateTask(taskId, detail = trimmed.take(80))
+                    }
+                }
+                BackgroundTaskManager.completeTask(taskId, "批量安装/更新完成")
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消")
+                throw e
+            } catch (e: Exception) {
+                BackgroundTaskManager.failTask(taskId, e.message ?: "批量安装/更新失败")
+            } finally {
+                _isPipActionInProgress.value = false
             }
-            _isPipActionInProgress.value = false
             loadPipPackages()
             checkEnvironment()
         }
@@ -250,12 +355,32 @@ class AppEnvViewModel(
     fun batchUninstallPipPackages(names: List<String>) {
         if (names.isEmpty()) return
         viewModelScope.launch {
+            val taskId = "env_pip_batch"
+            BackgroundTaskManager.startTask(
+                id = taskId,
+                title = "批量卸载 Pip 依赖",
+                detail = names.joinToString(", "),
+                category = BackgroundTaskCategory.ENVIRONMENT
+            )
             _isPipActionInProgress.value = true
             _pipLogs.value = listOf("正在开始批量卸载: ${names.joinToString(", ")}...")
-            envService.batchUninstallPipPackages(names).collect { log ->
-                _pipLogs.update { it + log }
+            try {
+                envService.batchUninstallPipPackages(names).collect { log ->
+                    _pipLogs.update { it + log }
+                    val trimmed = log.trim()
+                    if (trimmed.isNotEmpty()) {
+                        BackgroundTaskManager.updateTask(taskId, detail = trimmed.take(80))
+                    }
+                }
+                BackgroundTaskManager.completeTask(taskId, "批量卸载完成")
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask(taskId, "已取消")
+                throw e
+            } catch (e: Exception) {
+                BackgroundTaskManager.failTask(taskId, e.message ?: "批量卸载失败")
+            } finally {
+                _isPipActionInProgress.value = false
             }
-            _isPipActionInProgress.value = false
             loadPipPackages()
             checkEnvironment()
         }
@@ -290,6 +415,13 @@ class AppEnvViewModel(
     /** 安装特定的环境依赖项并记录实时日志与结果 */
     fun installEnvironmentItem(name: String) {
         viewModelScope.launch {
+            val taskId = "env_item_$name"
+            BackgroundTaskManager.startTask(
+                id = taskId,
+                title = "安装环境组件: $name",
+                detail = "正在准备安装...",
+                category = BackgroundTaskCategory.ENVIRONMENT
+            )
             // 标记正在安装
             _status.update { s ->
                 val newItems = s.items.map { 
@@ -305,11 +437,15 @@ class AppEnvViewModel(
             }
 
             var hasError = false
+            var isCancelled = false
             var finalErrorMessage: String? = null
 
             try {
                 envService.installItem(name).collect { log ->
                     val trimmed = log.trimStart()
+                    if (trimmed.isNotEmpty()) {
+                        BackgroundTaskManager.updateTask(taskId, detail = trimmed.take(80))
+                    }
                     if (trimmed.startsWith("❌")) {
                         hasError = true
                         finalErrorMessage = log
@@ -332,6 +468,10 @@ class AppEnvViewModel(
                         s.copy(items = newItems)
                     }
                 }
+            } catch (e: CancellationException) {
+                isCancelled = true
+                BackgroundTaskManager.cancelTask(taskId, "已取消")
+                throw e
             } catch (e: Exception) {
                 hasError = true
                 finalErrorMessage = e.message ?: "未知异常"
@@ -342,11 +482,12 @@ class AppEnvViewModel(
                     s.copy(items = newItems)
                 }
             } finally {
+                var isFinalSuccess = false
                 // 标记安装结束，留痕安装结果与错误
                 _status.update { s ->
                     val newItems = s.items.map { 
                         if (it.name == name) {
-                            val isFinalSuccess = !hasError && (it.installLogs.any { line -> line.contains("✅") } || it.isInstalled)
+                            isFinalSuccess = !hasError && (it.installLogs.any { line -> line.contains("✅") } || it.isInstalled)
                             it.copy(
                                 isInstalling = false,
                                 isSuccess = isFinalSuccess,
@@ -355,6 +496,13 @@ class AppEnvViewModel(
                         } else it 
                     }
                     s.copy(items = newItems)
+                }
+                if (!isCancelled) {
+                    if (isFinalSuccess) {
+                        BackgroundTaskManager.completeTask(taskId, "$name 安装完成")
+                    } else {
+                        BackgroundTaskManager.failTask(taskId, finalErrorMessage ?: "安装未成功完成")
+                    }
                 }
             }
 
@@ -366,6 +514,13 @@ class AppEnvViewModel(
     /** 卸载特定的环境依赖项并记录实时日志与结果 */
     fun uninstallEnvironmentItem(name: String) {
         viewModelScope.launch {
+            val taskId = "env_item_$name"
+            BackgroundTaskManager.startTask(
+                id = taskId,
+                title = "卸载环境组件: $name",
+                detail = "正在准备卸载...",
+                category = BackgroundTaskCategory.ENVIRONMENT
+            )
             // 标记正在卸载
             _status.update { s ->
                 val newItems = s.items.map {
@@ -381,11 +536,15 @@ class AppEnvViewModel(
             }
 
             var hasError = false
+            var isCancelled = false
             var finalErrorMessage: String? = null
 
             try {
                 envService.uninstallItem(name).collect { log ->
                     val trimmed = log.trimStart()
+                    if (trimmed.isNotEmpty()) {
+                        BackgroundTaskManager.updateTask(taskId, detail = trimmed.take(80))
+                    }
                     if (trimmed.startsWith("❌")) {
                         hasError = true
                         finalErrorMessage = log
@@ -408,6 +567,10 @@ class AppEnvViewModel(
                         s.copy(items = newItems)
                     }
                 }
+            } catch (e: CancellationException) {
+                isCancelled = true
+                BackgroundTaskManager.cancelTask(taskId, "已取消")
+                throw e
             } catch (e: Exception) {
                 hasError = true
                 finalErrorMessage = e.message ?: "未知异常"
@@ -418,10 +581,11 @@ class AppEnvViewModel(
                     s.copy(items = newItems)
                 }
             } finally {
+                var isFinalSuccess = false
                 _status.update { s ->
                     val newItems = s.items.map {
                         if (it.name == name) {
-                            val isFinalSuccess = !hasError && (it.installLogs.any { line -> line.contains("✅") && line.contains(name, ignoreCase = true) })
+                            isFinalSuccess = !hasError && (it.installLogs.any { line -> line.contains("✅") && line.contains(name, ignoreCase = true) })
                             if (isFinalSuccess) {
                                 // 卸载成功后直接清除命令输出框，同步取消折叠状态
                                 it.copy(
@@ -442,6 +606,13 @@ class AppEnvViewModel(
                         } else it
                     }
                     s.copy(items = newItems)
+                }
+                if (!isCancelled) {
+                    if (isFinalSuccess) {
+                        BackgroundTaskManager.completeTask(taskId, "$name 卸载完成")
+                    } else {
+                        BackgroundTaskManager.failTask(taskId, finalErrorMessage ?: "卸载未成功完成")
+                    }
                 }
             }
 

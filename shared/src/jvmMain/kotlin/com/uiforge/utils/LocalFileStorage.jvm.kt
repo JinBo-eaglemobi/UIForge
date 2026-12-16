@@ -162,14 +162,14 @@ actual class LocalFileStorage {
 
     actual suspend fun readFromFile(fileName: String): String? = withContext(Dispatchers.IO) {
         val file = resolveEntryPath(fileName)
-        val exists = file.exists()
-        if (!exists) AppLogger.d("LocalFileStorage", "🔍 读取文件不存在: $fileName")
-        return@withContext if (exists) file.readText() else null
+        val isFile = file.exists() && file.isFile
+        if (!isFile) AppLogger.d("LocalFileStorage", "🔍 读取文件不存在或为目录: $fileName")
+        return@withContext if (isFile) file.readText() else null
     }
 
     actual suspend fun readBytesFromFile(fileName: String): ByteArray? = withContext(Dispatchers.IO) {
         val file = resolveEntryPath(fileName)
-        return@withContext if (file.exists()) file.readBytes() else null
+        return@withContext if (file.exists() && file.isFile) file.readBytes() else null
     }
 
     actual suspend fun listFiles(): List<String> = withContext(Dispatchers.IO) {

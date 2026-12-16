@@ -1,0 +1,325 @@
+package com.uiforge.ui.component.dialog
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ClearAll
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.PendingActions
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import com.uiforge.getCurrentTimeMillis
+import com.uiforge.manager.BackgroundTaskManager
+import com.uiforge.model.app.BackgroundTaskStatus
+import com.uiforge.ui.common.VerticalScrollbarAdapter
+import com.uiforge.ui.component.AppButton
+import com.uiforge.ui.component.AppButtonTier
+import com.uiforge.ui.component.AppButtonVariant
+import com.uiforge.ui.component.AppIconButton
+import com.uiforge.ui.component.AppIconButtonTier
+import com.uiforge.ui.component.AppIconButtonVariant
+import com.uiforge.ui.component.tip
+import com.uiforge.ui.theme.AppShapes
+import com.uiforge.ui.theme.LocalAppSpacing
+import com.uiforge.ui.theme.cardBackground
+import com.uiforge.ui.theme.success
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+/**
+ * IDEA 风格后台异步任务管理弹窗。
+ *
+ * 展示所有正在执行与近期结束的后台任务，支持查看阶段描述、实时进度条、耗时与单个可取消任务的中止。
+ */
+@Composable
+fun BackgroundTasksDialog(
+    onDismissRequest: () -> Unit
+) {
+    val tasks by BackgroundTaskManager.tasks.collectAsState()
+    val runningCount = tasks.count { it.status == BackgroundTaskStatus.RUNNING }
+    var nowMs by remember { mutableStateOf(getCurrentTimeMillis()) }
+    LaunchedEffect(runningCount) {
+        if (runningCount > 0) {
+            nowMs = getCurrentTimeMillis()
+            while (true) {
+                delay(1000L)
+                nowMs = getCurrentTimeMillis()
+            }
+        }
+    }
+    val completedCount = tasks.size - runningCount
+    val spacing = LocalAppSpacing.current
+    val scrollState = rememberScrollState()
+
+    AppDraggableDialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) { dragState ->
+        Surface(
+            modifier = Modifier
+                .width(spacing.dialogConfigWidth)
+                .heightIn(min = 260.dp, max = 520.dp),
+            shape = AppShapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                AppDialogHeader(
+                    title = if (runningCount > 0) "后台任务 ($runningCount 运行中)" else "后台任务",
+                    state = dragState,
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.PendingActions,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    actions = {
+                        if (completedCount > 0) {
+                            AppButton(
+                                text = "清除已完成",
+                                onClick = { BackgroundTaskManager.clearCompleted() },
+                                tier = AppButtonTier.COMPACT,
+                                variant = AppButtonVariant.GHOST,
+                                icon = Icons.Default.ClearAll
+                            )
+                        }
+                    },
+                    onClose = onDismissRequest
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                if (tasks.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(200.dp)
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PendingActions,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = "当前没有后台运行或历史任务",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .heightIn(max = 420.dp)
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(scrollState)
+                                .padding(16.dp)
+                        ) {
+                            tasks.forEach { item ->
+                                val isRunning = item.status == BackgroundTaskStatus.RUNNING
+                                val statusColor = when (item.status) {
+                                    BackgroundTaskStatus.RUNNING -> MaterialTheme.colorScheme.primary
+                                    BackgroundTaskStatus.SUCCEEDED -> MaterialTheme.colorScheme.success
+                                    BackgroundTaskStatus.FAILED -> MaterialTheme.colorScheme.error
+                                    BackgroundTaskStatus.CANCELLED -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                                val elapsedSec = (((item.finishedAtMs ?: nowMs) - item.startedAtMs)
+                                    .coerceAtLeast(0L) / 1000.0)
+                                val elapsedText = if (elapsedSec < 1.0) "< 1s" else "${(elapsedSec * 10).roundToInt() / 10.0}s"
+
+                                Surface(
+                                    shape = AppShapes.medium,
+                                    color = MaterialTheme.colorScheme.cardBackground,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isRunning) {
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                        }
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                if (!isRunning) {
+                                                    val statusIcon = when (item.status) {
+                                                        BackgroundTaskStatus.SUCCEEDED -> Icons.Default.CheckCircle
+                                                        BackgroundTaskStatus.FAILED -> Icons.Default.Error
+                                                        BackgroundTaskStatus.CANCELLED -> Icons.Default.Cancel
+                                                        BackgroundTaskStatus.RUNNING -> Icons.Default.PendingActions
+                                                    }
+                                                    Icon(
+                                                        imageVector = statusIcon,
+                                                        contentDescription = null,
+                                                        tint = statusColor,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                }
+                                                Surface(
+                                                    shape = AppShapes.small,
+                                                    color = MaterialTheme.colorScheme.surfaceContainerHighest
+                                                ) {
+                                                    Text(
+                                                        text = item.category.displayName,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = item.title,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = elapsedText,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                if (isRunning && item.cancellable) {
+                                                    AppIconButton(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = "取消任务",
+                                                        tooltip = "取消该后台任务",
+                                                        onClick = { BackgroundTaskManager.cancelTask(item.id) },
+                                                        tier = AppIconButtonTier.COMPACT,
+                                                        variant = AppIconButtonVariant.GHOST
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        if (item.detail.isNotBlank()) {
+                                            Text(
+                                                text = item.detail,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (item.status == BackgroundTaskStatus.FAILED) {
+                                                    MaterialTheme.colorScheme.error
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+
+                                        if (isRunning) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                val progress = item.progress
+                                                if (progress != null) {
+                                                    LinearProgressIndicator(
+                                                        progress = { progress },
+                                                        modifier = Modifier.weight(1f).height(5.dp),
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                        strokeCap = StrokeCap.Round
+                                                    )
+                                                    Text(
+                                                        text = "${(progress * 100f).roundToInt()}%",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        fontWeight = FontWeight.SemiBold
+                                                    )
+                                                } else {
+                                                    LinearProgressIndicator(
+                                                        modifier = Modifier.weight(1f).height(5.dp),
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                        strokeCap = StrokeCap.Round
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        VerticalScrollbarAdapter(
+                            scrollState = scrollState,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight()
+                                .padding(vertical = 8.dp, horizontal = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

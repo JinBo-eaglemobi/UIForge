@@ -26,11 +26,14 @@ import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.gp_btn_create
 import uiforge.composeapp.generated.resources.gp_form_name
 import uiforge.composeapp.generated.resources.gp_form_name_placeholder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.uiforge.data.TemplateFile
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.extend.rememberClipboardAction
+import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.model.app.AppScreen
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.state.ui.ProjectState
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.tip
@@ -370,6 +373,13 @@ fun StandaloneUIProjectForm(
 
                     scope.launch {
                         isCheckingDuplicate = true
+                        BackgroundTaskManager.startTask(
+                            id = "create_ui_project",
+                            title = "创建 UI Studio 工程",
+                            detail = "正在检测项目名称「$effectiveName」...",
+                            category = BackgroundTaskCategory.SYSTEM,
+                            progress = 0.2f
+                        )
                         try {
                             val sanitized = templateRepo.sanitizeName(effectiveName)
                             val existing = templateRepo.getTemplateByName(effectiveName)
@@ -380,8 +390,14 @@ fun StandaloneUIProjectForm(
                                 existingLoadedProject = existing
                                 duplicateProjectName = effectiveName
                                 showDuplicateDialog = true
+                                BackgroundTaskManager.completeTask("create_ui_project", "检测到同名工程「$effectiveName」，等待用户决策")
                             } else {
                                 // 不存在同名项目：统一调用公用函数创建 UI Studio 工程并持久化，直接进入 UI Studio
+                                BackgroundTaskManager.updateTask(
+                                    id = "create_ui_project",
+                                    detail = "正在初始化并持久化工程「$effectiveName」...",
+                                    progress = 0.6f
+                                )
                                 val newProject = templateRepo.createStudioProject(
                                     projectName = effectiveName,
                                     canvasWidth = finalWidth,
@@ -394,7 +410,14 @@ fun StandaloneUIProjectForm(
                                 appViewModel.loadProject(effectiveName, newProject)
                                 appViewModel.navigateTo(AppScreen.UI_STUDIO)
                                 Toast.show("成功创建、持久化并进入 UI Studio", type = ToastType.SUCCESS)
+                                BackgroundTaskManager.completeTask("create_ui_project", "工程「$effectiveName」创建成功")
                             }
+                        } catch (e: CancellationException) {
+                            BackgroundTaskManager.cancelTask("create_ui_project", "已取消")
+                            throw e
+                        } catch (e: Exception) {
+                            BackgroundTaskManager.failTask("create_ui_project", e.message ?: "创建工程失败")
+                            throw e
                         } finally {
                             isCheckingDuplicate = false
                         }

@@ -19,6 +19,7 @@ object ToolExposurePolicy {
         // 2. 运行态感知与实机自审
         "get_runtime_status",
         "capture_ui_snapshot",
+        "compose_page_screenshot",
         // 3. 项目模板全貌查询与素材资产发现提取
         "list_templates",
         "get_template",
@@ -69,4 +70,21 @@ object ToolExposurePolicy {
      */
     fun isExposedToAi(name: String): Boolean =
         isCoreExposed(name) && name !in EXCLUDED_AI_TOOL_NAMES
+
+    /**
+     * 判定工具是否在动态门禁过滤后对 AI 声明可见
+     */
+    fun isExposedToAi(name: String, blockedTools: Set<String>): Boolean =
+        isCoreExposed(name) && name !in EXCLUDED_AI_TOOL_NAMES && name !in blockedTools
+
+    /**
+     * 判定工具是否在核心/额外显式白名单与动态门禁过滤后对 AI 声明可见
+     */
+    fun isExposedWithExtra(
+        name: String,
+        extraExplicitToolNames: Set<String>,
+        blockedTools: Set<String>
+    ): Boolean = (isCoreExposed(name) || name in extraExplicitToolNames) &&
+        name !in EXCLUDED_AI_TOOL_NAMES &&
+        name !in blockedTools
 }

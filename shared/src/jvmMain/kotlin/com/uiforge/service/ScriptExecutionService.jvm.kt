@@ -1,7 +1,11 @@
 package com.uiforge.service
 
+import com.uiforge.getCurrentTimeMillis
+import com.uiforge.manager.BackgroundTaskManager
+import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.utils.LocalFileStorage
 import com.uiforge.utils.PythonEnvResolver
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -39,6 +43,36 @@ class JvmScriptExecutionService : ScriptExecutionService {
     }
 
     override suspend fun execute(request: ScriptExecutionRequest): ScriptExecutionResult = withContext(Dispatchers.IO) {
+        val taskId = "script_exec_${getCurrentTimeMillis()}"
+        val targetLabel = request.scriptPath?.takeIf { it.isNotBlank() }?.let { File(it).name }
+            ?: request.language.ifBlank { "auto" }
+        BackgroundTaskManager.startTask(
+            id = taskId,
+            title = "执行脚本: $targetLabel",
+            detail = "正在准备运行环境...",
+            category = BackgroundTaskCategory.SYSTEM
+        )
+        try {
+            val result = executeInternal(request, taskId)
+            if (result.success) {
+                BackgroundTaskManager.completeTask(taskId, "执行成功 (${result.durationMs}ms)")
+            } else {
+                BackgroundTaskManager.failTask(taskId, result.errorMessage ?: "退出码: ${result.exitCode}")
+            }
+            result
+        } catch (e: CancellationException) {
+            BackgroundTaskManager.cancelTask(taskId, "已取消")
+            throw e
+        } catch (t: Throwable) {
+            BackgroundTaskManager.failTask(taskId, t.message ?: t::class.simpleName ?: "执行异常")
+            throw t
+        }
+    }
+
+    private suspend fun executeInternal(
+        request: ScriptExecutionRequest,
+        taskId: String
+    ): ScriptExecutionResult = withContext(Dispatchers.IO) {
         val startTime = System.currentTimeMillis()
         val rawScript = request.script?.takeIf { it.isNotBlank() }
         val rawScriptPath = request.scriptPath?.takeIf { it.isNotBlank() }
@@ -121,6 +155,8 @@ class JvmScriptExecutionService : ScriptExecutionService {
                     stderr = "",
                     errorMessage = buildUnavailableRuntimeError(selectedLang, caps)
                 )
+
+            BackgroundTaskManager.updateTask(taskId, detail = "正在运行 $selectedLang 脚本...")
 
             val pb = ProcessBuilder(command).directory(workDirFile)
             pb.environment()["PYTHONIOENCODING"] = "utf-8"

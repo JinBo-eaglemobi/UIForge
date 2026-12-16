@@ -23,7 +23,6 @@ import com.uiforge.ui.feature.gameproject.NewGameProjectCard
 import com.uiforge.ui.feature.ModuleCard
 import com.uiforge.ui.theme.AppShapes
 import com.uiforge.viewmodel.AppViewModel
-import com.uiforge.viewmodel.GameProjectViewModel
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.state.ui.ProjectState
 import com.uiforge.getPlatform
@@ -40,13 +39,19 @@ import com.uiforge.ui.theme.LocalAppSpacing
  *
  * @param appViewModel 全局基础 ViewModel。
  * @param templateRepo 模板数据存储库。
- * @param gameProjectViewModel 游戏项目管理 ViewModel。
+ * @param gameProjects 已纳管的游戏项目列表（轻量加载，不提前初始化重型 ViewModel）。
+ * @param onRefreshGameProjects 刷新游戏项目列表回调。
+ * @param onOpenGameProject 打开游戏项目回调（按需懒初始化 GameProjectViewModel）。
+ * @param onDeleteGameProject 删除游戏项目回调。
  */
 @Composable
 fun HomeScreen(
     appViewModel: AppViewModel,
     templateRepo: TemplateRepository,
-    gameProjectViewModel: GameProjectViewModel
+    gameProjects: List<GameProjectInfo>,
+    onRefreshGameProjects: () -> Unit,
+    onOpenGameProject: (GameProjectInfo) -> Unit,
+    onDeleteGameProject: (String, Boolean) -> Unit
 ) {
     var templatesList by remember { mutableStateOf(emptyList<Pair<String, ProjectState>>()) }
     val coroutineScope = rememberCoroutineScope()
@@ -57,13 +62,14 @@ fun HomeScreen(
     // 每次进入大厅时，重新从本地物理磁盘扫描加载最新的模板数据，杜绝脏内存复用
     LaunchedEffect(Unit) {
         templatesList = templateRepo.getTemplates()
+        onRefreshGameProjects()
     }
 
     // 监听顶部导航栏手动刷新大厅事件，重新全量读取模板与项目并提示
     LaunchedEffect(Unit) {
         appViewModel.refreshHomeEvent.collect {
             templatesList = templateRepo.getTemplates()
-            gameProjectViewModel.refreshProjects()
+            onRefreshGameProjects()
             Toast.show(refreshSuccessMsg, ToastType.SUCCESS)
         }
     }
@@ -103,11 +109,11 @@ fun HomeScreen(
                     }
 
                     // 已纳管游戏项目卡片（secondaryContainer 色调 + 角标区分）
-                    items(gameProjectViewModel.projects, key = { it.id }) { info ->
+                    items(gameProjects, key = { it.id }) { info ->
                         GameProjectCard(
                             info = info,
                             onOpen = {
-                                gameProjectViewModel.openProject(info)
+                                onOpenGameProject(info)
                                 appViewModel.navigateTo(AppScreen.GAME_PROJECT_WORKSPACE)
                             },
                             onOpenFileDir = { getPlatform().openInFileExplorer(info.localPath) },
@@ -206,7 +212,7 @@ fun HomeScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        gameProjectViewModel.deleteProject(info.id, deleteFilesOnDisk.value)
+                        onDeleteGameProject(info.id, deleteFilesOnDisk.value)
                         projectToDelete = null
                     },
                     shape = AppShapes.medium

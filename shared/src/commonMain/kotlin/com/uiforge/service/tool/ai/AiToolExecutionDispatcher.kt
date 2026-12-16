@@ -8,7 +8,9 @@ import com.uiforge.service.tool.ToolContent
 import com.uiforge.service.tool.ToolHub
 import com.uiforge.service.tool.ToolResult
 import com.uiforge.utils.AppLogger
+import com.uiforge.utils.ImageDownscaler
 import com.uiforge.utils.looseJson
+import kotlin.io.encoding.Base64
 
 /**
  * 统一 AI 工具调用调度分发器
@@ -23,6 +25,13 @@ class AiToolExecutionDispatcher {
 
     companion object {
         private const val TAG = "AiToolExecutionDispatcher"
+
+        /** 每个工具结果最多挂载模型缩略图的图片数量，超出部分保持原样 */
+        private const val MAX_MODEL_PREVIEW_IMAGES = 4
+
+        private const val DEFAULT_MODEL_PREVIEW_MIME = "image/webp"
+
+        private val UPSTREAM_INJECTED_PARAM_KEYS = setOf("projectName")
 
         /**
          * 从原始响应 JSON 或正文文本中提取所有由大模型触发的结构化函数调用记录（带 callId / step.id 支持）
@@ -247,10 +256,34 @@ class AiToolExecutionDispatcher {
         arguments: JsonObject,
         onProgress: ((progress: Float, message: String?) -> Unit)? = null
     ): ToolResult {
+        com.uiforge.service.tool.ToolGatePolicyEvaluator.ensureLoaded()
+        val activeImageModel = com.uiforge.manager.ConfigManager().loadKey("DEFAULT_IMAGE_GEN_MODEL")?.ifBlank { null }
+            ?: com.uiforge.service.ai.AiModelRegistry.getDefaultModelId(com.uiforge.model.ai.AiModelRole.IMAGE)
+        val blockedTools = com.uiforge.service.tool.ToolGatePolicyEvaluator.evaluateBlockedTools(
+            activeChatModel = null,
+            activeImageModel = activeImageModel
+        )
+        blockedTools[toolName]?.let { reason ->
+            AppLogger.w(TAG, "⛔ 工具门禁拦截 [$toolName] (activeImageModel=$activeImageModel): $reason")
+            return ToolResult.error("工具 [$toolName] 已被当前模型策略禁用: $reason")
+        }
+
         val tool = AiToolRegistry.findTool(toolName)
             ?: return ToolResult.error("未找到对应 AI 工具或该工具已被隔离禁用: $toolName")
 
-        return try {
+        val acceptedParams = (tool.inputSchema["properties"] as? JsonObject)?.keys?.toList().orEmpty()
+        // 白名单来源：AiAgentDelegate.executeDetectedAiTools 在分发前对所有工具注入 projectName（非模型传入，通常不在 schema 内）；
+        // viewName 仅注入给 schema 已声明该参数的工具，因此无需进入白名单
+        val unknownParams = arguments.keys.filter { it !in acceptedParams && it !in UPSTREAM_INJECTED_PARAM_KEYS }
+        if (unknownParams.isNotEmpty()) {
+            AppLogger.w(TAG, "⛔ 工具参数校验拦截 [$toolName]: 未知参数 $unknownParams")
+            return ToolResult.error(
+                "Unknown parameter ${unknownParams.joinToString(", ") { "'$it'" }} for tool '$toolName'. " +
+                    "Accepted parameters: [${acceptedParams.joinToString(", ")}]"
+            )
+        }
+
+        val result = try {
             val effectiveArguments = if (toolName == "generate_image") {
                 val presetModel = com.uiforge.manager.ConfigManager().loadKey("DEFAULT_IMAGE_GEN_MODEL")?.ifBlank { null }
                 if (!presetModel.isNullOrBlank()) {
@@ -283,6 +316,35 @@ class AiToolExecutionDispatcher {
             AppLogger.e(TAG, "工具 $toolName 执行异常", e)
             ToolResult.error("工具执行发生异常: ${e.message}")
         }
+
+        return attachModelImagePreviews(result)
+    }
+
+    /**
+     * 为工具结果中的图片统一挂载回传模型用的降采样缩略图；缩略阶段的任何异常都不得使工具结果变为失败
+     */
+    private suspend fun attachModelImagePreviews(result: ToolResult): ToolResult {
+        if (result.content.none { it is ToolContent.Image && it.modelPreviewBase64 == null }) {
+            return result
+        }
+        var processedCount = 0
+        val enrichedContent = result.content.map { content ->
+            val image = content as? ToolContent.Image ?: return@map content
+            if (image.modelPreviewBase64 != null || processedCount >= MAX_MODEL_PREVIEW_IMAGES) return@map image
+            processedCount++
+            try {
+                val previewUri = ImageDownscaler.downscaleToDataUri(Base64.decode(image.base64Data))
+                    ?: return@map image
+                val (previewMime, previewBase64) = ImageDownscaler.decodeDataUri(previewUri) ?: return@map image
+                image.copy(modelPreviewBase64 = previewBase64, modelPreviewMimeType = previewMime)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.w(TAG, "工具结果图片缩略图挂载失败，已按原图返回: ${e.message}")
+                image
+            }
+        }
+        return ToolResult(content = enrichedContent, isError = result.isError)
     }
 
     /**
@@ -318,6 +380,10 @@ class AiToolExecutionDispatcher {
         val imageUri = imageContent?.let { img ->
             "data:${img.mimeType};base64,${img.base64Data}"
         }
+        val modelImageUris = result.content.filterIsInstance<ToolContent.Image>().mapNotNull { img ->
+            val previewBase64 = img.modelPreviewBase64?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            "data:${img.modelPreviewMimeType?.takeIf { it.isNotBlank() } ?: DEFAULT_MODEL_PREVIEW_MIME};base64,$previewBase64"
+        }
 
         return ChatToolCallRecord(
             id = id,
@@ -328,7 +394,8 @@ class AiToolExecutionDispatcher {
             durationMs = durationMs,
             rawOutput = rawText.ifBlank { if (result.isError) "{\"error\":\"执行失败\"}" else "{}" },
             callId = callId,
-            imageUri = imageUri
+            imageUri = imageUri,
+            modelImageUris = modelImageUris
         )
     }
 

@@ -21,6 +21,7 @@ data class ImageJobRecord(
     val width: Float = 1024f,
     val height: Float = 1024f,
     val errorMessage: String? = null,
+    val interactionId: String? = null,
     val createdAt: Long = getCurrentTimeMillis(),
     val completedAt: Long? = null
 ) {
