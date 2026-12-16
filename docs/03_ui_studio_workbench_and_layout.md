@@ -92,7 +92,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
 - **父子页面双向联动与独立性守恒**：
   - **主界面调整不影响子组件**：在主页面（如 MainPage）调整该复合组件整体的 X/Y 或宽高时，仅改变其在主页面的承载形态，子组件内部的相对坐标与排版保持独立守恒；
   - **子界面修改实时镜像回显**：在组件子页面内部选中子图元修改 X、Y、宽 W、高 H 时，不仅当前子页面画布与微缩预览图即时变化，主页面中的对应复合组件也会实时镜像更新；
-  - **图片渲染绝对贴合边界**：画布组件与微缩预览均采用 `ContentScale.FillBounds` 渲染，使图片严格按照用户设定的 `宽 W × 高 H` 矩形外框等比或拉伸贴合，杜绝单边修改宽高图片不变化的现象；
+  - **图元 1:1 真实渲染与图片缩放模式 (`ImageScaleMode`)**：画布背景阴影层与图元渲染层分离解耦，图元使用 `requiredSize` 严格按照属性面板 `宽 W × 高 H` 1:1 真实尺寸渲染（不因大于画板而被夹紧或被底板阴影裁剪）；`IMAGE` 图元独立使用 `ImageScaleMode`（与图片编辑器离线烘焙 `ImageResizeMode` 解耦），默认 `NONE`（整图按目标宽高直接填充），并支持 `NINE_PATCH`（九宫格四角保护实时绘制，导出 `scale9Grid: [left, top, centerW, centerH]`）与 `TILED`（按原图自然像素尺寸平铺填充，导出 `scaleByTile: true`）；
 - **标签页状态管理、溢出滚动引导与职能单一化 (`UIStudioPageTabBar`)**：
   - 顶部标签栏统一管理所有根页面与组件子页面 Tab，支持多标签平滑切换、关闭当前/其他/全部标签页（`AppIconButton` COMPACT 阶）；新建视图入口统一且唯一收拢于左侧「视图界面」面板 Header，确保顶栏功能纯粹；
   - **隐藏式横向滚动与双侧渐隐方向提示**：标签栏隐藏底部可视滚动条以保留紧凑空间与完整触控区，同时支持鼠标滚轮横向滚动，并在左右两端存在溢出隐藏标签时动态展示渐变遮罩与方向提示箭头（`<` / `>`），清晰传达可横向滚动状态；
@@ -114,7 +114,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
   - 系统自动根据切片真实物理分辨率初始化图元尺寸，并自动挂载对应切片资产 Hash；
 - **微观对齐与智能吸附**：
   - 画布内置边缘几何对齐辅助线，图元在移动或拉伸时，靠近相邻图元或容器边缘（$\le 5\text{px}$）自动触发磁力吸附；
-  - **按 `T` 键激活 8 手柄变换模式 (`UIStudioBlockSelectionOverlay`)**：默认点击仅显示轻量选中框与整体移动拖拽；选中图元后按下 `T` 键在最高置顶层渲染双层高对比外框、8 个圆点拉伸手柄与防遮挡尺寸 HUD 药丸，并通过 `RectTransformHelper` 实现光标 0 滞后拉伸缩放；按下 `Esc` 键优先退出 8 手柄变换模式（再次按 `Esc` 取消选中），切换视图或清空选中自动复位；
+  - **选中即现 8 手柄变换模式 (`UIStudioBlockSelectionOverlay`)**：点击选中任意未锁定图元即默认激活 `isTransformMode = true`，在最高置顶层直接渲染双层高对比外框、8 个圆点拉伸手柄与防遮挡尺寸 HUD 药丸（移除静态四角小橙块避免遮挡），并通过 `RectTransformHelper` 实现光标 0 滞后拉伸缩放；按下 `T` 键可按需切换显隐 8 手柄，按下 `Esc` 键或点击画布空白区域直接取消选中并清除选框，切换视图自动复位；
   - 画布实时通过 `UiGeometryHelper.updateViewport` 同步舞台视口位置与缩放倍率，保障 MCP `capture_ui_snapshot` 对单图元做精准窗口局部裁剪截图。
 
 - **画布点击选中与锁定图元穿透规则**：
@@ -145,7 +145,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
     9. **`SPINE` (骨骼动画)**：配置动作名 `animationName`、皮肤名 `skinName`、循环播放与速度；
     10. **`SCROLL_BAR` (滚动条)**：配置固定滑块尺寸与微调箭头；
     11. **`COMPONENT` (容器组件)**：配置一维流式排版模型（vertical/horizontal/none）、流间距 `gap`、折行 `flexWrap`、交叉轴/主轴对齐约束、滚动与背景色；
-    12. **`IMAGE` (图片图元)**：配置缩放拉伸模式与九宫格切边拉伸数据（sizeGrid 四周固定边距）。
+    12. **`IMAGE` (图片图元)**：配置独立缩放模式 `scaleMode`（`NONE` 无[默认] / `NINE_PATCH` 九宫格 / `TILED` 平铺）、九宫格切边拉伸数据（`ninePatchConfig` 四周固定边距，仅九宫格模式显示）、乘性染色 `color` 与亮度 `brightness`、镜像翻转 `flip`、进度填充（`fillMethod` / `fillOrigin` / `fillClockwise` / `fillAmount`），以及全组件通用的可见性 `visible`、混合模式 `blendMode`、颜色滤镜 `colorFilter` 与自定义数据 `data`（在「其它」分组采用独立标签行 + 3~6 行多行 `SelectAllOutlinedTextField` 垂直排布，支持回车换行与失焦确认）。
 - **组件类型无损切换缓存与画布差异化实时渲染 (`BlockPropertyConverter` & `unsavedTypeCache`)**：
   - **跨类型属性智能迁移**：在属性检查器切换组件类型时，自动通过 `BlockPropertyConverter` 尽量迁移同名或等价属性（如 `IMAGE` ➔ `LOADER` 自动从工程素材库解析当前切片文件名并写入 `LoaderProperties.url`、默认 `fill = "scalefree"`；`TEXT` ↔ `INPUT` ↔ `BUTTON` 迁移文本/字号/颜色/对齐；`PROGRESS_BAR` ↔ `SLIDER` 迁移 `value`/`max`；`COMPONENT` ↔ `LIST` 迁移 `gap`/`layout`/`overflow`），不支持的字段自动使用目标类型默认值；
   - **未保存前无损缓存**：在 `CanvasEditorDelegate` 维护会话级 `unsavedTypeCache`（按 `(pageId, blockId, UIBlockType)` 存储快照）。未保存前在任意类型间反复切换时，原始类型与原始数据（含 `assetHash`/`properties`/`text`/`targetPageId`/`children`）无损保留，切回原类型即刻 1:1 还原，且全程接入撤销重做快照栈；仅当工程通过 `saveProject` 成功持久化落盘或重新加载新工程（`loadProject`）时才清空缓存；
@@ -187,8 +187,8 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
   - 点击顶栏历史步骤图标按钮即可唤出 `UIStudioHistoryDialog`，集中展示重做栈（Redo）、当前节点与撤销栈（Undo）快照列表；支持点击任意步骤一键跳转到目标历史状态（`jumpToHistory`）或一键还原至初始状态（`resetToInitialHistory`）；
   - 画布与页面历史记录最大步数默认提升至 **500 步**，并在全局通用设置（`GeneralSettings`）中提供 `10..2000` 步区间持久化配置（`CANVAS_MAX_HISTORY_STEPS`），实时同步至 `UIStudioViewModel`。
 - **素材库切片与 IMAGE 图元双击图片编辑器 (`UIStudioImageEditorDialog`)**：
-  - 双击左侧素材库切片项（`UIStudioAssetTreeLeafItem`）或中间画布中的 `UIBlockType.IMAGE` 图元，直接唤出 `UIStudioImageEditorDialog`（内置 `ImageEditorDialog` 裁剪、旋转、翻转与调色编辑能力）；
-  - 编辑保存时弹出明确操作选择：**覆盖原资产**（原位写回磁盘并同步更新所有引用旧 Hash 的 `IMAGE` 图元）或 **另存为新资产**（在同目录生成独立切片入库，若由画布图元触发则同步将该图元切换绑定至新资产）。
+  - 双击左侧素材库切片项（`UIStudioAssetTreeLeafItem`）或中间画布中的 `UIBlockType.IMAGE` 图元，直接唤出次级大窗规格（`dialogLargeWidth`）的 `UIStudioImageEditorDialog`（`ImageEditorDialog` 将右侧面板合并为单页分段切换「查看 / 裁剪 / 烘焙」，**默认打开即为纯「查看」等比缩放预览模式，不自动启动切割框**，仅按需切换至裁剪或离线物理烘焙模式）；
+  - 编辑器离线物理烘焙枚举 `ImageResizeMode` 与画布图元渲染枚举 `ImageScaleMode` 彻底解耦：编辑保存时弹出明确操作选择：**覆盖原资产**（原位写回磁盘并同步更新引用旧 Hash 的 `IMAGE` 图元）或 **另存为新资产**（在同目录生成独立切片入库，若由画布图元触发则同步将该图元切换绑定至新资产），保存过程完整保留图元原有 `ImageProperties`（不串改 `scaleMode`）。
 
 ### 10. 游戏项目激活脚手架与全自动构建运行闭环 (Game Project Activation & Build Lifecycle)
 - **TopBar 【▶ 运行预览】交互入口与智能增量闭环**：
@@ -282,10 +282,18 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
     - **规范 S2-1 LIST 预置 item 特权与引用解耦**：`LIST` 具备定制数据功能，其携带 `children` 的合法性与 `targetPageId` 完全解耦——无论 `LIST` 是否引用了其它页面，均允许携带 `children` 预置 item 数据；item 可为叶子图元、`targetPageId` 引用实例、或内联定制容器（如 `CouponItem`，此为 S1 红线的唯一合法豁免位）；但内联定制 item 自身的 children（孙层）必须全部为叶子或引用实例，**孙层封死**，严禁在 item 内部再嵌套界面级复合单元；
     - **规范 S3 控制器与动效 Root-Only 声明与导出原样透传**：页面状态机控制器（`controllers`）与补间动效（`transitions`）必须且只能在单页面根节点（`UIStudioPage`）声明，图元层严禁携带；数据模型以 `List<JsonObject>` 原样保真存储（对齐 UIFactory 规范 §4.1 与 §4.3 全系 10 大 Gears 契约）；在通过 `GameUiExportService` 导出 `layoutConfig.ts` 时，页面根级的 `controllers` 与 `transitions` 100% 原样透传输出至 Root panel 节点，实现零损耗纯代码编译闭环；
     - **数据完整性常驻诊断与迭代收敛一键修复**：画布顶部横幅（`UIStudioDataIntegrityBanner`）实时对工程全量页面执行契约扫描；检测到 `INLINE_PAGE_NESTED` 时动态呈现「一键修复」按钮，经用户弹窗二次确认后，通过 `StudioNestingRepairService` 迭代收敛拆分，利用图元局部相对坐标天然无损的几何优势自动生成独立页面并建立引用，全程支持 `Ctrl+Z` 整体撤销。
-12. **【列表属性对齐、删除项宽高、编辑列表数据与 `DELETE_PAGE` 清理红线】**：
+12. **【图元高级渲染、属性修改历史与手势交互规范】**：
+    - **画布实时高级渲染响应**：`UIStudioBlockItem` 渲染全量图元时实时响应 `CommonElementProperties.blendMode`（通过 `StudioBlendMode` 统一映射 `Normal`/`None`/`Add`/`Multiply`/`Screen` 至 Compose `BlendMode.SrcOver`/`Src`/`Plus`/`Multiply`/`Screen`，并将透明度与混合模式合置于内层视觉包装层，保障选中边框清晰且不阻断下层像素混合；`CanvasScreenshotService` 离屏绘制亦同步遵循），同时渲染 `ImageProperties` 的独立缩放模式（`ImageScaleMode`：`NONE` 无[默认] / `NINE_PATCH` 九宫格切边 / `TILED` 原图平铺）、翻转（`flip` 水平/垂直镜像）、乘性染色（`color` 十六进制与亮度 `ColorFilter.tint(..., BlendMode.Modulate)`），以及公用 `ColorFilterConfig` 4 维参数（亮度、对比度、饱和度、色相）构成的 Compose `ColorMatrix` 颜色滤镜；右侧属性栏通过无全局遮罩的锚定弹出菜单（`ColorFilterMenu` + `ColorFilterSliderRow`，基于 `AppDropdownMenu`）实时调校滤镜参数，避免弹窗遮罩干扰画布观察；
+    - **数字框自适应阻尼归零手势**：`NumberOutlinedTextField` 采用阻尼比例手势，以当前按下时的全局坐标为起点，向左滑动至距离当前窗口左侧边界 20% 时绝对归零（或达到最小值），告别呆滞的固定步长累加；向右滑动按自适应阻尼平滑放大；
+    - **右侧属性修改历史快照完备性**：在 `CanvasEditorDelegate.updateBlockProperties`、`updateBlockBounds` 与 `toggleBlockVisibility` 中更新图元前完整保存历史快照 `saveSnapshot`，全面支持 `Ctrl+Z` 撤销与重做；
+    - **画板空白区域取消选中**：在画板区域未命中任何图元时可靠调用 `clearSelection`，联动属性栏切回当前视图页面级属性。
+13. **【列表属性对齐、删除项宽高、编辑列表数据与 `DELETE_PAGE` 清理红线】**：
     - **标签亮度统一与删除冗余项宽高**：`NumberOutlinedTextField` 内嵌 `prefixTag` 统一采用 `MaterialTheme.colorScheme.onSurfaceVariant`，与主标签保持一致亮度；彻底删除 `ListProperties` 的 `itemWidth`、`itemHeight` 及属性面板对应输入框。
     - **全量列表高级属性与编辑列表数据**：`ListProperties` 补齐 `childrenRenderOrder`（`Ascent` / `Descent` / `Arch` + `apexIndex`）、`selectionController`、`pageController`、`margin`（`top,bottom,left,right`）、`treeView` 与 `listItems: List<ListItemData>`；属性面板提供「编辑列表数据」弹窗（`ListDataEditorDialog`），画布实时渲染（`UIStudioCanvasArea`）与离屏截图（`CanvasScreenshotService`）统一通过 `ListPreviewExpander` 内存级展开 `listItems` 多实例静态预览（支持按 `icon`、`title` 覆写子项），零篡改模板页。
     - **AI 临时页面清理能力**：`edit_view_layout` 新增 `DELETE_PAGE` 操作模式，允许并约束 AI 在为特定截图效果创建临时辅助页面后立即删除清理，严禁残留于工程目录。
+14. **【`REPLACE_PAGE` 空画布 `elements: []` 放开与工具侧 `elements` 契约统一红线】**：
+    - **`REPLACE_PAGE` 允许空 `elements: []`**：针对连线绘板或占位容器页面（如 `LineGraphics`），`UiStudioLayoutService.applyLayoutChanges` 放开 `REPLACE_PAGE` 的空数组限制，允许 `elements: []`（仍严格校验 `elements` 键必须存在且为合法 JSON 数组）；
+    - **工具层统一使用 `elements` 术语**：清理 `UiStudioLayoutService.kt`、`DiagnoseViewDataTool.kt`、`EditViewLayoutTool.kt` 及 `values/strings.xml` 中对外向 AI/用户暴露的 `blocks` 误称，统一采用 `elements`（底层持久化模型 `UIStudioPage.blocks` 与历史 JSON 兼容读取逻辑保持不变）。
 
 ---
 

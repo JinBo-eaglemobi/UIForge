@@ -166,6 +166,14 @@
     <string name="editor_action_save_final">Save Final Result</string>
     <string name="editor_current_base_size">Base Image: %1$d x %2$d</string>
     <string name="editor_no_image">No Image Loaded</string>
+    <string name="prop_image_scale_none">None</string>
+    <string name="prop_image_scale_nine_patch">9-Patch</string>
+    <string name="prop_image_scale_tiled">Tiled</string>
+    <string name="editor_mode_view">View</string>
+    <string name="editor_mode_crop">Crop</string>
+    <string name="editor_mode_bake">Bake</string>
+    <string name="editor_view_hint">Scroll to zoom, drag to pan. Switch to Crop or Bake above to modify the image.</string>
+    <string name="editor_target_size_ref">Target Component Size: %1$d × %2$d</string>
     <string name="label_left_short">L</string>
     <string name="label_right_short">R</string>
     <string name="label_top_short">T</string>
@@ -437,10 +445,10 @@
     <!-- UI Studio Apply Layout Confirm Dialog -->
     <string name="apply_layout_dialog_title">Apply AI View Layout</string>
     <string name="apply_layout_dialog_subtitle">The AI model generated a new layout plan. Choose how to apply it to your workspace.</string>
-    <string name="apply_layout_stats_summary">Resolution: %1$dx%2$d | Total Blocks: %3$d</string>
+    <string name="apply_layout_stats_summary">Resolution: %1$dx%2$d | Total Elements: %3$d</string>
     <string name="apply_layout_stats_assets">Matched Assets: %1$d / %2$d</string>
     <string name="apply_layout_mode_replace_title">Overwrite Current View</string>
-    <string name="apply_layout_mode_replace_desc">Replace blocks and layout in \"%1$s\" with the AI generated layout.</string>
+    <string name="apply_layout_mode_replace_desc">Replace elements and layout in \"%1$s\" with the AI generated layout.</string>
     <string name="apply_layout_mode_new_title">Create as New View</string>
     <string name="apply_layout_mode_new_desc">Keep existing views intact and create a brand new view page.</string>
     <string name="apply_layout_input_view_name">New View Name</string>
@@ -454,8 +462,8 @@
 
     <!-- UI Studio Hierarchy Panel Flat Context Empty States -->
     <string name="uistudio_hierarchy_empty_no_view">Please select or open a view from the Views panel</string>
-    <string name="uistudio_hierarchy_empty_container">Current container has no child blocks\nDrag assets or add blocks to this container</string>
-    <string name="uistudio_hierarchy_empty_page">Current view has no root blocks\nDrag assets or add blocks to start layout</string>
+    <string name="uistudio_hierarchy_empty_container">Current container has no child elements\nDrag assets or add elements to this container</string>
+    <string name="uistudio_hierarchy_empty_page">Current view has no root elements\nDrag assets or add elements to start layout</string>
     <string name="uistudio_asset_missing">Asset Missing</string>
     <string name="uistudio_import_files_mixed">Import Files (Multi-Select)</string>
     <string name="uistudio_import_folder">Import Folder</string>
@@ -599,7 +607,7 @@
     <string name="slice_source_matting_progress">AI is removing background from original image, please wait...</string>
     <string name="slice_source_matting_subtext">Slices will be directly exported as transparent assets upon completion</string>
     <string name="chat_image_toast_asset_success">Successfully saved image to assets: %1$s</string>
-    <string name="chat_image_toast_page_success">Added image block to page [%1$s]</string>
+    <string name="chat_image_toast_page_success">Added image element to page [%1$s]</string>
 
     <!-- Asset Library Name Conflict Guard -->
     <string name="asset_name_blank">Asset name cannot be empty</string>
@@ -840,7 +848,7 @@
     <string name="uistudio_history_recorded_badge">Recorded %1$d / %2$d steps</string>
     <string name="uistudio_common_close">Close</string>
     <string name="uistudio_common_cancel">Cancel</string>
-    <string name="uistudio_history_empty">No history records yet. Snapshots will appear here automatically after editing blocks or properties.</string>
+    <string name="uistudio_history_empty">No history records yet. Snapshots will appear here automatically after editing elements or properties.</string>
     <string name="uistudio_history_redo_step">Redoable step +%1$d · %2$s</string>
     <string name="uistudio_history_click_restore">Click to Restore</string>
     <string name="uistudio_history_current_state">Current Canvas State</string>
@@ -850,7 +858,7 @@
     <string name="uistudio_history_reset_initial">Reset to Initial State</string>
     <string name="uistudio_image_editor_save_title">Save Image Edits</string>
     <string name="uistudio_image_editor_save_prompt">Choose how to save edits for \"%1$s\":</string>
-    <string name="uistudio_image_editor_save_desc">• Overwrite Original: Directly updates the existing asset file and canvas blocks referencing it.\n• Save as New Asset: Creates a new file in the asset library without modifying the original.</string>
+    <string name="uistudio_image_editor_save_desc">• Overwrite Original: Directly updates the existing asset file and canvas elements referencing it.\n• Save as New Asset: Creates a new file in the asset library without modifying the original.</string>
     <string name="uistudio_image_editor_save_as_new">Save as New Asset</string>
     <string name="uistudio_image_editor_overwrite">Overwrite Original</string>
     <string name="uistudio_image_editor_back_edit">Back to Edit</string>
@@ -1126,6 +1134,7 @@
     <string name="list_prop_tree_view_tip">Enable hierarchical tree view rendering for list items</string>
     <string name="list_prop_edit_data_btn">Edit List Data</string>
     <string name="list_prop_edit_data_count">Edit List Data (%1$d)</string>
+    <string name="list_prop_ignored_children_error">Detected %1$d static children items; all ignored (use Default Item + Edit List Data instead). Rendering is unaffected.</string>
     <string name="list_data_editor_title">Edit List Data</string>
     <string name="list_data_editor_subtitle">Configure static preview &amp; initial list items without creating duplicate template pages.</string>
     <string name="list_data_editor_add_row">Add Item</string>
@@ -1148,6 +1157,8 @@
     <string name="list_data_confirm">Save</string>
     <string name="list_data_apply">Apply</string>
     <string name="list_data_cancel">Cancel</string>
+    <string name="list_data_clear_on_export">Clear list data on export</string>
+    <string name="list_data_clear_on_export_tip">When checked, listItems data will be ignored during export and an empty List node will be exported</string>
 
     <!-- UI Studio Asset Folder & Context Actions -->
     <string name="uistudio_context_refresh">Refresh</string>
@@ -1171,9 +1182,48 @@
     <string name="chat_input_plus_menu_title">Insert Context or Attachment</string>
     <string name="chat_input_plus_menu_tip">Add @ mention or attachment</string>
     <string name="chat_input_menu_mention_title">Reference Context (@)</string>
-    <string name="chat_input_menu_mention_subtitle">Mention canvas blocks, assets, or docs</string>
+    <string name="chat_input_menu_mention_subtitle">Mention canvas elements, assets, or docs</string>
     <string name="chat_input_menu_attach_title">Add Attachment</string>
     <string name="chat_input_menu_attach_subtitle">Upload local images or reference files</string>
     <string name="chat_input_optimize_tip">Optimize input prompt with AI</string>
     <string name="chat_input_optimize_cd">Optimize Input</string>
+
+    <!-- UI Studio Inspector Common & Image Properties -->
+    <string name="visible_checkbox">Visible</string>
+    <string name="blend_mode">Blend Mode</string>
+    <string name="color_filter">Filter</string>
+    <string name="filter_change_color">Color Adjust</string>
+    <string name="filter_none">(None)</string>
+    <string name="brightness">Brightness</string>
+    <string name="contrast">Contrast</string>
+    <string name="saturation">Saturation</string>
+    <string name="hue">Hue</string>
+    <string name="custom_data">Custom Data</string>
+    <string name="custom_data_placeholder">Enter custom data (multiline)...</string>
+    <string name="custom_data_tip">Developer custom metadata for scripts or business logic</string>
+    <string name="flip">Flip</string>
+    <string name="flip_horizontal">Horizontal</string>
+    <string name="flip_vertical">Vertical</string>
+    <string name="fill_method">Fill Method</string>
+    <string name="fill_origin">Fill Origin</string>
+    <string name="fill_clockwise">Clockwise</string>
+    <string name="fill_amount">Fill Amount</string>
+    <string name="color_prop">Color</string>
+    <string name="prop_effect">Effects</string>
+    <string name="prop_other">Other</string>
+    <string name="filter_dialog_title">Color Filter</string>
+    <string name="filter_copy_tip">Copy parameters</string>
+    <string name="filter_paste_tip">Paste parameters</string>
+    <string name="filter_reset_tip">Reset to 0</string>
+    <string name="filter_copied">Filter parameters copied</string>
+    <string name="filter_pasted">Filter parameters pasted</string>
+    <string name="filter_paste_error">No valid filter parameters in clipboard</string>
+    <string name="filter_reset_done">Filter parameters reset to 0</string>
+    <string name="filter_copy_failed">Copy failed: %1$s</string>
+    <string name="fill_method_none">(None)</string>
+    <string name="fill_method_horizontal">Horizontal</string>
+    <string name="fill_method_vertical">Vertical</string>
+    <string name="fill_method_radial90">90° Radial</string>
+    <string name="fill_method_radial180">180° Radial</string>
+    <string name="fill_method_radial360">360° Radial</string>
 </resources>

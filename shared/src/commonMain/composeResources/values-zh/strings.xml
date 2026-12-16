@@ -166,6 +166,14 @@
     <string name="editor_action_save_final">保存并提交结果</string>
     <string name="editor_current_base_size">当前底图尺寸: %1$d x %2$d</string>
     <string name="editor_no_image">未加载图片</string>
+    <string name="prop_image_scale_none">无</string>
+    <string name="prop_image_scale_nine_patch">九宫格</string>
+    <string name="prop_image_scale_tiled">平铺</string>
+    <string name="editor_mode_view">查看</string>
+    <string name="editor_mode_crop">裁剪</string>
+    <string name="editor_mode_bake">烘焙</string>
+    <string name="editor_view_hint">支持滚轮缩放与拖拽平移等比查看原图；默认不启动切割，如需裁剪或加工请切换上方模式。</string>
+    <string name="editor_target_size_ref">目标组件参考尺寸: %1$d × %2$d</string>
     <string name="label_left_short">左</string>
     <string name="label_right_short">右</string>
     <string name="label_top_short">上</string>
@@ -1126,6 +1134,7 @@
     <string name="list_prop_tree_view_tip">启用列表的树状层级缩进与折叠视图</string>
     <string name="list_prop_edit_data_btn">编辑列表数据</string>
     <string name="list_prop_edit_data_count">编辑列表数据 (%1$d)</string>
+    <string name="list_prop_ignored_children_error">检测到 %1$d 个静态 children 配置，已全部忽略（请改用「默认子项」+「编辑列表数据」），不影响界面渲染。</string>
     <string name="list_data_editor_title">编辑列表数据</string>
     <string name="list_data_editor_subtitle">配置列表的初始静态数据条目，无需创建大量重复子页面即可直接预览。</string>
     <string name="list_data_editor_add_row">添加行</string>
@@ -1148,6 +1157,8 @@
     <string name="list_data_confirm">保存</string>
     <string name="list_data_apply">应用</string>
     <string name="list_data_cancel">取消</string>
+    <string name="list_data_clear_on_export">导出清理数据</string>
+    <string name="list_data_clear_on_export_tip">选中后，导出时将忽略 listItems 数据并导出空节点 List</string>
 
     <!-- UI Studio 素材文件夹与右键菜单操作 -->
     <string name="uistudio_context_refresh">刷新</string>
@@ -1176,4 +1187,43 @@
     <string name="chat_input_menu_attach_subtitle">上传本地图片、设计稿或参考文档</string>
     <string name="chat_input_optimize_tip">AI 优化当前输入文案</string>
     <string name="chat_input_optimize_cd">优化输入文案</string>
+
+    <!-- UI Studio Inspector 通用与图片属性 -->
+    <string name="visible_checkbox">可见性</string>
+    <string name="blend_mode">混合模式</string>
+    <string name="color_filter">滤镜</string>
+    <string name="filter_change_color">改变颜色</string>
+    <string name="filter_none">(无)</string>
+    <string name="brightness">亮度</string>
+    <string name="contrast">对比度</string>
+    <string name="saturation">饱和度</string>
+    <string name="hue">色相</string>
+    <string name="custom_data">自定义数据</string>
+    <string name="custom_data_placeholder">输入自定义数据，支持换行...</string>
+    <string name="custom_data_tip">可供脚本或业务绑定的开发者自定义元数据</string>
+    <string name="flip">翻转</string>
+    <string name="flip_horizontal">左右</string>
+    <string name="flip_vertical">上下</string>
+    <string name="fill_method">填充方法</string>
+    <string name="fill_origin">填充原点</string>
+    <string name="fill_clockwise">顺时针方向</string>
+    <string name="fill_amount">填充比例</string>
+    <string name="color_prop">颜色</string>
+    <string name="prop_effect">效果</string>
+    <string name="prop_other">其它</string>
+    <string name="filter_dialog_title">颜色调整滤镜</string>
+    <string name="filter_copy_tip">复制参数</string>
+    <string name="filter_paste_tip">粘贴参数</string>
+    <string name="filter_reset_tip">重置为 0</string>
+    <string name="filter_copied">已复制滤镜参数</string>
+    <string name="filter_pasted">已粘贴滤镜参数</string>
+    <string name="filter_paste_error">剪贴板无有效滤镜参数</string>
+    <string name="filter_reset_done">滤镜参数已归零</string>
+    <string name="filter_copy_failed">复制失败: %1$s</string>
+    <string name="fill_method_none">(无)</string>
+    <string name="fill_method_horizontal">水平</string>
+    <string name="fill_method_vertical">垂直</string>
+    <string name="fill_method_radial90">90度扇形</string>
+    <string name="fill_method_radial180">180度扇形</string>
+    <string name="fill_method_radial360">360度扇形</string>
 </resources>

@@ -49,7 +49,7 @@ fun <T> DropdownInputField(
 
 - **包名**：`com.uiforge.ui.component`
 - **源码路径**：`shared/src/commonMain/kotlin/com/uiforge/ui/component/SelectAllOutlinedTextField.kt`
-- **核心能力**：获得焦点时自动全选文本；支持 `onEnterConfirm` 与 `onBlurConfirm` 提交回调及流线型无边框样式（`streamlined`）。
+- **核心能力**：获得焦点时自动全选文本；支持 `onEnterConfirm` 与 `onBlurConfirm` 提交回调及流线型无边框样式（`streamlined`）。当 `streamlined && label == null` 且 `singleLine = false`（多行模式）时，自动采用顶部对齐（`Alignment.Top` / `Alignment.TopStart`）与垂直内边距（`spacing.textFieldPaddingVertical`），确保多行文本与占位提示从左上角自然换行排布。
 
 ```kotlin
 @Composable
@@ -165,7 +165,7 @@ fun TextStyleToolbar(
 
 - **包名**：`com.uiforge.ui.component`
 - **源码路径**：`InspectorPropRow.kt`、`InspectorSectionHeader.kt`、`InspectorCheckboxRow.kt`、`InspectorSegmentedIconGroup.kt`、`InspectorSegmentedIconOption.kt`
-- **核心规范**：左侧固定 `68.dp`（或 `labelWidth`）单行 `labelMedium` 标签，右侧 `50%/50%` 垂直共线双列栅格。
+- **核心规范**：左侧固定 `68.dp`（或 `labelWidth`）单行 `labelMedium` 标签（启用 `TextOverflow.Ellipsis` 与右侧间距防重叠保护），右侧 `50%/50%` 垂直共线双列栅格。对于需要多行输入或长标签的场景（如「文本内容」、「自定义数据」），应脱离 `InspectorPropRow` 改用 `Column` 上下垂直布局。
 
 ```kotlin
 @Composable
@@ -212,10 +212,10 @@ data class InspectorSegmentedIconOption(
 
 ---
 
-## 7. 系统设置页标准行与分组标题 (`SettingItemRow` / `SettingGroupHeader`)
+## 7. 系统设置页标准行与分组容器 (`SettingItemRow` / `SettingSectionCard` / `SettingGroupHeader`)
 
 - **包名**：`com.uiforge.ui.dialog.system.settings.component`
-- **源码路径**：`ui/dialog/system/settings/component/SettingItemRow.kt`、`SettingGroupHeader.kt`
+- **源码路径**：`ui/dialog/system/settings/component/SettingItemRow.kt`、`SettingSectionCard.kt`、`SettingGroupHeader.kt`
 
 ```kotlin
 @Composable
@@ -229,9 +229,21 @@ fun SettingItemRow(
 )
 
 @Composable
+fun SettingSectionCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    initiallyExpanded: Boolean = true,
+    actions: @Composable (RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+)
+
+@Composable
 fun SettingGroupHeader(
     title: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    expanded: Boolean? = null,
+    onToggleExpand: (() -> Unit)? = null
 )
 ```
 

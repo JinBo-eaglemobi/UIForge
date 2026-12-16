@@ -147,16 +147,16 @@ fun SelectAllOutlinedTextField(
                     else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                 }
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
                     horizontalArrangement = Arrangement.spacedBy(spacing.inspectorControlGap),
                     modifier = Modifier
-                        .fillMaxSize()
+                        .then(if (singleLine) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                         .clip(borderShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f))
                         .border(if (isFocused) 1.dp else 0.8.dp, borderColor, borderShape)
                         .padding(
                             horizontal = spacing.inspectorFieldPaddingHorizontal,
-                            vertical = if (singleLine) 0.dp else spacing.extraSmall
+                            vertical = if (singleLine) 0.dp else spacing.textFieldPaddingVertical
                         )
                 ) {
                     if (leadingIcon != null) {
@@ -164,7 +164,7 @@ fun SelectAllOutlinedTextField(
                     }
                     Box(
                         modifier = Modifier.weight(1f),
-                        contentAlignment = Alignment.CenterStart
+                        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
                     ) {
                         if (textFieldValue.text.isEmpty() && placeholder != null) {
                             placeholder()

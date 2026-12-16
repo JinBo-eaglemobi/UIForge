@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import com.uiforge.ui.theme.LocalAppSpacing
 
@@ -45,11 +46,14 @@ fun InspectorPropRow(
             text = label,
             maxLines = 1,
             softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             style = dynamicBodyStyle.copy(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             ),
-            modifier = Modifier.width(resolvedLabelWidth)
+            modifier = Modifier
+                .width(resolvedLabelWidth)
+                .padding(end = spacing.extraSmall)
         )
 
         Row(
