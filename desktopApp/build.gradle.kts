@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import java.io.File
 
 plugins {
@@ -123,5 +124,22 @@ tasks.matching {
     )
 }.configureEach {
     finalizedBy(injectAdminManifest)
+}
+
+tasks.withType<AbstractJPackageTask>().configureEach {
+    notCompatibleWithConfigurationCache("Compose Desktop JPackage task is not compatible with Gradle configuration cache")
+}
+
+tasks.matching {
+    it.name in listOf(
+        "createDistributable",
+        "createReleaseDistributable",
+        "packageDistributionForCurrentOS",
+        "packageUberJarForCurrentOS",
+        "packageReleaseUberJarForCurrentOS",
+        "injectAdminManifest"
+    )
+}.configureEach {
+    notCompatibleWithConfigurationCache("Desktop distribution/packaging tasks are not compatible with Gradle configuration cache")
 }
 

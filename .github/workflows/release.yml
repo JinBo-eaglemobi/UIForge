@@ -35,13 +35,13 @@ jobs:
           Write-Host "Resolved Version: $projectVersion"
       
       - name: 构建 Windows 安装包 (MSI/EXE)
-        run: ./gradlew :desktopApp:packageDistributionForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}"
+        run: ./gradlew :desktopApp:packageDistributionForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
       
       - name: 构建 Windows 绿色版目录
-        run: ./gradlew :desktopApp:createDistributable -PversionName="${{ env.PROJECT_VERSION }}"
+        run: ./gradlew :desktopApp:createDistributable -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
       
       - name: 构建 Windows UberJar
-        run: ./gradlew :desktopApp:packageUberJarForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}"
+        run: ./gradlew :desktopApp:packageUberJarForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
 
       - name: 压缩绿色版
         shell: pwsh
@@ -108,13 +108,13 @@ jobs:
           chmod +x gradlew
 
       - name: 构建 macOS 安装包 (DMG)
-        run: ./gradlew :desktopApp:packageDistributionForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}"
+        run: ./gradlew :desktopApp:packageDistributionForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
       
       - name: 构建 macOS 绿色版目录
-        run: ./gradlew :desktopApp:createDistributable -PversionName="${{ env.PROJECT_VERSION }}"
+        run: ./gradlew :desktopApp:createDistributable -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
       
       - name: 构建 macOS UberJar
-        run: ./gradlew :desktopApp:packageUberJarForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}"
+        run: ./gradlew :desktopApp:packageUberJarForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
 
       - name: 压缩绿色版
         run: |
@@ -181,7 +181,7 @@ jobs:
           else
             PROJECT_VERSION="1.0.0"
           fi
-          ./gradlew :androidApp:assembleRelease -PversionName="$PROJECT_VERSION"
+          ./gradlew :androidApp:assembleRelease -PversionName="$PROJECT_VERSION" --no-configuration-cache
       - name: 上传到 Release
         uses: softprops/action-gh-release@v2
         with:
