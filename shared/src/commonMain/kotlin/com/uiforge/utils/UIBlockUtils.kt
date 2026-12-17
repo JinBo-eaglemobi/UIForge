@@ -148,7 +148,7 @@ fun List<BaseBlock>.findHitBlock(lx: Float, ly: Float, editingGroupId: String?):
         // 深层子模块严禁穿透直接选中，必须先双击进入组编辑模式 (editingGroupId) 后方可逐层选中
         for (i in indices.reversed()) {
             val block = this[i]
-            if (!block.isVisible) continue
+            if (!block.isVisible || block.isLocked) continue
             if (lx in block.bounds.left..block.bounds.right && ly in block.bounds.top..block.bounds.bottom) return block
         }
         return null
@@ -158,19 +158,21 @@ fun List<BaseBlock>.findHitBlock(lx: Float, ly: Float, editingGroupId: String?):
     val groupAbsPos = this.calculateBlockAbsolutePosition(editingGroupId) ?: Offset.Zero
     for (i in targetGroup.children.indices.reversed()) {
         val child = targetGroup.children[i]
-        if (!child.isVisible) continue
+        if (!child.isVisible || child.isLocked) continue
         val absL = groupAbsPos.x + child.bounds.left
         val absT = groupAbsPos.y + child.bounds.top
         val absR = groupAbsPos.x + child.bounds.right
         val absB = groupAbsPos.y + child.bounds.bottom
         if (lx >= absL && lx <= absR && ly >= absT && ly <= absB) return child
     }
-    // 如果子元素都没命中，但点击点落在了组容器本身的 bounds 内，则返回组容器本身
-    val gL = groupAbsPos.x
-    val gT = groupAbsPos.y
-    val gR = groupAbsPos.x + targetGroup.bounds.width
-    val gB = groupAbsPos.y + targetGroup.bounds.height
-    if (lx >= gL && lx <= gR && ly >= gT && ly <= gB) return targetGroup
+    // 如果子元素都没命中，但点击点落在了未锁定且可见的组容器本身的 bounds 内，则返回组容器本身
+    if (!targetGroup.isLocked && targetGroup.isVisible) {
+        val gL = groupAbsPos.x
+        val gT = groupAbsPos.y
+        val gR = groupAbsPos.x + targetGroup.bounds.width
+        val gB = groupAbsPos.y + targetGroup.bounds.height
+        if (lx >= gL && lx <= gR && ly >= gT && ly <= gB) return targetGroup
+    }
     return null
 }
 

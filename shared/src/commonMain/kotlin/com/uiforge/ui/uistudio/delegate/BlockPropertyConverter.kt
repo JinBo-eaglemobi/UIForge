@@ -1,6 +1,7 @@
 package com.uiforge.ui.uistudio.delegate
 
 import com.uiforge.model.ui.BlockProperties
+import com.uiforge.model.ui.CommonElementProperties
 import com.uiforge.model.ui.TextStyled
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
@@ -27,7 +28,7 @@ object BlockPropertyConverter {
         val fromProps = fromBlock.properties
         if (fromBlock.type == targetType) return fromProps ?: createDefaultPropertiesForType(targetType)
 
-        return when (targetType) {
+        val converted = when (targetType) {
             UIBlockType.LOADER -> {
                 val resolvedUrl = resolveAssetFileName(fromBlock, assetItems)
                 val fillMode = when (fromProps) {
@@ -139,6 +140,28 @@ object BlockPropertyConverter {
             }
 
             else -> createDefaultPropertiesForType(targetType)
+        }
+        return if (fromProps != null) applyCommon(converted, fromProps.common) else converted
+    }
+
+    private fun applyCommon(
+        props: BlockProperties,
+        common: CommonElementProperties
+    ): BlockProperties {
+        return when (props) {
+            is BlockProperties.ImageProperties -> props.copy(common = common)
+            is BlockProperties.ButtonProperties -> props.copy(common = common)
+            is BlockProperties.ViewProperties -> props.copy(common = common)
+            is BlockProperties.TextProperties -> props.copy(common = common)
+            is BlockProperties.InputProperties -> props.copy(common = common)
+            is BlockProperties.ListProperties -> props.copy(common = common)
+            is BlockProperties.ProgressBarProperties -> props.copy(common = common)
+            is BlockProperties.SliderProperties -> props.copy(common = common)
+            is BlockProperties.ComboBoxProperties -> props.copy(common = common)
+            is BlockProperties.LoaderProperties -> props.copy(common = common)
+            is BlockProperties.SpineProperties -> props.copy(common = common)
+            is BlockProperties.ScrollBarProperties -> props.copy(common = common)
+            is BlockProperties.GraphProperties -> props.copy(common = common)
         }
     }
 

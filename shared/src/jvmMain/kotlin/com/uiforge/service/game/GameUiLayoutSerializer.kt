@@ -562,11 +562,11 @@ internal object GameUiLayoutSerializer {
      * 基础元素通用属性原生注入 (FGObject 通用属性：visible, blendMode, colorFilter, data)
      */
     private fun JsonObjectBuilder.injectCommonProperties(block: UIStudioBlock) {
-        if (!block.isVisible) {
-            put("visible", false)
-        }
         val commonProps = block.properties?.common
         if (commonProps != null) {
+            if (!commonProps.visible) {
+                put("visible", false)
+            }
             if (commonProps.blendMode.isNotBlank() && commonProps.blendMode.lowercase() != "normal") {
                 put("blendMode", commonProps.blendMode)
             }

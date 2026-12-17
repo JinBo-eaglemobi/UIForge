@@ -312,19 +312,28 @@ fun UIStudioPropertyPanel(
                                     )
                                 }
 
-                                // 行 3：可见性
-                                InspectorPropRow(label = stringResource(Res.string.visible_checkbox)) {
+                                // 行 3：导出初始可见性（仅影响导出数据，与图层面板画布显隐相互独立）
+                                val exportVisible = selectedBlock.properties?.common?.visible ?: true
+                                val toggleExportVisibility = {
+                                    val currentCommon = selectedBlock.properties?.common ?: CommonElementProperties()
+                                    val newProps = updateBlockPropertiesCommon(
+                                        selectedBlock.properties,
+                                        selectedBlock.type,
+                                        currentCommon.copy(visible = !exportVisible)
+                                    )
+                                    viewModel.canvasEditor.updateBlockProperties(selectedBlock.id, newProps, templateRepo)
+                                }
+                                InspectorPropRow(
+                                    label = stringResource(Res.string.visible_checkbox),
+                                    modifier = Modifier.tip("导出 UI 组件初始可见性（仅影响导出数据，与图层面板画布显隐眼睛相互独立）")
+                                ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.clickable {
-                                            viewModel.canvasEditor.toggleBlockVisibility(selectedBlock.id, templateRepo)
-                                        }
+                                        modifier = Modifier.clickable { toggleExportVisibility() }
                                     ) {
                                         Checkbox(
-                                            checked = selectedBlock.isVisible,
-                                            onCheckedChange = {
-                                                viewModel.canvasEditor.toggleBlockVisibility(selectedBlock.id, templateRepo)
-                                            }
+                                            checked = exportVisible,
+                                            onCheckedChange = { toggleExportVisibility() }
                                         )
                                         Spacer(modifier = Modifier.width(spacing.extraSmall))
                                         Text(stringResource(Res.string.visible_checkbox), style = dynamicBodyStyle)

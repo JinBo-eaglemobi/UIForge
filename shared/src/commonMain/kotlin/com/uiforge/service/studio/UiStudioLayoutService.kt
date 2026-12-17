@@ -527,6 +527,7 @@ object UiStudioLayoutService {
         val y = obj["y"]?.jsonPrimitive?.floatOrNull ?: 0f
         val w = obj["width"]?.jsonPrimitive?.floatOrNull ?: 100f
         val h = obj["height"]?.jsonPrimitive?.floatOrNull ?: 100f
+        val isVisible = obj["isVisible"]?.jsonPrimitive?.booleanOrNull ?: true
 
         // 收集大模型可能显式指定的插槽语义角色
         obj["slotRole"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotBlank() }?.let {
@@ -587,7 +588,16 @@ object UiStudioLayoutService {
             }
         }
 
-        val parsedProps = parseBlockProperties(finalType, obj["properties"]?.jsonObject)
+        val propObj = obj["properties"] as? JsonObject
+        val rawParsedProps = parseBlockProperties(finalType, propObj)
+        val topLevelVisible = (obj["visible"] as? JsonPrimitive)?.booleanOrNull
+        val hasExplicitPropVisible = (propObj?.get("visible") as? JsonPrimitive)?.booleanOrNull != null ||
+            ((propObj?.get("common") as? JsonObject)?.get("visible") as? JsonPrimitive)?.booleanOrNull != null
+        val parsedProps = if (topLevelVisible != null && !hasExplicitPropVisible) {
+            withCommonProperties(rawParsedProps, finalType) { it.copy(visible = topLevelVisible) }
+        } else {
+            rawParsedProps
+        }
         val finalBounds = if (finalType == UIBlockType.TEXT && parsedProps is BlockProperties.TextProperties && parsedProps.autoSize.equals("both", ignoreCase = true)) {
             val (mW, mH) = com.uiforge.utils.TextDimensionCalculator.calculateDimension(
                 text = parsedProps.text,
@@ -611,7 +621,8 @@ object UiStudioLayoutService {
             assetHash = matchedAsset?.hash,
             properties = parsedProps,
             children = childBlocks,
-            targetPageId = targetPageId
+            targetPageId = targetPageId,
+            isVisible = isVisible
         )
         outList.add(block)
     }
@@ -800,6 +811,34 @@ object UiStudioLayoutService {
     }
 
     /**
+     * 安全更新图元 [BlockProperties] 中的通用导出属性 [CommonElementProperties]。
+     * 若当前 [props] 为 null，则按 [type] 构建默认属性实例后再执行变换。
+     */
+    fun withCommonProperties(
+        props: BlockProperties?,
+        type: UIBlockType,
+        transform: (CommonElementProperties) -> CommonElementProperties
+    ): BlockProperties {
+        val base = props ?: createDefaultPropertiesForType(type)
+        val updatedCommon = transform(base.common)
+        return when (base) {
+            is BlockProperties.ImageProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.ButtonProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.ViewProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.TextProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.InputProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.ListProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.ProgressBarProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.SliderProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.ComboBoxProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.LoaderProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.SpineProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.ScrollBarProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.GraphProperties -> base.copy(common = updatedCommon)
+        }
+    }
+
+    /**
      * 解析 UI 元件通用配置属性 (CommonElementProperties)
      */
     private fun parseCommonProperties(
@@ -807,6 +846,8 @@ object UiStudioLayoutService {
         existingCommon: CommonElementProperties = CommonElementProperties()
     ): CommonElementProperties {
         val commonObj = propObj["common"] as? JsonObject
+        val visible = (commonObj?.get("visible") ?: propObj["visible"])?.jsonPrimitive?.booleanOrNull
+            ?: existingCommon.visible
         val blendMode = (commonObj?.get("blendMode") ?: propObj["blendMode"])?.jsonPrimitive?.contentOrNull
             ?: existingCommon.blendMode
         val customData = (commonObj?.get("customData") ?: propObj["customData"])?.jsonPrimitive?.contentOrNull
@@ -826,6 +867,7 @@ object UiStudioLayoutService {
         }
 
         return CommonElementProperties(
+            visible = visible,
             blendMode = blendMode,
             colorFilter = colorFilter,
             customData = customData
@@ -1513,9 +1555,22 @@ object UiStudioLayoutService {
                             assetHash = null
                         }
 
+                        val patchPropsObj = patch["properties"] as? JsonObject
                         var properties = existing.properties
                         if (patch.containsKey("properties")) {
-                            properties = parseBlockProperties(type, patch["properties"]?.jsonObject, existing.properties)
+                            properties = parseBlockProperties(type, patchPropsObj, existing.properties)
+                        }
+                        val hasExplicitPatchPropsVisible = (patchPropsObj?.get("visible") as? JsonPrimitive)?.booleanOrNull != null ||
+                            ((patchPropsObj?.get("common") as? JsonObject)?.get("visible") as? JsonPrimitive)?.booleanOrNull != null
+                        if (patch.containsKey("visible") && !hasExplicitPatchPropsVisible) {
+                            (patch["visible"] as? JsonPrimitive)?.booleanOrNull?.let { vis ->
+                                properties = withCommonProperties(properties, type) { it.copy(visible = vis) }
+                            }
+                        }
+
+                        var isVisible = existing.isVisible
+                        if (patch.containsKey("isVisible")) {
+                            patch["isVisible"]?.jsonPrimitive?.booleanOrNull?.let { isVisible = it }
                         }
 
                         var patchBounds = SerialRect(x, y, x + w, y + h)
@@ -1542,7 +1597,8 @@ object UiStudioLayoutService {
                             assetHash = assetHash,
                             properties = properties,
                             targetPageId = targetPageId,
-                            children = updatedChildren
+                            children = updatedChildren,
+                            isVisible = isVisible
                         )
                     }
                     appliedCount++

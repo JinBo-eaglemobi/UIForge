@@ -108,6 +108,11 @@ class CanvasEditorDelegate(
             }
         }.bindParents()
         updateViewBlocksAndSave(currentV.id, updatedBlocks, repo)
+        state.selectedBlockId?.let { selId ->
+            if ((updatedBlocks.findBlockById(selId) as? UIStudioBlock)?.isLocked == true && state.isTransformMode) {
+                state = state.copy(isTransformMode = false)
+            }
+        }
     }
 
     /**
@@ -122,6 +127,9 @@ class CanvasEditorDelegate(
         val targetLock = hasAnyUnlocked(currentV.blocks)
         val updatedBlocks = mapAllBlocksRecursively(currentV.blocks) { it.copy(isLocked = targetLock) }.bindParents()
         updateViewBlocksAndSave(currentV.id, updatedBlocks, repo)
+        if (targetLock && state.isTransformMode) {
+            state = state.copy(isTransformMode = false)
+        }
         val msg = if (targetLock) "已锁定当前视图全部组件" else "已解锁当前视图全部组件"
         Toast.show(msg, ToastType.INFO)
     }

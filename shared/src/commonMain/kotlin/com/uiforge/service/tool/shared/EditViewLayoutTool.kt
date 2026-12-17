@@ -81,6 +81,8 @@ class EditViewLayoutTool : ToolDefinition {
                                     put("width", buildJsonObject { put("type", "number"); put("description", "Width in pixels (> 0).") })
                                     put("height", buildJsonObject { put("type", "number"); put("description", "Height in pixels (> 0).") })
                                     put("name", buildJsonObject { put("type", "string"); put("description", "Display name.") })
+                                    put("isVisible", buildJsonObject { put("type", "boolean"); put("description", "Optional: Editor-only layer visibility on canvas and preview (default true, never exported to game UI JSON).") })
+                                    put("visible", buildJsonObject { put("type", "boolean"); put("description", "Optional: Exported game UI runtime visibility (FGObject visible, default true). Independent from editor isVisible; set to false for initially hidden nodes such as unused SPINE placeholders.") })
                                     put("assetHash", buildJsonObject { put("type", "string"); put("description", "Asset library slice hash (highest priority binding).") })
                                     put("assetFileName", buildJsonObject { put("type", "string"); put("description", "Asset file name (e.g. 'Back_Button.png').") })
                                     put("targetPageId", buildJsonObject { put("type", "string"); put("description", "Referenced sibling page ID. Never pass children when targetPageId is set (except LIST default item).") })

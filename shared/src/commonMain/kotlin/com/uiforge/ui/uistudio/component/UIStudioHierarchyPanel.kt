@@ -122,7 +122,7 @@ fun UIStudioHierarchyPanel(
                     .padding(spacing.small)
                     .onGloballyPositioned { listCoordinates = it }
             ) {
-                // 顶部工具栏：紧凑搜索框 + 一键锁定/解锁 + 一键显示/隐藏 + 一键折叠/展开 (严格与下方行项 X 坐标 1:1 对齐)
+                // 顶部工具栏：紧凑搜索框 + 一键锁定/解锁 + 一键显示/隐藏 + 与行末 MoreVert 等宽占位 (严格与下方行项 X 坐标 1:1 对齐)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(end = 4.dp)
@@ -136,8 +136,12 @@ fun UIStudioHierarchyPanel(
 
                     Spacer(modifier = Modifier.width(4.dp))
 
+                    fun hasAnyUnlocked(list: List<UIStudioBlock>): Boolean = list.any { !it.isLocked || hasAnyUnlocked(it.children) }
+                    fun hasAnyHidden(list: List<UIStudioBlock>): Boolean = list.any { !it.isVisible || hasAnyHidden(it.children) }
+                    val isAnyUnlocked = currentView?.blocks?.let { hasAnyUnlocked(it) } == true
+                    val isAnyHidden = currentView?.blocks?.let { hasAnyHidden(it) } == true
+
                     // 1. 一键全部锁定 / 解锁组件 (对齐下方行项的锁定开关)
-                    val isAnyUnlocked = currentView?.blocks?.any { !it.isLocked } == true
                     IconButton(
                         onClick = { viewModel.canvasEditor.toggleAllBlocksLocked(templateRepo) },
                         modifier = Modifier
@@ -153,7 +157,6 @@ fun UIStudioHierarchyPanel(
                     }
 
                     // 2. 一键全部显示 / 隐藏组件 (对齐下方行项的眼睛开关)
-                    val isAnyHidden = currentView?.blocks?.any { !it.isVisible } == true
                     IconButton(
                         onClick = { viewModel.canvasEditor.toggleAllBlocksVisibility(templateRepo) },
                         modifier = Modifier
@@ -167,6 +170,9 @@ fun UIStudioHierarchyPanel(
                             modifier = Modifier.size(13.dp)
                         )
                     }
+
+                    // 与下方 UIStudioHierarchyItem 行末 MoreVert (size(20.dp)) 严格等宽占位，确保锁与眼睛垂直对齐
+                    Spacer(modifier = Modifier.width(20.dp))
                 }
 
                 Spacer(modifier = Modifier.height(spacing.extraSmall))

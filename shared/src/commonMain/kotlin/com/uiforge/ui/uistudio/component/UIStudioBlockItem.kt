@@ -178,63 +178,71 @@ fun UIStudioBlockItem(
                     )
                 } else Modifier
             )
-            // 统一使用长效 pointerInput(Unit) + rememberUpdatedState 实时感知锁定与空格抓手状态，
+            // 锁定状态下不挂载 pointerInput 修饰符，确保在 Compose Hit-Test 阶段彻底穿透点击与拖拽事件至下层未锁定图元；
+            // 未锁定时使用长效 pointerInput(Unit) + rememberUpdatedState 实时感知锁定与空格抓手状态，
             // 当锁定或空格激活时直接放行不消费事件，杜绝协程重建导致的触控板双击拖动中断
-            .pointerInput(Unit) {
-                var lastTapTime = 0L
-                var lastTapPos = Offset.Zero
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = true)
-                    if (currentIsLocked || currentIsSpacePressed) return@awaitEachGesture
-                    val up = waitForUpOrCancellation()
-                    if (up != null && !currentIsLocked && !currentIsSpacePressed) {
-                        up.consume()
-                        val now = up.uptimeMillis
-                        val dt = now - lastTapTime
-                        val dist = (up.position - lastTapPos).getDistance()
-                        if (dt in viewConfiguration.doubleTapMinTimeMillis..viewConfiguration.doubleTapTimeoutMillis &&
-                            dist <= viewConfiguration.touchSlop * 2f
-                        ) {
-                            lastTapTime = 0L
-                            currentOnDoubleTap()
-                        } else {
-                            lastTapTime = now
-                            lastTapPos = up.position
-                            currentOnClick()
-                        }
-                    }
-                }
-            }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = true)
-                    if (currentIsLocked || currentIsSpacePressed) {
-                        return@awaitEachGesture
-                    }
-                    var started = false
-                    val dragStart = awaitTouchSlopOrCancellation(down.id) { change, _ ->
-                        if (!currentIsLocked && !currentIsSpacePressed) {
-                            change.consume()
-                            started = true
-                        }
-                    }
-                    if (dragStart != null && started) {
-                        currentOnClick()
-                        drag(dragStart.id) { change ->
-                            if (currentIsLocked || currentIsSpacePressed) return@drag
-                            val dragAmount = change.positionChange()
-                            change.consume()
-                            if (dragAmount.x != 0f || dragAmount.y != 0f) {
-                                currentOnDragDelta(
-                                    dragAmount.x / currentDensityState,
-                                    dragAmount.y / currentDensityState
-                                )
+            .then(
+                if (!block.isLocked) {
+                    Modifier
+                        .pointerInput(Unit) {
+                            var lastTapTime = 0L
+                            var lastTapPos = Offset.Zero
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = true)
+                                if (currentIsLocked || currentIsSpacePressed) return@awaitEachGesture
+                                val up = waitForUpOrCancellation()
+                                if (up != null && !currentIsLocked && !currentIsSpacePressed) {
+                                    up.consume()
+                                    val now = up.uptimeMillis
+                                    val dt = now - lastTapTime
+                                    val dist = (up.position - lastTapPos).getDistance()
+                                    if (dt in viewConfiguration.doubleTapMinTimeMillis..viewConfiguration.doubleTapTimeoutMillis &&
+                                        dist <= viewConfiguration.touchSlop * 2f
+                                    ) {
+                                        lastTapTime = 0L
+                                        currentOnDoubleTap()
+                                    } else {
+                                        lastTapTime = now
+                                        lastTapPos = up.position
+                                        currentOnClick()
+                                    }
+                                }
                             }
                         }
-                        currentOnDragEnd()
-                    }
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = true)
+                                if (currentIsLocked || currentIsSpacePressed) {
+                                    return@awaitEachGesture
+                                }
+                                var started = false
+                                val dragStart = awaitTouchSlopOrCancellation(down.id) { change, _ ->
+                                    if (!currentIsLocked && !currentIsSpacePressed) {
+                                        change.consume()
+                                        started = true
+                                    }
+                                }
+                                if (dragStart != null && started) {
+                                    currentOnClick()
+                                    drag(dragStart.id) { change ->
+                                        if (currentIsLocked || currentIsSpacePressed) return@drag
+                                        val dragAmount = change.positionChange()
+                                        change.consume()
+                                        if (dragAmount.x != 0f || dragAmount.y != 0f) {
+                                            currentOnDragDelta(
+                                                dragAmount.x / currentDensityState,
+                                                dragAmount.y / currentDensityState
+                                            )
+                                        }
+                                    }
+                                    currentOnDragEnd()
+                                }
+                            }
+                        }
+                } else {
+                    Modifier
                 }
-            }
+            )
     ) {
         // 渲染组件内容：按组件类型差异化实时预览（切换类型时即时呈现目标组件效果）
         val bmp = imageBitmap

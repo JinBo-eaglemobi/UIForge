@@ -769,7 +769,7 @@ fun UIStudioCanvasArea(
                                         )
                                     }
                                 }
-                                if (selectedAbsBoundsInScope != null && (state.isTransformMode || selectedBlockInScope?.isLocked == false)) {
+                                if (selectedAbsBoundsInScope != null && selectedBlockInScope?.isLocked == false && state.isTransformMode) {
                                     UIStudioBlockSelectionOverlay(
                                         selectedAbsBounds = selectedAbsBoundsInScope,
                                         zoom = state.scale,

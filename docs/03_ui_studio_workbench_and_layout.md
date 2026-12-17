@@ -105,7 +105,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
 - **标题栏右侧原位批量操作栏 (`UIStudioAssetBatchBar`)**：多选（>1）时保持标题栏左侧图标、标题与总数徽章不动，直接将标题栏右侧常规工具按钮组原位替换为紧凑内联批量操作条（`AppShapes.small`、`spacing.inspectorFieldHeight`），展示已选 N 项徽章、全选、取消多选（`Esc`）与批量删除按钮，彻底避免列表纵向抖动；
 - **Windows 物理键盘 Delete 极速删除**：焦点位于素材面板时，按下物理 `Key.Delete` 键一键唤起批量删除二次确认弹窗；
 - **专属右键多选上下文菜单与光标跟随锚定**：在素材文件夹或素材切片上右键时，弹出菜单通过 `CursorMenuAnchor` 跟随鼠标点击坐标就近弹出，点击行尾 `MoreVert` 按钮时锚定于按钮下方；在已多选素材上右键保留多选集合并弹出批量操作菜单，支持批量彻底删除、批量跨文件夹移动（`moveAssetsToFolder`）、全选与取消选择；
-- **图层层级树类型图标、右键「转换成组件 / 替换」与页面扩展类型 (`UIStudioHierarchyItem`、`ReplaceBlockDialog` & `UIStudioMainViewInspector`)**：图层层级节点左侧统一显示组件类型图标（`block.type.getIcon()`，不再直接覆盖原图缩略图，使 `IMAGE` 与 `LOADER` 等类型一目了然）；支持右键跟随光标点击坐标弹出菜单（及 `MoreVert` 按钮下方就近锚定），保持图层图标与标题既有左对齐缩进不变；右键菜单提供「转换成组件」（将当前页面直接图元封装为独立 `panel` 类型子组件页面，内部坐标归零、新组件宽高等于原图层宽高）与「替换」（弹出 `ReplaceBlockDialog` 搜索选择弹窗，默认选中「全部」标签，支持跨工程页面、素材库切片缩略图与 13 类内置基础模块实时过滤并一键替换，保留原图元坐标 `(x, y)`，宽高与属性按目标对象还原默认）；页面扩展组件类型（默认 `panel` 即「(无)」，可选 `button`/`label`/`progressbar`/`scrollbar`/`slider`/`combobox`）在右侧「视图页面属性」检查器的「组件类型」下拉框中设置；右侧图层「组件属性」面板中的「组件类型」一律只读展示（`enabled = false`）；
+- **图层层级树类型图标、工具栏对齐、右键「转换成组件 / 替换」与页面扩展类型 (`UIStudioHierarchyPanel`、`UIStudioHierarchyItem`、`ReplaceBlockDialog` & `UIStudioMainViewInspector`)**：图层层级面板顶部搜索栏右侧「一键全部锁定/解锁」与「一键全部显示/隐藏」图标均递归扫描全层级子树（含嵌套 `children`）计算状态，并在眼睛图标后追加与下方行末 `MoreVert`（`20.dp`）严格等宽的 `20.dp` 占位 `Spacer`，确保顶部锁与眼睛与下方每行 `UIStudioHierarchyItem` 中的锁与眼睛垂直对齐；图层层级节点左侧统一显示组件类型图标（`block.type.getIcon()`，不再直接覆盖原图缩略图，使 `IMAGE` 与 `LOADER` 等类型一目了然）；支持右键跟随光标点击坐标弹出菜单（及 `MoreVert` 按钮下方就近锚定），保持图层图标与标题既有左对齐缩进不变；右键菜单提供「转换成组件」（将当前页面直接图元封装为独立 `panel` 类型子组件页面，内部坐标归零、新组件宽高等于原图层宽高）与「替换」（弹出 `ReplaceBlockDialog` 搜索选择弹窗，默认选中「全部」标签，支持跨工程页面、素材库切片缩略图与 13 类内置基础模块实时过滤并一键替换，保留原图元坐标 `(x, y)`，宽高与属性按目标对象还原默认）；页面扩展组件类型（默认 `panel` 即「(无)」，可选 `button`/`label`/`progressbar`/`scrollbar`/`slider`/`combobox`）在右侧「视图页面属性」检查器的「组件类型」下拉框中设置；右侧图层「组件属性」面板中的「组件类型」一律只读展示（`enabled = false`）；
 - **二次确认防误触**：批量删除强制弹出 `AppConfirmDialog`，经用户授权后物理抹除磁盘文件并即时原子刷盘。
 
 ### 5. 素材切片拖拽排版与画布交互
@@ -118,7 +118,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
   - 画布实时通过 `UiGeometryHelper.updateViewport` 同步舞台视口位置与缩放倍率，保障 MCP `capture_ui_snapshot` 对单图元做精准窗口局部裁剪截图。
 
 - **画布点击选中与锁定图元穿透规则**：
-  - 全量图元（含锁定状态）在 `UIStudioBlockItem` 挂载长效 `.pointerInput(Unit)` + `rememberUpdatedState` 内部守卫判断（绝不因 `isLocked` / `isSpacePressed` 切换重建协程），外层渲染循环配合 `RenderableBlockInfo` 与唯一复合 `key(info.rootBlockId, info.block.id, index)` 避免引用页子图元 key 冲突；被锁定的图元或处于空格抓手模式时直接放行指针事件穿透到底层画布，杜绝锁定图层吞噬下层组件点击或中断触控板拖动；
+  - 全量图元（含锁定状态）在 `UIStudioBlockItem` 挂载长效 `.pointerInput(Unit)` + `rememberUpdatedState` 内部守卫判断（绝不因 `isLocked` / `isSpacePressed` 切换重建协程），外层渲染循环配合 `RenderableBlockInfo` 与唯一复合 `key(info.rootBlockId, info.block.id, index)` 避免引用页子图元 key 冲突；被锁定的图元或处于空格抓手模式时直接放行点击与指针事件穿透到底层画布（不截获 Hit-Test，并同步隐藏选中态 8 手柄变换框），杜绝锁定图层吞噬下层组件点击或中断触控板拖动；
   - 画布外层点击命中检测统一结合 `scale` 与 `density` 逆映射至 `.dp` 逻辑坐标系，确保在不同 DPI 与布局模式下均能精准命中图元；主视图模式下拖拽嵌套子图元统一路由至顶层根父组件。
 - **画布平移抓手与触控板双击拖动协同规则 (`AppFocusCoordinator`)**：
   - 支持鼠标右键拖动、中键拖动、「按住空格键 + 左键/触控板双击拖动」，以及 **「`H` 键 / 工具栏 `PanTool` 抓手开关」切换模式**（点按切换后无需按住任何键盘按键，即可直接用触控板双击拖动或左键拖动整个画布，再按 `H` / `V` / `Esc` 退出，彻底绕开 Windows 精确式触控板打字防误触限制）；全部平移手势均在 `PointerEventPass.Initial` 原生帧流中完成 `Press -> Move -> Release`（含 `isSpaceDragging` 锁存与事件全消费），避免与图元点击、双击或拖拽冲突；
@@ -293,7 +293,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
     - **AI 临时页面清理能力**：`edit_view_layout` 新增 `DELETE_PAGE` 操作模式，允许并约束 AI 在为特定截图效果创建临时辅助页面后立即删除清理，严禁残留于工程目录。
 14. **【`REPLACE_PAGE` 空画布 `elements: []` 放开与工具侧 `elements` 契约统一红线】**：
     - **`REPLACE_PAGE` 允许空 `elements: []`**：针对连线绘板或占位容器页面（如 `LineGraphics`），`UiStudioLayoutService.applyLayoutChanges` 放开 `REPLACE_PAGE` 的空数组限制，允许 `elements: []`（仍严格校验 `elements` 键必须存在且为合法 JSON 数组）；
-    - **工具层统一使用 `elements` 术语**：清理 `UiStudioLayoutService.kt`、`DiagnoseViewDataTool.kt`、`EditViewLayoutTool.kt` 及 `values/strings.xml` 中对外向 AI/用户暴露的 `blocks` 误称，统一采用 `elements`（底层持久化模型 `UIStudioPage.blocks` 与历史 JSON 兼容读取逻辑保持不变）。
+    - **工具层统一使用 `elements` 术语且彻底拆分 `visible`（导出可见性）与 `isVisible`/`isLocked`（编辑器画布控制）**：清理 `UiStudioLayoutService.kt`、`DiagnoseViewDataTool.kt`、`EditViewLayoutTool.kt` 及 `values/strings.xml` 中对外向 AI/用户暴露的 `blocks` 误称，统一采用 `elements`（底层持久化模型 `UIStudioPage.blocks` 与历史 JSON 兼容读取逻辑保持不变）；编辑器图层面板的「眼睛 (`isVisible`) / 锁定 (`isLocked`)」与右侧属性检查器的「可见性 (`CommonElementProperties.visible`)」彻底拆分：`isVisible` 与 `isLocked` 仅用于 UIForge 本程序画布与预览面板中的编辑态显隐/锁控，**永不向导出游戏 UI JSON 输出任何数据**；游戏工程导出 `"visible": false` 仅由 `CommonElementProperties.visible` 决定；`EditViewLayoutTool.kt` Schema 与 `UiStudioLayoutService.kt`（`parseBlockRecursive` 及 `PATCH` `UPDATE` 分支）严格区分 `visible`（导出初始可见性）与 `isVisible`（编辑器画布显隐，不再混读），二者均缺省为 `true`（如无动画文件时保留占位的 `SPINE` 节点应设 `visible: false`，需同步隐藏画布占位框时可额外设 `isVisible: false`）。
 
 ---
 

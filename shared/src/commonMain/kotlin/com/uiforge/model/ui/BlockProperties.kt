@@ -42,10 +42,11 @@ data class ColorFilterConfig(
 )
 
 /**
- * UI 元件通用通用属性（混合模式、颜色滤镜、自定义元数据）。
+ * UI 元件通用导出属性（初始可见性、混合模式、颜色滤镜、自定义元数据）。
  */
 @Serializable
 data class CommonElementProperties(
+    val visible: Boolean = true,
     val blendMode: String = "normal",
     val colorFilter: ColorFilterConfig? = null,
     val customData: String = ""

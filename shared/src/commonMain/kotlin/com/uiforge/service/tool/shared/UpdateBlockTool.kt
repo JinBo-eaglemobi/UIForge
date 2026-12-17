@@ -22,7 +22,7 @@ class UpdateBlockTool(
     override val name: String = "update_block"
 
     override val description: String =
-        "Update properties of a specific UI block in a UI Studio project view, including bounds, component type, assetHash/assetFileName binding, parentId reparenting, isVisible, and opacity."
+        "Update properties of a specific UI block in a UI Studio project view, including bounds, component type, assetHash/assetFileName binding, parentId reparenting, isVisible (editor layer), visible (exported UI runtime visibility), and opacity."
 
     override val annotations: ToolAnnotations = ToolAnnotations(
         readOnlyHint = false,
@@ -62,7 +62,11 @@ class UpdateBlockTool(
             })
             put("isVisible", buildJsonObject {
                 put("type", "boolean")
-                put("description", "Optional: Layer visibility.")
+                put("description", "Optional: Editor-only layer visibility on canvas and preview (never exported to UI JSON).")
+            })
+            put("visible", buildJsonObject {
+                put("type", "boolean")
+                put("description", "Optional: Exported UI runtime visibility (FGObject visible, default true). Independent from editor layer isVisible.")
             })
             put("opacity", buildJsonObject {
                 put("type", "number")
@@ -95,6 +99,7 @@ class UpdateBlockTool(
         val assetFileNameArg = arguments["assetFileName"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
         val parentIdArg = arguments["parentId"]?.jsonPrimitive?.contentOrNull
         val isVisibleArg = arguments["isVisible"]?.jsonPrimitive?.booleanOrNull
+        val visibleArg = arguments["visible"]?.jsonPrimitive?.booleanOrNull
         val opacityArg = arguments["opacity"]?.jsonPrimitive?.floatOrNull?.coerceIn(0f, 1f)
         val targetType = arguments["type"]?.jsonPrimitive?.contentOrNull?.let {
             runCatching { UIBlockType.valueOf(it.uppercase()) }.getOrNull()
@@ -145,6 +150,13 @@ class UpdateBlockTool(
             isVisibleArg?.let { updated = updated.copy(isVisible = it) }
             opacityArg?.let { updated = updated.copy(opacity = it) }
             targetType?.let { updated = updated.copy(type = it) }
+            if (targetType != null || visibleArg != null) {
+                updated = updated.copy(
+                    properties = UiStudioLayoutService.withCommonProperties(updated.properties, updated.type) { c ->
+                        if (visibleArg != null) c.copy(visible = visibleArg) else c
+                    }
+                )
+            }
             parsedBounds?.let { updated = updated.copy(bounds = it) }
             parsedCropRect?.let { updated = updated.copy(cropRect = it) }
             updated
