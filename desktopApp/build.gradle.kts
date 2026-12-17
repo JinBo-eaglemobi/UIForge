@@ -117,10 +117,7 @@ val injectAdminManifest = tasks.register<Exec>("injectAdminManifest") {
 tasks.matching {
     it.name in listOf(
         "createDistributable",
-        "createReleaseDistributable",
-        "packageDistributionForCurrentOS",
-        "packageMsi",
-        "packageExe"
+        "createReleaseDistributable"
     )
 }.configureEach {
     finalizedBy(injectAdminManifest)

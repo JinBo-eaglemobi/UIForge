@@ -34,14 +34,8 @@ jobs:
           echo "PROJECT_VERSION=$projectVersion" >> $env:GITHUB_ENV
           Write-Host "Resolved Version: $projectVersion"
       
-      - name: 构建 Windows 安装包 (MSI/EXE)
-        run: ./gradlew :desktopApp:packageDistributionForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
-      
-      - name: 构建 Windows 绿色版目录
-        run: ./gradlew :desktopApp:createDistributable -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
-      
-      - name: 构建 Windows UberJar
-        run: ./gradlew :desktopApp:packageUberJarForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
+      - name: 构建 Windows 绿色版、安装包与 UberJar
+        run: ./gradlew :desktopApp:createDistributable :desktopApp:packageDistributionForCurrentOS :desktopApp:packageUberJarForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache --build-cache
 
       - name: 压缩绿色版
         shell: pwsh
@@ -107,14 +101,8 @@ jobs:
           echo "Resolved Version: $PROJECT_VERSION"
           chmod +x gradlew
 
-      - name: 构建 macOS 安装包 (DMG)
-        run: ./gradlew :desktopApp:packageDistributionForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
-      
-      - name: 构建 macOS 绿色版目录
-        run: ./gradlew :desktopApp:createDistributable -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
-      
-      - name: 构建 macOS UberJar
-        run: ./gradlew :desktopApp:packageUberJarForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache
+      - name: 构建 macOS 绿色版、安装包与 UberJar
+        run: ./gradlew :desktopApp:createDistributable :desktopApp:packageDistributionForCurrentOS :desktopApp:packageUberJarForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache --build-cache
 
       - name: 压缩绿色版
         run: |
@@ -181,10 +169,17 @@ jobs:
           else
             PROJECT_VERSION="1.0.0"
           fi
-          ./gradlew :androidApp:assembleRelease -PversionName="$PROJECT_VERSION" --no-configuration-cache
+          ./gradlew :androidApp:assembleRelease -PversionName="$PROJECT_VERSION" --no-configuration-cache --build-cache
       - name: 上传到 Release
         uses: softprops/action-gh-release@v2
         with:
           files: androidApp/build/outputs/apk/release/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # --- 全平台发布后统一发送 Google Chat 通知 ---
+  notify-google-chat:
+    needs: [build-windows, build-macos, build-android]
+    if: ${{ always() && !failure() && !cancelled() && (needs.build-windows.result == 'success' || needs.build-macos.result == 'success' || needs.build-android.result == 'success') && startsWith(github.ref, 'refs/tags/v') }}
+    uses: ./.github/workflows/google-chat-notify.yml
+    secrets: inherit

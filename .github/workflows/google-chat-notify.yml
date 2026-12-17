@@ -3,16 +3,24 @@ name: Notify Google Chat with Card
 on:
   release:
     types: [published]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   notify:
     runs-on: ubuntu-latest
     # 如果只想在“正式版”发布时通知，保留下面这行；如果测试版(Pre-release)也要推，删掉即可
-    if: github.event.release.prerelease == false
+    if: ${{ github.event_name == 'workflow_call' || github.event.release.prerelease == false }}
     steps:
       - name: Send Cards v2 message to Google Chat
         env:
           WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+          GITHUB_ACTOR: ${{ github.actor }}
           REPO_NAME: ${{ github.repository }}
           RELEASE_NAME: ${{ github.event.release.name || github.event.release.tag_name }}
           TAG_NAME: ${{ github.event.release.tag_name }}
@@ -21,8 +29,50 @@ jobs:
           AUTHOR: ${{ github.event.release.author.login }}
           AVATAR_URL: ${{ github.event.release.author.avatar_url }}
           # 第二个按钮的跳转地址（比如你的下载页、文档站或线上环境地址）
-          DOWNLOAD_URL: "https://github.com{{ github.repository }}/releases/latest"
+          DOWNLOAD_URL: "https://github.com/${{ github.repository }}/releases/latest"
         run: |
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "GOOGLE_CHAT_WEBHOOK 未配置，跳过 Google Chat 通知。"
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "workflow_call" ]; then
+            ENCODED_TAG=$(printf '%s' "$REF_NAME" | jq -sRr '@uri')
+            RELEASE_JSON=$(curl -sS --fail-with-body \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${REPO_NAME}/releases/tags/${ENCODED_TAG}")
+
+            IS_PRERELEASE=$(printf '%s' "$RELEASE_JSON" | jq -r '.prerelease // false')
+            if [ "$IS_PRERELEASE" = "true" ]; then
+              echo "Release $REF_NAME 为预发布版本 (prerelease)，跳过通知。"
+              exit 0
+            fi
+
+            TAG_NAME=$(printf '%s' "$RELEASE_JSON" | jq -r '.tag_name // empty')
+            RELEASE_NAME=$(printf '%s' "$RELEASE_JSON" | jq -r '(.name | select(. != null and . != "")) // .tag_name // empty')
+            RELEASE_URL=$(printf '%s' "$RELEASE_JSON" | jq -r '.html_url // empty')
+            RELEASE_BODY=$(printf '%s' "$RELEASE_JSON" | jq -r '(.body | select(. != null and . != "")) // empty')
+            AUTHOR=$(printf '%s' "$RELEASE_JSON" | jq -r '(.author.login | select(. != null and . != "")) // empty')
+            AVATAR_URL=$(printf '%s' "$RELEASE_JSON" | jq -r '.author.avatar_url // empty')
+          fi
+
+          if [ -z "$TAG_NAME" ]; then
+            TAG_NAME="$REF_NAME"
+          fi
+          if [ -z "$RELEASE_NAME" ]; then
+            RELEASE_NAME="$TAG_NAME"
+          fi
+          if [ -z "$RELEASE_BODY" ]; then
+            RELEASE_BODY="暂无详细更新说明"
+          fi
+          if [ -z "$AUTHOR" ]; then
+            AUTHOR="$GITHUB_ACTOR"
+          fi
+          if [ -z "$AVATAR_URL" ] && [ -n "$AUTHOR" ]; then
+            AVATAR_URL="https://github.com/${AUTHOR}.png"
+          fi
+
           TRUNCATED_BODY=$(printf "%.1500s" "$RELEASE_BODY")
           if [ ${#RELEASE_BODY} -gt 1500 ]; then
             TRUNCATED_BODY="${TRUNCATED_BODY}...\n\n<i>(内容过长，请点击下方按钮查看完整日志)</i>"
@@ -116,6 +166,6 @@ jobs:
               ]
             }')
 
-          curl -s -X POST -H "Content-Type: application/json; charset=UTF-8" \
+          curl -sS --fail-with-body -X POST -H "Content-Type: application/json; charset=UTF-8" \
             -d "$PAYLOAD" \
             "$WEBHOOK_URL"
