@@ -74,11 +74,13 @@ fun UIStudioBlockItem(
     isSelected: Boolean,
     isBordersVisible: Boolean = false,
     isSpacePressed: Boolean = false,
+    isInteractive: Boolean = true,
     absBounds: SerialRect = block.toAbsoluteBounds(),
     inheritedOpacity: Float = 1.0f,
     scale: Float = 1.0f,
     onClick: () -> Unit,
     onDoubleTap: () -> Unit = {},
+    onDragStart: () -> Unit = {},
     onDragDelta: (dx: Float, dy: Float) -> Unit = { _, _ -> },
     onDragEnd: () -> Unit = {},
     assetPathResolver: (String?) -> String? = { null },
@@ -142,9 +144,11 @@ fun UIStudioBlockItem(
 
     val currentDensity = LocalDensity.current.density.coerceAtLeast(0.1f)
     val currentIsSpacePressed by rememberUpdatedState(isSpacePressed)
+    val currentIsInteractive by rememberUpdatedState(isInteractive)
     val currentIsLocked by rememberUpdatedState(block.isLocked)
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnDragDelta by rememberUpdatedState(onDragDelta)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentDensityState by rememberUpdatedState(currentDensity)
@@ -157,6 +161,10 @@ fun UIStudioBlockItem(
     val flip = imgProps?.flip ?: 0
     val flipScaleX = if (flip == 1 || flip == 3) -1f else 1f
     val flipScaleY = if (flip == 2 || flip == 3) -1f else 1f
+    val targetScaleX = block.effectiveScaleX * flipScaleX
+    val targetScaleY = block.effectiveScaleY * flipScaleY
+    // 按需挂载缩放图层：避免常规未缩放图元分配 Skiko RenderNode 离屏合成层与纹理缓存伪影
+    val needsScaleLayer = targetScaleX != 1f || targetScaleY != 1f
     val resolvedBlendMode = StudioBlendMode.toCompose(block.properties?.common?.blendMode)
     val effectiveAlpha = (block.effectiveOpacity * inheritedOpacity).coerceIn(0.0f, 1.0f)
 
@@ -165,10 +173,14 @@ fun UIStudioBlockItem(
             .offset(x = b.left.dp, y = b.top.dp)
             .wrapContentSize(align = Alignment.TopStart, unbounded = true)
             .requiredSize(width = width.dp, height = height.dp)
-            .graphicsLayer {
-                scaleX = block.effectiveScaleX * flipScaleX
-                scaleY = block.effectiveScaleY * flipScaleY
-            }
+            .then(
+                if (needsScaleLayer) {
+                    Modifier.graphicsLayer {
+                        scaleX = targetScaleX
+                        scaleY = targetScaleY
+                    }
+                } else Modifier
+            )
             .then(
                 if (shouldDrawBorder) {
                     Modifier.border(
@@ -178,20 +190,21 @@ fun UIStudioBlockItem(
                     )
                 } else Modifier
             )
-            // 锁定状态下不挂载 pointerInput 修饰符，确保在 Compose Hit-Test 阶段彻底穿透点击与拖拽事件至下层未锁定图元；
-            // 未锁定时使用长效 pointerInput(Unit) + rememberUpdatedState 实时感知锁定与空格抓手状态，
-            // 当锁定或空格激活时直接放行不消费事件，杜绝协程重建导致的触控板双击拖动中断
+            // 仅在当前渲染作用域直接层级且未锁定状态下挂载 pointerInput 修饰符，
+            // 展开的引用页/子图元或锁定图元彻底穿透 Hit-Test 至下层未锁定图元；
+            // 交互激活时使用长效 pointerInput(Unit) + rememberUpdatedState 实时感知交互、锁定与空格抓手状态，
+            // 当非交互、锁定或空格激活时直接放行不消费事件，杜绝协程重建导致的触控板双击拖动中断
             .then(
-                if (!block.isLocked) {
+                if (isInteractive && !block.isLocked) {
                     Modifier
                         .pointerInput(Unit) {
                             var lastTapTime = 0L
                             var lastTapPos = Offset.Zero
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = true)
-                                if (currentIsLocked || currentIsSpacePressed) return@awaitEachGesture
+                                if (!currentIsInteractive || currentIsLocked || currentIsSpacePressed) return@awaitEachGesture
                                 val up = waitForUpOrCancellation()
-                                if (up != null && !currentIsLocked && !currentIsSpacePressed) {
+                                if (up != null && currentIsInteractive && !currentIsLocked && !currentIsSpacePressed) {
                                     up.consume()
                                     val now = up.uptimeMillis
                                     val dt = now - lastTapTime
@@ -212,30 +225,34 @@ fun UIStudioBlockItem(
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = true)
-                                if (currentIsLocked || currentIsSpacePressed) {
+                                if (!currentIsInteractive || currentIsLocked || currentIsSpacePressed) {
                                     return@awaitEachGesture
                                 }
                                 var started = false
                                 val dragStart = awaitTouchSlopOrCancellation(down.id) { change, _ ->
-                                    if (!currentIsLocked && !currentIsSpacePressed) {
+                                    if (currentIsInteractive && !currentIsLocked && !currentIsSpacePressed) {
                                         change.consume()
                                         started = true
                                     }
                                 }
                                 if (dragStart != null && started) {
                                     currentOnClick()
-                                    drag(dragStart.id) { change ->
-                                        if (currentIsLocked || currentIsSpacePressed) return@drag
-                                        val dragAmount = change.positionChange()
-                                        change.consume()
-                                        if (dragAmount.x != 0f || dragAmount.y != 0f) {
-                                            currentOnDragDelta(
-                                                dragAmount.x / currentDensityState,
-                                                dragAmount.y / currentDensityState
-                                            )
+                                    currentOnDragStart()
+                                    try {
+                                        drag(dragStart.id) { change ->
+                                            if (!currentIsInteractive || currentIsLocked || currentIsSpacePressed) return@drag
+                                            val dragAmount = change.positionChange()
+                                            change.consume()
+                                            if (dragAmount.x != 0f || dragAmount.y != 0f) {
+                                                currentOnDragDelta(
+                                                    dragAmount.x / currentDensityState,
+                                                    dragAmount.y / currentDensityState
+                                                )
+                                            }
                                         }
+                                    } finally {
+                                        currentOnDragEnd()
                                     }
-                                    currentOnDragEnd()
                                 }
                             }
                         }
@@ -296,13 +313,19 @@ fun UIStudioBlockItem(
                 }
             }
         } else if (isNormalContentBranch) {
+            // 按需挂载透明度与混合模式图层：避免无透明/常规混合图元无意义分配 RenderNode 离屏合成层
+            val needsContentLayer = effectiveAlpha < 0.9999f || resolvedBlendMode != BlendMode.SrcOver
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = effectiveAlpha
-                        blendMode = resolvedBlendMode
-                    }
+                    .then(
+                        if (needsContentLayer) {
+                            Modifier.graphicsLayer {
+                                alpha = effectiveAlpha
+                                blendMode = resolvedBlendMode
+                            }
+                        } else Modifier
+                    )
             ) {
                 if (block.type == UIBlockType.TEXT) {
                     val textProps = block.properties as? BlockProperties.TextProperties ?: BlockProperties.TextProperties()

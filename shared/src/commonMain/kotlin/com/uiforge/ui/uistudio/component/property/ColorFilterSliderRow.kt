@@ -8,9 +8,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import com.uiforge.ui.component.LocalPropertyEditTransaction
 import com.uiforge.ui.component.NumberOutlinedTextField
 import com.uiforge.ui.theme.LocalAppSpacing
 import kotlin.math.round
@@ -23,7 +30,9 @@ fun ColorFilterSliderRow(
     label: String,
     value: Float,
     onValueChange: (Float) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onValueChangeStarted: (() -> Unit)? = null,
+    onValueChangeFinished: (() -> Unit)? = null
 ) {
     val spacing = LocalAppSpacing.current
     val coercedValue = value.coerceIn(-100f, 100f)
@@ -32,6 +41,20 @@ fun ColorFilterSliderRow(
         MaterialTheme.typography.bodySmall
     } else {
         MaterialTheme.typography.bodyMedium
+    }
+
+    val localTx = LocalPropertyEditTransaction.current
+    val effectiveStarted by rememberUpdatedState(onValueChangeStarted ?: localTx?.first)
+    val effectiveFinished by rememberUpdatedState(onValueChangeFinished ?: localTx?.second)
+    var isSliding by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            if (isSliding) {
+                isSliding = false
+                effectiveFinished?.invoke()
+            }
+        }
     }
 
     Row(
@@ -50,7 +73,19 @@ fun ColorFilterSliderRow(
 
         Slider(
             value = coercedValue,
-            onValueChange = { onValueChange(round(it)) },
+            onValueChange = { newVal ->
+                if (!isSliding) {
+                    isSliding = true
+                    effectiveStarted?.invoke()
+                }
+                onValueChange(round(newVal))
+            },
+            onValueChangeFinished = {
+                if (isSliding) {
+                    isSliding = false
+                    effectiveFinished?.invoke()
+                }
+            },
             valueRange = -100f..100f,
             modifier = Modifier.weight(1f)
         )
@@ -67,6 +102,8 @@ fun ColorFilterSliderRow(
             minVal = -100f,
             maxVal = 100f,
             step = 1f,
+            onDragStart = onValueChangeStarted,
+            onDragEnd = onValueChangeFinished,
             modifier = Modifier.width(spacing.inspectorNumberFieldWidth)
         )
     }

@@ -139,10 +139,11 @@ fun AppCrashDialog(
 
 ---
 
-## 6. 全局轻量气泡通知 (`Toast` & `AppToastContainer`)
+## 6. 全局轻量气泡通知与通知中心 (`Toast`、`NotificationManager`、`NotificationCapsule` & `NotificationCenterDialog`)
 
-- **包名**：`com.uiforge.utils` / `com.uiforge.ui.component`
-- **源码路径**：`utils/Toast.kt`、`ui/component/AppToast.kt`
+- **包名**：`com.uiforge.utils` / `com.uiforge.manager` / `com.uiforge.model.app` / `com.uiforge.ui.component` / `com.uiforge.ui.dialog`
+- **源码路径**：`utils/Toast.kt`、`ui/component/AppToast.kt`、`manager/NotificationManager.kt`、`model/app/NotificationRecord.kt`、`model/app/NotificationFilterType.kt`、`ui/component/NotificationCapsule.kt`、`ui/dialog/NotificationCenterDialog.kt`
+- **通知留存与自动溯源**：每次调用 `Toast.show(...)` 在展示顶部浮层气泡的同时，自动采集激活时间戳、通知级别、完整显示内容及调用点溯源（`resolveToastCallerLocation()` 自动定位业务触发类与方法行号）记入全局 `NotificationManager`（最多保留 200 条）；右下角状态栏最右侧常驻 `NotificationCapsule` 通知图标与未读徽标，点击弹出 `NotificationCenterDialog` 支持按类型筛选、查看完整内容、复制记录及清空管理。
 
 ```kotlin
 enum class ToastType { INFO, SUCCESS, ERROR }

@@ -57,8 +57,6 @@ fun CommonModelBubble(
     onRegenerateRequested: ((VisualChatMessage) -> Unit)? = null,
     onDeleteRequested: ((VisualChatMessage) -> Unit)? = null,
     onOpenViewRequested: ((String) -> Unit)? = null,
-    onFallbackFlashModelRequested: ((VisualChatMessage) -> Unit)? = null,
-    onSwitchProtocolRequested: ((VisualChatMessage) -> Unit)? = null,
     imageActions: (@Composable (imageUri: String) -> Unit)? = null,
     messageActions: @Composable RowScope.(message: VisualChatMessage) -> Unit = {},
     modifier: Modifier = Modifier
@@ -230,12 +228,7 @@ fun CommonModelBubble(
                                 ?: modelText.ifBlank { null }
                                 ?: "未捕获到服务正文（可点击顶部工具栏核验原始响应）"
                             val classified = remember(errDetail) { ChatErrorClassifier.classify(errDetail) }
-                            ChatErrorActionCard(
-                                classifiedError = classified,
-                                onRetry = { onRegenerateRequested?.invoke(message) },
-                                onFallbackFlashModel = onFallbackFlashModelRequested?.let { cb -> { cb(message) } },
-                                onSwitchProtocol = onSwitchProtocolRequested?.let { cb -> { cb(message) } }
-                            )
+                            ChatErrorActionCard(classifiedError = classified)
                         } else if (effectiveDisplayText.isNotBlank()) {
                             AppMarkdown(
                                 content = effectiveDisplayText

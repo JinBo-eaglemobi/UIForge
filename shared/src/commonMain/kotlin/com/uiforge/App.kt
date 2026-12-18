@@ -30,7 +30,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import com.uiforge.ui.component.BackgroundTaskCapsule
+import com.uiforge.ui.component.NotificationCapsule
 import com.uiforge.ui.component.dialog.BackgroundTasksDialog
+import com.uiforge.ui.dialog.NotificationCenterDialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -95,7 +97,14 @@ import com.uiforge.viewmodel.AppUpdateViewModel
 import com.uiforge.viewmodel.AppViewModel
 import com.uiforge.viewmodel.GameProjectViewModel
 import com.uiforge.ui.uistudio.UIStudioScreen
+import com.uiforge.service.PerformanceMonitor
+import com.uiforge.service.PerformanceContextTracker
+import com.uiforge.state.app.AppState
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.isActive
 import kotlin.time.Duration.Companion.milliseconds
+
+private val AppState.currentScreen: AppScreen get() = globalState.currentScreen
 
 private var originalSystemLanguage: String? = null
 
@@ -170,12 +179,35 @@ fun App(typography: Typography? = null) {
             var showMcpDialog by remember { mutableStateOf(false) }
             var showMcpTrafficDialog by remember { mutableStateOf(false) }
             var showBackgroundTasksDialog by remember { mutableStateOf(false) }
+            var showNotificationCenter by remember { mutableStateOf(false) }
             var showHelpDialog by remember { mutableStateOf(false) }
             var settingsInitialCategory by remember { mutableStateOf(SettingCategory.GENERAL) }
+            var settingsInitialExtensionCategoryId by remember { mutableStateOf<String?>(null) }
+            val showLogViewer by AppLogger.showLogViewer.collectAsState()
+
+            LaunchedEffect(appState.currentScreen) {
+                PerformanceContextTracker.updateScreen(appState.currentScreen.name)
+                PerformanceContextTracker.recordAction("SwitchScreen -> ${appState.currentScreen.name}")
+            }
+
+            LaunchedEffect(showSettingsDialog, showLogViewer) {
+                val activeDialogs = mutableListOf<String>()
+                if (showSettingsDialog) activeDialogs.add("SettingsDialog")
+                if (showLogViewer) activeDialogs.add("LogViewerDialog")
+                PerformanceContextTracker.updateActiveDialogs(activeDialogs)
+            }
 
             LaunchedEffect(appViewModel) {
                 appViewModel.openSettingsEvent.collect { category ->
                     settingsInitialCategory = category
+                    settingsInitialExtensionCategoryId = null
+                    showSettingsDialog = true
+                }
+            }
+
+            LaunchedEffect(appViewModel) {
+                appViewModel.openExtensionSettingsEvent.collect { id ->
+                    settingsInitialExtensionCategoryId = id
                     showSettingsDialog = true
                 }
             }
@@ -244,6 +276,13 @@ fun App(typography: Typography? = null) {
                 }
                 // 启动系统与进程性能监控 (1.5秒实时轮询)
                 com.uiforge.service.SystemPerformanceMonitor.start()
+                launch {
+                    while (isActive) {
+                        withFrameNanos { frameTimeNanos ->
+                            PerformanceMonitor.onFrameRendered(frameTimeNanos)
+                        }
+                    }
+                }
             }
 
             LaunchedEffect(globalState.languageCode) {
@@ -423,6 +462,12 @@ fun App(typography: Typography? = null) {
                         )
                     }
 
+                    if (showNotificationCenter) {
+                        NotificationCenterDialog(
+                            onDismiss = { showNotificationCenter = false }
+                        )
+                    }
+
                     if (showCloudAssetDialog) {
                         CloudAssetDialog(
                             cloudAssetManager = appViewModel.cloudAssetManager,
@@ -442,6 +487,7 @@ fun App(typography: Typography? = null) {
                             envViewModel = envViewModel,
                             updateViewModel = updateViewModel,
                             initialCategory = settingsInitialCategory,
+                            initialExtensionCategoryId = settingsInitialExtensionCategoryId,
                             onDismiss = { showSettingsDialog = false },
                             onLanguageChanged = {
                                 languageKey++
@@ -451,7 +497,6 @@ fun App(typography: Typography? = null) {
 
 
                     val statusMessage by AppLogger.statusMessage.collectAsState()
-                    val showLogViewer by AppLogger.showLogViewer.collectAsState()
 
                     if (showLogViewer) {
                         LogViewerDialog(
@@ -507,6 +552,7 @@ fun App(typography: Typography? = null) {
                                     leadingRightItems = leadingItems,
                                     onSettingsClicked = {
                                         settingsInitialCategory = SettingCategory.GENERAL
+                                        settingsInitialExtensionCategoryId = null
                                         showSettingsDialog = true
                                     },
                                     onMcpClicked = { showMcpDialog = true },
@@ -605,7 +651,10 @@ fun App(typography: Typography? = null) {
                                         }
 
                                         IconButton(
-                                            onClick = { AppLogger.toggleLogViewer(true) },
+                                            onClick = {
+                                                PerformanceContextTracker.recordAction("OpenLogViewer")
+                                                AppLogger.toggleLogViewer(true)
+                                            },
                                             modifier = Modifier.size(24.dp).tip("查看系统运行日志")
                                         ) {
                                             Icon(
@@ -615,6 +664,11 @@ fun App(typography: Typography? = null) {
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
+
+                                        // 3. 全局通知中心胶囊（位于状态栏最右侧）
+                                        NotificationCapsule(
+                                            onClick = { showNotificationCenter = true }
+                                        )
                                     }
                                 }
                             }
@@ -666,6 +720,7 @@ fun App(typography: Typography? = null) {
                                         onHelpClicked = { showHelpDialog = true },
                                         onSettingsClicked = {
                                             settingsInitialCategory = SettingCategory.GENERAL
+                                            settingsInitialExtensionCategoryId = null
                                             showSettingsDialog = true
                                         }
                                     )
@@ -720,6 +775,14 @@ fun App(typography: Typography? = null) {
                         toastData = toastData,
                         onDismiss = { Toast.hide() },
                         modifier = Modifier.align(Alignment.TopCenter)
+                    )
+
+                    // 实时帧率监控 (FPS HUD) 悬浮角标
+                    FpsHudOverlay(
+                        visible = globalState.showFpsHud,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = LocalAppSpacing.current.topBarHeight + 8.dp, end = 12.dp)
                     )
 
                     // 挂载全局提示宿主 (Tooltip)

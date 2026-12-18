@@ -64,8 +64,6 @@ fun CommonChatStudioDialog(
     onSwitchVariant: ((messageId: String, variantIndex: Int) -> Unit)? = null,
     onRegenerate: ((messageId: String) -> Unit)? = null,
     onDeleteMessage: ((messageId: String) -> Unit)? = null,
-    onFallbackFlashModelRequested: ((VisualChatMessage) -> Unit)? = null,
-    onSwitchProtocolRequested: ((VisualChatMessage) -> Unit)? = null,
     onOpenAiSettings: (() -> Unit)? = null,
     onOptimizePrompt: (suspend (String) -> String?)? = null,
     topBarActions: @Composable RowScope.() -> Unit = {},
@@ -106,8 +104,6 @@ fun CommonChatStudioDialog(
                 onSwitchVariant = onSwitchVariant,
                 onRegenerate = onRegenerate,
                 onDeleteMessage = onDeleteMessage,
-                onFallbackFlashModelRequested = onFallbackFlashModelRequested,
-                onSwitchProtocolRequested = onSwitchProtocolRequested,
                 onOpenAiSettings = onOpenAiSettings,
                 onOptimizePrompt = onOptimizePrompt,
                 topBarActions = {

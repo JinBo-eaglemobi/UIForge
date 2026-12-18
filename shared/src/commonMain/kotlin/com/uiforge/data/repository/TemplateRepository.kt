@@ -110,6 +110,26 @@ class TemplateRepository(
     }
 
     /**
+     * 将内存中处于 [unloadedPageIds] 卸载态的页面从磁盘重新补全完整图元树，供离屏渲染与结构诊断使用。
+     */
+    suspend fun hydrateUnloadedPages(
+        projectState: ProjectState,
+        unloadedPageIds: Set<String>
+    ): ProjectState {
+        if (unloadedPageIds.isEmpty()) return projectState
+        val reloadedMap = mutableMapOf<String, UIStudioPage>()
+        for (pageId in unloadedPageIds) {
+            loadStudioPage(projectState.projectId, pageId)?.let { reloadedMap[pageId] = it }
+        }
+        if (reloadedMap.isEmpty()) return projectState
+        return projectState.copy(
+            studioPages = projectState.studioPages.map { page ->
+                reloadedMap[page.id] ?: page
+            }
+        )
+    }
+
+    /**
      * 获取指定页面 JSON 文件的相对工程存储路径。
      */
     fun getStudioPageRelPath(templateName: String, pageId: String): String {

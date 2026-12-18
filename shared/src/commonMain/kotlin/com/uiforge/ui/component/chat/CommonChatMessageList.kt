@@ -67,8 +67,6 @@ fun CommonChatMessageList(
     onVariantIndexChanged: ((message: VisualChatMessage, newIndex: Int) -> Unit)? = null,
     onOpenViewRequested: ((String) -> Unit)? = null,
     onMentionClick: ((com.uiforge.model.chat.ChatMentionTag) -> Unit)? = null,
-    onFallbackFlashModelRequested: ((VisualChatMessage) -> Unit)? = null,
-    onSwitchProtocolRequested: ((VisualChatMessage) -> Unit)? = null,
     designMemoryContext: String? = null,
     onRecompressRequested: (() -> Unit)? = null,
     targetScrollMessageId: String? = null,
@@ -301,8 +299,6 @@ fun CommonChatMessageList(
                                         onRegenerateRequested = onRegenerateRequested,
                                         onDeleteRequested = onDeleteRequested,
                                         onOpenViewRequested = onOpenViewRequested,
-                                        onFallbackFlashModelRequested = onFallbackFlashModelRequested,
-                                        onSwitchProtocolRequested = onSwitchProtocolRequested,
                                         imageActions = imageActions,
                                         messageActions = messageActions
                                     )

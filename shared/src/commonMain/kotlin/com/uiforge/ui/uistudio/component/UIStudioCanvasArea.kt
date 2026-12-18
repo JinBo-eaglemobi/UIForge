@@ -33,12 +33,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.uiforge.ResizeHorizontalIcon
 import com.uiforge.ResizeVerticalIcon
+import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.SerialRect
 import com.uiforge.model.ui.UIBlockType
@@ -46,11 +48,15 @@ import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.utils.UiGeometryHelper
 import com.uiforge.utils.findBlockById
+import com.uiforge.utils.findDirectScopeHitBlock
 import com.uiforge.utils.geometry.RectTransformHelper
 import com.uiforge.utils.geometry.TransformHandle
 import com.uiforge.ui.component.AppButton
 import com.uiforge.ui.component.AppButtonTier
 import com.uiforge.ui.component.AppButtonVariant
+import com.uiforge.ui.component.AppMenu
+import com.uiforge.ui.component.AppMenuTier
+import com.uiforge.ui.component.CursorMenuAnchor
 import com.uiforge.ui.component.LocalAppFocusCoordinator
 import com.uiforge.ui.component.tip
 import com.uiforge.ui.theme.AppShapes
@@ -61,10 +67,12 @@ import com.uiforge.ui.theme.canvasBackground
 import com.uiforge.ui.theme.selectedBorder
 import com.uiforge.ui.uistudio.model.UIStudioRightTab
 import com.uiforge.ui.uistudio.dialog.NestingRepairConfirmDialog
+import com.uiforge.ui.uistudio.dialog.ReplaceBlockDialog
 import com.uiforge.ui.uistudio.utils.StudioDataDiagnostics
 import com.uiforge.ui.uistudio.model.UIStudioFocusArea
 import com.uiforge.ui.uistudio.UIStudioViewModel
 import com.uiforge.utils.AppLogger
+import com.uiforge.service.PerformanceContextTracker
 import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.uistudio_canvas_btn_new_view
@@ -89,6 +97,8 @@ import uiforge.composeapp.generated.resources.uistudio_canvas_empty_title
 @Composable
 fun UIStudioCanvasArea(
     viewModel: UIStudioViewModel,
+    templateRepo: TemplateRepository = remember { TemplateRepository() },
+    bringSelectedBlockToFront: Boolean = false,
     isSpacePressed: Boolean = false,
     isHandToolActive: Boolean = false,
     onToggleHandTool: () -> Unit = {},
@@ -110,9 +120,18 @@ fun UIStudioCanvasArea(
     var resizingBlockId by remember { mutableStateOf<String?>(null) }
     var resizeInitialBounds by remember { mutableStateOf<SerialRect?>(null) }
     var currentCursorIcon by remember { mutableStateOf(PointerIcon.Default) }
+    var showContextMenu by remember { mutableStateOf(false) }
+    var contextMenuBlockId by remember { mutableStateOf<String?>(null) }
+    var contextMenuAnchor by remember { mutableStateOf(Offset.Zero) }
+    var replaceDialogBlock by remember { mutableStateOf<UIStudioBlock?>(null) }
     val focusRequester = remember { FocusRequester() }
     val focusCoordinator = LocalAppFocusCoordinator.current
     val focusOwnerToken = remember { Any() }
+
+    LaunchedEffect(currentView?.id, state.activeContainerId) {
+        showContextMenu = false
+        contextMenuBlockId = null
+    }
 
     DisposableEffect(focusCoordinator) {
         onDispose {
@@ -123,6 +142,37 @@ fun UIStudioCanvasArea(
     }
 
     val activeContainer = state.activeContainerBlock
+    val availablePages = state.project?.studioPages ?: emptyList()
+    val renderableBlocks = remember(currentView, currentView?.blocks, activeContainer?.id, activeContainer?.opacity, availablePages) {
+        if (currentView == null) {
+            emptyList()
+        } else if (activeContainer != null) {
+            // 容器独立编辑视口模式：仅渲染容器内部子组件（局部坐标，继承容器透明度）
+            collectRenderableBlocks(
+                blocks = activeContainer.children,
+                availablePages = availablePages,
+                parentOffsetX = 0f,
+                parentOffsetY = 0f,
+                parentLocked = activeContainer.isLocked,
+                parentVisible = true,
+                parentOpacity = activeContainer.effectiveOpacity
+            )
+        } else {
+            // 全局主视图模式：全层级递归展平（纯动态解析页面引用）
+            collectRenderableBlocks(
+                blocks = currentView.blocks,
+                availablePages = availablePages
+            )
+        }
+    }
+    val contextMenuBlock = remember(contextMenuBlockId, currentView, activeContainer) {
+        val id = contextMenuBlockId ?: return@remember null
+        if (activeContainer != null) {
+            activeContainer.children.findBlockById(id) as? UIStudioBlock
+        } else {
+            currentView?.blocks?.findBlockById(id) as? UIStudioBlock
+        }
+    }
     val scopeOrigin = remember(activeContainer) {
         if (activeContainer != null) {
             val containerAbs = activeContainer.toAbsoluteBounds()
@@ -165,6 +215,7 @@ fun UIStudioCanvasArea(
     val currentSafeDensity by rememberUpdatedState(safeDensity)
     val currentIsTransformMode by rememberUpdatedState(state.isTransformMode)
     val currentSelectedBlockId by rememberUpdatedState(state.selectedBlockId)
+    val currentBringSelectedBlockToFront by rememberUpdatedState(bringSelectedBlockToFront)
     val currentSelectedBlock by rememberUpdatedState(selectedBlockInScope)
     val currentScopeOrigin by rememberUpdatedState(scopeOrigin)
     val currentSelectedAbsBounds by rememberUpdatedState(selectedAbsBoundsInScope)
@@ -284,6 +335,7 @@ fun UIStudioCanvasArea(
                             val firstChange = event.changes.firstOrNull()
                             if (!currentIsTransformMode || currentIsPanMode || isSpaceDragging || isRightButtonDragging || currentSelectedLocked) {
                                 if (activeResizeHandle != null) {
+                                    viewModel.canvasEditor.commitHistoryTransaction("缩放组件")
                                     activeResizeHandle = null
                                     resizingBlockId = null
                                     resizeInitialBounds = null
@@ -307,7 +359,7 @@ fun UIStudioCanvasArea(
                                             activeResizeHandle = hit
                                             resizingBlockId = selId
                                             resizeInitialBounds = selBounds
-                                            viewModel.canvasEditor.saveSnapshot("缩放组件")
+                                            viewModel.canvasEditor.beginHistoryTransaction("缩放组件")
                                             event.changes.forEach { it.consume() }
                                         }
                                     }
@@ -345,7 +397,8 @@ fun UIStudioCanvasArea(
                                                 left = localRect.left,
                                                 top = localRect.top,
                                                 width = localRect.width,
-                                                height = localRect.height
+                                                height = localRect.height,
+                                                recordHistory = false
                                             )
                                             firstChange.consume()
                                         } else {
@@ -368,6 +421,7 @@ fun UIStudioCanvasArea(
                                 PointerEventType.Release, PointerEventType.Exit -> {
                                     if (activeResizeHandle != null) {
                                         event.changes.forEach { it.consume() }
+                                        viewModel.canvasEditor.commitHistoryTransaction("缩放组件")
                                         activeResizeHandle = null
                                         resizingBlockId = null
                                         resizeInitialBounds = null
@@ -389,6 +443,7 @@ fun UIStudioCanvasArea(
                                 val delta = change.scrollDelta.y
                                 if (delta != 0f) {
                                     val multiplier = if (delta > 0) 0.9f else 1.1f
+                                    PerformanceContextTracker.recordAction("CanvasZoom")
                                     viewModel.viewport.onZoom(multiplier, change.position)
                                 }
                                 event.changes.forEach { it.consume() }
@@ -396,22 +451,130 @@ fun UIStudioCanvasArea(
                         }
                     }
                 }
-                // 2. 平移画布手势：支持「鼠标右键 / 中键拖拽」以及「空格 / 抓手模式 + 鼠标左键 / 笔记本触控板双击拖动」
+                // 2. 平移画布手势与右键菜单：支持「鼠标右键 / 中键拖拽」平移、纯右键点击弹出图元上下文菜单，以及「空格 / 抓手模式 + 鼠标左键 / 笔记本触控板双击拖动」
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
+                        var secondaryPressStartPos: Offset? = null
+                        var isSecondaryTracking = false
+                        var hasSecondaryMovedBeyondSlop = false
+                        var isMiddlePanning = false
+                        val rightDragSlop = 4f
+
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val firstChange = event.changes.firstOrNull()
                             val hasPressedPointer = event.changes.any { it.pressed }
                             val isPrimaryOrTouchActive = event.buttons.isPrimaryPressed || hasPressedPointer
-                            val isRightOrMiddlePan = event.buttons.isSecondaryPressed || event.buttons.isTertiaryPressed
-                            val isSpacePanStart = currentIsPanMode && isPrimaryOrTouchActive
+                            val isSpacePanStart = currentIsPanMode && isPrimaryOrTouchActive && !isSecondaryTracking && !isMiddlePanning
                             val isSpacePanActive = isSpaceDragging || isSpacePanStart
 
-                            if (isSpacePanActive || isRightOrMiddlePan) {
-                                isRightButtonDragging = isRightOrMiddlePan
+                            // A. 处理鼠标右键按下/移动拖拽/释放纯点击弹出上下文菜单
+                            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed && !isMiddlePanning) {
+                                isSecondaryTracking = true
+                                hasSecondaryMovedBeyondSlop = false
+                                secondaryPressStartPos = firstChange?.position
+                                showContextMenu = false
+                                event.changes.forEach { it.consume() }
+                                continue
+                            }
+
+                            if (isSecondaryTracking) {
+                                when (event.type) {
+                                    PointerEventType.Move -> {
+                                        if (event.buttons.isSecondaryPressed) {
+                                            val change = event.changes.firstOrNull { it.pressed } ?: firstChange
+                                            val startPos = secondaryPressStartPos
+                                            if (!hasSecondaryMovedBeyondSlop) {
+                                                val dist = if (change != null && startPos != null) {
+                                                    (change.position - startPos).getDistance()
+                                                } else 0f
+                                                if (dist > rightDragSlop) {
+                                                    hasSecondaryMovedBeyondSlop = true
+                                                    isRightButtonDragging = true
+                                                    PerformanceContextTracker.recordAction("CanvasPan")
+                                                    if (change != null && startPos != null) {
+                                                        val delta = change.position - startPos
+                                                        if (delta.x != 0f || delta.y != 0f) {
+                                                            viewModel.viewport.onPan(delta)
+                                                        }
+                                                        change.consume()
+                                                    }
+                                                }
+                                            } else {
+                                                isRightButtonDragging = true
+                                                if (change != null) {
+                                                    val delta = change.position - change.previousPosition
+                                                    if (delta.x != 0f || delta.y != 0f) {
+                                                        viewModel.viewport.onPan(delta)
+                                                    }
+                                                    change.consume()
+                                                }
+                                            }
+                                            continue
+                                        }
+                                    }
+                                    PointerEventType.Release -> {
+                                        if (!event.buttons.isSecondaryPressed) {
+                                            val wasDragging = hasSecondaryMovedBeyondSlop
+                                            val releasePos = firstChange?.position ?: secondaryPressStartPos ?: Offset.Zero
+                                            isSecondaryTracking = false
+                                            hasSecondaryMovedBeyondSlop = false
+                                            secondaryPressStartPos = null
+                                            isRightButtonDragging = false
+                                            event.changes.forEach { it.consume() }
+
+                                            if (!wasDragging && !isSpaceDragging) {
+                                                val currentV = currentViewState
+                                                if (currentV != null) {
+                                                    val logicalX = ((releasePos.x - currentPanOffset.x) / currentScale) / currentSafeDensity
+                                                    val logicalY = ((releasePos.y - currentPanOffset.y) / currentScale) / currentSafeDensity
+                                                    val activeCont = currentActiveContainerBlock
+                                                    val scopeBlocks = activeCont?.children ?: currentV.blocks
+                                                    val targetBlock = scopeBlocks.findDirectScopeHitBlock(
+                                                        logicalX = logicalX,
+                                                        logicalY = logicalY,
+                                                        includeLockedFallback = true,
+                                                        prioritizedBlockId = if (currentBringSelectedBlockToFront) currentSelectedBlockId else null
+                                                    )
+
+                                                    if (targetBlock != null) {
+                                                        if (currentSelectedBlockId != targetBlock.id) {
+                                                            viewModel.canvasEditor.selectBlock(targetBlock.id)
+                                                        }
+                                                        contextMenuBlockId = targetBlock.id
+                                                        contextMenuAnchor = releasePos
+                                                        showContextMenu = true
+                                                    }
+                                                }
+                                            }
+                                            continue
+                                        }
+                                    }
+                                    PointerEventType.Exit -> {
+                                        if (!event.buttons.isSecondaryPressed) {
+                                            isSecondaryTracking = false
+                                            hasSecondaryMovedBeyondSlop = false
+                                            secondaryPressStartPos = null
+                                            isRightButtonDragging = false
+                                        }
+                                    }
+                                    else -> {}
+                                }
+                            }
+
+                            // B. 处理鼠标中键拖拽 & 空格/抓手模式平移
+                            val isMiddleActive = event.buttons.isTertiaryPressed || isMiddlePanning
+                            if (isSpacePanActive || isMiddleActive) {
+                                if (event.buttons.isTertiaryPressed) {
+                                    if (!isMiddlePanning) {
+                                        PerformanceContextTracker.recordAction("CanvasPan")
+                                    }
+                                    isMiddlePanning = true
+                                    isRightButtonDragging = true
+                                }
                                 if (isSpacePanStart && (event.type == PointerEventType.Press || event.type == PointerEventType.Move)) {
                                     if (!isSpaceDragging) {
+                                        PerformanceContextTracker.recordAction("CanvasPan")
                                         AppLogger.d("SpacePan", "[UIStudioCanvas] 抓手平移开始 (space=$currentIsSpacePressed, handTool=$currentIsHandToolActive)")
                                     }
                                     isSpaceDragging = true
@@ -419,7 +582,7 @@ fun UIStudioCanvasArea(
 
                                 when (event.type) {
                                     PointerEventType.Press -> {
-                                        if (isSpacePanActive) {
+                                        if (isSpacePanActive || isMiddleActive) {
                                             event.changes.forEach { it.consume() }
                                         }
                                     }
@@ -434,19 +597,28 @@ fun UIStudioCanvasArea(
                                         }
                                     }
                                     PointerEventType.Release -> {
-                                        if (isSpaceDragging || isSpacePanStart) {
+                                        if (isSpaceDragging || isSpacePanStart || isMiddlePanning) {
                                             event.changes.forEach { it.consume() }
                                         }
                                         if (!hasPressedPointer && !event.buttons.isPrimaryPressed) {
                                             isSpaceDragging = false
                                         }
-                                        if (!isRightOrMiddlePan) {
-                                            isRightButtonDragging = false
+                                        if (!event.buttons.isTertiaryPressed) {
+                                            isMiddlePanning = false
+                                            if (!isSecondaryTracking) {
+                                                isRightButtonDragging = false
+                                            }
                                         }
                                     }
                                     else -> {
                                         if (!isPrimaryOrTouchActive && isSpaceDragging) {
                                             isSpaceDragging = false
+                                        }
+                                        if (!event.buttons.isTertiaryPressed && isMiddlePanning) {
+                                            isMiddlePanning = false
+                                            if (!isSecondaryTracking) {
+                                                isRightButtonDragging = false
+                                            }
                                         }
                                     }
                                 }
@@ -454,7 +626,7 @@ fun UIStudioCanvasArea(
                                 if (isSpaceDragging && !isPrimaryOrTouchActive) {
                                     isSpaceDragging = false
                                 }
-                                if (isRightButtonDragging) {
+                                if (isRightButtonDragging && !isSecondaryTracking && !isMiddlePanning) {
                                     isRightButtonDragging = false
                                 }
                             }
@@ -475,33 +647,17 @@ fun UIStudioCanvasArea(
                             val logicalY = ((tapOffset.y - currentPanOffset.y) / currentScale) / currentSafeDensity
 
                             val activeContainer = currentActiveContainerBlock
-                            if (activeContainer != null) {
-                                // 模式 A：容器独立视口中，点击可命中该容器内的直接子组件
-                                val hitChild = activeContainer.children.findLast { b ->
-                                    if (!b.isVisible || b.isLocked) return@findLast false
-                                    val r = b.bounds
-                                    logicalX >= r.left && logicalX <= r.right &&
-                                    logicalY >= r.top && logicalY <= r.bottom
-                                }
-                                if (hitChild != null) {
-                                    viewModel.canvasEditor.selectBlock(hitChild.id)
-                                } else {
-                                    viewModel.pageManager.clearSelection()
-                                }
+                            val scopeBlocks = activeContainer?.children ?: currentV.blocks
+                            val hitBlock = scopeBlocks.findDirectScopeHitBlock(
+                                logicalX = logicalX,
+                                logicalY = logicalY,
+                                includeLockedFallback = false,
+                                prioritizedBlockId = if (currentBringSelectedBlockToFront) currentSelectedBlockId else null
+                            )
+                            if (hitBlock != null) {
+                                viewModel.canvasEditor.selectBlock(hitBlock.id)
                             } else {
-                                // 模式 B：全局主视图视口：严禁绕过父组件选中子组件，点击任何子组件返回父组件本身
-                                val hitRoot = currentV.blocks.findLast { b ->
-                                    if (!b.isVisible || b.isLocked) return@findLast false
-                                    val r = b.bounds
-                                    logicalX >= r.left && logicalX <= r.right &&
-                                    logicalY >= r.top && logicalY <= r.bottom
-                                }
-                                if (hitRoot != null) {
-                                    viewModel.canvasEditor.selectBlock(hitRoot.id)
-                                } else {
-                                    // 点击脱离 Page 范围或未点中任何组件，默认清空所有选中，联动展示页面属性
-                                    viewModel.pageManager.clearSelection()
-                                }
+                                viewModel.pageManager.clearSelection()
                             }
                         }
                     )
@@ -667,27 +823,6 @@ fun UIStudioCanvasArea(
 
                         // 2. 图元与选框层（不带 Surface / clip / shadow）
                         Box(modifier = Modifier.fillMaxSize()) {
-                            val availablePages = state.project?.studioPages ?: emptyList()
-                            val renderableBlocks = remember(currentView.blocks, activeContainer?.id, activeContainer?.opacity, availablePages) {
-                                if (activeContainer != null) {
-                                    // 容器独立编辑视口模式：仅渲染容器内部子组件（局部坐标，继承容器透明度）
-                                    collectRenderableBlocks(
-                                        blocks = activeContainer.children,
-                                        availablePages = availablePages,
-                                        parentOffsetX = 0f,
-                                        parentOffsetY = 0f,
-                                        parentLocked = activeContainer.isLocked,
-                                        parentVisible = true,
-                                        parentOpacity = activeContainer.effectiveOpacity
-                                    )
-                                } else {
-                                    // 全局主视图模式：全层级递归展平（纯动态解析页面引用）
-                                    collectRenderableBlocks(
-                                        blocks = currentView.blocks,
-                                        availablePages = availablePages
-                                    )
-                                }
-                            }
                             if (renderableBlocks.isEmpty()) {
                                 // 当前视图内图元为空的引导状态
                                 Box(
@@ -720,8 +855,10 @@ fun UIStudioCanvasArea(
                             } else {
                                 // 渲染该视图中的所有可见图元实体（全层级递归展平绝对坐标）
                                 renderableBlocks.forEachIndexed { index, info ->
-                                    key(info.rootBlockId, info.block.id, index) {
-                                        val isBlockSelected = !info.isFromReferencePage && info.block.id == state.selectedBlockId
+                                    // 按 currentView.id 隔离跨页面切屏时的 Compose 节点槽位复用，杜绝同 id 图元在跨页重组时的内部状态错乱
+                                    key(currentView.id, info.rootBlockId, info.block.id, index) {
+                                        val isDirectScopeBlock = !info.isFromReferencePage && info.block.id == info.rootBlockId
+                                        val isBlockSelected = isDirectScopeBlock && info.block.id == state.selectedBlockId
                                         UIStudioBlockItem(
                                             block = info.block,
                                             absBounds = info.absBounds,
@@ -729,10 +866,11 @@ fun UIStudioCanvasArea(
                                             isSelected = isBlockSelected,
                                             isBordersVisible = state.isBlockBordersVisible,
                                             isSpacePressed = currentIsPanMode,
+                                            isInteractive = isDirectScopeBlock,
                                             scale = state.scale,
                                             assetPathResolver = assetPathResolver,
                                             assetUpdatedAtResolver = assetUpdatedAtResolver,
-                                            modifier = Modifier.zIndex(if (isBlockSelected) 1000f else (index + 1).toFloat()),
+                                            modifier = Modifier.zIndex(if (bringSelectedBlockToFront && isBlockSelected) 1000f else (index + 1).toFloat()),
                                             onClick = {
                                                 if (activeContainer == null) {
                                                     // 主视图模式层级门禁：严禁绕过父容器直接选中子组件，点击必须选中所属顶层根父容器
@@ -744,7 +882,7 @@ fun UIStudioCanvasArea(
                                             },
                                             onDoubleTap = {
                                                 if (activeContainer == null) {
-                                                    // 主视图模式下：双击绑定了独立页面 (targetPageId) 的组件，或配置了有效子项单页 (defaultItem) 的 LIST 组件，打开对应页面标签
+                                                    // 主视图模式下：优先检查所属根容器是否绑定了独立页面 (targetPageId) 或配置了有效子项单页 (defaultItem)
                                                     val rootBlock = currentView.blocks.find { it.id == info.rootBlockId } ?: info.block
                                                     val listDefaultItem = if (rootBlock.type == UIBlockType.LIST) {
                                                         (rootBlock.properties as? BlockProperties.ListProperties)?.defaultItem?.takeIf { it.isNotBlank() }
@@ -752,19 +890,24 @@ fun UIStudioCanvasArea(
                                                     val refPageId = rootBlock.targetPageId?.takeIf { it.isNotBlank() } ?: listDefaultItem
                                                     if (refPageId != null && availablePages.any { it.id == refPageId }) {
                                                         viewModel.pageManager.openContainerTab(rootBlock.id)
-                                                    } else if (info.block.type == UIBlockType.IMAGE) {
-                                                        viewModel.assetLibrary.openImageEditorForBlock(info.block)
+                                                    } else {
+                                                        handleUIBlockDoubleClick(info.block, viewModel, state)
                                                     }
-                                                } else if (info.block.type == UIBlockType.IMAGE) {
-                                                    viewModel.assetLibrary.openImageEditorForBlock(info.block)
+                                                } else {
+                                                    handleUIBlockDoubleClick(info.block, viewModel, state)
                                                 }
+                                            },
+                                            onDragStart = {
+                                                PerformanceContextTracker.recordAction("BlockDragStart:${info.block.id}")
+                                                viewModel.canvasEditor.beginHistoryTransaction("移动组件")
                                             },
                                             onDragDelta = { dx, dy ->
                                                 val targetDragId = if (activeContainer == null) info.rootBlockId else info.block.id
-                                                viewModel.canvasEditor.moveBlockDelta(targetDragId, dx, dy)
+                                                viewModel.canvasEditor.moveBlockDelta(targetDragId, dx, dy, recordHistory = false)
                                             },
                                             onDragEnd = {
-                                                // 移动操作已在内存中实时更新并标记 isDirty，绝不执行任何自动刷盘或 Toast 弹窗
+                                                PerformanceContextTracker.recordAction("BlockDragEnd:${info.block.id}")
+                                                viewModel.canvasEditor.commitHistoryTransaction("移动组件")
                                             }
                                         )
                                     }
@@ -871,6 +1014,48 @@ fun UIStudioCanvasArea(
                 plan = plan,
                 onConfirm = { viewModel.pageManager.executeNestingRepair() },
                 onDismiss = { viewModel.pageManager.cancelNestingRepair() }
+            )
+        }
+
+        // 画布图元右键上下文菜单（与左侧图层树复用同一套菜单内容）
+        if (contextMenuBlock != null) {
+            CursorMenuAnchor(anchorOffset = contextMenuAnchor) {
+                AppMenu(
+                    expanded = showContextMenu,
+                    onDismissRequest = { showContextMenu = false },
+                    tier = AppMenuTier.COMPACT,
+                    offset = DpOffset(0.dp, 0.dp)
+                ) {
+                    UIBlockContextMenuContent(
+                        block = contextMenuBlock,
+                        viewModel = viewModel,
+                        templateRepo = templateRepo,
+                        onOpenReplaceDialog = { replaceDialogBlock = contextMenuBlock },
+                        onDismiss = { showContextMenu = false }
+                    )
+                }
+            }
+        }
+
+        replaceDialogBlock?.let { targetBlock ->
+            ReplaceBlockDialog(
+                block = targetBlock,
+                pages = state.project?.studioPages.orEmpty(),
+                currentViewId = state.currentViewId,
+                assets = state.assetLibrary.items,
+                onSelectPage = { targetPage ->
+                    viewModel.canvasEditor.replaceBlockWithPage(targetBlock.id, targetPage.id, templateRepo)
+                    replaceDialogBlock = null
+                },
+                onSelectAsset = { asset ->
+                    viewModel.canvasEditor.replaceBlockWithAsset(targetBlock.id, asset.hash, templateRepo)
+                    replaceDialogBlock = null
+                },
+                onSelectBuiltInType = { targetType ->
+                    viewModel.canvasEditor.replaceBlockWithBuiltInType(targetBlock.id, targetType, templateRepo)
+                    replaceDialogBlock = null
+                },
+                onDismiss = { replaceDialogBlock = null }
             )
         }
     }

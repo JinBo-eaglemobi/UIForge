@@ -293,7 +293,8 @@ fun UIStudioScreen(
         } catch (_: Exception) {}
     }
 
-    val globalMaxHistorySteps = appViewModel.state.collectAsState().value.globalState.maxHistorySteps
+    val appGlobalState = appViewModel.state.collectAsState().value.globalState
+    val globalMaxHistorySteps = appGlobalState.maxHistorySteps
     LaunchedEffect(globalMaxHistorySteps) {
         viewModel.canvasEditor.updateMaxHistorySteps(globalMaxHistorySteps)
     }
@@ -605,6 +606,8 @@ fun UIStudioScreen(
 
                         UIStudioCanvasArea(
                             viewModel = viewModel,
+                            templateRepo = templateRepository,
+                            bringSelectedBlockToFront = appGlobalState.bringSelectedBlockToFrontInCanvas,
                             isSpacePressed = isSpacePressed,
                             isHandToolActive = isHandToolActive,
                             onToggleHandTool = {

@@ -177,6 +177,41 @@ fun List<BaseBlock>.findHitBlock(lx: Float, ly: Float, editingGroupId: String?):
 }
 
 /**
+ * 在当前编辑作用域的直接图元列表中执行命中检测（仅以各图元自身 [BaseBlock.bounds] 作为命中范围，不展开/透传嵌套子图元或引用页面）。
+ *
+ * @param logicalX 画布逻辑 X 坐标（.dp）
+ * @param logicalY 画布逻辑 Y 坐标（.dp）
+ * @param includeLockedFallback 当未命中任何未锁定图元时，是否允许回退命中已锁定且可见的图元（如右键上下文菜单场景）
+ * @param prioritizedBlockId 若非空且对应图元可见，在各自优先级分组内优先命中该置顶图元（对应画布「选中置顶」视觉状态）
+ * @return 命中的直接作用域图元；无命中时返回 null
+ */
+fun <T : BaseBlock> List<T>.findDirectScopeHitBlock(
+    logicalX: Float,
+    logicalY: Float,
+    includeLockedFallback: Boolean = false,
+    prioritizedBlockId: String? = null
+): T? {
+    fun T.containsPoint(): Boolean =
+        logicalX >= bounds.left && logicalX <= bounds.right &&
+            logicalY >= bounds.top && logicalY <= bounds.bottom
+
+    if (!prioritizedBlockId.isNullOrBlank()) {
+        val prioritized = firstOrNull { it.id == prioritizedBlockId && it.isVisible && !it.isLocked && it.containsPoint() }
+        if (prioritized != null) return prioritized
+    }
+
+    val unlockedHit = findLast { it.isVisible && !it.isLocked && it.containsPoint() }
+    if (unlockedHit != null || !includeLockedFallback) return unlockedHit
+
+    if (!prioritizedBlockId.isNullOrBlank()) {
+        val prioritizedLocked = firstOrNull { it.id == prioritizedBlockId && it.isVisible && it.containsPoint() }
+        if (prioritizedLocked != null) return prioritizedLocked
+    }
+
+    return findLast { it.isVisible && it.containsPoint() }
+}
+
+/**
  * 递归判断指定的父图层是否包含（或其自身就是）目标子图层 ID。
  *
  * @param targetId 需匹配的后代子组件的 ID 标识符

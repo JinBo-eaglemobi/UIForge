@@ -18,13 +18,11 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.runBlocking
 import com.uiforge.manager.ConfigManager
 import com.uiforge.ui.DesktopExitConfirmDialog
-import com.uiforge.ui.DesktopWindowControls
-import com.uiforge.ui.DesktopWindowDragArea
-import com.uiforge.ui.component.topbar.LocalTopBarContainer
-import com.uiforge.ui.component.topbar.LocalTopBarTransformer
-import com.uiforge.ui.component.topbar.TopBarContainerWrapper
-import com.uiforge.ui.component.topbar.TopBarItem
-import com.uiforge.ui.component.topbar.TopBarPipelineHelper
+import com.uiforge.extension.DesktopExtensions
+import com.uiforge.extension.DesktopWindowChromeState
+import com.uiforge.extension.LocalAppExtensionRegistry
+import com.uiforge.rendering.SkikoVmOptionsCodec
+import com.uiforge.rendering.SkikoVmOptionsStore
 import org.jetbrains.skiko.hostOs
 import java.io.File
 import kotlin.math.abs
@@ -49,6 +47,9 @@ fun main(args: Array<String>) {
             throwable
         )
     }
+
+    // 0.0 在任何 AWT/Compose/窗口初始化之前，从 .vmoptions 提取并挂载 Skiko 底层渲染引擎系统属性
+    SkikoVmOptionsStore.applySystemPropertiesBeforeStartup()
 
     // 0.1 Windows 平台管理员特权自检与自提权拦截 (Self-Elevation Gate)
     // 业务铁律：
@@ -114,7 +115,7 @@ fun main(args: Array<String>) {
                         val pb = ProcessBuilder(command)
                         val env = pb.environment()
                         // 使用 JDK_JAVA_OPTIONS 将自定义内存参数注入子进程
-                        env["JDK_JAVA_OPTIONS"] = lines.joinToString(" ")
+                        env["JDK_JAVA_OPTIONS"] = SkikoVmOptionsCodec.formatForJdkJavaOptions(lines)
                         // 设置防无限循环标记
                         env["UIFORGE_TRAMPOLINE"] = "1"
 
@@ -259,40 +260,28 @@ fun main(args: Array<String>) {
 
             val isCurrentlyMaximized = isCustomMaximized || windowState.placement == WindowPlacement.Maximized
 
-            val desktopTopBarTransformer: (List<TopBarItem>) -> List<TopBarItem> = remember(isCurrentlyMaximized) {
-                { items ->
-                    TopBarPipelineHelper.addAfter(
-                        items = items,
-                        targetId = "settings",
-                        newItem = TopBarItem("desktop_window_controls") {
-                            DesktopWindowControls(
-                                isMaximized = isCurrentlyMaximized,
-                                onMinimize = { windowState.isMinimized = true },
-                                onToggleMaximize = toggleMaximizeAction,
-                                onRequestClose = {
-                                    showExitConfirmDialog = true
-                                }
-                            )
-                        }
-                    )
-                }
+            val chromeState = remember(window) {
+                DesktopWindowChromeState(
+                    window = window,
+                    initialMaximized = isCurrentlyMaximized,
+                    onMinimize = { windowState.isMinimized = true },
+                    onToggleMaximize = toggleMaximizeAction,
+                    onRequestClose = {
+                        showExitConfirmDialog = true
+                    }
+                )
             }
 
-            val topBarContainer = remember(isCurrentlyMaximized) {
-                TopBarContainerWrapper { content ->
-                    DesktopWindowDragArea(
-                        window = window,
-                        isMaximized = isCurrentlyMaximized,
-                        onToggleMaximize = toggleMaximizeAction
-                    ) {
-                        content()
-                    }
-                }
+            LaunchedEffect(isCurrentlyMaximized) {
+                chromeState.isMaximized = isCurrentlyMaximized
+            }
+
+            val extensionRegistry = remember(chromeState) {
+                DesktopExtensions.createRegistry(chromeState)
             }
 
             CompositionLocalProvider(
-                LocalTopBarContainer provides topBarContainer,
-                LocalTopBarTransformer provides desktopTopBarTransformer
+                LocalAppExtensionRegistry provides extensionRegistry
             ) {
                 App()
 

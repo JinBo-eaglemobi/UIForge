@@ -219,7 +219,8 @@ data class UIStudioState(
     val srcEntries: List<com.uiforge.model.export.ExportSrcEntry> = emptyList(),
     val expandedSrcFolderPaths: Set<String> = emptySet(),
     val selectedSrcFilePath: String? = null,
-    val selectedSrcFileContent: String? = null
+    val selectedSrcFileContent: String? = null,
+    val locateAssetRequest: Pair<String, Long>? = null
 ) {
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()

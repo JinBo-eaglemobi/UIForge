@@ -22,7 +22,10 @@ import com.uiforge.model.app.LayoutMode
  * @property shortcuts 快捷键映射表 (Action -> 组合键描述)
  * @property layoutMode 视口与人机工程学排版模式 (AUTO, TOUCH, COMPACT)
  * @property apiFlavor Gemini API 通信风格 (INTERACTIONS, GENERATE_CONTENT)
+ * @property maxHistorySteps 画布最大历史撤销步数
+ * @property bringSelectedBlockToFrontInCanvas 画布选中图元时是否临时置顶显示（默认关闭）
  * @property deviceIdentity 当前设备唯一标识及多维指纹摘要
+ * @property showFpsHud 是否开启全平台通用实时帧率监控 (FPS HUD)
  */
 data class AppGlobalState(
     val currentScreen: AppScreen = AppScreen.HOME,
@@ -41,5 +44,7 @@ data class AppGlobalState(
     val isAutoSwitchImageGenModelEnabled: Boolean = true,
     val promptOptimizeModel: String? = null,
     val maxHistorySteps: Int = 500,
-    val deviceIdentity: DeviceIdentity = DeviceIdentity()
+    val bringSelectedBlockToFrontInCanvas: Boolean = false,
+    val deviceIdentity: DeviceIdentity = DeviceIdentity(),
+    val showFpsHud: Boolean = false
 )

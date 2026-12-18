@@ -1,6 +1,7 @@
 ---
 description: Forge-Loop 专属多文件并发施工子代理（替代内置 general）。严格在工具权限层拦截 *gradlew*，并禁止再次派发子代理或阻塞式弹窗。
 mode: subagent
+model: google/gemini-3.8-flash#medium
 permissions:
   - action: shell
     resource: "*gradlew*"

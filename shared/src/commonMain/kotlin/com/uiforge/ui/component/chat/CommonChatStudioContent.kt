@@ -140,8 +140,6 @@ fun CommonChatStudioContent(
     skillMode: SkillActivationMode = SkillActivationMode.AUTO,
     onSkillModeChanged: (SkillActivationMode) -> Unit = {},
     onStopGeneration: (() -> Unit)? = null,
-    onFallbackFlashModelRequested: ((VisualChatMessage) -> Unit)? = null,
-    onSwitchProtocolRequested: ((VisualChatMessage) -> Unit)? = null,
     designMemoryContext: String? = null,
     onCompressRequested: (() -> Unit)? = null,
     onCaptureCanvasSnapshotRequested: ((CanvasSnapshotMode, (CommonChatAttachment) -> Unit) -> Unit)? = null,
@@ -536,8 +534,6 @@ fun CommonChatStudioContent(
                             onDeleteMessage?.invoke(msg.id)
                         },
                         onOpenViewRequested = onOpenViewRequested,
-                        onFallbackFlashModelRequested = onFallbackFlashModelRequested,
-                        onSwitchProtocolRequested = onSwitchProtocolRequested,
                         onMentionClick = { tag ->
                             val rawPath = tag.path.orEmpty()
                             val rawTitle = tag.title.trim()

@@ -4,6 +4,10 @@ import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.component.AppIconButtonVariant
 import com.uiforge.ui.dialog.system.settings.*
+import com.uiforge.extension.AppExtensionSlots
+import com.uiforge.extension.LocalAppExtensionRegistry
+import com.uiforge.extension.SettingsCategoryExtension
+import com.uiforge.extension.SettingsExtensionContext
 
 import androidx.compose.foundation.*
 import com.uiforge.ui.theme.AppShapes
@@ -63,15 +67,96 @@ fun AppSettingsDialog(
     envViewModel: com.uiforge.viewmodel.AppEnvViewModel,
     updateViewModel: com.uiforge.viewmodel.AppUpdateViewModel,
     initialCategory: SettingCategory = SettingCategory.GENERAL,
+    initialExtensionCategoryId: String? = null,
     onDismiss: () -> Unit,
     onLanguageChanged: () -> Unit
 ) {
     val isPc = remember { hostOs.isWindows || hostOs.isMacOS || hostOs.isLinux }
     val spacing = LocalAppSpacing.current
-    var selectedCategory by remember(initialCategory) {
-        mutableStateOf(
-            if (!isPc && initialCategory == SettingCategory.SHORTCUTS) SettingCategory.GENERAL else initialCategory
+    val registry = LocalAppExtensionRegistry.current
+
+    var currentJvmXmx by remember { mutableStateOf("2G") }
+    val configManager = remember { settingsViewModel.getConfigManager() }
+    LaunchedEffect(Unit) {
+        currentJvmXmx = configManager.loadJvmXmx()
+    }
+
+    val extensionContext = remember(
+        globalState,
+        appViewModel,
+        settingsViewModel,
+        envViewModel,
+        updateViewModel,
+        onDismiss,
+        onLanguageChanged
+    ) {
+        SettingsExtensionContext(
+            globalState = globalState,
+            appViewModel = appViewModel,
+            settingsViewModel = settingsViewModel,
+            envViewModel = envViewModel,
+            updateViewModel = updateViewModel,
+            onDismiss = onDismiss,
+            onLanguageChanged = onLanguageChanged
         )
+    }
+
+    val builtInCategories = remember(currentJvmXmx, isPc) {
+        SettingCategory.entries.map { category ->
+            SettingsCategoryExtension(
+                id = category.name,
+                title = { stringResource(category.labelRes) },
+                icon = category.icon,
+                isVisible = { isPc || category != SettingCategory.SHORTCUTS },
+                content = { ctx ->
+                    when (category) {
+                        SettingCategory.GENERAL -> GeneralSettings(
+                            globalState = ctx.globalState,
+                            currentJvmXmx = currentJvmXmx,
+                            appViewModel = ctx.appViewModel,
+                            settingsViewModel = ctx.settingsViewModel,
+                            onLanguageChanged = ctx.onLanguageChanged,
+                            extensionContext = ctx
+                        )
+                        SettingCategory.AI -> AISettings(
+                            globalState = ctx.globalState,
+                            appViewModel = ctx.appViewModel,
+                            settingsViewModel = ctx.settingsViewModel
+                        )
+                        SettingCategory.PROMPTS -> PromptSettings(
+                            appViewModel = ctx.appViewModel
+                        )
+                        SettingCategory.ENVIRONMENT -> EnvironmentSettings(
+                            envViewModel = ctx.envViewModel
+                        )
+                        SettingCategory.SHORTCUTS -> ShortcutSettings(
+                            globalState = ctx.globalState,
+                            appViewModel = ctx.appViewModel,
+                            settingsViewModel = ctx.settingsViewModel
+                        )
+                        SettingCategory.ABOUT -> AboutSection(
+                            updateViewModel = ctx.updateViewModel
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    val visibleCategories = remember(registry, builtInCategories) {
+        registry.mergeOrdered(AppExtensionSlots.SETTINGS_CATEGORIES, builtInCategories).filter { it.isVisible() }
+    }
+
+    var selectedCategoryId by remember(initialExtensionCategoryId, initialCategory) {
+        mutableStateOf(
+            initialExtensionCategoryId ?: if (!isPc && initialCategory == SettingCategory.SHORTCUTS) SettingCategory.GENERAL.name else initialCategory.name
+        )
+    }
+
+    val activeCategoryId = if (visibleCategories.any { it.id == selectedCategoryId }) {
+        selectedCategoryId
+    } else {
+        visibleCategories.firstOrNull()?.id ?: selectedCategoryId
     }
 
     LaunchedEffect(Unit) {
@@ -161,14 +246,14 @@ fun AppSettingsDialog(
                                         .padding(horizontal = spacing.extraSmall, vertical = spacing.small),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
-                                    SettingCategory.entries.filter { isPc || it != SettingCategory.SHORTCUTS }.forEach { category ->
-                                        val isSelected = selectedCategory == category
+                                    visibleCategories.forEach { category ->
+                                        val isSelected = activeCategoryId == category.id
                                         Surface(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(36.dp)
                                                 .clip(RoundedCornerShape(6.dp))
-                                                .clickable { selectedCategory = category },
+                                                .clickable { selectedCategoryId = category.id },
                                             color = if (isSelected) MaterialTheme.colorScheme.selectedBackground else Color.Transparent
                                         ) {
                                             Row(
@@ -192,7 +277,7 @@ fun AppSettingsDialog(
                                                 )
                                                 Spacer(Modifier.width(10.dp))
                                                 Text(
-                                                    text = stringResource(category.labelRes),
+                                                    text = category.title(),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                                     color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
@@ -218,12 +303,6 @@ fun AppSettingsDialog(
                         // 2. 右侧主工作区：铺满剩余全部空间 (weight 1f)，空间充裕舒展
                         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             val rightScrollState = rememberScrollState()
-                            var currentJvmXmx by remember { mutableStateOf("2G") }
-                            val configManager = remember { settingsViewModel.getConfigManager() }
-
-                            LaunchedEffect(Unit) {
-                                currentJvmXmx = configManager.loadJvmXmx()
-                            }
 
                             Column(
                                 modifier = Modifier
@@ -232,39 +311,8 @@ fun AppSettingsDialog(
                                     .padding(spacing.large),
                                 verticalArrangement = Arrangement.spacedBy(spacing.large)
                             ) {
-                                when (selectedCategory) {
-                                    SettingCategory.GENERAL -> GeneralSettings(
-                                        globalState = globalState,
-                                        currentJvmXmx = currentJvmXmx,
-                                        appViewModel = appViewModel,
-                                        settingsViewModel = settingsViewModel,
-                                        onLanguageChanged = onLanguageChanged
-                                    )
-
-                                    SettingCategory.AI -> AISettings(
-                                        globalState = globalState,
-                                        appViewModel = appViewModel,
-                                        settingsViewModel = settingsViewModel
-                                    )
-
-                                    SettingCategory.PROMPTS -> PromptSettings(
-                                        appViewModel = appViewModel
-                                    )
-
-                                    SettingCategory.ENVIRONMENT -> EnvironmentSettings(
-                                        envViewModel = envViewModel
-                                    )
-
-                                    SettingCategory.SHORTCUTS -> ShortcutSettings(
-                                        globalState = globalState,
-                                        appViewModel = appViewModel,
-                                        settingsViewModel = settingsViewModel
-                                    )
-
-                                    SettingCategory.ABOUT -> AboutSection(
-                                        updateViewModel = updateViewModel
-                                    )
-                                }
+                                val activeCategory = visibleCategories.firstOrNull { it.id == activeCategoryId }
+                                activeCategory?.content?.invoke(extensionContext)
                             }
                             VerticalScrollbarAdapter(
                                 modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),

@@ -50,6 +50,95 @@ class CanvasEditorDelegate(
      */
     private val unsavedTypeCache = mutableMapOf<TypeSwitchCacheKey, TypeSwitchSnapshot>()
 
+    // ====== 历史事务基线状态（用于高频拖拽/滑块交互合并为单条历史记录） ======
+    private var pendingTransactionPageId: String? = null
+    private var pendingTransactionBasePage: UIStudioPage? = null
+    private var pendingTransactionBaseProject: ProjectState? = null
+    private var pendingTransactionDescription: String? = null
+
+    /** 当前是否处于高频属性编辑事务中（拖动滑块或拖拽数值输入框期间为 true）。 */
+    val isHistoryTransactionActive: Boolean get() = pendingTransactionBasePage != null
+
+    /**
+     * 开启一条历史编辑事务：捕获当前视图页面的深拷贝基线，期间禁止提前写入历史栈或标脏。
+     * 若当前已有未提交事务则忽略重复开启，确保初始基线不被覆盖。
+     */
+    fun beginHistoryTransaction(description: String) {
+        if (isHistoryTransactionActive) return
+        val proj = state.project ?: return
+        val view = state.currentView ?: return
+        val snapshotProj = deepCopyProject(proj)
+        val basePage = snapshotProj.studioPages.find { it.id == view.id } ?: return
+        pendingTransactionPageId = view.id
+        pendingTransactionBasePage = basePage
+        pendingTransactionBaseProject = snapshotProj
+        pendingTransactionDescription = description
+    }
+
+    /**
+     * 提交当前历史编辑事务：对比事务前后目标页面是否真实发生变更，
+     * 仅当产生有效变化时一次性推入撤销栈、清空重做栈并标记页面脏状态。
+     */
+    fun commitHistoryTransaction(descriptionOverride: String? = null) {
+        val pageId = pendingTransactionPageId
+        val basePage = pendingTransactionBasePage
+        val baseProject = pendingTransactionBaseProject
+        val desc = pendingTransactionDescription
+        pendingTransactionPageId = null
+        pendingTransactionBasePage = null
+        pendingTransactionBaseProject = null
+        pendingTransactionDescription = null
+
+        if (pageId == null || basePage == null || baseProject == null) return
+        val currentProject = state.project ?: return
+        val currentPage = currentProject.studioPages.find { it.id == pageId } ?: return
+        if (arePagesEqualIgnoringTransientParent(basePage, currentPage)) return
+
+        val entry = UIStudioHistoryEntry(
+            label = descriptionOverride ?: desc ?: "操作",
+            project = baseProject
+        )
+        val maxSteps = state.maxHistorySteps.coerceIn(10, 2000)
+        val newUndo = (state.undoStack + entry).let {
+            if (it.size > maxSteps) it.drop(it.size - maxSteps) else it
+        }
+        state = state.copy(
+            undoStack = newUndo,
+            redoStack = emptyList(),
+            dirtyPageIds = state.dirtyPageIds + pageId
+        )
+    }
+
+    /**
+     * 取消当前未提交的历史事务并清空基线字段。
+     */
+    fun cancelHistoryTransaction() {
+        pendingTransactionPageId = null
+        pendingTransactionBasePage = null
+        pendingTransactionBaseProject = null
+        pendingTransactionDescription = null
+    }
+
+    private fun arePagesEqualIgnoringTransientParent(a: UIStudioPage, b: UIStudioPage): Boolean {
+        if (a.copy(blocks = emptyList()) != b.copy(blocks = emptyList())) return false
+        return areBlocksEqualIgnoringTransientParent(a.blocks, b.blocks)
+    }
+
+    private fun areBlocksEqualIgnoringTransientParent(a: List<UIStudioBlock>, b: List<UIStudioBlock>): Boolean {
+        if (a.size != b.size) return false
+        for (i in a.indices) {
+            val blockA = a[i]
+            val blockB = b[i]
+            if (blockA.copy(parent = null, children = emptyList()) != blockB.copy(parent = null, children = emptyList())) {
+                return false
+            }
+            if (!areBlocksEqualIgnoringTransientParent(blockA.children, blockB.children)) {
+                return false
+            }
+        }
+        return true
+    }
+
     /**
      * 清空未保存的类型切换缓存（仅在项目显式保存成功或加载新项目时调用）。
      */
@@ -342,6 +431,7 @@ class CanvasEditorDelegate(
      * 保存当前项目状态至撤销快照栈 (按全局配置 maxHistorySteps 限制上限)。
      */
     fun saveSnapshot(label: String = "操作") {
+        if (isHistoryTransactionActive) return
         val proj = state.project ?: return
         val snapshot = deepCopyProject(proj)
         val entry = UIStudioHistoryEntry(label = label, project = snapshot)
@@ -525,7 +615,15 @@ class CanvasEditorDelegate(
         Toast.show("视图已重命名为: $newId", ToastType.SUCCESS)
     }
 
-    fun updateBlockBounds(blockId: String, left: Float, top: Float, width: Float, height: Float, repo: TemplateRepository = TemplateRepository()) {
+    fun updateBlockBounds(
+        blockId: String,
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        repo: TemplateRepository = TemplateRepository(),
+        recordHistory: Boolean = true
+    ) {
         val view = state.currentView ?: return
         val existingBlock = view.blocks.findBlockById(blockId) as? UIStudioBlock ?: return
         val newBounds = SerialRect(left, top, left + width, top + height)
@@ -535,7 +633,10 @@ class CanvasEditorDelegate(
             kotlin.math.abs(oldBounds.right - newBounds.right) < 1e-4f &&
             kotlin.math.abs(oldBounds.bottom - newBounds.bottom) < 1e-4f
         if (boundsUnchanged) return
-        saveSnapshot("调整组件尺寸/坐标")
+        val shouldRecordHistory = recordHistory && !isHistoryTransactionActive
+        if (shouldRecordHistory) {
+            saveSnapshot("调整组件尺寸/坐标")
+        }
         val updatedBlocks = updateBlockInTreeRecursively(view.blocks, blockId) { b ->
             var updatedProps = b.properties
             // 联动规则：当文本组件处于 autoSize == "both"（宽度和高度自适应）时，
@@ -566,7 +667,10 @@ class CanvasEditorDelegate(
             }
         }
 
-        state = state.copy(project = proj.copy(studioPages = updatedPages), dirtyPageIds = state.dirtyPageIds + view.id)
+        state = state.copy(
+            project = proj.copy(studioPages = updatedPages),
+            dirtyPageIds = if (shouldRecordHistory) state.dirtyPageIds + view.id else state.dirtyPageIds
+        )
     }
 
     /**
@@ -624,7 +728,7 @@ class CanvasEditorDelegate(
      * 实时平移单个图元（高频拖拽中毫秒级更新内存坐标，递归支持子图元）。
      * 若处于全局主视图模式，子组件严禁独立位移，强制收拢至其根父容器整体平移。
      */
-    fun moveBlockDelta(blockId: String, dx: Float, dy: Float) {
+    fun moveBlockDelta(blockId: String, dx: Float, dy: Float, recordHistory: Boolean = true) {
         if (kotlin.math.abs(dx) < 1e-4f && kotlin.math.abs(dy) < 1e-4f) return
         val view = state.currentView ?: return
         val effectiveId = if (state.activeContainerId == null) {
@@ -647,8 +751,12 @@ class CanvasEditorDelegate(
         val updatedPages = proj.studioPages.map {
             if (it.id == view.id) it.copy(blocks = updatedBlocks) else it
         }
+        val shouldRecordHistory = recordHistory && !isHistoryTransactionActive
 
-        state = state.copy(project = proj.copy(studioPages = updatedPages), dirtyPageIds = state.dirtyPageIds + view.id)
+        state = state.copy(
+            project = proj.copy(studioPages = updatedPages),
+            dirtyPageIds = if (shouldRecordHistory) state.dirtyPageIds + view.id else state.dirtyPageIds
+        )
     }
 
     /**
@@ -897,11 +1005,19 @@ class CanvasEditorDelegate(
      * 更新指定图元的专属属性配置，即时同步至当前页面图元树并标脏。
      * 若文本组件处于 both 状态且文本/字号/字距发生变化，自动动态重算外包尺寸并更新图元 bounds。
      */
-    fun updateBlockProperties(blockId: String, properties: BlockProperties, repo: TemplateRepository = TemplateRepository()) {
+    fun updateBlockProperties(
+        blockId: String,
+        properties: BlockProperties,
+        repo: TemplateRepository = TemplateRepository(),
+        recordHistory: Boolean = true
+    ) {
         val view = state.currentView ?: return
         val existingBlock = view.blocks.findBlockById(blockId) as? UIStudioBlock ?: return
         if (existingBlock.properties == properties) return
-        saveSnapshot("修改组件属性")
+        val shouldRecordHistory = recordHistory && !isHistoryTransactionActive
+        if (shouldRecordHistory) {
+            saveSnapshot("修改组件属性")
+        }
         val updatedBlocks = updateBlockInTreeRecursively(view.blocks, blockId) { b ->
             var finalBounds = b.bounds
             if (b.type == UIBlockType.TEXT && properties is BlockProperties.TextProperties) {
@@ -926,7 +1042,15 @@ class CanvasEditorDelegate(
             }
             b.copy(properties = properties, bounds = finalBounds)
         }.bindParents()
-        updateViewBlocksAndSave(view.id, updatedBlocks, repo)
+        if (shouldRecordHistory) {
+            updateViewBlocksAndSave(view.id, updatedBlocks, repo)
+        } else {
+            val proj = state.project ?: return
+            val updatedPages = proj.studioPages.map {
+                if (it.id == view.id) it.copy(blocks = updatedBlocks) else it
+            }
+            state = state.copy(project = proj.copy(studioPages = updatedPages))
+        }
     }
 
     fun openEditListDataDialog(blockId: String) {

@@ -249,10 +249,11 @@ class PageManagerDelegate(
             state = state.copy(pendingCloseViewIds = emptyList())
             return
         }
+        val discardedDirtyIds = targetIds.filter { it in state.dirtyPageIds }.toSet()
         val proj = state.project
         val updatedProject = proj?.copy(
             studioPages = proj.studioPages.map { page ->
-                if (page.id in targetIds) {
+                if (page.id in discardedDirtyIds) {
                     page.copy(
                         blocks = emptyList(),
                         controllers = emptyList(),
@@ -282,7 +283,7 @@ class PageManagerDelegate(
 
         state = state.copy(
             project = updatedProject,
-            unloadedPageIds = state.unloadedPageIds + targetIds,
+            unloadedPageIds = state.unloadedPageIds + discardedDirtyIds,
             dirtyPageIds = state.dirtyPageIds - targetIds,
             pendingCloseViewIds = emptyList(),
             openViewIds = updatedOpen,
@@ -301,6 +302,30 @@ class PageManagerDelegate(
         viewport.saveWorkspaceLayout()
         if (nextViewId != null && isCurrentClosed) {
             viewport.restoreViewportOrDefault(nextViewId)
+        }
+
+        if (proj != null && discardedDirtyIds.isNotEmpty()) {
+            val projectId = proj.projectId
+            scope.launch {
+                val repo = TemplateRepository()
+                for (id in discardedDirtyIds) {
+                    val cleanPage = repo.loadStudioPage(projectId, id) ?: continue
+                    val currentProj = state.project ?: continue
+                    if (currentProj.projectId == projectId &&
+                        id in state.unloadedPageIds &&
+                        id !in state.dirtyPageIds
+                    ) {
+                        state = state.copy(
+                            project = currentProj.copy(
+                                studioPages = currentProj.studioPages.map { page ->
+                                    if (page.id == id) cleanPage else page
+                                }
+                            ),
+                            unloadedPageIds = state.unloadedPageIds - id
+                        )
+                    }
+                }
+            }
         }
     }
 

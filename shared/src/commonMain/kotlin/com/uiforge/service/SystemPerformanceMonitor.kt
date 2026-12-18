@@ -27,7 +27,9 @@ object SystemPerformanceMonitor {
         pollJob = scope.launch {
             while (isActive) {
                 try {
-                    _metrics.value = captureSystemMetrics()
+                    val snapshot = captureSystemMetrics()
+                    _metrics.value = snapshot
+                    PerformanceMonitor.recordSystemSample(snapshot)
                 } catch (_: Throwable) {
                     // 异常防御，保障轮询协程不中断
                 }
@@ -52,7 +54,9 @@ object SystemPerformanceMonitor {
         scope.launch {
             delay(200)
             try {
-                _metrics.value = captureSystemMetrics()
+                val snapshot = captureSystemMetrics()
+                _metrics.value = snapshot
+                PerformanceMonitor.recordSystemSample(snapshot)
             } catch (_: Throwable) {}
         }
     }

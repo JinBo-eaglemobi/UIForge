@@ -1,5 +1,7 @@
 package com.uiforge.utils
 
+import com.uiforge.manager.NotificationManager
+import com.uiforge.resolveToastCallerLocation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +62,12 @@ object Toast {
         actionLabel: String? = null,
         onAction: (() -> Unit)? = null
     ) {
+        val callerLocation = resolveToastCallerLocation()
+        NotificationManager.recordToast(
+            message = message,
+            type = type,
+            sourceLocation = callerLocation
+        )
         _toastData.value = ToastData(message, type, durationMillis, actionLabel, onAction)
     }
 

@@ -41,7 +41,7 @@ object ToolCategoryDictionary {
             in setOf("view", "views", "layout", "layouts", "排版", "界面", "图元", "canvas", "block", "blocks", "画布") -> CATEGORY_VIEW
             in setOf("template", "templates", "project", "projects", "工程", "项目", "模板") -> CATEGORY_TEMPLATE
             in setOf("discovery", "search", "元工具", "探索", "发现", "skill", "skills", "技能", "file", "spec", "tool", "tools") -> CATEGORY_DISCOVERY
-            in setOf("runtime", "system", "系统", "状态", "运行态", "视口", "截图", "status") -> CATEGORY_RUNTIME
+            in setOf("runtime", "system", "系统", "状态", "运行态", "视口", "截图", "status", "性能", "掉帧", "卡顿", "fps", "perf", "performance", "metrics") -> CATEGORY_RUNTIME
             in setOf("interaction", "问询", "交互", "通知", "dialog", "choice", "confirm") -> CATEGORY_INTERACTION
             else -> lower
         }
@@ -71,7 +71,7 @@ object ToolCategoryDictionary {
                 "read_skill_spec", "read_project_file", "get_current_time", "web_fetch"
             ) -> CATEGORY_DISCOVERY
             in setOf(
-                "get_runtime_status", "check_environment", "get_job_status",
+                "get_runtime_status", "get_performance_metrics", "check_environment", "get_job_status",
                 "cancel_job", "list_chat_sessions", "get_traffic_record",
                 "invoke_ai_text", "compose_page_screenshot", "capture_ui_snapshot",
                 "get_ui_roadmap", "get_semantic_tree",

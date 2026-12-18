@@ -154,6 +154,12 @@ fun UIStudioHistoryDialog(
                             )
                         }
                     } else {
+                        LaunchedEffect(Unit) {
+                            if (reversedRedo.isNotEmpty() || reversedUndo.isNotEmpty()) {
+                                listState.scrollToItem(reversedRedo.size)
+                            }
+                        }
+
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize().padding(end = 10.dp),

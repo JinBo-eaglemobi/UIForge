@@ -18,6 +18,7 @@ object ToolExposurePolicy {
         "discover_tools",
         // 2. 运行态感知与实机自审
         "get_runtime_status",
+        "get_performance_metrics",
         "capture_ui_snapshot",
         "compose_page_screenshot",
         // 3. 项目模板全貌查询与素材资产发现提取

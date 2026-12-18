@@ -190,9 +190,9 @@ fun SystemResourceCapsule(
 
         // 向上紧凑弹出的 Bento 悬浮性能监视面板
         if (isPopupVisible) {
-            val effectivePopupHeight = if (popupHeightPx > 0) popupHeightPx else with(density) { 250.dp.roundToPx() }
+            val effectivePopupHeight = if (popupHeightPx > 0) popupHeightPx else with(density) { 290.dp.roundToPx() }
             val capsuleWidthDp = with(density) { capsuleWidthPx.toDp() }
-            val effectiveWidthDp = maxOf(380.dp, capsuleWidthDp)
+            val effectiveWidthDp = maxOf(420.dp, capsuleWidthDp)
             val effectivePopupWidthPx = with(density) { effectiveWidthDp.roundToPx() }
 
             // 动态紧密贴合算法：卡片底边精确对准胶囊顶边上方 8.dp，水平居中完全对齐胶囊
@@ -217,6 +217,9 @@ fun SystemResourceCapsule(
                         popupHeightPx = h
                     },
                     onDismiss = {
+                        dismissJob?.cancel()
+                        isCapsuleHovered = false
+                        isPopupHovered = false
                         isPinned = false
                         isPopupVisible = false
                     }

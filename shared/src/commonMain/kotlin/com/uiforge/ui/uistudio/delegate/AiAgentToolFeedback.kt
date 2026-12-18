@@ -73,7 +73,8 @@ object AiAgentToolFeedback {
             val images = mutableListOf<GeminiFunctionImage>()
             for (uri in rec.modelImageUris) {
                 if (remainingImageBudget <= 0) break
-                val (previewBase64, previewMime) = ImageDownscaler.decodeDataUri(uri) ?: continue
+                // decodeDataUri 返回 Pair(mimeType, base64Data)，first 为 MIME 类型、second 为 Base64 数据，切勿写反解构顺序
+                val (previewMime, previewBase64) = ImageDownscaler.decodeDataUri(uri) ?: continue
                 if (previewBase64.isBlank()) continue
                 images.add(GeminiFunctionImage(base64Data = previewBase64, mimeType = previewMime))
                 remainingImageBudget--

@@ -71,6 +71,7 @@ object McpToolRegistry {
             ListChatSessionsTool(),
             GetTrafficRecordTool(),
             GetRuntimeStatusTool(),
+            GetPerformanceMetricsTool(),
             CheckEnvTool(),
             GetJobStatusTool(),
             CancelJobTool(),

@@ -16,6 +16,11 @@ class AppSettingsViewModel(
     private val templateRepo: TemplateRepository = TemplateRepository()
 ) : ViewModel() {
 
+    companion object {
+        const val KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS = "BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS"
+        const val KEY_SHOW_FPS_HUD = "SHOW_FPS_HUD"
+    }
+
     /**
      * 保存 API 密钥
      */
@@ -187,6 +192,38 @@ class AppSettingsViewModel(
      */
     suspend fun getMaxHistorySteps(): Int {
         return configManager.loadKey("CANVAS_MAX_HISTORY_STEPS")?.toIntOrNull()?.coerceIn(10, 2000) ?: 500
+    }
+
+    /**
+     * 保存画布选中图元时是否临时置顶显示（默认 false）
+     */
+    fun saveBringSelectedBlockToFrontInCanvas(enabled: Boolean) {
+        viewModelScope.launch {
+            configManager.saveKey(KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS, enabled.toString())
+        }
+    }
+
+    /**
+     * 获取画布选中图元时是否临时置顶显示（默认 false）
+     */
+    suspend fun getBringSelectedBlockToFrontInCanvas(): Boolean {
+        return configManager.loadKey(KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS)?.toBooleanStrictOrNull() ?: false
+    }
+
+    /**
+     * 保存是否开启实时帧率监控 (FPS HUD)
+     */
+    fun saveShowFpsHud(enabled: Boolean) {
+        viewModelScope.launch {
+            configManager.saveKey(KEY_SHOW_FPS_HUD, enabled.toString())
+        }
+    }
+
+    /**
+     * 获取是否开启实时帧率监控 (FPS HUD)（默认 false）
+     */
+    suspend fun getShowFpsHud(): Boolean {
+        return configManager.loadKey(KEY_SHOW_FPS_HUD)?.toBooleanStrictOrNull() ?: false
     }
     
     /**

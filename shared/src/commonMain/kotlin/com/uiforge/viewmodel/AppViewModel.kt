@@ -38,6 +38,8 @@ class AppViewModel(
     private val _state = MutableStateFlow(AppState())
     val state: StateFlow<AppState> = _state.asStateFlow()
 
+    private var cachedConfigManager: ConfigManager? = null
+
     private val _shortcutEvent = MutableSharedFlow<ShortcutAction>(extraBufferCapacity = 1)
     val shortcutEvent: SharedFlow<ShortcutAction> = _shortcutEvent.asSharedFlow()
 
@@ -47,12 +49,24 @@ class AppViewModel(
     private val _openSettingsEvent = MutableSharedFlow<SettingCategory>(extraBufferCapacity = 1)
     val openSettingsEvent: SharedFlow<SettingCategory> = _openSettingsEvent.asSharedFlow()
 
+    private val _openExtensionSettingsEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val openExtensionSettingsEvent: SharedFlow<String> = _openExtensionSettingsEvent.asSharedFlow()
+
     /**
      * 派发打开全局设置弹窗事件（可指定目标分类）
      */
     fun openSettings(category: SettingCategory = SettingCategory.GENERAL) {
         viewModelScope.launch {
             _openSettingsEvent.emit(category)
+        }
+    }
+
+    /**
+     * 派发打开全局设置弹窗指定分类事件（通过分类 ID，支持扩展分类）
+     */
+    fun openSettingsById(categoryId: String) {
+        viewModelScope.launch {
+            _openExtensionSettingsEvent.emit(categoryId)
         }
     }
 
@@ -79,6 +93,7 @@ class AppViewModel(
      * 初始化加载全局配置
      */
     fun syncInitialSettings(configManager: ConfigManager) {
+        cachedConfigManager = configManager
         // ★ 启动即异步采集跨平台设备唯一标识（后台调度，不阻塞首帧渲染）
         viewModelScope.launch(Dispatchers.Default) {
             try {
@@ -124,6 +139,12 @@ class AppViewModel(
             val autoSwitchImageModel = configManager.loadKey("AUTO_SWITCH_IMAGE_GEN_MODEL")?.toBooleanStrictOrNull() ?: true
             val promptOptimizeModel = configManager.loadKey("PROMPT_OPTIMIZE_MODEL")?.ifBlank { null }
             val maxHistorySteps = configManager.loadKey("CANVAS_MAX_HISTORY_STEPS")?.toIntOrNull()?.coerceIn(10, 2000) ?: 500
+            val bringSelectedBlockToFrontInCanvas = configManager.loadKey(
+                AppSettingsViewModel.KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS
+            )?.toBooleanStrictOrNull() ?: false
+            val showFpsHud = configManager.loadKey(
+                AppSettingsViewModel.KEY_SHOW_FPS_HUD
+            )?.toBooleanStrictOrNull() ?: false
 
             _state.update {
                 it.copy(
@@ -140,7 +161,9 @@ class AppViewModel(
                         defaultImageGenModel = defaultImageGenModel,
                         isAutoSwitchImageGenModelEnabled = autoSwitchImageModel,
                         promptOptimizeModel = promptOptimizeModel,
-                        maxHistorySteps = maxHistorySteps
+                        maxHistorySteps = maxHistorySteps,
+                        bringSelectedBlockToFrontInCanvas = bringSelectedBlockToFrontInCanvas,
+                        showFpsHud = showFpsHud
                     )
                 )
             }
@@ -197,6 +220,40 @@ class AppViewModel(
         _state.update {
             it.copy(globalState = it.globalState.copy(maxHistorySteps = steps.coerceIn(10, 2000)))
         }
+
+    fun setBringSelectedBlockToFrontInCanvas(enabled: Boolean) =
+        _state.update {
+            it.copy(globalState = it.globalState.copy(bringSelectedBlockToFrontInCanvas = enabled))
+        }
+
+    fun updateBringSelectedBlockToFrontInCanvas(enabled: Boolean) {
+        setBringSelectedBlockToFrontInCanvas(enabled)
+        cachedConfigManager?.let { configManager ->
+            viewModelScope.launch {
+                configManager.saveKey(
+                    AppSettingsViewModel.KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS,
+                    enabled.toString()
+                )
+            }
+        }
+    }
+
+    fun setShowFpsHud(enabled: Boolean) =
+        _state.update {
+            it.copy(globalState = it.globalState.copy(showFpsHud = enabled))
+        }
+
+    fun updateShowFpsHud(enabled: Boolean) {
+        setShowFpsHud(enabled)
+        cachedConfigManager?.let { configManager ->
+            viewModelScope.launch {
+                configManager.saveKey(
+                    AppSettingsViewModel.KEY_SHOW_FPS_HUD,
+                    enabled.toString()
+                )
+            }
+        }
+    }
 
     // --- 数据加载与共享 ---
 

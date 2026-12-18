@@ -86,11 +86,11 @@ data class ScrollEdgeNavConfig(
 
 ---
 
-## 3. 统一顶部导航栏与管线工具 (`AppTopBar` / `TopBarItem` / `TopBarPipelineHelper`)
+## 3. 统一顶部导航栏与通用扩展槽位 (`AppTopBar` / `TopBarItem` / `ExtensionPipelineHelper`)
 
-- **包名**：`com.uiforge.ui.component` / `com.uiforge.ui.component.topbar`
-- **源码路径**：`ui/component/AppTopBar.kt`、`ui/component/topbar/TopBarItem.kt`、`TopBarPipelineHelper.kt`
-- **核心能力**：统一承载返回按钮、模式徽标、`leftTrailingContent` 面包屑、可扩展右侧按钮管线 `leadingRightItems`，以及全局 MCP / 帮助 / 设置入口。
+- **包名**：`com.uiforge.ui.component` / `com.uiforge.ui.component.topbar` / `com.uiforge.extension`
+- **源码路径**：`ui/component/AppTopBar.kt`、`ui/component/topbar/TopBarItem.kt`、`extension/ExtensionPipelineHelper.kt`、`extension/AppExtensionRegistry.kt`、`extension/AppExtensionSlots.kt`
+- **核心能力**：统一承载返回按钮、模式徽标、`leftTrailingContent` 面包屑、可扩展右侧按钮管线 `leadingRightItems`，并通过 `LocalAppExtensionRegistry` 接入 `AppExtensionSlots.TOP_BAR_RIGHT_ITEMS` 与 `TOP_BAR_CONTAINER`；`TopBarItem.flushEndPadding` 控制贴边按钮零右内边距。
 
 ```kotlin
 @Composable
@@ -109,16 +109,19 @@ fun AppTopBar(
 )
 
 data class TopBarItem(
-    val id: String,
+    override val id: String,
+    val flushEndPadding: Boolean = false,
     val content: @Composable () -> Unit
-)
+) : OrderedExtensionItem
 
-object TopBarPipelineHelper {
-    fun addBefore(items: List<TopBarItem>, targetId: String, newItem: TopBarItem): List<TopBarItem>
-    fun addAfter(items: List<TopBarItem>, targetId: String, newItem: TopBarItem): List<TopBarItem>
-    fun insertAt(items: List<TopBarItem>, index: Int, newItem: TopBarItem): List<TopBarItem>
-    fun replace(items: List<TopBarItem>, targetId: String, newItem: TopBarItem): List<TopBarItem>
-    fun indexOf(items: List<TopBarItem>, targetId: String): Int
+object ExtensionPipelineHelper {
+    fun <T : OrderedExtensionItem> applyPlacement(items: List<T>, item: T, placement: ExtensionPlacement): List<T>
+    fun <T : OrderedExtensionItem> merge(baseItems: List<T>, entries: List<OrderedExtensionEntry<T>>): List<T>
+    fun <T : OrderedExtensionItem> addBefore(items: List<T>, targetId: String, newItem: T): List<T>
+    fun <T : OrderedExtensionItem> addAfter(items: List<T>, targetId: String, newItem: T): List<T>
+    fun <T : OrderedExtensionItem> insertAt(items: List<T>, index: Int, newItem: T): List<T>
+    fun <T : OrderedExtensionItem> replace(items: List<T>, targetId: String, newItem: T): List<T>
+    fun <T : OrderedExtensionItem> indexOf(items: List<T>, targetId: String): Int
 }
 ```
 

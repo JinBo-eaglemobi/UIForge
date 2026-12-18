@@ -14,6 +14,9 @@ import com.uiforge.getPlatform
 import com.uiforge.model.app.LayoutMode
 import com.uiforge.model.app.ThemeMode
 import com.uiforge.model.app.UIStyleMode
+import com.uiforge.extension.AppExtensionSlots
+import com.uiforge.extension.LocalAppExtensionRegistry
+import com.uiforge.extension.SettingsExtensionContext
 import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.component.AppIconButtonVariant
@@ -45,10 +48,12 @@ fun GeneralSettings(
     currentJvmXmx: String = "2G",
     appViewModel: com.uiforge.viewmodel.AppViewModel,
     settingsViewModel: com.uiforge.viewmodel.AppSettingsViewModel,
-    onLanguageChanged: () -> Unit
+    onLanguageChanged: () -> Unit,
+    extensionContext: SettingsExtensionContext? = null
 ) {
     val coroutineScope = rememberCoroutineScope()
     val isDesktop = hostOs.isWindows || hostOs.isMacOS || hostOs.isLinux
+    val registry = LocalAppExtensionRegistry.current
 
     Column(verticalArrangement = Arrangement.spacedBy(LocalAppSpacing.current.medium)) {
         // ── 1. 系统性能分组 ──
@@ -68,7 +73,8 @@ fun GeneralSettings(
                         confirmButton = {
                             TextButton(onClick = {
                                 coroutineScope.launch {
-                                    getPlatform().applyUpdateAndRestart("")
+                                    registry.getAction(AppExtensionSlots.APP_RESTART_ACTION)?.invoke("")
+                                        ?: getPlatform().applyUpdateAndRestart("")
                                 }
                             }) {
                                 Text(stringResource(Res.string.action_restart_now))
@@ -120,7 +126,8 @@ fun GeneralSettings(
                         confirmButton = {
                             TextButton(onClick = {
                                 coroutineScope.launch {
-                                    getPlatform().applyUpdateAndRestart("")
+                                    registry.getAction(AppExtensionSlots.APP_RESTART_ACTION)?.invoke("")
+                                        ?: getPlatform().applyUpdateAndRestart("")
                                 }
                             }) {
                                 Text(stringResource(Res.string.action_restart_now))
@@ -315,6 +322,48 @@ fun GeneralSettings(
                     }
                 }
             }
+
+            // 画布选中图元时临时置顶显示（默认关闭）
+            SettingItemRow(
+                title = "画布选中图元时临时置顶显示",
+                subtitle = "开启后，画布中被选中的图元将临时浮于兄弟图元最上层以便拖拽；关闭时严格按真实图层顺序渲染（默认关闭）"
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Switch(
+                        checked = globalState.bringSelectedBlockToFrontInCanvas,
+                        onCheckedChange = { checked ->
+                            settingsViewModel.saveBringSelectedBlockToFrontInCanvas(checked)
+                            appViewModel.setBringSelectedBlockToFrontInCanvas(checked)
+                        },
+                        colors = MaterialTheme.colorScheme.appSwitchColors()
+                    )
+                }
+            }
+
+            // 实时帧率监控 (FPS HUD)
+            SettingItemRow(
+                title = stringResource(Res.string.settings_fps_hud_title),
+                subtitle = stringResource(Res.string.settings_fps_hud_subtitle)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Switch(
+                        checked = globalState.showFpsHud,
+                        onCheckedChange = { checked ->
+                            settingsViewModel.saveShowFpsHud(checked)
+                            appViewModel.setShowFpsHud(checked)
+                        },
+                        colors = MaterialTheme.colorScheme.appSwitchColors()
+                    )
+                }
+            }
         }
 
         // ── 3. 存储与数据分组 ──
@@ -363,6 +412,15 @@ fun GeneralSettings(
                         )
                     }
                 }
+            }
+        }
+
+        if (extensionContext != null) {
+            val generalSections = remember(registry, extensionContext) {
+                registry.mergeOrdered(AppExtensionSlots.GENERAL_SETTINGS_SECTIONS, emptyList()).filter { it.isVisible() }
+            }
+            generalSections.forEach { section ->
+                section.content(extensionContext)
             }
         }
     }

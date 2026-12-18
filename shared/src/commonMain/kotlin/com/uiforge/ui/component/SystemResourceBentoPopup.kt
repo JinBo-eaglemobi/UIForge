@@ -26,6 +26,8 @@ import com.uiforge.service.SystemPerformanceMonitor
 import com.uiforge.ui.theme.AppShapes
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.warning
+import com.uiforge.utils.AppLogger
+import com.uiforge.utils.LogFilterType
 import com.uiforge.utils.Toast
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -54,7 +56,7 @@ fun SystemResourceBentoPopup(
     val spacing = LocalAppSpacing.current
     val gcSuccessMsg = stringResource(Res.string.sys_res_gc_triggered)
     // 弹窗外框内边距 padding(spacing.small: 8dp)，使得整体占据宽度为 minAnchorWidthDp
-    val effectiveWidth = maxOf(380.dp, minAnchorWidthDp)
+    val effectiveWidth = maxOf(420.dp, minAnchorWidthDp)
 
     Surface(
         modifier = modifier
@@ -83,7 +85,7 @@ fun SystemResourceBentoPopup(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 1. 标题栏 + GC 操作按钮
+            // 1. 标题栏 + 实时采样徽标
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -104,35 +106,17 @@ fun SystemResourceBentoPopup(
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // 实时采样胶囊
-                    Surface(
-                        shape = AppShapes.small,
-                        color = MaterialTheme.colorScheme.surfaceVariant
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.sys_res_live_badge),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                        )
-                    }
-
-                    Spacer(Modifier.width(6.dp))
-
-                    // 释放内存 (GC) 按钮
-                    OutlinedButton(
-                        onClick = {
-                            SystemPerformanceMonitor.triggerGc()
-                            Toast.show(gcSuccessMsg, ToastType.SUCCESS)
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.height(24.dp).tip("手动触发 JVM 垃圾回收，即刻回收闲置内存")
-                    ) {
-                        Icon(Icons.Default.CleaningServices, null, modifier = Modifier.size(12.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(Res.string.sys_res_action_gc), style = MaterialTheme.typography.labelSmall)
-                    }
+                // 实时采样胶囊
+                Surface(
+                    shape = AppShapes.small,
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Text(
+                        text = stringResource(Res.string.sys_res_live_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
                 }
             }
 
@@ -275,6 +259,41 @@ fun SystemResourceBentoPopup(
                     },
                     trackColor = MaterialTheme.colorScheme.surfaceVariant
                 )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+
+            // 4. 底部操作栏：GC 清理 + 查看性能日志
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        SystemPerformanceMonitor.triggerGc()
+                        Toast.show(gcSuccessMsg, ToastType.SUCCESS)
+                    },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.height(28.dp).tip("手动触发 JVM 垃圾回收，即刻回收闲置内存")
+                ) {
+                    Icon(Icons.Default.CleaningServices, null, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(Res.string.sys_res_action_gc), style = MaterialTheme.typography.labelSmall)
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        AppLogger.openLogViewer(LogFilterType.PERF)
+                    },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.height(28.dp).tip("打开日志查看器并定位到性能诊断日志")
+                ) {
+                    Icon(Icons.Default.Speed, null, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(Res.string.sys_res_view_perf_logs), style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }

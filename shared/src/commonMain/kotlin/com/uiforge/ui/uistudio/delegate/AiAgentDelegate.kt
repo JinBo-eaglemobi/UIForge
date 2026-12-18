@@ -28,7 +28,6 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 import com.uiforge.data.TemplateFile
 import com.uiforge.data.isFileExistsInternal
 import com.uiforge.getCurrentTimeMillis
-import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.manager.ConfigManager
 import com.uiforge.manager.PromptManager
 import com.uiforge.manager.SessionTrafficStore
@@ -36,7 +35,6 @@ import com.uiforge.manager.UiStudioSkillManager
 import com.uiforge.model.ai.AiModelInfo
 import com.uiforge.model.ai.AiModelRole
 import com.uiforge.model.app.ApiFlavor
-import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.chat.ChatMentionTag
 import com.uiforge.model.chat.ChatTimelineStep
 import com.uiforge.model.chat.ChatTimelineStepType
@@ -267,15 +265,6 @@ class AiAgentDelegate(
             }
         }
         Toast.show("已停止 AI 生成", ToastType.INFO)
-    }
-
-    private fun formatBgTaskSnippet(raw: String, maxLen: Int = 48): String {
-        val lastLine = raw.lineSequence()
-            .map { it.trim() }
-            .lastOrNull { it.isNotEmpty() }
-            ?: return ""
-        val collapsed = lastLine.replace(Regex("\\s+"), " ")
-        return if (collapsed.length > maxLen) collapsed.take(maxLen) + "…" else collapsed
     }
 
     /**
@@ -742,17 +731,7 @@ class AiAgentDelegate(
         chatSession.saveSession(updatedSession)
 
         isUserExplicitStop = false
-        val bgTaskId = "ai_chat_${activeSession.id}"
         activeChatJob = scope.launch(Dispatchers.Default) {
-            var bgTaskTerminalReported = false
-            BackgroundTaskManager.startTask(
-                id = bgTaskId,
-                title = "AI 对话生成",
-                detail = "正在准备上下文与请求参数...",
-                category = BackgroundTaskCategory.AI,
-                cancellable = true,
-                onCancel = { cancelCurrentChatGeneration() }
-            )
             try {
                 // 新一轮正常提问启动时，清理上一轮残留的 .turn_trash 临时备份目录
                 currentProj?.projectId?.let {
@@ -811,8 +790,6 @@ class AiAgentDelegate(
                     val finalSessions = state.chatSessions.map { if (it.id == sessionAfterReply.id) sessionAfterReply else it }
                     state = state.copy(chatSessions = finalSessions, isAiChatSending = false)
                     chatSession.saveSession(sessionAfterReply)
-                    BackgroundTaskManager.failTask(bgTaskId, "未配置 Gemini API Key")
-                    bgTaskTerminalReported = true
                     return@launch
                 }
 
@@ -1055,11 +1032,8 @@ class AiAgentDelegate(
                     imageGenTurnRecords = imageGenTurnRecords,
                     imageGenToolDiskPath = imageGenToolDiskPath,
                     imageGenSuccess = imageGenSuccess,
-                    imageGenErrorMessage = imageGenErrorMessage,
-                    bgTaskId = bgTaskId
+                    imageGenErrorMessage = imageGenErrorMessage
                 )
-                BackgroundTaskManager.completeTask(bgTaskId, "对话回复已完成")
-                bgTaskTerminalReported = true
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) {
                     if (isUserExplicitStop) {
@@ -1093,32 +1067,18 @@ class AiAgentDelegate(
                         withContext(NonCancellable) {
                             clearPendingTurnSnapshot(state.project?.projectId)
                         }
-                        BackgroundTaskManager.cancelTask(bgTaskId, "已由用户中止")
                     } else {
                         AppLogger.i("AiAgentDelegate", "AI Chat 协程作用域已退出，保留断点快照以便下次恢复")
                         state = state.copy(isAiChatSending = false)
-                        BackgroundTaskManager.cancelTask(bgTaskId, "协程退出，已保留断点快照")
                     }
-                    bgTaskTerminalReported = true
                 } else {
                     AppLogger.e("AiAgentDelegate", "AI Chat 处理异常", e)
                     state = state.copy(isAiChatSending = false)
                     withContext(NonCancellable) {
                         clearPendingTurnSnapshot(state.project?.projectId)
                     }
-                    BackgroundTaskManager.failTask(bgTaskId, e.message ?: "AI Chat 处理异常")
-                    bgTaskTerminalReported = true
                 }
-            } catch (t: Throwable) {
-                if (!bgTaskTerminalReported) {
-                    BackgroundTaskManager.failTask(bgTaskId, t.message ?: "AI Chat 发生严重异常")
-                    bgTaskTerminalReported = true
-                }
-                throw t
             } finally {
-                if (!bgTaskTerminalReported) {
-                    BackgroundTaskManager.failTask(bgTaskId, "AI 对话任务意外终止")
-                }
                 activeChatJob = null
             }
         }
@@ -1135,9 +1095,6 @@ class AiAgentDelegate(
         isUserExplicitStop = false
         activeChatJob = scope.launch(Dispatchers.Default) {
             var acquiredResumeLock = false
-            val bgTaskId = "ai_chat_resume"
-            var bgTaskStarted = false
-            var bgTaskTerminalReported = false
             try {
                 val acquired = activeResumeMutex.withLock {
                     if (projectId in activeResumeProjects) {
@@ -1189,15 +1146,6 @@ class AiAgentDelegate(
                 }
 
                 val matchedSession = state.chatSessions.find { it.id == snapshot.sessionId }
-                BackgroundTaskManager.startTask(
-                    id = bgTaskId,
-                    title = "恢复 AI 对话任务",
-                    detail = "正在向服务端确认上次未完成任务的缓存状态...",
-                    category = BackgroundTaskCategory.AI,
-                    cancellable = true,
-                    onCancel = { cancelCurrentChatGeneration() }
-                )
-                bgTaskStarted = true
                 state = state.copy(
                     currentChatSessionId = matchedSession?.id ?: state.currentChatSessionId,
                     isAiChatSending = true,
@@ -1219,8 +1167,6 @@ class AiAgentDelegate(
                         streamingAiThought = ""
                     )
                     Toast.show("上次中断的 AI 任务服务端缓存已过期，无法继续", ToastType.INFO)
-                    BackgroundTaskManager.completeTask(bgTaskId, "服务端缓存已过期，无需继续")
-                    bgTaskTerminalReported = true
                     return@launch
                 }
 
@@ -1234,8 +1180,6 @@ class AiAgentDelegate(
                         pendingAiResumeStatus = null,
                         streamingAiThought = ""
                     )
-                    BackgroundTaskManager.completeTask(bgTaskId, "关联会话不存在，已清理快照")
-                    bgTaskTerminalReported = true
                     return@launch
                 }
 
@@ -1326,11 +1270,6 @@ class AiAgentDelegate(
                     var pollCount = 0
                     while (remoteState != null && remoteState.status.equals("in_progress", ignoreCase = true) && pollCount < 10 && isActive) {
                         pollCount++
-                        BackgroundTaskManager.updateTask(
-                            id = bgTaskId,
-                            detail = "正在轮询服务端缓存状态 (第 $pollCount/10 次)...",
-                            progress = 0.05f
-                        )
                         delay(1500L)
                         remoteState = chatEngine.getInteraction(snapshot.interactionId, explicitKey = effectiveApiKey)
                     }
@@ -1383,11 +1322,8 @@ class AiAgentDelegate(
                     initialPreviousRoundsThoughts = restoredThoughts,
                     initialPendingFunctionCalls = initialPendingCalls,
                     initialCurrentRoundExecutedRecords = snapshot.currentRoundExecutedRecords,
-                    initialPreFetchedResult = initialPreFetchedResult,
-                    bgTaskId = bgTaskId
+                    initialPreFetchedResult = initialPreFetchedResult
                 )
-                BackgroundTaskManager.completeTask(bgTaskId, "已恢复并完成回复")
-                bgTaskTerminalReported = true
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) {
                     if (isUserExplicitStop) {
@@ -1395,25 +1331,13 @@ class AiAgentDelegate(
                         withContext(NonCancellable) {
                             clearPendingTurnSnapshot(projectId)
                         }
-                        if (bgTaskStarted) {
-                            BackgroundTaskManager.cancelTask(bgTaskId, "已由用户中止")
-                            bgTaskTerminalReported = true
-                        }
                     } else {
                         AppLogger.i("AiAgentDelegate", "断点续跑 AI Chat 协程作用域已退出，保留断点快照")
-                        if (bgTaskStarted) {
-                            BackgroundTaskManager.cancelTask(bgTaskId, "协程退出，已保留断点")
-                            bgTaskTerminalReported = true
-                        }
                     }
                 } else {
                     AppLogger.e("AiAgentDelegate", "断点续跑 AI Chat 异常", e)
                     withContext(NonCancellable) {
                         clearPendingTurnSnapshot(projectId)
-                    }
-                    if (bgTaskStarted) {
-                        BackgroundTaskManager.failTask(bgTaskId, e.message ?: "断点续跑异常")
-                        bgTaskTerminalReported = true
                     }
                 }
                 state = state.copy(
@@ -1422,16 +1346,7 @@ class AiAgentDelegate(
                     streamingAiText = "",
                     streamingAiThought = ""
                 )
-            } catch (t: Throwable) {
-                if (bgTaskStarted && !bgTaskTerminalReported) {
-                    BackgroundTaskManager.failTask(bgTaskId, t.message ?: "断点续跑发生严重异常")
-                    bgTaskTerminalReported = true
-                }
-                throw t
             } finally {
-                if (bgTaskStarted && !bgTaskTerminalReported) {
-                    BackgroundTaskManager.failTask(bgTaskId, "恢复任务意外终止")
-                }
                 state = state.copy(pendingAiResumeStatus = null)
                 isResumingPendingTurn = false
                 activeChatJob = null
@@ -1549,8 +1464,7 @@ class AiAgentDelegate(
         imageGenTurnRecords: List<ChatToolCallRecord> = emptyList(),
         imageGenToolDiskPath: String? = null,
         imageGenSuccess: Boolean = true,
-        imageGenErrorMessage: String? = null,
-        bgTaskId: String? = null
+        imageGenErrorMessage: String? = null
     ) {
         var liveAssistantMsg = initialLiveAssistantMsg
         var currentLiveSession = initialLiveSession
@@ -1561,19 +1475,6 @@ class AiAgentDelegate(
         var lastResult: GeminiChatResult? = initialPreFetchedResult
         val previousRoundsThoughts = initialPreviousRoundsThoughts.toMutableList()
         val timelineSteps = liveAssistantMsg.timelineSteps.toMutableList()
-
-        var lastBgTaskUpdateMs = 0L
-        fun updateBgTask(detail: String, progress: Float? = null, force: Boolean = false) {
-            val taskId = bgTaskId ?: return
-            val now = getCurrentTimeMillis()
-            if (force || now - lastBgTaskUpdateMs >= 350L) {
-                lastBgTaskUpdateMs = now
-                BackgroundTaskManager.updateTask(id = taskId, detail = detail, progress = progress)
-            }
-        }
-
-        fun estimateProgress(r: Int) =
-            (0.08f + 0.84f * (r.coerceAtLeast(1) - 1).toFloat() / maxToolRounds.coerceAtLeast(1)).coerceIn(0.08f, 0.92f)
 
         suspend fun persistSnapshot(
             interactionId: String?,
@@ -1617,11 +1518,6 @@ class AiAgentDelegate(
             )
             val newlyExecuted = try {
                 executeDetectedAiTools("", "", initialPendingFunctionCalls) { remaining, executedSoFar ->
-                    updateBgTask(
-                        "恢复执行工具 (${executedSoFar.size + 1}/${executedSoFar.size + remaining.size}): ${remaining.firstOrNull()?.name ?: ""}",
-                        estimateProgress(round.coerceAtLeast(1)),
-                        force = true
-                    )
                     persistSnapshot(
                         interactionId = activeInteractionId,
                         roundIdx = round,
@@ -1667,7 +1563,6 @@ class AiAgentDelegate(
                 )
             } else {
                 if (round >= maxToolRounds) {
-                    updateBgTask("已达 $round 轮上限，等待用户确认继续...", 0.92f, force = true)
                     state = state.copy(
                         showMaxToolRoundsContinueDialog = true,
                         currentToolLoopRound = round,
@@ -1728,7 +1623,6 @@ class AiAgentDelegate(
             round++
             val currentRound = round
             var currentStreamingThoughtThisRound = ""
-            updateBgTask("第 $currentRound/$maxToolRounds 轮 · 正在请求模型推理...", estimateProgress(currentRound), force = true)
 
             if (currentChatRequest.previousInteractionId != null) {
                 persistSnapshot(
@@ -1759,10 +1653,6 @@ class AiAgentDelegate(
                             pendingAiResumeStatus = if (state.pendingAiResumeStatus != null) null else state.pendingAiResumeStatus,
                             streamingAiText = updatedPrompt
                         )
-                        val snippet = formatBgTaskSnippet(updatedPrompt)
-                        if (snippet.isNotEmpty()) {
-                            updateBgTask("第 $currentRound 轮 · 输出: $snippet", estimateProgress(currentRound))
-                        }
                     },
                     onThought = { thought: String, _ ->
                         if (thought.isNotBlank()) {
@@ -1785,10 +1675,6 @@ class AiAgentDelegate(
                                 pendingAiResumeStatus = if (state.pendingAiResumeStatus != null) null else state.pendingAiResumeStatus,
                                 streamingAiThought = thought
                             )
-                            val snippet = formatBgTaskSnippet(thought)
-                            if (snippet.isNotEmpty()) {
-                                updateBgTask("第 $currentRound 轮 · 思考: $snippet", estimateProgress(currentRound))
-                            }
                         }
                     },
                     onRawTraffic = { direction, rawUrl, body ->
@@ -1833,7 +1719,6 @@ class AiAgentDelegate(
             // 【过期自愈机制】：若首轮遭遇云端交互 ID 失效/过期（404/not found/expired），自动将本地历史打包无缝重试
             if (currentRound == 1 && !actualResult.isSuccess && isInteractionExpiredOrNotFound(actualResult.errorMessage, actualResult.rawResponseJson, currentChatRequest.previousInteractionId)) {
                 AppLogger.w("AiAgentDelegate", "🔄 检测到云端 previous_interaction_id (${currentChatRequest.previousInteractionId}) 已失效或过期，正在将本地历史打包执行无缝自愈重试...")
-                updateBgTask("第 1 轮 · 云端节点过期，正在自愈重试...", 0.1f, force = true)
                 state = state.copy(
                     streamingAiThought = "🔄 检测到云端交互节点已过期，正在自动打包本地历史会话无缝续接...",
                     streamingAiText = ""
@@ -1872,10 +1757,6 @@ class AiAgentDelegate(
                                 pendingAiResumeStatus = if (state.pendingAiResumeStatus != null) null else state.pendingAiResumeStatus,
                                 streamingAiText = updatedPrompt
                             )
-                            val snippet = formatBgTaskSnippet(updatedPrompt)
-                            if (snippet.isNotEmpty()) {
-                                updateBgTask("第 $currentRound 轮 · 输出: $snippet", estimateProgress(currentRound))
-                            }
                         },
                         onThought = { thought: String, _ ->
                             if (thought.isNotBlank()) {
@@ -1898,10 +1779,6 @@ class AiAgentDelegate(
                                     pendingAiResumeStatus = if (state.pendingAiResumeStatus != null) null else state.pendingAiResumeStatus,
                                     streamingAiThought = thought
                                 )
-                                val snippet = formatBgTaskSnippet(thought)
-                                if (snippet.isNotEmpty()) {
-                                    updateBgTask("第 $currentRound 轮 · 思考: $snippet", estimateProgress(currentRound))
-                                }
                             }
                         },
                         onRawTraffic = { direction, rawUrl, body ->
@@ -1983,11 +1860,6 @@ class AiAgentDelegate(
                         if (state.pendingAiResumeStatus != null) {
                             state = state.copy(pendingAiResumeStatus = null)
                         }
-                        updateBgTask(
-                            "第 $currentRound 轮 · 工具 (${executedSoFar.size + 1}/${executedSoFar.size + remaining.size}): ${remaining.firstOrNull()?.name ?: ""}",
-                            estimateProgress(currentRound),
-                            force = true
-                        )
                         persistSnapshot(
                             interactionId = activeInteractionId,
                             roundIdx = currentRound,
@@ -2038,7 +1910,6 @@ class AiAgentDelegate(
 
             // 到达当前最大轮次上限时，弹窗询问用户是否追加继续
             if (round >= maxToolRounds) {
-                updateBgTask("已达 $round 轮上限，等待用户确认继续...", 0.92f, force = true)
                 state = state.copy(
                     showMaxToolRoundsContinueDialog = true,
                     currentToolLoopRound = round,
@@ -2250,16 +2121,6 @@ class AiAgentDelegate(
                 }
                 return@launch
             }
-            val bgTaskId = "ai_chat_regen"
-            var bgTaskTerminalReported = false
-            BackgroundTaskManager.startTask(
-                id = bgTaskId,
-                title = "AI 重新生成回复",
-                detail = "正在重新生成回复...",
-                category = BackgroundTaskCategory.AI,
-                cancellable = true,
-                onCancel = { cancelCurrentChatGeneration() }
-            )
             try {
                 // ★ 核心保护：点击「重新生成」时，若存在该轮提问关联的 TurnCheckpoint，
                 // 自动将页面配置、画布状态、素材库账本及物理图片增删改 100% 极速还原至提问前的干净状态！
@@ -2376,17 +2237,6 @@ class AiAgentDelegate(
                 var imageGenTurnRecords: List<ChatToolCallRecord> = emptyList()
                 var imageGenToolDiskPath: String? = null
 
-                var lastBgTaskUpdateMs = 0L
-                fun updateBgTask(detail: String, progress: Float? = null, force: Boolean = false) {
-                    val now = getCurrentTimeMillis()
-                    if (force || now - lastBgTaskUpdateMs >= 350L) {
-                        lastBgTaskUpdateMs = now
-                        BackgroundTaskManager.updateTask(id = bgTaskId, detail = detail, progress = progress)
-                    }
-                }
-                fun estimateProgress(r: Int) =
-                    (0.08f + 0.84f * (r.coerceAtLeast(1) - 1).toFloat() / maxToolRounds.coerceAtLeast(1)).coerceIn(0.08f, 0.92f)
-
                 if (isImageGenTurn) {
                     val (synthResult, diskPath, records) = executeImageGenTurnViaUnifiedTool(requestModel, userMsg.prompt)
                     lastResult = synthResult
@@ -2399,7 +2249,6 @@ class AiAgentDelegate(
                         round++
                         val currentRound = round
                         var currentStreamingThoughtThisRound = ""
-                        updateBgTask("第 $currentRound/$maxToolRounds 轮 · 正在请求模型推理...", estimateProgress(currentRound), force = true)
 
                         val actualResult = try {
                             chatEngine.executeChat(
@@ -2419,10 +2268,6 @@ class AiAgentDelegate(
                                         chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
                                         streamingAiText = updatedPrompt
                                     )
-                                    val snippet = formatBgTaskSnippet(updatedPrompt)
-                                    if (snippet.isNotEmpty()) {
-                                        updateBgTask("第 $currentRound 轮 · 输出: $snippet", estimateProgress(currentRound))
-                                    }
                                 },
                                 onThought = { thought: String, _ ->
                                     if (thought.isNotBlank()) {
@@ -2444,10 +2289,6 @@ class AiAgentDelegate(
                                             chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
                                             streamingAiThought = thought
                                         )
-                                        val snippet = formatBgTaskSnippet(thought)
-                                        if (snippet.isNotEmpty()) {
-                                            updateBgTask("第 $currentRound 轮 · 思考: $snippet", estimateProgress(currentRound))
-                                        }
                                     }
                                 },
                                 onRawTraffic = { direction, rawUrl, body ->
@@ -2492,7 +2333,6 @@ class AiAgentDelegate(
                         // 【过期自愈机制】：若首轮遭遇云端交互 ID 失效/过期，自动打包本地历史重试
                         val result = if (currentRound == 1 && !actualResult.isSuccess && isInteractionExpiredOrNotFound(actualResult.errorMessage, actualResult.rawResponseJson, currentChatRequest.previousInteractionId)) {
                             AppLogger.w("AiAgentDelegate", "🔄 [重新生成] 检测到云端 previous_interaction_id (${currentChatRequest.previousInteractionId}) 已失效或过期，正在自动打包本地历史重试...")
-                            updateBgTask("第 1 轮 · 云端节点过期，正在自愈重试...", 0.1f, force = true)
                             state = state.copy(
                                 streamingAiThought = "🔄 检测到云端交互节点已过期，正在自动打包本地历史会话无缝续接...",
                                 streamingAiText = ""
@@ -2519,10 +2359,6 @@ class AiAgentDelegate(
                                         val current = if (state.streamingAiText.startsWith("🔄")) "" else state.streamingAiText
                                         val updatedPrompt = current + chunk
                                         state = state.copy(streamingAiText = updatedPrompt)
-                                        val snippet = formatBgTaskSnippet(updatedPrompt)
-                                        if (snippet.isNotEmpty()) {
-                                            updateBgTask("第 $currentRound 轮 · 输出: $snippet", estimateProgress(currentRound))
-                                        }
                                     },
                                     onThought = { thought: String, _ ->
                                         if (thought.isNotBlank()) {
@@ -2539,10 +2375,6 @@ class AiAgentDelegate(
                                                 chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
                                                 streamingAiThought = thought
                                             )
-                                            val snippet = formatBgTaskSnippet(thought)
-                                            if (snippet.isNotEmpty()) {
-                                                updateBgTask("第 $currentRound 轮 · 思考: $snippet", estimateProgress(currentRound))
-                                            }
                                         }
                                     },
                                     onRawTraffic = { direction, rawUrl, body ->
@@ -2591,13 +2423,7 @@ class AiAgentDelegate(
                         val executedToolRecords = if (result.isSuccess) {
                             state = state.copy(streamingAiThought = "🛠️ 正在执行系统工具...")
                             try {
-                                executeDetectedAiTools(result.rawResponseJson, result.text, result.functionCalls) { remaining, executedSoFar ->
-                                    updateBgTask(
-                                        "第 $currentRound 轮 · 工具 (${executedSoFar.size + 1}/${executedSoFar.size + remaining.size}): ${remaining.firstOrNull()?.name ?: ""}",
-                                        estimateProgress(currentRound),
-                                        force = true
-                                    )
-                                }
+                                executeDetectedAiTools(result.rawResponseJson, result.text, result.functionCalls)
                             } finally {
                                 state = state.copy(streamingAiThought = "")
                             }
@@ -2729,8 +2555,6 @@ class AiAgentDelegate(
                 val updatedSessions = state.chatSessions.map { if (it.id == updatedSession.id) updatedSession else it }
                 state = state.copy(chatSessions = updatedSessions, isAiChatSending = false)
                 chatSession.saveSession(updatedSession)
-                BackgroundTaskManager.completeTask(bgTaskId, "重新生成完成")
-                bgTaskTerminalReported = true
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) {
                     AppLogger.i("AiAgentDelegate", "重新生成已由用户主动中止")
@@ -2746,8 +2570,6 @@ class AiAgentDelegate(
                     kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                         chatSession.saveSession(updatedSession)
                     }
-                    BackgroundTaskManager.cancelTask(bgTaskId, "已由用户中止")
-                    bgTaskTerminalReported = true
                 } else {
                     AppLogger.e("AiAgentDelegate", "重新生成失败", e)
                     val errorMsg = liveAssistantMsg.copy(
@@ -2762,19 +2584,8 @@ class AiAgentDelegate(
                     kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                         chatSession.saveSession(updatedSession)
                     }
-                    BackgroundTaskManager.failTask(bgTaskId, e.message ?: "重新生成失败")
-                    bgTaskTerminalReported = true
                 }
-            } catch (t: Throwable) {
-                if (!bgTaskTerminalReported) {
-                    BackgroundTaskManager.failTask(bgTaskId, t.message ?: "重新生成发生严重异常")
-                    bgTaskTerminalReported = true
-                }
-                throw t
             } finally {
-                if (!bgTaskTerminalReported) {
-                    BackgroundTaskManager.failTask(bgTaskId, "重新生成任务意外终止")
-                }
                 activeChatJob = null
                 state = state.copy(streamingAiText = "", streamingAiThought = "")
             }

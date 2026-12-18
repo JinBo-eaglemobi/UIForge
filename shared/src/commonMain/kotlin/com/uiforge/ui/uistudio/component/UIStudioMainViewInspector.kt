@@ -158,6 +158,8 @@ fun UIStudioMainViewInspector(
                         },
                         prefixTag = "W",
                         isFloat = false,
+                        onDragStart = { viewModel.canvasEditor.beginHistoryTransaction("调整视图分辨率") },
+                        onDragEnd = { viewModel.canvasEditor.commitHistoryTransaction() },
                         modifier = Modifier.weight(1f).tip("页面宽度 W (px)")
                     )
                     NumberOutlinedTextField(
@@ -171,6 +173,8 @@ fun UIStudioMainViewInspector(
                         },
                         prefixTag = "H",
                         isFloat = false,
+                        onDragStart = { viewModel.canvasEditor.beginHistoryTransaction("调整视图分辨率") },
+                        onDragEnd = { viewModel.canvasEditor.commitHistoryTransaction() },
                         modifier = Modifier.weight(1f).tip("页面高度 H (px)")
                     )
                 }

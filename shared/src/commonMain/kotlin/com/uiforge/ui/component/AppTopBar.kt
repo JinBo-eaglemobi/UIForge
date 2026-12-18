@@ -26,15 +26,17 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.uiforge.extension.AppExtensionSlots
+import com.uiforge.extension.LocalAppExtensionRegistry
+import com.uiforge.extension.WrapperSlotHost
 import com.uiforge.service.mcp.McpController
-import com.uiforge.ui.component.topbar.LocalTopBarContainer
-import com.uiforge.ui.component.topbar.LocalTopBarTransformer
 import com.uiforge.ui.component.topbar.TopBarItem
 import com.uiforge.ui.theme.AppShapes
 import com.uiforge.ui.theme.LocalAppSpacing
@@ -89,8 +91,7 @@ fun AppTopBar(
     val dynamicTitleStyle = if (spacing.isCompact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge
     val dynamicBadgeStyle = if (spacing.isCompact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge
     val borderColor = MaterialTheme.colorScheme.outlineVariant
-    val containerWrapper = LocalTopBarContainer.current
-    val transformer = LocalTopBarTransformer.current
+    val registry = LocalAppExtensionRegistry.current
     val isMcpRunning by McpController.isRunning.collectAsState()
 
     val systemRightItems = listOf(
@@ -148,9 +149,11 @@ fun AppTopBar(
         }
     )
 
-    val finalItems = transformer(leadingRightItems + systemRightItems)
+    val finalItems = remember(registry, leadingRightItems, systemRightItems) {
+        registry.mergeOrdered(AppExtensionSlots.TOP_BAR_RIGHT_ITEMS, leadingRightItems + systemRightItems)
+    }
 
-    containerWrapper.Wrap {
+    WrapperSlotHost(slot = AppExtensionSlots.TOP_BAR_CONTAINER, registry = registry) {
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -168,13 +171,13 @@ fun AppTopBar(
                     )
                 }
         ) {
-            val hasWindowControls = finalItems.any { it.id == "desktop_window_controls" }
+            val hasFlushEndItem = finalItems.any { it.flushEndPadding }
             Row(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
                         start = spacing.medium,
-                        end = if (hasWindowControls) 0.dp else spacing.medium
+                        end = if (hasFlushEndItem) 0.dp else spacing.medium
                     ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween

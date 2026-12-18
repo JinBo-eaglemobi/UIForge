@@ -46,7 +46,8 @@ class GetTemplateTool(
         onProgress: ((progress: Float, message: String?) -> Unit)?
     ): ToolResult {
         val rawProjectName = arguments["projectName"]?.jsonPrimitive?.contentOrNull?.trim()
-        val activeStudioProj = McpUiActionPipeline.getActiveUiStudioViewModel()?.state?.project
+        val activeVm = McpUiActionPipeline.getActiveUiStudioViewModel()
+        val activeStudioProj = activeVm?.state?.project
         val projectName = if (!rawProjectName.isNullOrBlank()) {
             rawProjectName
         } else {
@@ -57,7 +58,11 @@ class GetTemplateTool(
 
         onProgress?.invoke(0.3f, "正在加载工程 '$projectName'...")
         val template = if (activeStudioProj != null && repository.sanitizeName(activeStudioProj.projectId).equals(repository.sanitizeName(projectName), ignoreCase = true)) {
-            activeStudioProj
+            if (activeVm.state.unloadedPageIds.isNotEmpty()) {
+                repository.hydrateUnloadedPages(activeStudioProj, activeVm.state.unloadedPageIds)
+            } else {
+                activeStudioProj
+            }
         } else {
             repository.getTemplateByName(projectName)
                 ?: return ToolResult.error("未找到名称为 '$projectName' 的工程（已检索原始工程名与下划线目录）")

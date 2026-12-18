@@ -129,7 +129,9 @@ class UIStudioViewModel : ViewModel() {
             isTransformMode = false,
             leftBottomTab = UIStudioLeftBottomTab.ASSETS,
             expandedFolderIds = emptySet(),
-            expandedViewFolderIds = emptySet()
+            expandedViewFolderIds = emptySet(),
+            unloadedPageIds = emptySet(),
+            dirtyPageIds = emptySet()
         )
 
         // 异步加载各视图视口记忆缓存 (viewport_cache.json)
@@ -165,7 +167,8 @@ class UIStudioViewModel : ViewModel() {
         }
         state = state.copy(
             project = newProj,
-            isDirty = false
+            isDirty = false,
+            unloadedPageIds = emptySet()
         )
     }
 
@@ -468,8 +471,7 @@ class UIStudioViewModel : ViewModel() {
         setState = { state = it },
         scope = scope,
         jsonHelper = jsonHelper,
-        storage = storage,
-        regenerateChatMessage = { aiAgent.regenerateChatMessage(it) }
+        storage = storage
     )
 
     /**

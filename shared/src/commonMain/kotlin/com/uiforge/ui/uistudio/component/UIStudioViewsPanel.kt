@@ -254,6 +254,23 @@ fun UIStudioViewsPanel(
         result
     }
 
+    LaunchedEffect(state.locateAssetRequest, resTreeNodes, state.expandedViewFolderIds) {
+        val request = state.locateAssetRequest ?: return@LaunchedEffect
+        if (!state.expandedViewFolderIds.contains(SYSTEM_ASSETS_FOLDER_ID)) return@LaunchedEffect
+        val targetHash = request.first
+        val targetIndex = resTreeNodes.indexOfFirst { node ->
+            node is ViewTreeNode.AssetItemNode && (
+                node.item.hash.equals(targetHash, ignoreCase = true) ||
+                    node.item.hash.startsWith(targetHash, ignoreCase = true) ||
+                    targetHash.startsWith(node.item.hash, ignoreCase = true)
+                )
+        }
+        if (targetIndex >= 0) {
+            resListState.animateScrollToItem(targetIndex)
+        }
+        viewModel.assetLibrary.clearLocateAssetRequest()
+    }
+
     val srcTreeNodes = remember(
         allSrcEntries,
         state.srcDirectoryLabel,

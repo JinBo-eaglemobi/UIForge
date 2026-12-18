@@ -9,7 +9,11 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,7 +26,6 @@ import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -30,11 +33,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.uiforge.data.repository.TemplateRepository
-import com.uiforge.extend.rememberClipboardAction
 import com.uiforge.getCurrentTimeMillis
-import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.DropPosition
-import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.ui.component.*
 import com.uiforge.ui.theme.LocalAppSpacing
@@ -42,11 +42,6 @@ import com.uiforge.ui.theme.selectedBackground
 import com.uiforge.ui.theme.selectedBorder
 import com.uiforge.ui.uistudio.UIStudioViewModel
 import com.uiforge.ui.uistudio.dialog.ReplaceBlockDialog
-import com.uiforge.utils.toShortHash
-import org.jetbrains.compose.resources.stringResource
-import uiforge.composeapp.generated.resources.Res
-import uiforge.composeapp.generated.resources.hierarchy_menu_convert_to_component
-import uiforge.composeapp.generated.resources.hierarchy_menu_replace_with_page
 
 /**
  * UI Studio 单个组件/图层树节点行项组件 (Hierarchy Item)。
@@ -89,8 +84,6 @@ fun UIStudioHierarchyItem(
     val spacing = LocalAppSpacing.current
     val dynamicBodyStyle = if (spacing.isCompact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
     val state = viewModel.state
-    val copy = rememberClipboardAction()
-    val density = LocalDensity.current
     val isSelected = state.selectedBlockId == block.id
     var showContextMenu by remember { mutableStateOf(false) }
     var showReplaceDialog by remember { mutableStateOf(false) }
@@ -98,13 +91,9 @@ fun UIStudioHierarchyItem(
     var containerCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var moreBtnCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val hasChildren = block.children.isNotEmpty()
-    val isContainer = block.type == UIBlockType.COMPONENT || block.type == UIBlockType.LIST || hasChildren || block.targetPageId != null
     val isEffectiveHidden = isAncestorHidden || !block.isVisible
     val isDragged = draggedBlockId == block.id
     val isHovered = hoveredBlockId == block.id
-    val canConvertOrReplace = state.activeContainerId == null &&
-        block.parent == null &&
-        block.targetPageId.isNullOrBlank()
 
     var rowCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
@@ -188,14 +177,7 @@ fun UIStudioHierarchyItem(
                             } else if (totalDistance <= 6f) {
                                 val currentTime = getCurrentTimeMillis()
                                 if (currentTime - lastClickTime < 300L) {
-                                    // 双击打开绑定的独立页面 (targetPageId) 或 LIST 组件配置的子项单页 (defaultItem)
-                                    val listDefaultItem = if (block.type == UIBlockType.LIST) {
-                                        (block.properties as? BlockProperties.ListProperties)?.defaultItem?.takeIf { it.isNotBlank() }
-                                    } else null
-                                    val refPageId = block.targetPageId?.takeIf { it.isNotBlank() } ?: listDefaultItem
-                                    if (refPageId != null && state.project?.studioPages?.any { it.id == refPageId } == true) {
-                                        viewModel.pageManager.openContainerTab(block.id)
-                                    }
+                                    handleUIBlockDoubleClick(block, viewModel, viewModel.state)
                                     lastClickTime = 0L
                                 } else {
                                     lastClickTime = currentTime
@@ -331,147 +313,12 @@ fun UIStudioHierarchyItem(
                     tier = AppMenuTier.COMPACT,
                     offset = DpOffset(0.dp, 0.dp)
                 ) {
-                    AppMenuItemRow(
-                        title = "上移一层",
-                        icon = Icons.Default.KeyboardArrowUp,
-                        onClick = {
-                            viewModel.canvasEditor.moveBlockUp(block.id, templateRepo)
-                            showContextMenu = false
-                        }
-                    )
-                    AppMenuItemRow(
-                        title = "下移一层",
-                        icon = Icons.Default.KeyboardArrowDown,
-                        onClick = {
-                            viewModel.canvasEditor.moveBlockDown(block.id, templateRepo)
-                            showContextMenu = false
-                        }
-                    )
-                    AppMenuItemRow(
-                        title = "置于顶层",
-                        icon = Icons.Default.VerticalAlignTop,
-                        onClick = {
-                            viewModel.canvasEditor.bringBlockToFront(block.id, templateRepo)
-                            showContextMenu = false
-                        }
-                    )
-                    AppMenuItemRow(
-                        title = "置于底层",
-                        icon = Icons.Default.VerticalAlignBottom,
-                        onClick = {
-                            viewModel.canvasEditor.sendBlockToBack(block.id, templateRepo)
-                            showContextMenu = false
-                        }
-                    )
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = spacing.extraSmall, horizontal = spacing.small),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
-
-                    // 锁定/解锁组件
-                    AppMenuItemRow(
-                        title = if (block.isLocked) "解除锁定" else "锁定组件",
-                        icon = if (block.isLocked) Icons.Default.LockOpen else Icons.Default.Lock,
-                        onClick = {
-                            viewModel.canvasEditor.toggleBlockLock(block.id, templateRepo)
-                            showContextMenu = false
-                        }
-                    )
-
-                    // 转换成组件（封装为独立 panel 子组件）
-                    if (canConvertOrReplace) {
-                        AppMenuItemRow(
-                            title = stringResource(Res.string.hierarchy_menu_convert_to_component),
-                            icon = Icons.Default.Widgets,
-                            onClick = {
-                                viewModel.canvasEditor.convertBlockToComponent(block.id, templateRepo)
-                                showContextMenu = false
-                            }
-                        )
-                    }
-
-                    // 替换菜单项（点击打开「替换」搜索选择弹窗，支持工程页面、素材库切片与内置模块）
-                    AppMenuItemRow(
-                        title = stringResource(Res.string.hierarchy_menu_replace_with_page),
-                        icon = Icons.Default.SwapHoriz,
-                        onClick = {
-                            showContextMenu = false
-                            showReplaceDialog = true
-                        }
-                    )
-
-                    // 容器或列表操作：绑定了独立页面或有效子项单页时允许打开对应视图
-                    val listDefaultItem = if (block.type == UIBlockType.LIST) {
-                        (block.properties as? BlockProperties.ListProperties)?.defaultItem?.takeIf { it.isNotBlank() }
-                    } else null
-                    val openablePageId = block.targetPageId?.takeIf { it.isNotBlank() } ?: listDefaultItem
-                    if (openablePageId != null && state.project?.studioPages?.any { it.id == openablePageId } == true) {
-                        AppMenuItemRow(
-                            title = if (block.type == UIBlockType.LIST) "打开子项单页 ($openablePageId)" else "打开独立页面视图",
-                            icon = Icons.Default.Layers,
-                            onClick = {
-                                viewModel.pageManager.openContainerTab(block.id)
-                                showContextMenu = false
-                            }
-                        )
-                    }
-
-                    if (isContainer && block.targetPageId.isNullOrBlank()) {
-                        AppMenuItemRow(
-                            title = "解散父容器",
-                            icon = Icons.Default.LayersClear,
-                            onClick = {
-                                viewModel.canvasEditor.ungroupContainer(block.id, templateRepo)
-                                showContextMenu = false
-                            }
-                        )
-                    }
-
-                    HorizontalDivider(
-                        modifier = Modifier.padding(vertical = spacing.extraSmall, horizontal = spacing.small),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                    )
-
-                    if (!block.assetHash.isNullOrBlank()) {
-                        val shortHash = block.assetHash.toShortHash()
-                        AppMenuItemRow(
-                            title = "复制资源哈希 (Hash)",
-                            icon = Icons.Default.ContentCopy,
-                            onClick = {
-                                copy(shortHash, "已复制资源哈希: $shortHash")
-                                showContextMenu = false
-                            }
-                        )
-                    }
-
-                    AppMenuItemRow(
-                        title = "复制图元 ID",
-                        icon = Icons.Default.ContentCopy,
-                        onClick = {
-                            copy(block.id, "已复制图元 ID: ${block.id}")
-                            showContextMenu = false
-                        }
-                    )
-
-                    AppMenuItemRow(
-                        title = "重命名",
-                        icon = Icons.Default.Edit,
-                        onClick = {
-                            viewModel.canvasEditor.startRenameBlock(block.id)
-                            showContextMenu = false
-                        }
-                    )
-
-                    AppMenuItemRow(
-                        title = "删除组件",
-                        icon = Icons.Default.DeleteOutline,
-                        iconTint = MaterialTheme.colorScheme.error,
-                        textColor = MaterialTheme.colorScheme.error,
-                        onClick = {
-                            viewModel.canvasEditor.requestDeleteBlock(block.id, templateRepo)
-                            showContextMenu = false
-                        }
+                    UIBlockContextMenuContent(
+                        block = block,
+                        viewModel = viewModel,
+                        templateRepo = templateRepo,
+                        onOpenReplaceDialog = { showReplaceDialog = true },
+                        onDismiss = { showContextMenu = false }
                     )
                 }
             }

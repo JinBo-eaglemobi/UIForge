@@ -184,8 +184,6 @@ fun UIStudioEmbeddedChatPanel(
             onOpenSkillsDirectory = { viewModel.aiConfig.openSkillsDirectory() },
             skillMode = viewModel.aiConfig.skillMode,
             onSkillModeChanged = { viewModel.aiConfig.skillMode = it },
-            onFallbackFlashModelRequested = { msg -> viewModel.aiConfig.fallbackToFlashAndRetry(msg) },
-            onSwitchProtocolRequested = { msg -> viewModel.aiConfig.fallbackProtocolAndRetry(msg) },
             onOpenAiSettings = appViewModel?.let { vm -> { vm.openSettings(com.uiforge.model.app.SettingCategory.AI) } },
             onOptimizePrompt = { text ->
                 viewModel.aiAgent.optimizeChatInputPrompt(

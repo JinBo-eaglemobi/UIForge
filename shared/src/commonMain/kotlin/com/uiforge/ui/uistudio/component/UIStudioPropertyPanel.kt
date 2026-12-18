@@ -41,6 +41,7 @@ import com.uiforge.ui.component.AppButtonVariant
 import com.uiforge.ui.component.DropdownInputField
 import com.uiforge.ui.component.InspectorPropRow
 import com.uiforge.ui.component.InspectorSectionHeader
+import com.uiforge.ui.component.LocalPropertyEditTransaction
 import com.uiforge.ui.component.NumberOutlinedTextField
 import com.uiforge.ui.component.SelectAllOutlinedTextField
 import com.uiforge.ui.component.getDisplayNameRes
@@ -123,6 +124,22 @@ fun UIStudioPropertyPanel(
 
             Spacer(modifier = Modifier.height(spacing.medium))
 
+            // 挂载高频拖拽 / 滑块属性编辑事务钩子：拖动期间仅实时预览，松手后再统一入栈并标脏
+            val propertyEditTransaction = remember(viewModel) {
+                Pair(
+                    { viewModel.canvasEditor.beginHistoryTransaction("调整组件属性") },
+                    { viewModel.canvasEditor.commitHistoryTransaction() }
+                )
+            }
+            DisposableEffect(viewModel) {
+                onDispose {
+                    if (viewModel.canvasEditor.isHistoryTransactionActive) {
+                        viewModel.canvasEditor.commitHistoryTransaction()
+                    }
+                }
+            }
+
+            CompositionLocalProvider(LocalPropertyEditTransaction provides propertyEditTransaction) {
             // 属性内容展示区域
             if (selectedAsset != null && selectedId == null) {
                 // 选中素材库素材卡片时的详情面板
@@ -567,11 +584,16 @@ fun UIStudioPropertyPanel(
                                             val scaleVal = input.toFloatOrNull()
                                             if (scaleVal != null) {
                                                 val clamped = scaleVal.coerceIn(0.0f, 1.0f)
+                                                val inTx = viewModel.canvasEditor.isHistoryTransactionActive
+                                                if (!inTx && kotlin.math.abs(selectedBlock.effectiveScaleX - clamped) >= 1e-4f) {
+                                                    viewModel.canvasEditor.saveSnapshot("调整组件缩放")
+                                                }
                                                 viewModel.viewport.updateBlockScale(
                                                     selectedBlock.id,
                                                     clamped,
                                                     selectedBlock.scaleY,
-                                                    templateRepo
+                                                    templateRepo,
+                                                    recordHistory = !inTx
                                                 )
                                             }
                                         },
@@ -589,11 +611,16 @@ fun UIStudioPropertyPanel(
                                             val scaleVal = input.toFloatOrNull()
                                             if (scaleVal != null) {
                                                 val clamped = scaleVal.coerceIn(0.0f, 1.0f)
+                                                val inTx = viewModel.canvasEditor.isHistoryTransactionActive
+                                                if (!inTx && kotlin.math.abs(selectedBlock.effectiveScaleY - clamped) >= 1e-4f) {
+                                                    viewModel.canvasEditor.saveSnapshot("调整组件缩放")
+                                                }
                                                 viewModel.viewport.updateBlockScale(
                                                     selectedBlock.id,
                                                     selectedBlock.scaleX,
                                                     clamped,
-                                                    templateRepo
+                                                    templateRepo,
+                                                    recordHistory = !inTx
                                                 )
                                             }
                                         },
@@ -615,10 +642,15 @@ fun UIStudioPropertyPanel(
                                             val opVal = input.toFloatOrNull()
                                             if (opVal != null) {
                                                 val clamped = opVal.coerceIn(0.0f, 1.0f)
+                                                val inTx = viewModel.canvasEditor.isHistoryTransactionActive
+                                                if (!inTx && kotlin.math.abs(selectedBlock.effectiveOpacity - clamped) >= 1e-4f) {
+                                                    viewModel.canvasEditor.saveSnapshot("调整组件不透明度")
+                                                }
                                                 viewModel.viewport.updateBlockOpacity(
                                                     selectedBlock.id,
                                                     clamped,
-                                                    templateRepo
+                                                    templateRepo,
+                                                    recordHistory = !inTx
                                                 )
                                             }
                                         },
@@ -720,6 +752,7 @@ fun UIStudioPropertyPanel(
                         modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
                     )
                 }
+            }
             }
             }
         }

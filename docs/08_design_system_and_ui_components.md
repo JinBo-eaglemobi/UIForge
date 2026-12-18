@@ -99,7 +99,7 @@
 ### 9. 分割线、滚动条与 TopBar 动态管线原则 (Splitter, Scrollbar & TopBar)
 - **分割线手柄 (`VerticalSplitter` / `HorizontalSplitter`)**：基于 `Modifier.draggable` 与 `startDragImmediately = true` 实现零死区即时捕获，`onDragStopped` 确保重置拖拽状态防高亮锁死。
 - **滚动条与首尾胶囊 (`VerticalScrollbarAdapter` / `HorizontalScrollbarAdapter`)**：可滚动容器默认接入滚动条适配器（`UIStudioPageTabBar` 等紧凑标签栏采用滚轮 + 渐变箭头 + 溢出清单替代），支持 `ScrollEdgeNavConfig` 一键直达首尾。
-- **TopBar 动态管线与桌面无边框闭环 (`AppTopBar` & `TopBarPipelineHelper`)**：通过唯一语义 ID 与 `LocalTopBarTransformer` 实现零平台偏见扩展；`desktopApp` 在无边框窗口（`undecorated = true`）下接管全栏 AWT 拖拽双击、三联控制按钮对齐（含费茨定律右上角贴边 0dp）及 `DesktopExitConfirmDialog` 退出二次确认闭环。
+- **TopBar 扩展槽位与桌面无边框闭环 (`AppTopBar` & `AppExtensionRegistry`)**：通过 `OrderedExtensionItem` 语义 ID、`TopBarItem.flushEndPadding` 及通用平台扩展槽位（`AppExtensionSlots.TOP_BAR_RIGHT_ITEMS` / `TOP_BAR_CONTAINER`）实现零平台偏见扩展；`desktopApp` 直接在宿主模块注入全栏 AWT 拖拽双击、三联控制按钮（含费茨定律右上角贴边 `0.dp`）、`DesktopExitConfirmDialog` 退出确认闭环，以及桌面端专属 `desktop_skiko_rendering` 设置页。
 - 👉 **详细参数签名与用法速查**：[04 布局分割线与顶栏](components/04_layout_scroll_and_topbar.md)
 
 ### 10. Markdown 渲染与高性能代码折叠原则 (AppMarkdown & AppMarkdownCodeBlock)

@@ -342,15 +342,26 @@ class ViewportDelegate(
     /**
      * 独立调节选中图元的缩放因数 scaleX 与 scaleY（完全不影响 bounds.width 与 bounds.height 固有尺寸）。
      */
-    fun updateSelectedBlockScale(scaleX: Float, scaleY: Float, repo: TemplateRepository) {
+    fun updateSelectedBlockScale(
+        scaleX: Float,
+        scaleY: Float,
+        repo: TemplateRepository,
+        recordHistory: Boolean = true
+    ) {
         val selectedId = state.selectedBlockId ?: return
-        updateBlockScale(selectedId, scaleX, scaleY, repo)
+        updateBlockScale(selectedId, scaleX, scaleY, repo, recordHistory)
     }
 
     /**
      * 独立调节指定图元的缩放因数 scaleX 与 scaleY（完全不影响 bounds.width 与 bounds.height 固有尺寸）。
      */
-    fun updateBlockScale(blockId: String, scaleX: Float, scaleY: Float, repo: TemplateRepository) {
+    fun updateBlockScale(
+        blockId: String,
+        scaleX: Float,
+        scaleY: Float,
+        repo: TemplateRepository,
+        recordHistory: Boolean = true
+    ) {
         val view = state.currentView ?: return
         val existingBlock = view.blocks.findBlockById(blockId) as? UIStudioBlock ?: return
         if (kotlin.math.abs(existingBlock.effectiveScaleX - scaleX) < 1e-4f &&
@@ -362,21 +373,33 @@ class ViewportDelegate(
         val updatedPages = state.project?.studioPages?.map {
             if (it.id == view.id) it.copy(blocks = updatedBlocks) else it
         } ?: return
-        state = state.copy(project = state.project?.copy(studioPages = updatedPages), dirtyPageIds = state.dirtyPageIds + view.id)
+        state = state.copy(
+            project = state.project?.copy(studioPages = updatedPages),
+            dirtyPageIds = if (recordHistory) state.dirtyPageIds + view.id else state.dirtyPageIds
+        )
     }
 
     /**
      * 独立调节选中图元的不透明度 opacity（范围 0.0~1.0f）。
      */
-    fun updateSelectedBlockOpacity(opacity: Float, repo: TemplateRepository = TemplateRepository()) {
+    fun updateSelectedBlockOpacity(
+        opacity: Float,
+        repo: TemplateRepository = TemplateRepository(),
+        recordHistory: Boolean = true
+    ) {
         val selectedId = state.selectedBlockId ?: return
-        updateBlockOpacity(selectedId, opacity, repo)
+        updateBlockOpacity(selectedId, opacity, repo, recordHistory)
     }
 
     /**
      * 独立调节指定图元的不透明度 opacity（范围 0.0~1.0f）。
      */
-    fun updateBlockOpacity(blockId: String, opacity: Float, repo: TemplateRepository = TemplateRepository()) {
+    fun updateBlockOpacity(
+        blockId: String,
+        opacity: Float,
+        repo: TemplateRepository = TemplateRepository(),
+        recordHistory: Boolean = true
+    ) {
         val view = state.currentView ?: return
         val clamped = opacity.coerceIn(0.0f, 1.0f)
         val existingBlock = view.blocks.findBlockById(blockId) as? UIStudioBlock ?: return
@@ -387,7 +410,10 @@ class ViewportDelegate(
         val updatedPages = state.project?.studioPages?.map {
             if (it.id == view.id) it.copy(blocks = updatedBlocks) else it
         } ?: return
-        state = state.copy(project = state.project?.copy(studioPages = updatedPages), dirtyPageIds = state.dirtyPageIds + view.id)
+        state = state.copy(
+            project = state.project?.copy(studioPages = updatedPages),
+            dirtyPageIds = if (recordHistory) state.dirtyPageIds + view.id else state.dirtyPageIds
+        )
     }
 
     /**

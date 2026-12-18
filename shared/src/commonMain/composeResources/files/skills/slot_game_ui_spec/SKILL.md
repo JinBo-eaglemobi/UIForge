@@ -257,6 +257,10 @@ Slot 游戏全套 UI 制作清单
     - **`overflow: 1`**（`"Hidden"`，严格裁剪超出轮盘框体的内容）
     - **`scrollType: -1`**（不可触控随意乱划滚动）
     - **`defaultItem: "SlotListItem"`**（必须绑定单列独立页面模板！）
+  - **【两层嵌套与列表项独立性强制红线】**：
+    - **严禁**为了直接铺设 15 个符号而在 `SlotGameView.list` 中绕过 `SlotListItem` 改为 `listLayout: "FlowHorizontal"` + `defaultItem: "SlotItem"`；
+    - 必须保持 `SlotGameView.list`（`SingleRow`, `columnCount: 5`, `defaultItem: "SlotListItem"`, `listItems` 填 5 个空占位 `{}` 或 `{ "url": "SlotListItem" }`）➔ `SlotListItem.list`（`SingleColumn`, `lineCount: 3`, `defaultItem: "SlotItem"`, `listItems` 填 3 个符号图标）的两层嵌套结构；
+    - 多层嵌套 `LIST` 保持各层 `listItems` 独立展开、不跨层透传覆盖。
 - **矢量连线画布 (`linePanel`，`VIEW`，设置 `targetPageId: "LineGraphics"`)**：挂载于转轴列表正上方。
 
 > 📌 **【转轴职责单一边界】**：`SlotGameView` 专职承载滚轴列表 `list`、连线层 `linePanel` 与状态播报文本；`bonusProgress`、活动礼盒、奖池宝箱等玩法挂件按独立职责剥离为 `JackpotView` 或独立活动组件，直接挂载于主场景 `Scene / Main` 的视口空白边缘。
@@ -363,6 +367,7 @@ Slot 游戏全套 UI 制作清单
      - 挂载 `jackpot: VIEW`（`targetPageId: "JackpotView"`，定位在转轴外部空白处靠边悬浮）；
 6. **第六步（列表预览数据与临时辅助页面清理、持久化与健康诊断）**：
    - 复用组件（`SlotItem`、`SlotListItem`、`StakeView` 等）全工程仅保留 **1 份唯一模板页面**；需要多图标/多文案静态预览效果时，优先通过 `LIST` 的 `listItems` 列表数据填入各行 `icon` / `title` 实现画布与截图静态展开；
+   - **转轴两层嵌套与预览红线**：**严禁**为了直接铺设 15 个符号而在 `SlotGameView.list` 中绕过 `SlotListItem` 改为 `listLayout: "FlowHorizontal"` + `defaultItem: "SlotItem"`；必须保持 `SlotGameView.list`（`SingleRow`, `columnCount: 5`, `defaultItem: "SlotListItem"`, `listItems` 填 5 个空占位 `{}` 或 `{ "url": "SlotListItem" }`）➔ `SlotListItem.list`（`SingleColumn`, `lineCount: 3`, `defaultItem: "SlotItem"`, `listItems` 填 3 个符号图标）的两层嵌套结构；多层嵌套 `LIST` 保持各层 `listItems` 独立展开、不跨层透传覆盖；
    - 若为了特定页面效果截图而临时创建了辅助预览页面，**截图完成后必须立即调用 `edit_view_layout(mode="DELETE_PAGE", viewName="...")` 彻底删除，严禁将临时页面残留在工程内**；
    - 立即调用 `save_project` 执行磁盘原子落盘；
    - 调用 `diagnose_view_data` 进行全工程数据完整性断言，确保 `isHealthy == true` 且 0 孤儿节点/0 悬空引用；

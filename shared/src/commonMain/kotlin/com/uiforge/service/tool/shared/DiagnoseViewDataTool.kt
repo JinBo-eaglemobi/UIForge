@@ -63,10 +63,22 @@ class DiagnoseViewDataTool(
         val activeProj = activeVm?.state?.project
 
         val targetProject: ProjectState? = if (reqProjectName.isNullOrBlank()) {
-            activeProj ?: repository.getTemplates().firstOrNull()?.second
+            if (activeProj != null) {
+                if (activeVm != null && activeVm.state.unloadedPageIds.isNotEmpty()) {
+                    repository.hydrateUnloadedPages(activeProj, activeVm.state.unloadedPageIds)
+                } else {
+                    activeProj
+                }
+            } else {
+                repository.getTemplates().firstOrNull()?.second
+            }
         } else {
             if (activeProj?.projectId?.equals(reqProjectName, ignoreCase = true) == true) {
-                activeProj
+                if (activeVm != null && activeVm.state.unloadedPageIds.isNotEmpty()) {
+                    repository.hydrateUnloadedPages(activeProj, activeVm.state.unloadedPageIds)
+                } else {
+                    activeProj
+                }
             } else {
                 repository.getTemplateByName(reqProjectName)
             }

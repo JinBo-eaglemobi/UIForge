@@ -56,3 +56,5 @@ actual fun captureActiveScreenShot(): ByteArray? = null
 actual fun exitApplicationProcess(exitCode: Int) {}
 
 actual fun installAwtEventDispatchProtection() {}
+
+actual fun resolveToastCallerLocation(): String = "未知位置"

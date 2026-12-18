@@ -30,4 +30,12 @@ expect object AppWindowHolder {
      * @return 是否成功派发 (窗口未就绪 / 平台不支持返回 false)
      */
     fun tapAt(x: Float, y: Float): Boolean
+
+    /**
+     * 应用窗口原生屏幕截图（OS 真实呈现画面）
+     * @param region 窗口物理像素裁剪区域 (IntRect，相对主渲染层左上角)，null 表示整窗（含窗口边框/实际屏幕上显示的完整内容）
+     * @param bringToFront 若窗口当前处于最小化或被遮挡状态，是否临时恢复并置前窗口后抓屏（截图后自动恢复置顶状态）
+     * @return Result<ByteArray> 成功返回 PNG 字节；窗口未就绪、最小化/隐藏且未开启 bringToFront、区域无效或平台不支持时返回 failure
+     */
+    fun captureNativeWindowBytes(region: IntRect?, bringToFront: Boolean = false): Result<ByteArray>
 }

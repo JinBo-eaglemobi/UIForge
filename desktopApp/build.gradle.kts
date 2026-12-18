@@ -36,9 +36,11 @@ dependencies {
 
     implementation(compose.desktop.currentOs)
     implementation(libs.compose.material3)
+    implementation(libs.material.icons.extended)
     implementation(libs.kotlinx.coroutinesSwing)
     implementation(libs.compose.components.resources)
     implementation(libs.compose.uiToolingPreview)
+    testImplementation(libs.kotlin.testJunit)
 }
 
 // 统一解析并合并全生命周期 JVM 启动参数（单一真实数据源，构建、运行、打包、热重载处处生效）

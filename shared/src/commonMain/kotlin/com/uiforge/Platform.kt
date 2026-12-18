@@ -203,3 +203,9 @@ expect fun exitApplicationProcess(exitCode: Int = 0)
  * 安装桌面端 AWT 事件队列安全拦截器（阻止 OS 弹出阻塞式原生错误弹窗并路由至应用内全局崩溃弹窗）
  */
 expect fun installAwtEventDispatchProtection()
+
+/**
+ * 跨平台解析当前 Toast 调用方所在代码位置（用于全局通知中心溯源）。
+ * JVM / Android 端通过栈帧回溯提取首个业务调用点；其他平台降级返回 `"未知位置"`。
+ */
+expect fun resolveToastCallerLocation(): String

@@ -70,13 +70,14 @@
     - 自动感知系统安装环境，支持一键无损热注入 6 大主流 AI 研发客户端配置文件：`OpenCode`、`Claude Code`、`Claude Desktop`、`Gemini CLI`、`Cursor` 与 `Antigravity`；
     - 每个客户端提供专属卡片与独立 Toggle 开关，一键开启即自动将端口与协议注入对应配置 JSON，杜绝人工修改语法的踩坑风险；
   - **手动高级配置代码区块**：提供标准 `mcpServers` JSON 片段一键拷贝，供自研客户端或定制代理快速接入。
-- **运行态工作区实时感知 (`get_runtime_status`)**：
-  - 除返回软件版本与 API 凭证脱敏状态外，实时通过 `McpUiActionPipeline` 暴露 `activeWorkspace` 对象；
+- **运行态工作区实时感知与性能诊断 (`get_runtime_status` / `get_performance_metrics`)**：
+  - `get_runtime_status` 除返回软件版本与 API 凭证脱敏状态外，实时通过 `McpUiActionPipeline` 暴露 `activeWorkspace` 对象；
+  - `get_performance_metrics`（核心直露工具）实时聚合返回 FPS、平均/P95/峰值帧耗时、`SystemPerformanceMonitor` 历史样本趋势（最多 120 条）、`PerformanceMonitor` 自动捕获并归因的掉帧场景明细（支持 `minSeverity`、`minFrameMs`、`dropLimit` 过滤与 `resetStats`）及可选 `app_perf.log` 磁盘尾日志；
   - 涵盖当前活跃工作区模式（`UI_STUDIO`）、工程名（`projectName`）、当前活动视图与分辨率、当前页面被选中的元素组件（`selectedBlock` 及其内部子组件 `children` 的 ID/类型/宽高摘要）以及当前激活容器视口（`activeContainer`），供 AI 自主调用工具查询，零上下文注入污染；
 - **Compose 动态语义感知与拟人化交互（由 `compose-hot-reload` 提供）**：
   - 调用 `compose-hot-reload_get_semantic_tree` 实时获取运行中 UI 的原生无障碍语义树（含 `isPopup` 浮层弹窗节点与精确 `bounds`）；
   - 杜绝硬编码易失性数字 Node ID，动态检索文本与特征后调用 `compose-hot-reload_click` / `compose-hot-reload_long_click` / `compose-hot-reload_type_text` / `compose-hot-reload_scroll` 进行真实事件分发；
-  - 注：`ui-forge`（18330）已剥离通用 UI 树点击工具，专职提供 `get_runtime_status`、业务排版/资产工具链及离屏截图 `capture_ui_snapshot`（在 `click` 触发弹层后，先调用 `compose-hot-reload_get_semantic_tree` 确认 `isPopup` 节点已渲染就绪再截图，即可完整捕获包含下拉菜单/弹窗在内的离屏画面）。
+  - 注：`ui-forge`（18330）已剥离通用 UI 树点击工具，专职提供 `get_runtime_status`、业务排版/资产工具链及实机截图 `capture_ui_snapshot`（支持双模式截图：常规视觉核查优先默认 `mode = "offscreen"` 进行 Skia 离屏重绘，最小化或遮挡均可截取干净应用画面；仅重大 GPU/渲染或闪烁问题时使用 `mode = "native"`，基于 AWT `Robot.createMultiResolutionScreenCapture` 进行高 DPI 原生屏幕窗口抓屏，且使用 native 时优先搭配 `bringToFront = true` 临时唤醒置前，用于实机验证 GPU 交换链、窗口边框及系统合成后的真实屏幕呈现；在 `click` 触发弹层后，先调用 `compose-hot-reload_get_semantic_tree` 确认 `isPopup` 节点已渲染就绪再截图，即可完整捕获包含下拉菜单/弹窗在内的画面）。
 - **实机物理窗口审查与二元截图铁律 (Dual-Mode Visual Inspection)**：
   - **微观组件对齐特写**：单图元、按键或切片校准时，截取目标局部区域并外扩 32~48px 呼吸边距，呈现 1:1 细节；
   - **宏观工作台全景审查**：涉及三栏布局、标签页联动、画布视口全景时，必须截取整窗大图；

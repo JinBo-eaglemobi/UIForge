@@ -64,3 +64,47 @@ actual fun exitApplicationProcess(exitCode: Int) {
 }
 
 actual fun installAwtEventDispatchProtection() {}
+
+actual fun resolveToastCallerLocation(): String {
+    return try {
+        val stackTrace = Throwable().stackTrace
+        val caller = stackTrace.firstOrNull { element ->
+            val cls = element.className
+            !cls.startsWith("com.uiforge.Platform") &&
+                !cls.startsWith("com.uiforge.utils.Toast") &&
+                !cls.startsWith("com.uiforge.manager.NotificationManager") &&
+                !cls.startsWith("java.lang.Thread") &&
+                !cls.startsWith("java.lang.Throwable") &&
+                !cls.startsWith("dalvik.") &&
+                !cls.startsWith("kotlin.") &&
+                !cls.startsWith("kotlinx.")
+        } ?: return "未知位置"
+
+        val simpleClass = caller.className
+            .substringAfterLast('.')
+            .substringBefore('$')
+            .ifBlank { caller.className.substringAfterLast('.') }
+        val cleanMethod = caller.methodName.substringBefore('$')
+        val line = caller.lineNumber
+        val fileName = caller.fileName
+
+        val isGenericLambda = cleanMethod.isBlank() ||
+            cleanMethod == "invoke" ||
+            cleanMethod == "invokeSuspend" ||
+            cleanMethod == "doResume" ||
+            cleanMethod == "<init>" ||
+            cleanMethod == "<clinit>" ||
+            cleanMethod.startsWith("lambda")
+
+        when {
+            !isGenericLambda && line > 0 -> "$simpleClass.$cleanMethod:$line"
+            !isGenericLambda -> "$simpleClass.$cleanMethod"
+            !fileName.isNullOrBlank() && line > 0 -> "$fileName:$line"
+            line > 0 -> "$simpleClass:$line"
+            !fileName.isNullOrBlank() -> fileName
+            else -> simpleClass.ifBlank { "未知位置" }
+        }
+    } catch (_: Throwable) {
+        "未知位置"
+    }
+}

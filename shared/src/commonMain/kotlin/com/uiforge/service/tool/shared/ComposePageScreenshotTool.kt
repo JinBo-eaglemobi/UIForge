@@ -57,10 +57,15 @@ class ComposePageScreenshotTool(
         val targetPageId = arguments["pageId"]?.jsonPrimitive?.contentOrNull?.trim()
 
         onProgress?.invoke(0.2f, "正在加载工程视图与素材库...")
-        val activeProj = McpUiActionPipeline.getActiveUiStudioViewModel()?.state?.project
+        val activeVm = McpUiActionPipeline.getActiveUiStudioViewModel()
+        val activeProj = activeVm?.state?.project
         val sanitized = repository.sanitizeName(projectName)
         val state = if (activeProj != null && repository.sanitizeName(activeProj.projectId).equals(sanitized, ignoreCase = true)) {
-            activeProj
+            if (activeVm.state.unloadedPageIds.isNotEmpty()) {
+                repository.hydrateUnloadedPages(activeProj, activeVm.state.unloadedPageIds)
+            } else {
+                activeProj
+            }
         } else {
             repository.getTemplateByName(projectName)
                 ?: return ToolResult.error("未找到工程 '$projectName'")

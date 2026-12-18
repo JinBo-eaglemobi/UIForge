@@ -193,11 +193,17 @@ object ListPreviewExpander {
         return blocks.map { b -> applyOverridesRecursive(b, scaleX, scaleY, itemData) }
     }
 
+    /**
+     * 递归缩放图元并按需覆写列表项数据。
+     * 当遇到嵌套 LIST 或外部子页面引用节点时，跨层隔离生效：仅按比例缩放 bounds，
+     * 禁止外层 itemData 覆写自身及向内传递给 children，确保嵌套列表或组件完全独立。
+     */
     private fun applyOverridesRecursive(
         b: UIStudioBlock,
         scaleX: Float,
         scaleY: Float,
-        itemData: BlockProperties.ListItemData
+        itemData: BlockProperties.ListItemData,
+        allowItemOverride: Boolean = true
     ): UIStudioBlock {
         val scaledBounds = SerialRect(
             left = b.bounds.left * scaleX,
@@ -206,18 +212,23 @@ object ListPreviewExpander {
             bottom = b.bounds.bottom * scaleY
         )
 
-        val lowerId = b.id.lowercase()
-        val isIconTarget = lowerId == "icon" ||
-            ((b.type == UIBlockType.IMAGE || b.type == UIBlockType.LOADER) && lowerId.contains("icon"))
+        // 跨层隔离边界：嵌套 LIST 或外部页面引用节点完全独立，禁止外层 itemData 覆写自身及向内传递
+        val isNestedBoundary = b.type == UIBlockType.LIST || !b.targetPageId.isNullOrBlank()
+        val canOverrideCurrent = allowItemOverride && !isNestedBoundary
+        val nextAllowItemOverride = allowItemOverride && !isNestedBoundary
 
-        val updatedAssetHash = if (itemData.icon.isNotBlank() && isIconTarget) {
+        val lowerId = b.id.lowercase()
+        val isIconTarget = canOverrideCurrent && (lowerId == "icon" ||
+            ((b.type == UIBlockType.IMAGE || b.type == UIBlockType.LOADER) && lowerId.contains("icon")))
+
+        val updatedAssetHash = if (isIconTarget && itemData.icon.isNotBlank()) {
             itemData.icon
         } else {
             b.assetHash
         }
 
-        val isTitleTarget = lowerId == "title"
-        val updatedProps = if (itemData.title.isNotBlank() && isTitleTarget) {
+        val isTitleTarget = canOverrideCurrent && lowerId == "title"
+        val updatedProps = if (isTitleTarget && itemData.title.isNotBlank()) {
             when (val p = b.properties) {
                 is BlockProperties.TextProperties -> p.copy(text = itemData.title)
                 is BlockProperties.ButtonProperties -> p.copy(text = itemData.title)
@@ -228,7 +239,7 @@ object ListPreviewExpander {
         }
 
         val updatedChildren = if (b.children.isNotEmpty()) {
-            b.children.map { child -> applyOverridesRecursive(child, scaleX, scaleY, itemData) }
+            b.children.map { child -> applyOverridesRecursive(child, scaleX, scaleY, itemData, nextAllowItemOverride) }
         } else {
             emptyList()
         }

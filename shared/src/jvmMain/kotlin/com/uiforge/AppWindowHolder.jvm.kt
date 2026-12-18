@@ -6,7 +6,13 @@ import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skiko.SkiaLayer
 import java.awt.Component
+import java.awt.Desktop
+import java.awt.Frame
 import java.awt.Window
+import java.awt.desktop.SystemSleepEvent
+import java.awt.desktop.SystemSleepListener
+import java.awt.desktop.UserSessionEvent
+import java.awt.desktop.UserSessionListener
 import java.awt.event.MouseEvent
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
@@ -44,8 +50,23 @@ actual object AppWindowHolder {
     @Volatile
     private var recoveryInstalledWindow: JFrame? = null
 
+    private enum class RecoveryMode {
+        /** 常规窗口焦点/激活触发的轻量重排重绘，不销毁底层图形上下文 */
+        LIGHTWEIGHT,
+        /** 休眠唤醒/锁屏解锁/图形配置变更触发的 SkiaLayer 硬件表面深度重建 */
+        DEEP_SURFACE_REBUILD
+    }
+
+    private const val HEARTBEAT_INTERVAL_SECONDS = 5L
+    private const val WAKE_JUMP_THRESHOLD_MS = 15_000L
+    private const val LIGHTWEIGHT_DEBOUNCE_MS = 800L
+    private const val DEEP_REBUILD_DEBOUNCE_MS = 1_500L
+
     private val wakeMonitorStarted = AtomicBoolean(false)
-    private val lastRefreshAt = AtomicLong(0L)
+    private val desktopListenersInstalled = AtomicBoolean(false)
+    private val pendingDeepRebuild = AtomicBoolean(false)
+    private val lastLightweightRefreshAt = AtomicLong(0L)
+    private val lastDeepRebuildAt = AtomicLong(0L)
     private val lastHeartbeatAt = AtomicLong(System.currentTimeMillis())
 
     actual fun holdWindow(ref: Any?) {
@@ -54,18 +75,21 @@ actual object AppWindowHolder {
         if (frame != null && recoveryInstalledWindow !== frame) {
             recoveryInstalledWindow = frame
             installWakeAndFocusRecovery(frame)
+            installDesktopSleepAndSessionRecovery()
             startWakeHeartbeatMonitor()
         }
     }
 
     /**
-     * 挂载窗口焦点/激活/最小化恢复监听，缓解系统休眠唤醒或切换屏幕后
-     * Direct3D/SkiaLayer 表面失效导致的主界面冻结与点击无响应问题。
+     * 挂载窗口焦点/激活/最小化恢复及图形配置变更监听：
+     * - 常规焦点/激活走轻量重绘，避免切窗闪烁；
+     * - 显示器/DPI/图形配置变更触发 SkiaLayer 表面深度重建；
+     * - 若休眠唤醒期间窗口处于最小化状态，将在还原/激活时补偿执行深度重建。
      */
     private fun installWakeAndFocusRecovery(frame: JFrame) {
         frame.addWindowFocusListener(object : WindowFocusListener {
             override fun windowGainedFocus(e: WindowEvent?) {
-                forceRefreshAllWindows("WindowGainedFocus")
+                requestRecovery("WindowGainedFocus", RecoveryMode.LIGHTWEIGHT)
             }
 
             override fun windowLostFocus(e: WindowEvent?) = Unit
@@ -73,18 +97,64 @@ actual object AppWindowHolder {
 
         frame.addWindowListener(object : WindowAdapter() {
             override fun windowActivated(e: WindowEvent?) {
-                forceRefreshAllWindows("WindowActivated")
+                requestRecovery("WindowActivated", RecoveryMode.LIGHTWEIGHT)
             }
 
             override fun windowDeiconified(e: WindowEvent?) {
-                forceRefreshAllWindows("WindowDeiconified")
+                requestRecovery("WindowDeiconified", RecoveryMode.LIGHTWEIGHT)
             }
         })
+
+        frame.addPropertyChangeListener("graphicsConfiguration") { evt ->
+            if (evt.oldValue != null && evt.newValue != null && evt.oldValue != evt.newValue) {
+                requestRecovery("GraphicsConfigChanged", RecoveryMode.DEEP_SURFACE_REBUILD)
+            }
+        }
+    }
+
+    /**
+     * 尝试通过 AWT Desktop 注册系统级睡眠唤醒与用户会话激活（锁屏解锁）监听（若当前平台工具包支持）。
+     */
+    private fun installDesktopSleepAndSessionRecovery() {
+        if (!desktopListenersInstalled.compareAndSet(false, true)) return
+        runCatching {
+            if (!Desktop.isDesktopSupported()) return
+            val desktop = Desktop.getDesktop()
+            if (desktop.isSupported(Desktop.Action.APP_EVENT_SYSTEM_SLEEP)) {
+                desktop.addAppEventListener(object : SystemSleepListener {
+                    override fun systemAboutToSleep(e: SystemSleepEvent?) = Unit
+                    override fun systemAwoke(e: SystemSleepEvent?) {
+                        com.uiforge.utils.AppLogger.i(
+                            "AppWindowHolder",
+                            "⏰ 收到系统唤醒事件 (SystemSleepListener.systemAwoke)，准备重建渲染表面"
+                        )
+                        requestRecovery("SystemAwokeEvent", RecoveryMode.DEEP_SURFACE_REBUILD)
+                    }
+                })
+            }
+            if (desktop.isSupported(Desktop.Action.APP_EVENT_USER_SESSION)) {
+                desktop.addAppEventListener(object : UserSessionListener {
+                    override fun userSessionDeactivated(e: UserSessionEvent?) = Unit
+                    override fun userSessionActivated(e: UserSessionEvent?) {
+                        com.uiforge.utils.AppLogger.i(
+                            "AppWindowHolder",
+                            "🔓 收到用户会话激活事件 (UserSessionActivated)，准备重建渲染表面"
+                        )
+                        requestRecovery("UserSessionActivated", RecoveryMode.DEEP_SURFACE_REBUILD)
+                    }
+                })
+            }
+        }.onFailure { t ->
+            com.uiforge.utils.AppLogger.d(
+                "AppWindowHolder",
+                "跳过 Desktop 系统事件监听注册（当前环境不支持或受限）: ${t.message}"
+            )
+        }
     }
 
     /**
      * 低开销守护心跳（每 5s 检查一次系统时钟跳变）：
-     * 若相邻心跳间隔超过 30s，判定为发生系统挂起/休眠唤醒，主动在 EDT 触发全窗口重绘自愈。
+     * 若相邻心跳间隔超过 15s，判定为发生系统挂起/休眠唤醒，主动触发 SkiaLayer 硬件渲染层深度重建。
      */
     private fun startWakeHeartbeatMonitor() {
         if (!wakeMonitorStarted.compareAndSet(false, true)) return
@@ -97,32 +167,84 @@ actual object AppWindowHolder {
                 val now = System.currentTimeMillis()
                 val prev = lastHeartbeatAt.getAndSet(now)
                 val delta = now - prev
-                if (delta > 30_000L && windowRef != null) {
+                if (delta > WAKE_JUMP_THRESHOLD_MS && windowRef != null) {
                     com.uiforge.utils.AppLogger.i(
                         "AppWindowHolder",
-                        "⏰ 检测到系统休眠唤醒时钟跳变 (${delta / 1000}s)，准备执行窗口重绘自愈"
+                        "⏰ 检测到系统休眠唤醒时钟跳变 (${delta / 1000}s)，准备执行渲染表面深度重建"
                     )
-                    forceRefreshAllWindows("SystemWakeDetected")
+                    requestRecovery("SystemWakeDetected", RecoveryMode.DEEP_SURFACE_REBUILD)
                 }
             } catch (_: Throwable) {
                 // 心跳巡检异常静默忽略，避免影响守护线程调度
             }
-        }, 5L, 5L, TimeUnit.SECONDS)
+        }, HEARTBEAT_INTERVAL_SECONDS, HEARTBEAT_INTERVAL_SECONDS, TimeUnit.SECONDS)
     }
 
     /**
-     * 在 EDT 上安全触发所有可见应用窗口及 SkiaLayer 的重排与重绘（带 800ms 防抖）。
+     * 按自愈模式进行双通道独立防抖并派发至 EDT：
+     * - LIGHTWEIGHT 与 DEEP_SURFACE_REBUILD 拥有独立防抖窗口，防止常规切窗事件吞没休眠重建请求；
+     * - 若存在挂起的深度重建标记（如休眠唤醒时窗口最小化），轻量触发会自动升级为深度重建。
      */
-    private fun forceRefreshAllWindows(reason: String) {
+    private fun requestRecovery(reason: String, requestedMode: RecoveryMode) {
+        val effectiveMode = if (
+            requestedMode == RecoveryMode.DEEP_SURFACE_REBUILD || pendingDeepRebuild.get()
+        ) {
+            RecoveryMode.DEEP_SURFACE_REBUILD
+        } else {
+            RecoveryMode.LIGHTWEIGHT
+        }
+
         val now = System.currentTimeMillis()
-        val prev = lastRefreshAt.get()
-        if (now - prev < 800L) return
-        if (!lastRefreshAt.compareAndSet(prev, now)) return
+        when (effectiveMode) {
+            RecoveryMode.LIGHTWEIGHT -> {
+                val prev = lastLightweightRefreshAt.get()
+                if (now - prev < LIGHTWEIGHT_DEBOUNCE_MS) return
+                if (!lastLightweightRefreshAt.compareAndSet(prev, now)) return
+            }
+            RecoveryMode.DEEP_SURFACE_REBUILD -> {
+                val prev = lastDeepRebuildAt.get()
+                if (now - prev < DEEP_REBUILD_DEBOUNCE_MS) return
+                if (!lastDeepRebuildAt.compareAndSet(prev, now)) return
+            }
+        }
 
         SwingUtilities.invokeLater {
-            try {
-                val windows = collectVisibleWindows()
-                if (windows.isEmpty()) return@invokeLater
+            executeRecoveryOnEdt(reason, effectiveMode)
+        }
+    }
+
+    /**
+     * 在 AWT EDT 上执行窗口自愈：
+     * - LIGHTWEIGHT：重排与重绘可见窗口与 SkiaLayer；
+     * - DEEP_SURFACE_REBUILD：通过 SkiaLayer.removeNotify() + addNotify() 销毁并重建底层
+     *   Direct3DRedrawer / DX12 Device / SwapChain，同时完整保留 ComposeScene 状态。
+     */
+    private fun executeRecoveryOnEdt(reason: String, mode: RecoveryMode) {
+        try {
+            val mainFrame = windowRef ?: return
+            if (mode == RecoveryMode.DEEP_SURFACE_REBUILD) {
+                val isIconified = (mainFrame.extendedState and Frame.ICONIFIED) != 0
+                if (isIconified || !mainFrame.isShowing || !mainFrame.isDisplayable) {
+                    pendingDeepRebuild.set(true)
+                    lastDeepRebuildAt.set(0L)
+                    com.uiforge.utils.AppLogger.i(
+                        "AppWindowHolder",
+                        "⏳ 窗口处于最小化/隐藏态，已挂起渲染表面深度重建 [$reason]"
+                    )
+                    return
+                }
+            }
+
+            val windows = collectVisibleWindows()
+            if (windows.isEmpty()) {
+                if (mode == RecoveryMode.DEEP_SURFACE_REBUILD) {
+                    pendingDeepRebuild.set(true)
+                    lastDeepRebuildAt.set(0L)
+                }
+                return
+            }
+
+            if (mode == RecoveryMode.LIGHTWEIGHT) {
                 var layerCount = 0
                 windows.forEach { w ->
                     w.revalidate()
@@ -135,19 +257,80 @@ actual object AppWindowHolder {
                         layerCount++
                     }
                 }
-                if (reason == "SystemWakeDetected" || reason == "WindowDeiconified") {
+                if (reason == "WindowDeiconified") {
                     com.uiforge.utils.AppLogger.i(
                         "AppWindowHolder",
-                        "🔄 已触发窗口重绘自愈 [$reason] (窗口数: ${windows.size}, SkiaLayer: $layerCount)"
+                        "🔄 已触发窗口轻量重绘自愈 [$reason] (窗口数: ${windows.size}, SkiaLayer: $layerCount)"
                     )
                 }
-            } catch (t: Throwable) {
-                com.uiforge.utils.AppLogger.w(
-                    "AppWindowHolder",
-                    "窗口重绘自愈执行异常 [$reason]: ${t.message}"
-                )
+                return
             }
+
+            pendingDeepRebuild.set(false)
+            val startNanos = System.nanoTime()
+            var rebuiltCount = 0
+            var fallbackCount = 0
+
+            windows.forEach { w ->
+                val layers = mutableListOf<SkiaLayer>()
+                collectSkiaLayers(w, layers)
+                layers.forEach { layer ->
+                    val rebuilt = try {
+                        rebuildSkiaLayerSurface(layer, w)
+                    } catch (t: Throwable) {
+                        com.uiforge.utils.AppLogger.w(
+                            "AppWindowHolder",
+                            "SkiaLayer 深度重建失败，回退轻量刷新 [$reason]: ${t.message}"
+                        )
+                        runCatching {
+                            layer.revalidate()
+                            layer.repaint()
+                        }
+                        false
+                    }
+                    if (rebuilt) rebuiltCount++ else fallbackCount++
+                }
+                w.revalidate()
+                w.repaint()
+            }
+
+            val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
+            com.uiforge.utils.AppLogger.i(
+                "AppWindowHolder",
+                "🛠️ 已完成渲染表面深度重建 [$reason] (窗口数: ${windows.size}, 重建层: $rebuiltCount, 回退层: $fallbackCount, 耗时: ${elapsedMs}ms)"
+            )
+        } catch (t: Throwable) {
+            com.uiforge.utils.AppLogger.w(
+                "AppWindowHolder",
+                "窗口自愈执行异常 [$reason/$mode]: ${t.message}"
+            )
         }
+    }
+
+    /**
+     * 安全重建单个 SkiaLayer 的底层硬件表面与 Redrawer：
+     * removeNotify() 触发 SkiaLayer.dispose() 释放旧 Direct3DRedrawer / DX12 Device / SwapChain，
+     * 随即 addNotify() 重建 HardwareLayer peer 与新 Redrawer，ComposeScene 树与业务状态零丢失。
+     */
+    private fun rebuildSkiaLayerSurface(layer: SkiaLayer, ownerWindow: Window): Boolean {
+        if (!layer.isDisplayable || layer.parent == null || !layer.parent.isDisplayable) {
+            layer.revalidate()
+            layer.repaint()
+            return false
+        }
+        val hadFocus = ownerWindow.isFocused && (layer.hasFocus() || layer.isFocusOwner)
+        layer.removeNotify()
+        layer.addNotify()
+        layer.revalidate()
+        layer.doLayout()
+        layer.repaint()
+        if (layer.isShowing && layer.width > 0 && layer.height > 0) {
+            layer.renderImmediately()
+        }
+        if (hadFocus) {
+            layer.requestFocusInWindow()
+        }
+        return true
     }
 
     /** 递归收集容器内的全部 SkiaLayer 实例 */
@@ -382,6 +565,184 @@ actual object AppWindowHolder {
                 "AppWindowHolder", "tapAt Robot 注入失败: (${x.toInt()},${y.toInt()}) - ${t.message}"
             )
             false
+        }
+    }
+
+    private data class NativeCaptureTarget(
+        val logicalRect: java.awt.Rectangle,
+        val exactPhysicalCrop: IntRect?
+    )
+
+    private fun <T> runOnEdtSync(block: () -> T): T {
+        if (SwingUtilities.isEventDispatchThread()) {
+            return block()
+        }
+        var result: Result<T>? = null
+        try {
+            SwingUtilities.invokeAndWait {
+                result = runCatching { block() }
+            }
+        } catch (e: java.lang.reflect.InvocationTargetException) {
+            throw e.targetException ?: e
+        }
+        return result!!.getOrThrow()
+    }
+
+    actual fun captureNativeWindowBytes(region: IntRect?, bringToFront: Boolean): Result<ByteArray> {
+        val frame = windowRef ?: return Result.failure(IllegalStateException("应用主窗口尚未就绪"))
+        var prevAlwaysOnTop = false
+        var didBringToFront = false
+
+        return try {
+            runOnEdtSync {
+                val isIconified = (frame.extendedState and Frame.ICONIFIED) != 0
+                val isNotShowing = !frame.isShowing || !frame.isDisplayable
+                if (!bringToFront && (isIconified || isNotShowing)) {
+                    throw IllegalStateException("应用窗口当前处于最小化或未显示状态，无法执行原生屏幕截图；请恢复窗口可见或设置 bringToFront=true")
+                }
+                if (bringToFront) {
+                    prevAlwaysOnTop = frame.isAlwaysOnTop
+                    didBringToFront = true
+                    if (isIconified) {
+                        frame.extendedState = (frame.extendedState and Frame.ICONIFIED.inv()).let {
+                            if (it == 0) Frame.NORMAL else it
+                        }
+                    }
+                    frame.isAlwaysOnTop = true
+                    frame.toFront()
+                    frame.requestFocus()
+                    frame.repaint()
+                }
+            }
+
+            if (bringToFront && !SwingUtilities.isEventDispatchThread()) {
+                try {
+                    Thread.sleep(220)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+            }
+
+            val target = runOnEdtSync {
+                if (!frame.isShowing || !frame.isDisplayable) {
+                    throw IllegalStateException("应用窗口当前不可见，无法执行原生屏幕截图")
+                }
+                if (region == null) {
+                    val loc = frame.locationOnScreen
+                    val frameW = frame.width
+                    val frameH = frame.height
+                    if (frameW <= 0 || frameH <= 0) {
+                        throw IllegalStateException("应用主窗口尺寸无效: ${frameW}x${frameH}")
+                    }
+                    NativeCaptureTarget(
+                        logicalRect = java.awt.Rectangle(loc.x, loc.y, frameW, frameH),
+                        exactPhysicalCrop = null
+                    )
+                } else {
+                    if (region.width <= 0 || region.height <= 0) {
+                        throw IllegalArgumentException("截图裁剪区域尺寸无效: ${region.width}x${region.height}")
+                    }
+                    val skiaLayer = findSkiaLayer(frame.contentPane)
+                    val baseComponent: Component = if (skiaLayer != null && skiaLayer.isShowing && skiaLayer.width > 0 && skiaLayer.height > 0) {
+                        skiaLayer
+                    } else {
+                        frame
+                    }
+                    val baseLoc = baseComponent.locationOnScreen
+                    val baseW = baseComponent.width
+                    val baseH = baseComponent.height
+                    if (baseW <= 0 || baseH <= 0) {
+                        throw IllegalStateException("截图基准组件尺寸无效: ${baseW}x${baseH}")
+                    }
+                    val gc = baseComponent.graphicsConfiguration ?: frame.graphicsConfiguration
+                    val tx = gc?.defaultTransform
+                    val scaleX = tx?.scaleX?.takeIf { it > 0.0 } ?: 1.0
+                    val scaleY = tx?.scaleY?.takeIf { it > 0.0 } ?: 1.0
+
+                    val maxPhysW = kotlin.math.round(baseW * scaleX).toInt().coerceAtLeast(1)
+                    val maxPhysH = kotlin.math.round(baseH * scaleY).toInt().coerceAtLeast(1)
+
+                    val pLeft = region.left.coerceIn(0, maxPhysW)
+                    val pTop = region.top.coerceIn(0, maxPhysH)
+                    val pRight = region.right.coerceIn(0, maxPhysW)
+                    val pBottom = region.bottom.coerceIn(0, maxPhysH)
+
+                    if (pRight <= pLeft || pBottom <= pTop) {
+                        throw IllegalArgumentException("截图裁剪区域落在可视边界之外或尺寸为0: [${pLeft}, ${pTop}, ${pRight}, ${pBottom}]")
+                    }
+
+                    val lLeft = kotlin.math.floor(pLeft / scaleX).toInt().coerceIn(0, baseW)
+                    val lTop = kotlin.math.floor(pTop / scaleY).toInt().coerceIn(0, baseH)
+                    val lRight = kotlin.math.ceil(pRight / scaleX).toInt().coerceIn(0, baseW)
+                    val lBottom = kotlin.math.ceil(pBottom / scaleY).toInt().coerceIn(0, baseH)
+
+                    val logW = (lRight - lLeft).coerceAtLeast(1)
+                    val logH = (lBottom - lTop).coerceAtLeast(1)
+                    val logicalRect = java.awt.Rectangle(baseLoc.x + lLeft, baseLoc.y + lTop, logW, logH)
+
+                    val exactPhysicalCrop = IntRect(
+                        pLeft - kotlin.math.round(lLeft * scaleX).toInt(),
+                        pTop - kotlin.math.round(lTop * scaleY).toInt(),
+                        pRight - kotlin.math.round(lLeft * scaleX).toInt(),
+                        pBottom - kotlin.math.round(lTop * scaleY).toInt()
+                    )
+
+                    NativeCaptureTarget(
+                        logicalRect = logicalRect,
+                        exactPhysicalCrop = exactPhysicalCrop
+                    )
+                }
+            }
+
+            val robot = java.awt.Robot()
+            val multiRes = robot.createMultiResolutionScreenCapture(target.logicalRect)
+            val rawImage = multiRes.resolutionVariants.lastOrNull() ?: robot.createScreenCapture(target.logicalRect)
+
+            val buffered: BufferedImage = if (rawImage is BufferedImage) {
+                rawImage
+            } else {
+                val w = rawImage.getWidth(null).coerceAtLeast(1)
+                val h = rawImage.getHeight(null).coerceAtLeast(1)
+                val b = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
+                val g2d = b.createGraphics()
+                try {
+                    g2d.drawImage(rawImage, 0, 0, null)
+                } finally {
+                    g2d.dispose()
+                }
+                b
+            }
+
+            val finalImage: BufferedImage = if (target.exactPhysicalCrop != null) {
+                val crop = target.exactPhysicalCrop
+                val cropX = crop.left.coerceIn(0, buffered.width)
+                val cropY = crop.top.coerceIn(0, buffered.height)
+                val cropRight = crop.right.coerceIn(cropX, buffered.width)
+                val cropBottom = crop.bottom.coerceIn(cropY, buffered.height)
+                val cropW = cropRight - cropX
+                val cropH = cropBottom - cropY
+                if (cropW > 0 && cropH > 0) {
+                    buffered.getSubimage(cropX, cropY, cropW, cropH)
+                } else {
+                    buffered
+                }
+            } else {
+                buffered
+            }
+
+            val baos = ByteArrayOutputStream()
+            ImageIO.write(finalImage, "png", baos)
+            Result.success(baos.toByteArray())
+        } catch (t: Throwable) {
+            Result.failure(t)
+        } finally {
+            if (didBringToFront) {
+                runCatching {
+                    runOnEdtSync {
+                        frame.isAlwaysOnTop = prevAlwaysOnTop
+                    }
+                }
+            }
         }
     }
 }

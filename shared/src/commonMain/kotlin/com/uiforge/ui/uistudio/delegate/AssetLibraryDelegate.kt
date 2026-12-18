@@ -18,6 +18,9 @@ import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioLeftBottomTab
 import com.uiforge.ui.uistudio.UIStudioState
 import com.uiforge.ui.uistudio.UIStudioToolWindow
+import com.uiforge.ui.uistudio.component.SYSTEM_ASSETS_FOLDER_ID
+import com.uiforge.ui.uistudio.component.SYSTEM_SRC_FOLDER_ID
+import com.uiforge.ui.uistudio.component.SYSTEM_VIEWS_FOLDER_ID
 import com.uiforge.ui.uistudio.model.AssetHashRemapper
 import com.uiforge.ui.uistudio.model.AssetHashRevalidateResult
 import com.uiforge.ui.uistudio.model.UIAssetFolder
@@ -864,6 +867,60 @@ class AssetLibraryDelegate(
         return state.assetLibrary.items.firstOrNull { item ->
             val itemHash = item.hash.trim().lowercase() ?: return@firstOrNull false
             itemHash == target || itemHash.startsWith(target) || target.startsWith(itemHash)
+        }
+    }
+
+    /**
+     * 在左侧资源库中定位并高亮指定图元关联的素材切片：
+     * 自动展开左侧视图面板及「资源」手风琴、清空搜索过滤、展开目标所在文件夹及其祖先文件夹，
+     * 并派发滚动定位请求。
+     */
+    fun locateAssetInLibrary(block: UIStudioBlock) {
+        val asset = findAssetByHash(block.assetHash)
+            ?: if (block.assetHash.isNullOrBlank()) {
+                state.assetLibrary.items.firstOrNull { it.name.equals(block.id, ignoreCase = true) }
+            } else null
+
+        if (asset == null) {
+            Toast.show("资源库中未找到对应图片资源", com.uiforge.ui.component.ToastType.INFO)
+            return
+        }
+
+        val prevExpandedFolders = state.expandedFolderIds
+        val prevExpandedViewFolders = state.expandedViewFolderIds
+        val newExpandedFolders = prevExpandedFolders.toMutableSet()
+        var currFolderId = asset.folderId
+        val visited = mutableSetOf<String>()
+        while (!currFolderId.isNullOrBlank() && visited.add(currFolderId)) {
+            newExpandedFolders.add(currFolderId)
+            currFolderId = state.assetLibrary.folders.find { it.id == currFolderId }?.parentFolderId
+        }
+
+        val newExpandedViewFolders =
+            (prevExpandedViewFolders - SYSTEM_VIEWS_FOLDER_ID - SYSTEM_SRC_FOLDER_ID) + SYSTEM_ASSETS_FOLDER_ID
+
+        lastClickedAssetHash = asset.hash
+        state = state.copy(
+            toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.VIEWS),
+            isAssetPanelVisible = true,
+            expandedViewFolderIds = newExpandedViewFolders,
+            viewSearchQuery = "",
+            expandedFolderIds = newExpandedFolders,
+            selectedAssetHash = asset.hash,
+            selectedAssetHashes = setOf(asset.hash),
+            locateAssetRequest = asset.hash to getCurrentTimeMillis()
+        )
+        if (newExpandedFolders != prevExpandedFolders || newExpandedViewFolders != prevExpandedViewFolders) {
+            onSaveWorkspaceLayout()
+        }
+    }
+
+    /**
+     * 清除资源库定位滚动请求标志。
+     */
+    fun clearLocateAssetRequest() {
+        if (state.locateAssetRequest != null) {
+            state = state.copy(locateAssetRequest = null)
         }
     }
 

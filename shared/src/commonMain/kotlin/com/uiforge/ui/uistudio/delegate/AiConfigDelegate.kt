@@ -24,17 +24,14 @@ import com.uiforge.manager.ExternalDocRecord
 import com.uiforge.manager.PromptManager
 import com.uiforge.manager.UiStudioSkillManager
 import com.uiforge.model.ai.AiModelInfo
-import com.uiforge.model.ai.AiModelRole
 import com.uiforge.model.app.ApiFlavor
 import com.uiforge.model.chat.MentionCategory
 import com.uiforge.model.chat.MentionItem
 import com.uiforge.model.chat.MentionPayload
 import com.uiforge.model.chat.ThinkingLevel
-import com.uiforge.model.chat.VisualChatMessage
 import com.uiforge.model.skill.SkillActivationMode
 import com.uiforge.model.skill.UiStudioSkill
 import com.uiforge.model.ui.UIStudioBlock
-import com.uiforge.service.ai.AiModelRegistry
 import com.uiforge.state.MentionState
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioState
@@ -56,9 +53,6 @@ import com.uiforge.utils.looseJson
  * - 技能体系：技能注册清单探测、启用/停用状态持久化、目录指纹监视循环与自动同步；
  * - 外部参考文档与 @ Mention 引用体系：历史引用登记、拖拽文件分流挂载、
  *   多源候选（文档/素材/视图/图元）模糊检索。
- *
- * 跨域依赖通过构造注入：
- * - [regenerateChatMessage]：降级自愈后触发消息重新生成的函数引用（aiAgent 域）。
  */
 class AiConfigDelegate(
     private val getState: () -> UIStudioState,
@@ -66,7 +60,6 @@ class AiConfigDelegate(
     private val scope: CoroutineScope,
     private val jsonHelper: Json,
     private val storage: LocalFileStorage,
-    private val regenerateChatMessage: (String) -> Unit,
 ) {
 
     /** 状态桥接属性：使平移自 ViewModel 的方法体可零改动读写宿主状态 */
@@ -616,23 +609,6 @@ class AiConfigDelegate(
         state = state.copy(projectAgentConfig = state.projectAgentConfig.copy(thinkingLevel = level))
         saveAgentPreferenceAsync()
         Toast.show("思考等级: ${level.displayName}", ToastType.SUCCESS)
-    }
-
-    /**
-     * 智能自愈：平滑降级至外置默认对话模型并重试生成
-     */
-    fun fallbackToFlashAndRetry(message: VisualChatMessage) {
-        val fallbackModel = AiModelRegistry.getDefaultModel(AiModelRole.CHAT)
-        updateProjectModel(fallbackModel)
-        regenerateChatMessage(message.id)
-    }
-
-    /**
-     * 智能自愈：平滑降级至标准 GenerateContent 协议并重试生成
-     */
-    fun fallbackProtocolAndRetry(message: VisualChatMessage) {
-        updateProjectApiFlavor(ApiFlavor.GENERATE_CONTENT)
-        regenerateChatMessage(message.id)
     }
 
     fun saveProjectAgentConfig(config: ProjectAgentConfig, notifyUser: Boolean = true) {

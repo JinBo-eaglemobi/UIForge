@@ -10,4 +10,6 @@ actual object AppWindowHolder {
     actual fun holdWindow(ref: Any?) { /* iOS 待适配 */ }
     actual fun captureWindowBytes(region: IntRect?): ByteArray? = null
     actual fun tapAt(x: Float, y: Float): Boolean = false
+    actual fun captureNativeWindowBytes(region: IntRect?, bringToFront: Boolean): Result<ByteArray> =
+        Result.failure(UnsupportedOperationException("iOS 暂不支持原生应用窗口截图"))
 }

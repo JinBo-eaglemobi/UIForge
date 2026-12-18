@@ -5,10 +5,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import com.uiforge.event.LogEvent
+import com.uiforge.service.PerformanceMonitor
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -32,12 +34,45 @@ object AppLogger {
     private val _showLogViewer = MutableStateFlow(false)
     val showLogViewer = _showLogViewer.asStateFlow()
 
+    private val _activeLogTab = MutableStateFlow(LogFilterType.ALL)
+    val activeLogTab: StateFlow<LogFilterType> = _activeLogTab.asStateFlow()
+
     fun showStatus(msg: String) {
         _statusMessage.value = msg
     }
 
+    fun setActiveLogTab(tab: LogFilterType) {
+        _activeLogTab.value = tab
+    }
+
+    fun openLogViewer(tab: LogFilterType = LogFilterType.ALL) {
+        _activeLogTab.value = tab
+        _showLogViewer.value = true
+    }
+
     fun toggleLogViewer(show: Boolean) {
         _showLogViewer.value = show
+    }
+
+    suspend fun clearLogFile(tab: LogFilterType): Boolean {
+        if (tab == LogFilterType.PERF) {
+            return PerformanceMonitor.clearPerfLogs()
+        }
+        val logDir = getPlatformLogDirectory()
+        if (logDir.isEmpty()) return false
+        val fileName = when (tab) {
+            LogFilterType.ALL -> "app_debug.log"
+            LogFilterType.INFO -> "app_info.log"
+            LogFilterType.ERROR -> "app_error.log"
+            LogFilterType.COMMAND -> "app_command.log"
+            LogFilterType.PERF -> return true
+        }
+        val filePath = "$logDir/$fileName"
+        return if (isFileExists(filePath)) {
+            deleteLocalFile(filePath)
+        } else {
+            true
+        }
     }
 
     init {

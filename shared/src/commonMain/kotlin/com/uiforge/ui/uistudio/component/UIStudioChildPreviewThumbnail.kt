@@ -59,16 +59,22 @@ fun UIStudioChildPreviewThumbnail(
     val childY = child.bounds.top * scale
     val childW = (child.bounds.right - child.bounds.left).coerceAtLeast(1f) * scale
     val childH = (child.bounds.bottom - child.bounds.top).coerceAtLeast(1f) * scale
+    val childAlpha = (child.effectiveOpacity * inheritedOpacity).coerceIn(0.0f, 1.0f)
+    val needsThumbnailLayer = child.effectiveScaleX != 1f || child.effectiveScaleY != 1f || childAlpha < 0.9999f
 
     Box(
         modifier = modifier
             .offset(x = childX.dp, y = childY.dp)
             .size(childW.dp, childH.dp)
-            .graphicsLayer {
-                scaleX = child.effectiveScaleX
-                scaleY = child.effectiveScaleY
-                alpha = (child.effectiveOpacity * inheritedOpacity).coerceIn(0.0f, 1.0f)
-            }
+            .then(
+                if (needsThumbnailLayer) {
+                    Modifier.graphicsLayer {
+                        scaleX = child.effectiveScaleX
+                        scaleY = child.effectiveScaleY
+                        alpha = childAlpha
+                    }
+                } else Modifier
+            )
     ) {
         if (bitmap != null) {
             Image(
