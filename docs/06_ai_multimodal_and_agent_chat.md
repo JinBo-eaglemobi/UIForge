@@ -71,6 +71,7 @@ AI 体系是 UI Forge 的智能大脑与核心生产力引擎。系统聚焦**�
 - **标准化磁盘分级存储**：
   - 生成图片落盘：`~/.uiforge/templates/{projectName}/assets/{blockId}/`；
   - 原始通信完整报文：`~/.uiforge/sessions/{safeScope}/{sessionId}/traffic/`；
+  - 自定义根路径（新根路径）项目的项目级会话与通信档案通过 `templates/{projectName}/sessions/...` 相对路径经 `GlobalAppEnv.remapTemplatePath(...)` 自动映射到自定义项目物理目录，严禁手拼 `$root/templates/...` 绝对路径绕过重映射；
 - **报文检视与巨型载荷脱敏折叠**：
   - 通信报文档案卡片针对请求/响应报文中数万至百万字符的巨型 Base64 图片载荷与 Gemini 3 系列思维链签名（`signature` / `thought_signature`）自动执行 UI 级脱敏折叠，彻底根除 Compose 文本组件内存溢出与主线程掉帧；
   - **双模态操作与二元差异化查看器**：卡片 Header 动态识别并展示“含图像”（`Image`）与“含签名”（`Psychology`）双徽章，在卡片操作栏与报文文本底部提供直达按钮；图片载荷唤起带格式魔数校验（PNG/JPEG/WEBP/GIF）的高清 Base64 图像预览器，签名载荷唤起思维签名查看器并支持一键复制，实现图像与数字签名的二元完全解耦；

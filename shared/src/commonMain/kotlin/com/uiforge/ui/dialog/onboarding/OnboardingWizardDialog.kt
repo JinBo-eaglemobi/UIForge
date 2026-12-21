@@ -72,11 +72,11 @@ fun OnboardingWizardDialog(
 
     val draggableState = rememberDraggableDialogState(
         resizable = true,
-        cacheKey = "onboarding_wizard_v2",
-        minWidth = 640.dp,
-        minHeight = 500.dp,
-        initialWidthRatio = 0.48f,
-        initialHeightRatio = 0.65f
+        cacheKey = "onboarding_wizard_v3",
+        minWidth = 720.dp,
+        minHeight = 560.dp,
+        initialWidthRatio = 0.62f,
+        initialHeightRatio = 0.78f
     )
 
     AppDraggableDialog(

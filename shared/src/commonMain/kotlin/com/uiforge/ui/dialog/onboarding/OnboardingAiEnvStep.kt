@@ -127,6 +127,15 @@ fun OnboardingAiEnvStep(
                             settingsViewModel.saveApiKey(it)
                             appViewModel.updateApiKey(it)
                         },
+                        placeholder = if (globalState.apiKey.isBlank() && globalState.effectiveApiKey.isNotBlank()) {
+                            {
+                                Text(
+                                    text = stringResource(Res.string.onboarding_ai_key_env_placeholder),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.success.copy(alpha = 0.85f)
+                                )
+                            }
+                        } else null,
                         visualTransformation = if (keyVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.weight(1f)

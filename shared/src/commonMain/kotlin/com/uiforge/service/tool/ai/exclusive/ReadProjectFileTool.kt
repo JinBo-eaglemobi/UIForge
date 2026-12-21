@@ -11,6 +11,7 @@ import kotlinx.serialization.json.put
 import com.uiforge.service.tool.ToolAnnotations
 import com.uiforge.service.tool.ToolDefinition
 import com.uiforge.service.tool.ToolResult
+import com.uiforge.utils.GlobalAppEnv
 import com.uiforge.utils.LocalFileStorage
 
 /**
@@ -23,7 +24,7 @@ class ReadProjectFileTool(
     override val name: String = "read_project_file"
 
     override val description: String =
-        "Read a text file, Markdown spec, or JSON config under the app storage root (~/.uiforge/), or list files and subdirectories when relativePath is empty, '.', or points to a directory."
+        "Read a text file, Markdown spec, or JSON config under the app storage root (~/.uiforge/, including custom-registered project directories mapped under 'templates/<projectName>/'), or list files and subdirectories when relativePath is empty, '.', or points to a directory."
 
     override val annotations: ToolAnnotations = ToolAnnotations(
         readOnlyHint = true,
@@ -75,14 +76,19 @@ class ReadProjectFileTool(
         val parentDirArg = if (isRootListing) null else normalizedPath
         val files = if (parentDirArg == null) fileStorage.listFiles() else fileStorage.listFiles(parentDirArg)
         val dirs = fileStorage.listDirectories(parentDirArg)
+        val mergedDirs = if (normalizedPath.equals("templates", ignoreCase = true)) {
+            (dirs + GlobalAppEnv.getCustomProjectDirs().keys).distinct().sorted()
+        } else {
+            dirs
+        }
 
-        if (!isRootListing && files.isEmpty() && dirs.isEmpty()) {
+        if (!isRootListing && files.isEmpty() && mergedDirs.isEmpty()) {
             return ToolResult.error("File or directory not found (or empty): $normalizedPath")
         }
 
         val listingJson = buildJsonObject {
             put("directory", if (isRootListing) "." else normalizedPath)
-            put("directories", buildJsonArray { dirs.forEach { add(JsonPrimitive(it)) } })
+            put("directories", buildJsonArray { mergedDirs.forEach { add(JsonPrimitive(it)) } })
             put("files", buildJsonArray { files.forEach { add(JsonPrimitive(it)) } })
         }
         onProgress?.invoke(1.0f, "Directory listed")

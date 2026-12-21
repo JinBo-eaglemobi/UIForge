@@ -128,13 +128,13 @@
    - **首次启动引导重开入口**：在“关于”界面提供「重新运行首次启动引导」按钮，点击后关闭设置弹窗并重新拉起 `OnboardingWizardDialog` 供随时重新配置。
 
 ### 5. 首次启动引导向导 (`OnboardingWizardDialog`)
-针对全新安装用户提供 ≤60 秒的 4 步非阻塞式初始化向导（支持随时跳过、老用户无感静默迁移）：
+针对全新安装用户提供 ≤60 秒的 4 步非阻塞式初始化向导（占主窗体 62%×78% 居中卡片弹窗，支持随时跳过、老用户无感静默迁移）：
 1. **触发与老用户静默迁移 (`AppViewModel.reloadEffectiveSettings`)**：
    - 使用 `ONBOARDING_COMPLETED` 持久化标记；若未记录且检测到本地已配置 `GEMINI_API_KEY` 或已有本地工程（老用户升级），自动静默补写 `ONBOARDING_COMPLETED="true"` 不打扰；仅当全新无历史数据时自动弹出引导向导；
 2. **4 步引导闭环 (`ui/dialog/onboarding/`)**：
-   - **Step 1 欢迎与外观 (`OnboardingWelcomeStep`)**：实时切换语言（跟随系统/中文/English）、外观主题（跟随系统/深色/浅色）与布局模式；
+   - **Step 1 欢迎与外观 (`OnboardingWelcomeStep`)**：语言偏好（跟随系统/中文/English）与布局模式（自动探测/移动端/PC端）采用自适应平铺选项卡 (`OnboardingSegmentedTabs`) 一键直选；外观主题采用三态模拟窗口图案预览卡片 (`OnboardingThemePreviewCards`) 直观切换；
    - **Step 2 工程目录 (`OnboardingWorkspaceStep`)**：选择或保持默认本地工程存储根目录（Web 端自动跳过此步）；
-   - **Step 3 AI 与环境 (`OnboardingAiEnvStep`)**：支持环境变量自动识别（`GEMINI_API_KEY` 自动回填与徽章提示）、API Key 与通信协议配置，以及 Python / Rembg 抠图依赖实时检测与非阻塞后台一键安装；
+   - **Step 3 AI 与环境 (`OnboardingAiEnvStep`)**：支持环境变量自动识别（`GEMINI_API_KEY` 自动回填徽章及输入框加密掩码占位符提示）、API Key 与通信协议配置，以及 Python / Rembg 抠图依赖实时检测与非阻塞后台一键安装；
    - **Step 4 就绪起航 (`OnboardingReadyStep`)**：汇总 4 项配置就绪状态，提供「进入工程大厅」与「创建第一个项目」直达 `AppScreen.GAME_PROJECT_MANAGER`。
 
 ---

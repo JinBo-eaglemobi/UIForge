@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.uiforge.model.chat.TrafficRecord
 import com.uiforge.utils.AppLogger
+import com.uiforge.utils.GlobalAppEnv
 import com.uiforge.utils.LocalFileStorage
 import com.uiforge.utils.looseJson
 
@@ -29,6 +30,14 @@ class SessionTrafficStore(
         return customRootDir ?: customRootDirProvider?.invoke()
     }
 
+    private fun resolveProjectFallbackRoot(scopeId: String): String? {
+        val candidateKey = scopeId.removePrefix("uistudio_").trim().replace(" ", "_")
+        if (candidateKey.isBlank()) return null
+        val shouldTry = scopeId.startsWith("uistudio_") ||
+            GlobalAppEnv.getCustomProjectDir(candidateKey) != null
+        return if (shouldTry) "templates/$candidateKey/sessions" else null
+    }
+
     private fun sanitizeScopeId(scopeId: String): String {
         return scopeId.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "default_scope" }
     }
@@ -47,7 +56,12 @@ class SessionTrafficStore(
      * 自动分配 4 位补零的自增序号并成对落盘，例如 `0001_REQ.json` / `0001_RESP.json`。
      */
     suspend fun append(record: TrafficRecord, scopeId: String, sessionId: String): Boolean = withContext(Dispatchers.Default) {
-        val dir = getTrafficDir(scopeId, sessionId)
+        val fallbackRoot = if (resolveCustomRootDir().isNullOrBlank()) resolveProjectFallbackRoot(scopeId) else null
+        val dir = if (fallbackRoot != null) {
+            "$fallbackRoot/$sessionId/$TRAFFIC_DIR_NAME"
+        } else {
+            getTrafficDir(scopeId, sessionId)
+        }
         try {
             val existingFiles = storage.listFiles(dir)
             val nextSeq = if (record.seq > 0) {
@@ -85,13 +99,15 @@ class SessionTrafficStore(
             var files = storage.listFiles(dir).filter { it.endsWith(".json") }.sorted()
 
             // 若未配置 customRootDir 且全局目录未找到，尝试推测并读取项目私有目录
-            if (files.isEmpty() && resolveCustomRootDir().isNullOrBlank() && scopeId.startsWith("uistudio_")) {
-                val projectName = scopeId.removePrefix("uistudio_").trim().replace(" ", "_")
-                val fallbackDir = "templates/$projectName/sessions/$sessionId/$TRAFFIC_DIR_NAME"
-                val fallbackFiles = storage.listFiles(fallbackDir).filter { it.endsWith(".json") }.sorted()
-                if (fallbackFiles.isNotEmpty()) {
-                    dir = fallbackDir
-                    files = fallbackFiles
+            if (files.isEmpty() && resolveCustomRootDir().isNullOrBlank()) {
+                val fallbackRoot = resolveProjectFallbackRoot(scopeId)
+                if (fallbackRoot != null) {
+                    val fallbackDir = "$fallbackRoot/$sessionId/$TRAFFIC_DIR_NAME"
+                    val fallbackFiles = storage.listFiles(fallbackDir).filter { it.endsWith(".json") }.sorted()
+                    if (fallbackFiles.isNotEmpty()) {
+                        dir = fallbackDir
+                        files = fallbackFiles
+                    }
                 }
             }
 
@@ -120,18 +136,33 @@ class SessionTrafficStore(
      */
     suspend fun deleteAll(scopeId: String, sessionId: String): Boolean = withContext(Dispatchers.Default) {
         val root = resolveCustomRootDir()
-        val sessionDir = if (!root.isNullOrBlank()) {
-            "$root/$sessionId"
-        } else {
-            val safeScope = sanitizeScopeId(scopeId)
-            "$SESSIONS_ROOT/$safeScope/$sessionId"
+        if (!root.isNullOrBlank()) {
+            val sessionDir = "$root/$sessionId"
+            return@withContext try {
+                val success = storage.deleteDirectory(sessionDir)
+                AppLogger.i(TAG, "Deleted traffic session directory: $sessionDir, success=$success")
+                success
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Failed to delete traffic directory: $sessionDir", e)
+                false
+            }
         }
+        val safeScope = sanitizeScopeId(scopeId)
+        val globalSessionDir = "$SESSIONS_ROOT/$safeScope/$sessionId"
+        val fallbackSessionDir = resolveProjectFallbackRoot(scopeId)?.let { "$it/$sessionId" }
         try {
-            val success = storage.deleteDirectory(sessionDir)
-            AppLogger.i(TAG, "Deleted traffic session directory: $sessionDir, success=$success")
-            success
+            val globalSuccess = storage.deleteDirectory(globalSessionDir)
+            AppLogger.i(TAG, "Deleted traffic session directory: $globalSessionDir, success=$globalSuccess")
+            val projectSuccess = if (fallbackSessionDir != null) {
+                val deleted = storage.deleteDirectory(fallbackSessionDir)
+                AppLogger.i(TAG, "Deleted project traffic session directory: $fallbackSessionDir, success=$deleted")
+                deleted
+            } else {
+                false
+            }
+            globalSuccess || projectSuccess
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to delete traffic directory: $sessionDir", e)
+            AppLogger.e(TAG, "Failed to delete traffic directory: $globalSessionDir", e)
             false
         }
     }

@@ -1450,4 +1450,5 @@
     <string name="onboarding_summary_env">智能抠图环境</string>
     <string name="onboarding_rerun_button">重新运行首次启动引导</string>
     <string name="onboarding_rerun_desc">再次打开首次启动初始化向导，重新检查偏好、工作区与 AI 环境配置。</string>
+    <string name="onboarding_ai_key_env_placeholder">•••••••• (已读取环境变量)</string>
 </resources>

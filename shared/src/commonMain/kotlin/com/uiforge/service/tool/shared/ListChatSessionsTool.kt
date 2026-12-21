@@ -45,8 +45,17 @@ class ListChatSessionsTool(
             ?: return ToolResult.error("参数 'scopeId' 不能为空")
 
         onProgress?.invoke(0.3f, "正在检索会话归档...")
-        val sessionManager = SessionCacheManager(storage)
-        val sessions = sessionManager.listSessions(scopeId)
+        val candidateProjKey = scopeId.removePrefix("uistudio_").trim().replace(" ", "_")
+        val projectSessionManager = SessionCacheManager(
+            storage = storage,
+            customRootDir = "templates/$candidateProjKey/sessions"
+        )
+        val projectSessions = projectSessionManager.listSessions(scopeId)
+        val sessions = if (projectSessions.isNotEmpty()) {
+            projectSessions
+        } else {
+            SessionCacheManager(storage).listSessions(scopeId)
+        }
 
         onProgress?.invoke(0.8f, "正在组装会话摘要 (${sessions.size} 条)...")
         val jsonArray = buildJsonArray {

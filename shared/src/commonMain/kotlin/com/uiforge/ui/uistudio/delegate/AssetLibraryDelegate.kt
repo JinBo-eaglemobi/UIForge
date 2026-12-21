@@ -30,6 +30,7 @@ import com.uiforge.ui.uistudio.model.UIStudioImageEditTarget
 import com.uiforge.ui.uistudio.model.ImportConflictFile
 import com.uiforge.ui.uistudio.model.ImportConflictState
 import com.uiforge.ui.uistudio.model.ImportConflictStrategy
+import com.uiforge.ui.uistudio.model.compareNaturalAssetName
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.LocalFileStorage
 import com.uiforge.utils.Toast
@@ -195,7 +196,7 @@ class AssetLibraryDelegate(
         suspend fun scanFolderRecursive(relDir: String, currentFolderId: String?) {
             try {
                 // A. 扫描当前目录下的所有直接图片文件
-                val files = storage.listFiles(relDir)
+                val files = storage.listFiles(relDir).sortedWith(::compareNaturalAssetName)
                 for (file in files) {
                     if (file.endsWith(".png", ignoreCase = true) || file.endsWith(
                             ".webp",
@@ -267,7 +268,7 @@ class AssetLibraryDelegate(
                 }
 
                 // B. 递归扫描当前目录下的所有子文件夹
-                val subDirs = storage.listDirectories(relDir)
+                val subDirs = storage.listDirectories(relDir).sortedWith(::compareNaturalAssetName)
                 for (sub in subDirs) {
                     val subFolder = getOrCreateFolder(sub, currentFolderId)
                     scanFolderRecursive("$relDir/$sub", subFolder.id)
@@ -286,7 +287,7 @@ class AssetLibraryDelegate(
 
             // 对 assets 根目录下的其它零散文件（如 generated 等）做非递归收录
             val assetsDirRel = "templates/$sanitized/assets"
-            val directFiles = storage.listFiles(assetsDirRel)
+            val directFiles = storage.listFiles(assetsDirRel).sortedWith(::compareNaturalAssetName)
             for (file in directFiles) {
                 if (file.endsWith(".png", ignoreCase = true) || file.endsWith(".webp", ignoreCase = true)) {
                     val relPath = "$assetsDirRel/$file".replace("\\", "/")

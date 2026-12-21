@@ -113,6 +113,116 @@ data class UIAssetLibrary(
         }
         return segments.joinToString("/")
     }
+
+    /**
+     * 根据展开状态列表构建树形结构展平后的可视节点列表。
+     */
+    fun buildVisibleTreeNodes(expandedFolderIds: Set<String>): List<UIAssetTreeNode> {
+        val result = mutableListOf<UIAssetTreeNode>()
+        val folderIdSet = folders.map { it.id }.toSet()
+        val visitedIds = mutableSetOf<String>()
+
+        fun appendFolder(folder: UIAssetFolder, depth: Int) {
+            if (!visitedIds.add(folder.id)) return
+            result.add(
+                UIAssetTreeNode.Folder(
+                    folder = folder,
+                    depth = depth,
+                    recursiveItemCount = getItemsInFolderRecursive(folder.id).size
+                )
+            )
+            if (folder.id in expandedFolderIds) {
+                val subFolders = getSubFolders(folder.id).sortedWith { x, y ->
+                    compareNaturalAssetName(x.name, y.name)
+                }
+                for (sub in subFolders) {
+                    appendFolder(sub, depth + 1)
+                }
+                val folderItems = getItemsInFolder(folder.id).sortedWith { x, y ->
+                    compareNaturalAssetName(x.name, y.name)
+                }
+                for (item in folderItems) {
+                    result.add(UIAssetTreeNode.Asset(item = item, depth = depth + 1))
+                }
+            }
+        }
+
+        val rootFolders = folders
+            .filter { it.parentFolderId == null || it.parentFolderId !in folderIdSet }
+            .sortedWith { x, y -> compareNaturalAssetName(x.name, y.name) }
+        for (rootFolder in rootFolders) {
+            appendFolder(rootFolder, 0)
+        }
+
+        val rootItems = getItemsInFolder(null).sortedWith { x, y ->
+            compareNaturalAssetName(x.name, y.name)
+        }
+        for (item in rootItems) {
+            result.add(UIAssetTreeNode.Asset(item = item, depth = 0))
+        }
+
+        return result
+    }
+}
+
+/**
+ * 自然文件名排序比较函数。
+ * 逐段扫描两个字符串，遇到连续数字子串时先去除前导零按数字长度与字典序比较数值大小
+ * （若数值相等则比较原始数字串长度，短的在前），非数字部分按 ignoreCase = true 比较，
+ * 最后若大小写有差异再按原字符序兜底，确保 btn_2 排在 btn_10 前面。
+ */
+fun compareNaturalAssetName(a: String, b: String): Int {
+    var ia = 0
+    var ib = 0
+    val la = a.length
+    val lb = b.length
+
+    while (ia < la && ib < lb) {
+        val ca = a[ia]
+        val cb = b[ib]
+
+        if (ca.isDigit() && cb.isDigit()) {
+            val startA = ia
+            while (ia < la && a[ia].isDigit()) {
+                ia++
+            }
+            val numStrA = a.substring(startA, ia)
+
+            val startB = ib
+            while (ib < lb && b[ib].isDigit()) {
+                ib++
+            }
+            val numStrB = b.substring(startB, ib)
+
+            val trimmedA = numStrA.trimStart('0')
+            val trimmedB = numStrB.trimStart('0')
+
+            if (trimmedA.length != trimmedB.length) {
+                return trimmedA.length.compareTo(trimmedB.length)
+            }
+            val numCompare = trimmedA.compareTo(trimmedB)
+            if (numCompare != 0) {
+                return numCompare
+            }
+
+            if (numStrA.length != numStrB.length) {
+                return numStrA.length.compareTo(numStrB.length)
+            }
+        } else {
+            val diff = ca.lowercaseChar().compareTo(cb.lowercaseChar())
+            if (diff != 0) {
+                return diff
+            }
+            ia++
+            ib++
+        }
+    }
+
+    if (ia < la || ib < lb) {
+        return la.compareTo(lb)
+    }
+
+    return a.compareTo(b)
 }
 
 /**

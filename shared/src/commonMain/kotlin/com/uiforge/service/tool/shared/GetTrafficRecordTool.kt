@@ -7,6 +7,7 @@ import com.uiforge.service.tool.ToolResult
 
 import kotlinx.serialization.json.*
 import com.uiforge.manager.SessionTrafficStore
+import com.uiforge.utils.GlobalAppEnv
 import com.uiforge.utils.LocalFileStorage
 import com.uiforge.utils.looseJson
 
@@ -60,8 +61,25 @@ class GetTrafficRecordTool(
         val targetSeq = arguments["seq"]?.jsonPrimitive?.intOrNull
 
         onProgress?.invoke(0.3f, "正在从本地磁盘分流读取通信报文...")
-        val trafficStore = SessionTrafficStore(storage)
-        val records = trafficStore.listRecords(scopeId, sessionId)
+        val candidateKey = scopeId.removePrefix("uistudio_").trim().replace(" ", "_")
+        val shouldTryProject = candidateKey.isNotBlank() && (
+            scopeId.startsWith("uistudio_") ||
+                GlobalAppEnv.getCustomProjectDir(candidateKey) != null
+        )
+        val records = if (shouldTryProject) {
+            val projectStore = SessionTrafficStore(
+                storage = storage,
+                customRootDir = "templates/$candidateKey/sessions"
+            )
+            val projectRecords = projectStore.listRecords(scopeId, sessionId)
+            if (projectRecords.isNotEmpty()) {
+                projectRecords
+            } else {
+                SessionTrafficStore(storage).listRecords(scopeId, sessionId)
+            }
+        } else {
+            SessionTrafficStore(storage).listRecords(scopeId, sessionId)
+        }
 
         val filtered = if (targetSeq != null) {
             records.filter { it.seq == targetSeq }

@@ -25,7 +25,18 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: 'gradle'
+      # 只读恢复 master 分支 cache-warmup.yml 预热的 Gradle 缓存（tag 作用域互不可见，故不在此写入）
+      - name: 恢复 Gradle 缓存 (只读)
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/gradle.properties', 'gradle/**') }}-${{ github.sha }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/gradle.properties', 'gradle/**') }}-
+            gradle-${{ runner.os }}-
       - name: 解析版本号
         shell: pwsh
         run: |
@@ -99,7 +110,18 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: 'gradle'
+      # 只读恢复 master 分支 cache-warmup.yml 预热的 Gradle 缓存（tag 作用域互不可见，故不在此写入）
+      - name: 恢复 Gradle 缓存 (只读)
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/gradle.properties', 'gradle/**') }}-${{ github.sha }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/gradle.properties', 'gradle/**') }}-
+            gradle-${{ runner.os }}-
       
       - name: 解析版本号
         run: |
@@ -172,7 +194,18 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          cache: 'gradle'
+      # 只读恢复 master 分支 cache-warmup.yml 预热的 Gradle 缓存（tag 作用域互不可见，故不在此写入）
+      - name: 恢复 Gradle 缓存 (只读)
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/gradle.properties', 'gradle/**') }}-${{ github.sha }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', '**/gradle.properties', 'gradle/**') }}-
+            gradle-${{ runner.os }}-
       - name: 打包 Android APK
         run: |
           RAW_TAG="${{ github.ref_name }}"

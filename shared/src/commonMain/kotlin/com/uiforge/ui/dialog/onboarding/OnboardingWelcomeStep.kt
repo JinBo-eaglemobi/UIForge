@@ -4,6 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.ViewCompact
 import androidx.compose.material.icons.filled.WavingHand
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -14,7 +17,8 @@ import androidx.compose.ui.unit.dp
 import com.uiforge.model.app.LayoutMode
 import com.uiforge.model.app.ThemeMode
 import com.uiforge.state.app.AppGlobalState
-import com.uiforge.ui.component.DropdownInputField
+import com.uiforge.ui.dialog.onboarding.component.OnboardingSegmentedTabs
+import com.uiforge.ui.dialog.onboarding.component.OnboardingThemePreviewCards
 import com.uiforge.ui.dialog.system.settings.component.SettingItemRow
 import com.uiforge.ui.dialog.system.settings.component.SettingSectionCard
 import com.uiforge.ui.theme.AppShapes
@@ -90,20 +94,16 @@ fun OnboardingWelcomeStep(
                 "zh" to stringResource(Res.string.language_chinese),
                 "en" to stringResource(Res.string.language_english)
             )
-            val currentLangPair = langOptions.find { it.first == globalState.languageCode } ?: langOptions.first()
 
             SettingItemRow(
                 title = stringResource(Res.string.settings_language),
-                subtitle = "选择软件界面多语言显示偏好"
+                subtitle = "选择软件界面多语言显示偏好",
+                controlMaxWidth = 560.dp
             ) {
-                DropdownInputField(
-                    value = currentLangPair.second,
-                    onValueChange = {},
-                    readOnly = true,
-                    items = langOptions,
-                    itemLabel = { it.second },
-                    isSelected = { it.first == globalState.languageCode },
-                    onItemSelected = { (code, _) ->
+                OnboardingSegmentedTabs(
+                    options = langOptions,
+                    selectedValue = globalState.languageCode,
+                    onSelected = { code ->
                         settingsViewModel.saveLanguage(code)
                         appViewModel.setLanguage(code)
                         onLanguageChanged()
@@ -112,25 +112,31 @@ fun OnboardingWelcomeStep(
             }
 
             // 2. 外观主题模式
-            val themeOptions = listOf(
-                ThemeMode.SYSTEM to stringResource(Res.string.theme_system),
-                ThemeMode.LIGHT to stringResource(Res.string.theme_light),
-                ThemeMode.DARK to stringResource(Res.string.theme_dark)
-            )
-            val currentThemePair = themeOptions.find { it.first == globalState.themeMode } ?: themeOptions.first()
-
-            SettingItemRow(
-                title = stringResource(Res.string.settings_appearance_theme),
-                subtitle = "切换深色暗夜、浅色明亮或跟随系统设置"
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(spacing.small)
             ) {
-                DropdownInputField(
-                    value = currentThemePair.second,
-                    onValueChange = {},
-                    readOnly = true,
-                    items = themeOptions,
-                    itemLabel = { it.second },
-                    isSelected = { it.first == globalState.themeMode },
-                    onItemSelected = { (mode, _) ->
+                Column {
+                    Text(
+                        text = stringResource(Res.string.settings_appearance_theme),
+                        style = if (spacing.isCompact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "切换深色暗夜、浅色明亮或跟随系统设置",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                OnboardingThemePreviewCards(
+                    selectedMode = globalState.themeMode,
+                    systemLabel = stringResource(Res.string.theme_system),
+                    lightLabel = stringResource(Res.string.theme_light),
+                    darkLabel = stringResource(Res.string.theme_dark),
+                    onSelectMode = { mode ->
                         settingsViewModel.saveThemeMode(mode)
                         appViewModel.setThemeMode(mode)
                     }
@@ -143,22 +149,25 @@ fun OnboardingWelcomeStep(
                 LayoutMode.TOUCH to stringResource(Res.string.layout_mode_touch),
                 LayoutMode.COMPACT to stringResource(Res.string.layout_mode_compact)
             )
-            val currentLayoutPair = layoutOptions.find { it.first == globalState.layoutMode } ?: layoutOptions.first()
 
             SettingItemRow(
                 title = stringResource(Res.string.settings_layout_mode),
-                subtitle = "触控手势热区或桌面紧凑模式智能切换"
+                subtitle = "触控手势热区或桌面紧凑模式智能切换",
+                controlMaxWidth = 560.dp
             ) {
-                DropdownInputField(
-                    value = currentLayoutPair.second,
-                    onValueChange = {},
-                    readOnly = true,
-                    items = layoutOptions,
-                    itemLabel = { it.second },
-                    isSelected = { it.first == globalState.layoutMode },
-                    onItemSelected = { (mode, _) ->
+                OnboardingSegmentedTabs(
+                    options = layoutOptions,
+                    selectedValue = globalState.layoutMode,
+                    onSelected = { mode ->
                         settingsViewModel.saveLayoutMode(mode)
                         appViewModel.setLayoutMode(mode)
+                    },
+                    iconProvider = { mode ->
+                        when (mode) {
+                            LayoutMode.AUTO -> Icons.Default.AutoAwesome
+                            LayoutMode.TOUCH -> Icons.Default.TouchApp
+                            LayoutMode.COMPACT -> Icons.Default.ViewCompact
+                        }
                     }
                 )
             }

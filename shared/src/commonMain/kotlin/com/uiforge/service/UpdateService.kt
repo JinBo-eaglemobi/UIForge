@@ -85,12 +85,16 @@ class UpdateService(private val currentVersion: String) {
             
             if (isNewer(latestVersion, currentVersion)) {
                 val asset = if (hostOs.isWindows) {
-                    release.assets.find { it.name.contains("Setup", ignoreCase = true) && it.name.endsWith(".exe", ignoreCase = true) }
+                    release.assets.find { it.name.contains("Portable", ignoreCase = true) && it.name.endsWith(".zip", ignoreCase = true) }
+                        ?: release.assets.find { it.name.contains("Setup", ignoreCase = true) && it.name.endsWith(".exe", ignoreCase = true) }
                         ?: release.assets.find { it.name.endsWith(".exe", ignoreCase = true) }
                         ?: release.assets.firstOrNull()
+                } else if (hostOs.isMacOS) {
+                    release.assets.find { it.name.contains("Portable", ignoreCase = true) && it.name.endsWith(".zip", ignoreCase = true) }
+                        ?: release.assets.find { it.name.endsWith(".dmg", ignoreCase = true) }
+                        ?: release.assets.firstOrNull()
                 } else {
-                    val targetExt = if (hostOs.isMacOS) "dmg" else "tar.gz"
-                    release.assets.find { it.name.endsWith(targetExt, ignoreCase = true) }
+                    release.assets.find { it.name.endsWith("tar.gz", ignoreCase = true) }
                         ?: release.assets.firstOrNull()
                 }
                 

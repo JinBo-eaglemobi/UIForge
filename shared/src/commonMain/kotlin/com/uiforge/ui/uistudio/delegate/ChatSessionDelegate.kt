@@ -20,7 +20,6 @@ import com.uiforge.service.ai.GeminiChatEngine
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioState
 import com.uiforge.utils.AppLogger
-import com.uiforge.utils.GlobalAppEnv
 import com.uiforge.utils.Toast
 import com.uiforge.utils.listFilesInLocalDirectory
 
@@ -116,9 +115,7 @@ class ChatSessionDelegate(
                 // 1. 自动自愈迁移历史遗留在全局根目录 sessions/uistudio_xxx 的外溢通信档案至项目私有目录
                 migrateLegacyGlobalTraffic(sanitized)
 
-                val root = GlobalAppEnv.currentRootPath.trimEnd('/', '\\')
-                val fullDirPath = "$root/$sessionsDirRel"
-                val files = listFilesInLocalDirectory(fullDirPath)
+                val files = listFilesInLocalDirectory(sessionsDirRel)
                 val loadedSessions = files.filter { it.endsWith(".json", ignoreCase = true) }.mapNotNull { absPath ->
                     try {
                         val fileName = absPath.substringAfterLast("/").substringAfterLast("\\")

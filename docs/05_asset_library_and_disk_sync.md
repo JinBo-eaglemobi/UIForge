@@ -57,7 +57,8 @@
   - **行内快捷操作按钮**：目录行末尾更多操作菜单统一接入 `AppIconButton(tier = AppIconButtonTier.MICRO)`，消除散落硬编码尺寸；
 - **快速检索与统计过滤**：
   - 内置素材搜索栏，支持按切片名称实时模糊匹配与高亮；
-  - 每个文件夹动态显示其包含的切片数量徽章与占用空间摘要；
+  - 每个文件夹动态显示其包含的递归切片总数徽章（`getItemsInFolderRecursive`，含所有子孙文件夹内的切片）与占用空间摘要；
+  - **多级树形 DFS 递归展平与自然排序（`buildVisibleTreeNodes` / `compareNaturalAssetName`）**：无论是「视图」面板内的「资源」分区（`UIStudioViewsPanel`）还是独立「素材库」面板（`UIStudioAssetPanel`），均统一通过 `UIAssetLibrary.buildVisibleTreeNodes(expandedFolderIds)` 进行深度优先树形展平与防环孤儿降级，按层级缩进渲染子文件夹与切片，并按数字自然序（如 `btn_2` 排在 `btn_10` 之前，与操作系统的文件管理器排序一致）排列文件夹与文件；
   - **文件夹折叠状态工程级持久化**：素材库文件夹的展开/折叠状态（`expandedAssetFolderIds`）随工作台布局配置文件 `templates/{projectId}/workspace_layout.json` 同步持久化保存；切换折叠、一键全展/全折、聚焦定位及切片入库自动建目录时即时刷盘，重新打开工程时自动恢复上次的目录展开拓扑；
   - **本地点击防跳动锁机制**：用户在左侧素材树中直接点选素材切片时，系统通过 `skipNextScrollToSelected` 强制拦截视口自动滚动逻辑；仅当外部动作（如画布图元联动选择）且目标项在当前视口之外不可见时才平滑聚焦，彻底消除用户点击素材时列表强制将其滚到最顶部的严重视野跳跃缺陷；
   - **AI 对话上下文全层级透出与深度递归引用**：

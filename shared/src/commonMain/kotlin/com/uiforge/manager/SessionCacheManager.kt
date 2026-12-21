@@ -13,7 +13,10 @@ import com.uiforge.utils.looseJson
  *
  * 存储路径规则：`~/.uiforge/sessions/{scopeId}/{sessionId}.json`
  */
-class SessionCacheManager(private val storage: LocalFileStorage) {
+class SessionCacheManager(
+    private val storage: LocalFileStorage,
+    private val customRootDir: String? = null
+) {
     private val TAG = "SessionCacheManager"
     private val SESSIONS_ROOT = "sessions"
 
@@ -22,6 +25,13 @@ class SessionCacheManager(private val storage: LocalFileStorage) {
      */
     private fun sanitizeScopeId(scopeId: String): String {
         return scopeId.replace(Regex("[^a-zA-Z0-9_-]"), "_").ifBlank { "default_scope" }
+    }
+
+    private fun resolveSessionsDir(scopeId: String): String {
+        val root = customRootDir?.trimEnd('/', '\\')
+        if (!root.isNullOrBlank()) return root
+        val safeScope = sanitizeScopeId(scopeId)
+        return "$SESSIONS_ROOT/$safeScope"
     }
 
     /**
@@ -33,8 +43,7 @@ class SessionCacheManager(private val storage: LocalFileStorage) {
             return@withContext true
         }
 
-        val safeScope = sanitizeScopeId(session.scopeId)
-        val relativePath = "$SESSIONS_ROOT/$safeScope/${session.id}.json"
+        val relativePath = "${resolveSessionsDir(session.scopeId)}/${session.id}.json"
         try {
             val jsonString = looseJson.encodeToString(VisualChatSession.serializer(), session)
             storage.saveToFile(relativePath, jsonString)
@@ -50,8 +59,7 @@ class SessionCacheManager(private val storage: LocalFileStorage) {
      * 读取指定会话
      */
     suspend fun loadSession(scopeId: String, sessionId: String): VisualChatSession? = withContext(Dispatchers.Default) {
-        val safeScope = sanitizeScopeId(scopeId)
-        val relativePath = "$SESSIONS_ROOT/$safeScope/$sessionId.json"
+        val relativePath = "${resolveSessionsDir(scopeId)}/$sessionId.json"
         try {
             if (!storage.exists(relativePath)) return@withContext null
             val content = storage.readFromFile(relativePath) ?: return@withContext null
@@ -66,14 +74,10 @@ class SessionCacheManager(private val storage: LocalFileStorage) {
      * 列出该功能作用域下的所有历史会话（按最后修改时间倒序排列）
      */
     suspend fun listSessions(scopeId: String): List<VisualChatSession> = withContext(Dispatchers.Default) {
-        val safeScope = sanitizeScopeId(scopeId)
-        val dirPath = "$SESSIONS_ROOT/$safeScope"
+        val dirPath = resolveSessionsDir(scopeId)
         try {
-            val root = com.uiforge.utils.GlobalAppEnv.currentRootPath.trimEnd('/', '\\')
-            val fullDirPath = "$root/$dirPath"
-            val files = com.uiforge.utils.listFilesInLocalDirectory(fullDirPath)
-            files.filter { it.endsWith(".json", ignoreCase = true) }.mapNotNull { absPath ->
-                val fileName = absPath.substringAfterLast("/").substringAfterLast("\\")
+            val files = storage.listFiles(dirPath)
+            files.filter { it.endsWith(".json", ignoreCase = true) }.mapNotNull { fileName ->
                 val sessionId = fileName.removeSuffix(".json")
                 loadSession(scopeId, sessionId)
             }.sortedByDescending { it.updatedAt }
@@ -95,9 +99,9 @@ class SessionCacheManager(private val storage: LocalFileStorage) {
      * 删除指定会话
      */
     suspend fun deleteSession(scopeId: String, sessionId: String): Boolean = withContext(Dispatchers.Default) {
-        val safeScope = sanitizeScopeId(scopeId)
-        val relativePath = "$SESSIONS_ROOT/$safeScope/$sessionId.json"
-        val trafficDir = "$SESSIONS_ROOT/$safeScope/$sessionId"
+        val dirPath = resolveSessionsDir(scopeId)
+        val relativePath = "$dirPath/$sessionId.json"
+        val trafficDir = "$dirPath/$sessionId"
         try {
             storage.deleteFile(relativePath)
             // 级联清理旁路原始通信档案目录

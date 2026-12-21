@@ -144,6 +144,12 @@ class JVMPlatform : Platform {
                     }
                 }
             }
+            val currentFile = File(destPath)
+            val appRootDir = if (hostOs.isWindows) {
+                currentFile.parentFile?.absolutePath ?: "."
+            } else {
+                destPath
+            }
             val pid = ManagementFactory.getRuntimeMXBean().name.split("@")[0]
 
             // 辅助构建分支 A（普通重启脚本）
@@ -180,7 +186,55 @@ class JVMPlatform : Platform {
                 // 分支 A — 普通重启
                 isNoUpdatePackage -> buildRestartCmd()
 
-                // 分支 B — Windows 自更新安装包
+                // 分支 B1 — Windows .zip 免安装器直替更新
+                hostOs.isWindows && tempFilePath.endsWith(".zip", ignoreCase = true) -> {
+                    val batchFile = File.createTempFile("updater", ".bat")
+                    batchFile.writeText("""
+                        @echo off
+                        title UIForge Updater
+                        :wait
+                        tasklist /fi "pid eq $pid" | find ":" > nul
+                        if errorlevel 1 (
+                            timeout /t 1 /nobreak > nul
+                            goto wait
+                        )
+                        set "EXTRACT_DIR=%TEMP%\uiforge_update_%RANDOM%"
+                        mkdir "%EXTRACT_DIR%" 2>nul
+                        tar -xf "$tempFilePath" -C "%EXTRACT_DIR%"
+                        if errorlevel 1 (
+                            powershell -NoProfile -Command "Expand-Archive -LiteralPath '$tempFilePath' -DestinationPath '%EXTRACT_DIR%' -Force"
+                        )
+                        xcopy /E /Y /I "%EXTRACT_DIR%\*" "$appRootDir\" > nul
+                        rd /s /q "%EXTRACT_DIR%" 2>nul
+                        del /f /q "$tempFilePath" 2>nul
+                        start "" "$destPath"
+                        del "%~f0"
+                    """.trimIndent(), charset("GBK"))
+                    listOf("cmd", "/c", "start", "", batchFile.absolutePath)
+                }
+
+                // 分支 B2 — macOS .zip 免安装器直替更新
+                hostOs.isMacOS && tempFilePath.endsWith(".zip", ignoreCase = true) -> {
+                    val shFile = File.createTempFile("updater", ".sh")
+                    shFile.setExecutable(true)
+                    shFile.writeText("""
+                        #!/bin/bash
+                        while kill -0 $pid 2>/dev/null; do sleep 1; done
+                        EXTRACT_DIR=${'$'}(mktemp -d)
+                        unzip -oq "$tempFilePath" -d "${'$'}EXTRACT_DIR"
+                        SRC_APP=${'$'}(find "${'$'}EXTRACT_DIR" -maxdepth 2 -name "*.app" -type d | head -n 1)
+                        if [ -n "${'$'}SRC_APP" ] && [[ "$destPath" == *.app ]]; then
+                            rm -rf "$destPath" && ditto "${'$'}SRC_APP" "$destPath"
+                        fi
+                        rm -rf "${'$'}EXTRACT_DIR"
+                        rm -f "$tempFilePath"
+                        open "$destPath"
+                        rm -- "${'$'}0"
+                    """.trimIndent())
+                    listOf("bash", shFile.absolutePath)
+                }
+
+                // 分支 C — Windows 自更新安装包
                 hostOs.isWindows && tempFilePath.endsWith(".exe", ignoreCase = true) -> {
                     val batchFile = File.createTempFile("updater", ".bat")
                     batchFile.writeText("""

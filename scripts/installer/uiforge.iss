@@ -21,13 +21,24 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 UninstallDisplayIcon={app}\UIForge.exe
+ShowLanguageDialog=auto
 
 [Languages]
+Name: "chinesesimp"; MessagesFile: "ChineseSimplified.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+chinesesimp.TaskInitVmOptions=初始化默认 JVM 内存配置（仅在 ~/.uiforge/app.vmoptions 不存在时创建）
+english.TaskInitVmOptions=Initialize default JVM memory config (~/.uiforge/app.vmoptions if absent)
+chinesesimp.TaskAutoStart=开机自动启动 UIForge（通过高权限计划任务）
+english.TaskAutoStart=Launch UIForge automatically at Windows startup
+chinesesimp.GroupConfig=附加配置:
+english.GroupConfig=Configuration:
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "initvmoptions"; Description: "Initialize default JVM memory config (~/.uiforge/app.vmoptions if absent)"; GroupDescription: "Configuration:"
+Name: "autostart"; Description: "{cm:TaskAutoStart}"; GroupDescription: "{cm:GroupConfig}"; Flags: unchecked
+Name: "initvmoptions"; Description: "{cm:TaskInitVmOptions}"; GroupDescription: "{cm:GroupConfig}"
 
 [Files]
 Source: "..\..\desktopApp\build\compose\binaries\main\app\UIForge\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -39,6 +50,10 @@ Name: "{autodesktop}\UIForge"; Filename: "{app}\UIForge.exe"; Tasks: desktopicon
 [Run]
 Filename: "{app}\UIForge.exe"; Description: "{cm:LaunchProgram,UIForge}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\UIForge.exe"; Flags: nowait; Check: WizardSilent
+Filename: "schtasks.exe"; Parameters: "/Create /TN ""UIForge_AutoStart"" /TR ""\""{app}\UIForge.exe\"""" /SC ONLOGON /RL HIGHEST /F"; Flags: runhidden; Tasks: autostart
+
+[UninstallRun]
+Filename: "schtasks.exe"; Parameters: "/Delete /TN ""UIForge_AutoStart"" /F"; Flags: runhidden; RunOnceId: "RemoveAutoStartTask"
 
 [Code]
 procedure CurStepChanged(CurStep: TSetupStep);

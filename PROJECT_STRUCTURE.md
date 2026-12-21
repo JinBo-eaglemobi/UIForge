@@ -1,7 +1,7 @@
 # UIForge 项目结构与核心代码索引 (Project Structure Index)
 
 > **文档定位**：面向 AI 与开发者的**全库唯一权威代码导航索引**。无需再执行全盘 `glob` / `grep` 盲搜，通过本索引即可直接定位任意模块、包、文件、核心类/Delegate、工具注册表、资源文件与运行时磁盘目录。  
-> **分段读取导航**（常规任务仅 `read(offset=1, limit=55)`；冷门包按需局部 `read`）：`§一` 高频速查(`L9-30`) · `§二` 开关与符号锚点(`L31-51`) · `§三` 顶层与`~/.uiforge/`(`L52-93`) · `§四` 多端与`jvmMain`(`L94-122`) · `§五` 非UI层(`L123-177`) · `§六` UI层(`L178-227`) · `§七` 资源与文档(`L228-242`)  
+> **分段读取导航**（常规任务仅 `read(offset=1, limit=55)`；冷门包按需局部 `read`）：`§一` 高频速查(`L9-30`) · `§二` 开关与符号锚点(`L31-51`) · `§三` 顶层与`~/.uiforge/`(`L52-94`) · `§四` 多端与`jvmMain`(`L95-123`) · `§五` 非UI层(`L124-178`) · `§六` UI层(`L179-228`) · `§七` 资源与文档(`L229-243`)  
 > **技术栈**：Kotlin Multiplatform (KMP) + Compose Multiplatform、Ktor、kotlinx-serialization、Skiko；桌面端（JVM）为第一优先级平台。
 
 ---
@@ -24,7 +24,7 @@
 | **游戏工程脚手架 / UI 导出 / 图集打包** | `viewmodel/GameProjectViewModel.kt`、`ui/feature/gameproject/GameProjectWorkspaceScreen.kt`、`service/game/GameScaffoldBridge.kt`、`jvmMain/.../GameUiExportService.kt`、`GameUiLayoutSerializer.kt`、`service/atlas/AtlasPackerService.kt`、`MaxRectsBinPacker.kt` |
 | **外部文件只读隔离沙盒** | `service/sandbox/ExternalSandboxManager.kt`、`UifbBinaryCodec.kt`、`SandboxJsonLayoutParser.kt`、`ui/sandbox/ExternalSandboxScreen.kt` |
 | **全局设计系统 / 公共组件 / 多语言** | `ui/theme/AppTheme.kt`、`AppSpacing.kt`、`ColorSchemeExt.kt`、`ui/component/*`、`ui/component/dialog/*`、`composeResources/values/strings.xml`、`values-zh/strings.xml` |
-| **桌面端窗口 / JVM 启动 / 打包发布** | `desktopApp/src/main/kotlin/com/uiforge/main.kt`、`desktopApp/build.gradle.kts`、`shared/build.gradle.kts`、`.github/workflows/release.yml` |
+| **桌面端窗口 / JVM 启动 / 打包发布** | `desktopApp/src/main/kotlin/com/uiforge/main.kt`、`desktopApp/build.gradle.kts`、`shared/build.gradle.kts`、`.github/workflows/release.yml`、`.github/workflows/cache-warmup.yml` |
 
 ---
 
@@ -61,6 +61,7 @@ UIForge/
 │   ├── libs.versions.toml        # Version Catalog 统一依赖版本（KMP/Compose/Ktor/Skiko/MCP SDK）
 │   └── wrapper/                  # Gradle 9.3.1 Wrapper
 ├── .github/workflows/release.yml # GitHub Actions 按 Tag 后缀分平台发布 CI
+├── .github/workflows/cache-warmup.yml # master 推送时预热 Gradle 缓存，供 tag 发版只读恢复
 ├── .opencode/
 │   └── agents/                   # 自定义智能体定义（forge-loop / hot-reloader / spec-verifier / ui-designer）
 ├── AGENTS.md                     # 仓库 AI 智能体核心工程规范
@@ -199,12 +200,12 @@ UIForge/
 | **`component/markdown/`（6 个）** | `AppMarkdown`、`AppMarkdownCodeBlock`、`AppMarkdownCodeHeader`、`CodeBlockScrollCoordinator`、`CodeLineFoldHandle`、`LocalMarkdownConfig` |
 
 ### 6.3 `ui/dialog/`、`ui/feature/` 与 `ui/sandbox/`
-- **`ui/dialog/`（44 个文件）**：
+- **`ui/dialog/`（46 个文件）**：
   - 根：`NotificationCenterDialog.kt`
   - `asset/`：`CloudAssetDialog.kt`、`ImageEditorDialog.kt`
   - `doc/`：`DocumentPreviewDialog.kt`
   - `mcp/`：`McpServerDialog.kt`、`McpTrafficInspectorDialog.kt` 及 `component/{ClientBentoCard, CollapsibleSectionCard, CommandDictionaryDialog, TrafficRecordItem}.kt`
-  - `onboarding/`：`OnboardingStep.kt`、`OnboardingWizardDialog.kt`、`OnboardingWelcomeStep.kt`、`OnboardingWorkspaceStep.kt`、`OnboardingAiEnvStep.kt`、`OnboardingReadyStep.kt`
+  - `onboarding/`：`OnboardingStep.kt`、`OnboardingWizardDialog.kt`、`OnboardingWelcomeStep.kt`、`OnboardingWorkspaceStep.kt`、`OnboardingAiEnvStep.kt`、`OnboardingReadyStep.kt` 及 `component/{OnboardingSegmentedTabs, OnboardingThemePreviewCards}.kt`
   - `system/`：`AppConfirmDialog.kt`、`AppImportConflictDialog.kt`、`AppSettingsDialog.kt`、`AskUserQuestionDialog.kt`、`HelpDialog.kt`、`LogViewerDialog.kt`、`McpInteractionHost.kt`、`PerformanceMonitorDialog.kt`、`component/{CustomAnswerOptionCard, QuestionOptionCard, PerformanceOverviewStrip, PerformanceLogItemCard, PerformanceMonitorPanel}.kt`、`settings/{AboutSection, AISettings, EnvironmentSettings, GeneralSettings, PromptSettings, SettingSharedUI, ShortcutSettings}.kt` 及 `settings/component/{EnvironmentCoreItemCard, EnvironmentItemLogPanel, EnvironmentMarketPackageCard, EnvironmentPipPackageCard, PromptTemplateFlowRow, SettingGroupHeader, SettingItemRow, SettingSectionCard, ShortcutSettingRow}.kt`
 - **`ui/feature/`（30 个文件）**：
   - 根：`HomeScreen.kt`、`ModuleCard.kt`
@@ -223,7 +224,7 @@ UIForge/
   - 画布图元、检查器与对话：`UIStudioBlockActions`、`UIStudioBlockItem`（按需 `graphicsLayer`、`isInteractive` 作用域交互隔离、支持内层视觉 `BlendMode` 与透明层隔离）、`UIStudioBlockSelectionOverlay`（`T` 键激活 8 手柄）、`RenderableBlockInfo`、`UIStudioPropertyPanel`、`UIStudioMainViewInspector`、`UIStudioPreviewPanel`、`UIStudioChildPreviewThumbnail`、`UIStudioEmbeddedChatPanel`、`ChatImageActionRow`、`UIStudioSearchField`
 - **`component/property/`（17 个）**：`UIStudioSpecificProperties`、`CommonPropertiesSection`、`ColorFilterMenu`、`ColorFilterSliderRow`、`ListDataEditorDialog` + `Button`/`ComboBox`/`Component`/`Image`/`Input`/`List`/`Loader`/`ProgressBar`/`ScrollBar`/`Slider`/`Spine`/`Text` 共 12 个属性分区表单
 - **`dialog/`（18 个）**：`ApplyLayoutConfirmDialog`、`GameProjectActivationDialog`、`ImportAssetSheetDialog`、`NestingRepairConfirmDialog`、`NewFolderDialog`、`NewViewDialog`、`ReplaceBlockDialog`、`SaveChatImageToAssetDialog`、`UIStudioAiAssetGalleryDialog`、`UIStudioHistoryDialog`、`UIStudioImageEditorDialog`、`UIStudioRenameDialog` + `component/{ActivationLogConsole, ActivationProjectSection, AtlasExportConfigSection, ExportFormatCard, MainPageConfigSection, PreviewParamsConfigSection}`
-- **`model/`（31 个）**：`AgentPreference`、`AiGeneratedAssetEntry`、`AssetHashRemapper`（`replaceAssetHashRecursive` `:11-23`）、`AssetHashRevalidateResult`、`BuiltInTemplateResourceLoader`、`BuiltInViewPackageType`、`BuiltInViewTemplates`、`ImportConflictFile`、`ImportConflictState`、`ImportConflictStrategy`、`NestingRepairPlan`、`PendingAiTurnSnapshot`、`PendingExportAction`、`ReplaceBlockTab`、`StudioBlendMode`、`ToolWindowDragState`、`ToolWindowDropTarget`、`ToolWindowLayoutState`、`ToolWindowSide`、`ToolWindowSlot`、`TurnCheckpoint`、`TypeSwitchCacheKey`、`TypeSwitchSnapshot`、`UIStudioAssetModels`、`UIStudioDataError`、`UIStudioDataErrorType`、`UIStudioFocusArea`、`UIStudioImageEditTarget`、`UIStudioRightTab`、`UIStudioToolWindow`、`UIStudioToolWindowExt`
+- **`model/`（32 个）**：`AgentPreference`、`AiGeneratedAssetEntry`、`AssetHashRemapper`（`replaceAssetHashRecursive` `:11-23`）、`AssetHashRevalidateResult`、`BuiltInTemplateResourceLoader`、`BuiltInViewPackageType`、`BuiltInViewTemplates`、`ImportConflictFile`、`ImportConflictState`、`ImportConflictStrategy`、`NestingRepairPlan`、`PendingAiTurnSnapshot`、`PendingExportAction`、`ReplaceBlockTab`、`StudioBlendMode`、`ToolWindowDragState`、`ToolWindowDropTarget`、`ToolWindowLayoutState`、`ToolWindowSide`、`ToolWindowSlot`、`TurnCheckpoint`、`TypeSwitchCacheKey`、`TypeSwitchSnapshot`、`UIAssetTreeNode`、`UIStudioAssetModels`（含 `compareNaturalAssetName` / `buildVisibleTreeNodes`）、`UIStudioDataError`、`UIStudioDataErrorType`、`UIStudioFocusArea`、`UIStudioImageEditTarget`、`UIStudioRightTab`、`UIStudioToolWindow`、`UIStudioToolWindowExt`
 - **`utils/`（2 个）**：`StudioDataDiagnostics.kt`、`StudioNestingRepairService.kt`
 - **`verify/`（11 个）**：`AssetSliceVerifyDialog`、`AssetSliceVerifyTopBar`、`AssetSliceCanvas`、`AssetSliceListPanel`、`AssetSlicePropertyPanel`、`AssetSliceSidebar`、`AssetSliceVerifyModels`、`component/{MattingTaskProgressCard, MattingTaskStepRow}`、`model/{MattingStepItem, MattingStepStatus}`
 

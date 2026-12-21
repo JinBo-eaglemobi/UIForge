@@ -55,7 +55,9 @@ import com.uiforge.ui.uistudio.UIStudioViewModel
 import com.uiforge.ui.uistudio.dialog.UIStudioRenameDialog
 import com.uiforge.ui.uistudio.model.UIAssetFolder
 import com.uiforge.ui.uistudio.model.UIAssetItem
+import com.uiforge.ui.uistudio.model.UIAssetTreeNode
 import com.uiforge.ui.uistudio.model.UIStudioFocusArea
+import com.uiforge.ui.uistudio.model.compareNaturalAssetName
 import com.uiforge.ui.component.ToastType
 import com.uiforge.utils.SUPPORTED_IMAGE_EXTENSIONS
 import com.uiforge.utils.Toast
@@ -233,25 +235,19 @@ fun UIStudioViewsPanel(
         allAssetFolders,
         state.expandedFolderIds
     ) {
-        val result = mutableListOf<ViewTreeNode>()
-        allAssetFolders
-            .sortedBy { it.name.lowercase() }
-            .forEach { assetFolder ->
-                val folderItems = state.assetLibrary.getItemsInFolder(assetFolder.id)
-                    .sortedBy { it.name.lowercase() }
-                result.add(ViewTreeNode.AssetFolderNode(assetFolder, depth = 1, count = folderItems.size))
-                if (state.expandedFolderIds.contains(assetFolder.id)) {
-                    folderItems.forEach { assetItem ->
-                        result.add(ViewTreeNode.AssetItemNode(assetItem, depth = 2))
-                    }
-                }
+        state.assetLibrary.buildVisibleTreeNodes(state.expandedFolderIds).map { node ->
+            when (node) {
+                is UIAssetTreeNode.Folder -> ViewTreeNode.AssetFolderNode(
+                    folder = node.folder,
+                    depth = node.depth + 1,
+                    count = node.recursiveItemCount
+                )
+                is UIAssetTreeNode.Asset -> ViewTreeNode.AssetItemNode(
+                    item = node.item,
+                    depth = node.depth + 1
+                )
             }
-        state.assetLibrary.getItemsInFolder(null)
-            .sortedBy { it.name.lowercase() }
-            .forEach { assetItem ->
-                result.add(ViewTreeNode.AssetItemNode(assetItem, depth = 1))
-            }
-        result
+        }
     }
 
     LaunchedEffect(state.locateAssetRequest, resTreeNodes, state.expandedViewFolderIds) {
@@ -307,7 +303,7 @@ fun UIStudioViewsPanel(
                 .map { ViewTreeNode.PageNode(it, depth = 0) }
             val matchedAssets = allAssets
                 .filter { it.name.contains(query, ignoreCase = true) || it.relativePath.contains(query, ignoreCase = true) }
-                .sortedBy { it.name.lowercase() }
+                .sortedWith { a, b -> compareNaturalAssetName(a.name, b.name) }
                 .map { ViewTreeNode.AssetItemNode(it, depth = 0) }
             val matchedSrc = allSrcEntries
                 .filter { !it.isDirectory && (it.name.contains(query, ignoreCase = true) || it.relativePath.contains(query, ignoreCase = true)) }

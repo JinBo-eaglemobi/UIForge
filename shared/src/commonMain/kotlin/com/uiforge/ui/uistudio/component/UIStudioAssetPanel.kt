@@ -106,6 +106,7 @@ import com.uiforge.ui.uistudio.dialog.UIStudioRenameDialog
 import com.uiforge.ui.uistudio.model.ImportConflictStrategy
 import com.uiforge.ui.uistudio.model.UIAssetFolder
 import com.uiforge.ui.uistudio.model.UIAssetItem
+import com.uiforge.ui.uistudio.model.UIAssetTreeNode
 import com.uiforge.utils.rememberFilePicker
 import com.uiforge.utils.rememberMultiFilePicker
 
@@ -141,53 +142,23 @@ fun UIStudioAssetPanel(
     val listState = rememberLazyListState()
     var skipNextScrollToSelected by remember { mutableStateOf(false) }
 
-    // 计算当前所有可视素材项的 Hash 序列（供 Shift 范围连续选择计算）
-    val allVisibleHashes = remember(library.folders, library.items, state.expandedFolderIds) {
-        buildList {
-            library.folders.forEach { folder ->
-                if (state.expandedFolderIds.contains(folder.id)) {
-                    library.getItemsInFolder(folder.id).forEach { add(it.hash) }
-                }
-            }
-            library.getItemsInFolder(null).forEach { add(it.hash) }
-        }
+    val visibleTreeNodes = remember(library.folders, library.items, state.expandedFolderIds) {
+        library.buildVisibleTreeNodes(state.expandedFolderIds)
+    }
+    val allVisibleHashes = remember(visibleTreeNodes) {
+        visibleTreeNodes.mapNotNull { (it as? UIAssetTreeNode.Asset)?.item?.hash }
     }
 
     // 监听选中的素材变化（如从 AI 聊天存入素材库），自动平滑展开并精准滚动聚焦呈现
-    LaunchedEffect(state.selectedAssetHash, library.items) {
+    LaunchedEffect(state.selectedAssetHash, visibleTreeNodes) {
         if (skipNextScrollToSelected) {
             skipNextScrollToSelected = false
             return@LaunchedEffect
         }
         val selectedHash = state.selectedAssetHash ?: return@LaunchedEffect
-        var currentIndex = 0
-        var targetIndex: Int? = null
-
-        for (folder in library.folders) {
-            if (targetIndex != null) break
-            currentIndex++ // 文件夹标题卡片占用 1 个 item index
-            if (state.expandedFolderIds.contains(folder.id)) {
-                val folderItems = library.getItemsInFolder(folder.id)
-                for (fItem in folderItems) {
-                    if (fItem.hash == selectedHash) {
-                        targetIndex = currentIndex
-                        break
-                    }
-                    currentIndex++
-                }
-            }
-        }
-
-        if (targetIndex == null) {
-            val rootItems = library.getItemsInFolder(null)
-            for (rItem in rootItems) {
-                if (rItem.hash == selectedHash) {
-                    targetIndex = currentIndex
-                    break
-                }
-                currentIndex++
-            }
-        }
+        val targetIndex = visibleTreeNodes.indexOfFirst {
+            it is UIAssetTreeNode.Asset && it.item.hash == selectedHash
+        }.takeIf { it >= 0 }
 
         if (targetIndex != null) {
             // 严格防跳动守恒：若目标素材已经在当前可视区域内（如用户在列表中直接点选），坚决不滚动，彻底根除视野剧烈跳动缺陷
@@ -534,275 +505,223 @@ fun UIStudioAssetPanel(
                             .padding(end = spacing.small),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                    // 1. 文件夹树节点渲染
-                    library.folders.forEach { folder ->
-                        val isExpanded = state.expandedFolderIds.contains(folder.id)
-                        val folderItems = library.getItemsInFolder(folder.id)
-                        val isHovered = state.hoveredFolderId == folder.id
+                        items(
+                            items = visibleTreeNodes,
+                            key = { node ->
+                                when (node) {
+                                    is UIAssetTreeNode.Folder -> "folder_${node.folder.id}"
+                                    is UIAssetTreeNode.Asset -> "item_${node.item.hash}_${node.item.relativePath}"
+                                }
+                            }
+                        ) { node ->
+                            when (node) {
+                                is UIAssetTreeNode.Folder -> {
+                                    val folder = node.folder
+                                    val isExpanded = state.expandedFolderIds.contains(folder.id)
+                                    val isHovered = state.hoveredFolderId == folder.id
 
-                        item(key = "folder_${folder.id}") {
-                            var showFolderMenu by remember { mutableStateOf(false) }
-                            var menuAnchorOffset by remember { mutableStateOf(Offset.Zero) }
-                            var folderBoxCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                            var folderSurfaceCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                            var moreBtnCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                                    var showFolderMenu by remember { mutableStateOf(false) }
+                                    var menuAnchorOffset by remember { mutableStateOf(Offset.Zero) }
+                                    var folderBoxCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                                    var folderSurfaceCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                                    var moreBtnCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onGloballyPositioned { folderBoxCoords = it }
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = if (isHovered) {
-                                        MaterialTheme.colorScheme.selectedBackground
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                                    },
-                                    border = if (isHovered) {
-                                        BorderStroke(1.dp, MaterialTheme.colorScheme.selectedBorder)
-                                    } else null,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .onGloballyPositioned { coords ->
-                                            folderSurfaceCoords = coords
-                                            folderBoundsMap[folder.id] = coords.boundsInWindow()
-                                        }
-                                        .contextMenuClickableAt(
-                                            onClick = { viewModel.assetLibrary.toggleFolderExpanded(folder.id) },
-                                            onContextMenu = { pos ->
-                                                menuAnchorOffset = if (pos == Offset.Zero) {
-                                                    Offset.Zero
-                                                } else {
-                                                    val boxC = folderBoxCoords
-                                                    val surfC = folderSurfaceCoords
-                                                    if (boxC != null && boxC.isAttached && surfC != null && surfC.isAttached) {
-                                                        boxC.localPositionOf(surfC, pos)
-                                                    } else {
-                                                        pos
-                                                    }
-                                                }
-                                                showFolderMenu = true
-                                            }
-                                        )
-                                ) {
-                                    Row(
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 6.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .padding(start = (node.depth * 14).dp)
+                                            .onGloballyPositioned { folderBoxCoords = it }
                                     ) {
-                                        Icon(
-                                            imageVector = if (isExpanded) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Icon(
-                                            imageVector = if (isExpanded) Icons.Default.FolderOpen else Icons.Default.Folder,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = folder.name,
-                                            style = dynamicBodyStyle.copy(fontWeight = FontWeight.Medium),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Text(
-                                            text = "${folderItems.size}",
-                                            style = dynamicChipStyle,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        AppIconButton(
-                                            imageVector = Icons.Default.MoreVert,
-                                            onClick = {
-                                                val boxC = folderBoxCoords
-                                                val btnC = moreBtnCoords
-                                                menuAnchorOffset = if (boxC != null && boxC.isAttached && btnC != null && btnC.isAttached) {
-                                                    boxC.localPositionOf(btnC, Offset(0f, btnC.size.height.toFloat()))
-                                                } else {
-                                                    Offset.Zero
-                                                }
-                                                showFolderMenu = true
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = if (isHovered) {
+                                                MaterialTheme.colorScheme.selectedBackground
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                                             },
-                                            tier = AppIconButtonTier.MICRO,
-                                            tooltip = "更多操作",
-                                            modifier = Modifier.onGloballyPositioned { moreBtnCoords = it }
-                                        )
-                                    }
-                                }
-
-                                CursorMenuAnchor(anchorOffset = menuAnchorOffset) {
-                                    AppMenu(
-                                        expanded = showFolderMenu,
-                                        onDismissRequest = { showFolderMenu = false },
-                                        tier = AppMenuTier.COMPACT,
-                                        offset = DpOffset(0.dp, 0.dp)
-                                    ) {
-                                        AppMenuItemRow(
-                                            title = "在本地资源管理器中打开",
-                                            icon = Icons.AutoMirrored.Filled.OpenInNew,
-                                            onClick = {
-                                                showFolderMenu = false
-                                                viewModel.assetLibrary.revealFolderInExplorer(folder.id)
+                                            border = if (isHovered) {
+                                                BorderStroke(1.dp, MaterialTheme.colorScheme.selectedBorder)
+                                            } else null,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .onGloballyPositioned { coords ->
+                                                    folderSurfaceCoords = coords
+                                                    folderBoundsMap[folder.id] = coords.boundsInWindow()
+                                                }
+                                                .contextMenuClickableAt(
+                                                    onClick = { viewModel.assetLibrary.toggleFolderExpanded(folder.id) },
+                                                    onContextMenu = { pos ->
+                                                        menuAnchorOffset = if (pos == Offset.Zero) {
+                                                            Offset.Zero
+                                                        } else {
+                                                            val boxC = folderBoxCoords
+                                                            val surfC = folderSurfaceCoords
+                                                            if (boxC != null && boxC.isAttached && surfC != null && surfC.isAttached) {
+                                                                boxC.localPositionOf(surfC, pos)
+                                                            } else {
+                                                                pos
+                                                            }
+                                                        }
+                                                        showFolderMenu = true
+                                                    }
+                                                )
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Icon(
+                                                    imageVector = if (isExpanded) Icons.Default.FolderOpen else Icons.Default.Folder,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = folder.name,
+                                                    style = dynamicBodyStyle.copy(fontWeight = FontWeight.Medium),
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Text(
+                                                    text = "${node.recursiveItemCount}",
+                                                    style = dynamicChipStyle,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                AppIconButton(
+                                                    imageVector = Icons.Default.MoreVert,
+                                                    onClick = {
+                                                        val boxC = folderBoxCoords
+                                                        val btnC = moreBtnCoords
+                                                        menuAnchorOffset = if (boxC != null && boxC.isAttached && btnC != null && btnC.isAttached) {
+                                                            boxC.localPositionOf(btnC, Offset(0f, btnC.size.height.toFloat()))
+                                                        } else {
+                                                            Offset.Zero
+                                                        }
+                                                        showFolderMenu = true
+                                                    },
+                                                    tier = AppIconButtonTier.MICRO,
+                                                    tooltip = "更多操作",
+                                                    modifier = Modifier.onGloballyPositioned { moreBtnCoords = it }
+                                                )
                                             }
-                                        )
-                                        AppMenuItemRow(
-                                            title = "重命名文件夹",
-                                            icon = Icons.Default.Edit,
-                                            onClick = {
-                                                showFolderMenu = false
-                                                renamingFolderTarget = folder
-                                            }
-                                        )
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp),
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                                        )
-                                        AppMenuItemRow(
-                                            title = "删除文件夹",
-                                            icon = Icons.Default.DeleteOutline,
-                                            iconTint = MaterialTheme.colorScheme.error,
-                                            textColor = MaterialTheme.colorScheme.error,
-                                            onClick = {
-                                                showFolderMenu = false
-                                                deletingFolderTarget = folder
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // 文件夹内部的素材子项（展开时呈现）
-                        if (isExpanded) {
-                            items(folderItems, key = { "item_${it.hash}_${it.relativePath}" }) { item ->
-                                UIStudioAssetTreeLeafItem(
-                                    item = item,
-                                    isSelected = state.selectedAssetHashes.contains(item.hash),
-                                    indentPadding = 24.dp,
-                                    viewModel = viewModel,
-                                    templateRepo = templateRepo,
-                                    allVisibleHashes = allVisibleHashes,
-                                    onRename = { renamingAssetTarget = it },
-                                    onDelete = { deletingAssetTarget = it },
-                                    onBatchDeleteRequested = { showBatchDeleteConfirm = true },
-                                    onSelect = { isCtrl, isShift ->
-                                        skipNextScrollToSelected = true
-                                        viewModel.assetLibrary.selectAsset(
-                                            assetHash = item.hash,
-                                            isCtrlOrCmd = isCtrl,
-                                            isShift = isShift,
-                                            visibleAssetHashes = allVisibleHashes
-                                        )
-                                    },
-                                    onDragHover = { rootPos ->
-                                        val liveState = viewModel.state
-                                        val hitFolderId = folderBoundsMap.entries.firstOrNull { it.value.contains(rootPos) }?.key
-                                        viewModel.assetLibrary.setHoveredFolderId(hitFolderId)
-
-                                        val canvasRect = liveState.canvasWindowBounds
-                                        val isOverCanvas = canvasRect != null &&
-                                            rootPos.x >= canvasRect.left && rootPos.x <= canvasRect.right &&
-                                            rootPos.y >= canvasRect.top && rootPos.y <= canvasRect.bottom
-                                        viewModel.viewport.setCanvasDragHovered(isOverCanvas)
-                                        viewModel.viewport.updateLastDragHoverPos(Offset(rootPos.x, rootPos.y))
-                                    },
-                                    onDragEnd = {
-                                        val liveState = viewModel.state
-                                        val canvasRect = liveState.canvasWindowBounds
-                                        val lastPos = liveState.lastDragHoverPos
-                                        val isOverCanvas = canvasRect != null && lastPos != null &&
-                                            lastPos.x >= canvasRect.left && lastPos.x <= canvasRect.right &&
-                                            lastPos.y >= canvasRect.top && lastPos.y <= canvasRect.bottom
-
-                                        if (isOverCanvas) {
-                                            val currentScale = liveState.scale.coerceAtLeast(0.01f)
-                                            val logicalX = (((lastPos.x - canvasRect.left) - liveState.panOffset.x) / currentScale) / density
-                                            val logicalY = (((lastPos.y - canvasRect.top) - liveState.panOffset.y) / currentScale) / density
-                                            viewModel.assetLibrary.addAssetToCanvas(item, logicalX, logicalY, templateRepo)
-                                        } else {
-                                            val targetFolderId = liveState.hoveredFolderId
-                                            val draggedHash = liveState.draggedAssetHash ?: item.hash
-                                            viewModel.assetLibrary.moveAssetToFolder(draggedHash, targetFolderId, templateRepo)
                                         }
-                                        viewModel.assetLibrary.setDraggedAssetHash(null)
-                                        viewModel.assetLibrary.setHoveredFolderId(null)
-                                        viewModel.viewport.setCanvasDragHovered(false)
-                                        viewModel.viewport.updateLastDragHoverPos(null)
+
+                                        CursorMenuAnchor(anchorOffset = menuAnchorOffset) {
+                                            AppMenu(
+                                                expanded = showFolderMenu,
+                                                onDismissRequest = { showFolderMenu = false },
+                                                tier = AppMenuTier.COMPACT,
+                                                offset = DpOffset(0.dp, 0.dp)
+                                            ) {
+                                                AppMenuItemRow(
+                                                    title = "在本地资源管理器中打开",
+                                                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                                                    onClick = {
+                                                        showFolderMenu = false
+                                                        viewModel.assetLibrary.revealFolderInExplorer(folder.id)
+                                                    }
+                                                )
+                                                AppMenuItemRow(
+                                                    title = "重命名文件夹",
+                                                    icon = Icons.Default.Edit,
+                                                    onClick = {
+                                                        showFolderMenu = false
+                                                        renamingFolderTarget = folder
+                                                    }
+                                                )
+                                                HorizontalDivider(
+                                                    modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp),
+                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                                )
+                                                AppMenuItemRow(
+                                                    title = "删除文件夹",
+                                                    icon = Icons.Default.DeleteOutline,
+                                                    iconTint = MaterialTheme.colorScheme.error,
+                                                    textColor = MaterialTheme.colorScheme.error,
+                                                    onClick = {
+                                                        showFolderMenu = false
+                                                        deletingFolderTarget = folder
+                                                    }
+                                                )
+                                            }
+                                        }
                                     }
-                                )
+                                }
+                                is UIAssetTreeNode.Asset -> {
+                                    val item = node.item
+                                    val indentPadding = if (node.depth == 0) 4.dp else 4.dp + 14.dp * (node.depth - 1) + 20.dp
+                                    UIStudioAssetTreeLeafItem(
+                                        item = item,
+                                        isSelected = state.selectedAssetHashes.contains(item.hash),
+                                        indentPadding = indentPadding,
+                                        viewModel = viewModel,
+                                        templateRepo = templateRepo,
+                                        allVisibleHashes = allVisibleHashes,
+                                        onRename = { renamingAssetTarget = it },
+                                        onDelete = { deletingAssetTarget = it },
+                                        onBatchDeleteRequested = { showBatchDeleteConfirm = true },
+                                        onSelect = { isCtrl, isShift ->
+                                            skipNextScrollToSelected = true
+                                            viewModel.assetLibrary.selectAsset(
+                                                assetHash = item.hash,
+                                                isCtrlOrCmd = isCtrl,
+                                                isShift = isShift,
+                                                visibleAssetHashes = allVisibleHashes
+                                            )
+                                        },
+                                        onDragHover = { rootPos ->
+                                            val liveState = viewModel.state
+                                            val hitFolderId = folderBoundsMap.entries.firstOrNull { it.value.contains(rootPos) }?.key
+                                            viewModel.assetLibrary.setHoveredFolderId(hitFolderId)
+
+                                            val canvasRect = liveState.canvasWindowBounds
+                                            val isOverCanvas = canvasRect != null &&
+                                                rootPos.x >= canvasRect.left && rootPos.x <= canvasRect.right &&
+                                                rootPos.y >= canvasRect.top && rootPos.y <= canvasRect.bottom
+                                            viewModel.viewport.setCanvasDragHovered(isOverCanvas)
+                                            viewModel.viewport.updateLastDragHoverPos(Offset(rootPos.x, rootPos.y))
+                                        },
+                                        onDragEnd = {
+                                            val liveState = viewModel.state
+                                            val canvasRect = liveState.canvasWindowBounds
+                                            val lastPos = liveState.lastDragHoverPos
+                                            val isOverCanvas = canvasRect != null && lastPos != null &&
+                                                lastPos.x >= canvasRect.left && lastPos.x <= canvasRect.right &&
+                                                lastPos.y >= canvasRect.top && lastPos.y <= canvasRect.bottom
+
+                                            if (isOverCanvas) {
+                                                val currentScale = liveState.scale.coerceAtLeast(0.01f)
+                                                val logicalX = (((lastPos.x - canvasRect.left) - liveState.panOffset.x) / currentScale) / density
+                                                val logicalY = (((lastPos.y - canvasRect.top) - liveState.panOffset.y) / currentScale) / density
+                                                viewModel.assetLibrary.addAssetToCanvas(item, logicalX, logicalY, templateRepo)
+                                            } else {
+                                                val targetFolderId = liveState.hoveredFolderId
+                                                val draggedHash = liveState.draggedAssetHash ?: item.hash
+                                                viewModel.assetLibrary.moveAssetToFolder(draggedHash, targetFolderId, templateRepo)
+                                            }
+                                            viewModel.assetLibrary.setDraggedAssetHash(null)
+                                            viewModel.assetLibrary.setHoveredFolderId(null)
+                                            viewModel.viewport.setCanvasDragHovered(false)
+                                            viewModel.viewport.updateLastDragHoverPos(null)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
-
-                    // 2. 根目录下直接所属的素材（不设“未分类素材”标签，平铺排列）
-                    val rootItems = library.getItemsInFolder(null)
-                    items(rootItems, key = { "root_item_${it.hash}_${it.relativePath}" }) { item ->
-                        UIStudioAssetTreeLeafItem(
-                            item = item,
-                            isSelected = state.selectedAssetHashes.contains(item.hash),
-                            indentPadding = 4.dp,
-                            viewModel = viewModel,
-                            templateRepo = templateRepo,
-                            allVisibleHashes = allVisibleHashes,
-                            onRename = { renamingAssetTarget = it },
-                            onDelete = { deletingAssetTarget = it },
-                            onBatchDeleteRequested = { showBatchDeleteConfirm = true },
-                            onSelect = { isCtrl, isShift ->
-                                skipNextScrollToSelected = true
-                                viewModel.assetLibrary.selectAsset(
-                                    assetHash = item.hash,
-                                    isCtrlOrCmd = isCtrl,
-                                    isShift = isShift,
-                                    visibleAssetHashes = allVisibleHashes
-                                )
-                            },
-                            onDragHover = { rootPos ->
-                                val liveState = viewModel.state
-                                val hitFolderId = folderBoundsMap.entries.firstOrNull { it.value.contains(rootPos) }?.key
-                                viewModel.assetLibrary.setHoveredFolderId(hitFolderId)
-
-                                val canvasRect = liveState.canvasWindowBounds
-                                val isOverCanvas = canvasRect != null &&
-                                    rootPos.x >= canvasRect.left && rootPos.x <= canvasRect.right &&
-                                    rootPos.y >= canvasRect.top && rootPos.y <= canvasRect.bottom
-                                viewModel.viewport.setCanvasDragHovered(isOverCanvas)
-                                viewModel.viewport.updateLastDragHoverPos(Offset(rootPos.x, rootPos.y))
-                            },
-                            onDragEnd = {
-                                val liveState = viewModel.state
-                                val canvasRect = liveState.canvasWindowBounds
-                                val lastPos = liveState.lastDragHoverPos
-                                val isOverCanvas = canvasRect != null && lastPos != null &&
-                                    lastPos.x >= canvasRect.left && lastPos.x <= canvasRect.right &&
-                                    lastPos.y >= canvasRect.top && lastPos.y <= canvasRect.bottom
-
-                                if (isOverCanvas) {
-                                    val currentScale = liveState.scale.coerceAtLeast(0.01f)
-                                    val logicalX = (((lastPos.x - canvasRect.left) - liveState.panOffset.x) / currentScale) / density
-                                    val logicalY = (((lastPos.y - canvasRect.top) - liveState.panOffset.y) / currentScale) / density
-                                    viewModel.assetLibrary.addAssetToCanvas(item, logicalX, logicalY, templateRepo)
-                                } else {
-                                    val targetFolderId = liveState.hoveredFolderId
-                                    val draggedHash = liveState.draggedAssetHash ?: item.hash
-                                    viewModel.assetLibrary.moveAssetToFolder(draggedHash, targetFolderId, templateRepo)
-                                }
-                                viewModel.assetLibrary.setDraggedAssetHash(null)
-                                viewModel.assetLibrary.setHoveredFolderId(null)
-                                viewModel.viewport.setCanvasDragHovered(false)
-                                viewModel.viewport.updateLastDragHoverPos(null)
-                            }
-                        )
-                    }
-                }
 
                 VerticalScrollbarAdapter(
                     scrollState = listState,

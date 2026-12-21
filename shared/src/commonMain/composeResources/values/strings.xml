@@ -1450,4 +1450,5 @@
     <string name="onboarding_summary_env">Matting Environment</string>
     <string name="onboarding_rerun_button">Re-run Setup Wizard</string>
     <string name="onboarding_rerun_desc">Launch the first-time initialization wizard again to review preferences, workspace, and AI setup.</string>
+    <string name="onboarding_ai_key_env_placeholder">•••••••• (Using env key)</string>
 </resources>
