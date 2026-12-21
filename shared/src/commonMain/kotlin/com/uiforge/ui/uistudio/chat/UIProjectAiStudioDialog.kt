@@ -23,6 +23,7 @@ import com.uiforge.model.ai.AiModelRole
 import com.uiforge.service.ai.AiModelRegistry
 import com.uiforge.ui.component.dialog.AppDraggableDialog
 import com.uiforge.ui.component.dialog.draggableDialogHandle
+import com.uiforge.ui.component.dialog.rememberDraggableDialogState
 import com.uiforge.ui.component.chat.CommonChatStudioConfig
 import com.uiforge.ui.component.chat.CommonChatStudioContent
 import com.uiforge.ui.component.chat.CommonConfirmModalOverlay
@@ -102,10 +103,20 @@ fun UIProjectAiStudioDialog(
         }
     }
 
+    val draggableState = rememberDraggableDialogState(
+        resizable = true,
+        cacheKey = "ui_project_ai_studio_dialog",
+        minWidth = 760.dp,
+        minHeight = 500.dp,
+        initialWidthRatio = 0.70f,
+        initialHeightRatio = 0.80f
+    )
+
     AppDraggableDialog(
         onDismissRequest = handleModalDismiss,
+        state = draggableState,
         properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) { draggableState ->
+    ) {
         // 待存入素材库的聊天图片 URI
         var pendingSaveImageUri by remember { mutableStateOf<String?>(null) }
         val coroutineScope = rememberCoroutineScope()
@@ -114,18 +125,16 @@ fun UIProjectAiStudioDialog(
             viewModel.aiConfig.loadExternalDocs(state.project?.projectId ?: "default")
             viewModel.chatSession.loadChatSessions()
         }
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.background,
-                tonalElevation = 6.dp,
-                shadowElevation = 24.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier
-                    .fillMaxWidth(0.92f)
-                    .fillMaxHeight(0.92f)
-                    .clip(RoundedCornerShape(16.dp))
-            ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.background,
+            tonalElevation = 6.dp,
+            shadowElevation = 24.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(16.dp))
+        ) {
                 CommonChatStudioContent(
                     sessions = state.chatSessions,
                     currentSessionId = state.currentChatSessionId,
@@ -478,4 +487,3 @@ fun UIProjectAiStudioDialog(
             }
         }
     }
-}

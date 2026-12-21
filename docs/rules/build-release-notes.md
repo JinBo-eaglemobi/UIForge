@@ -12,12 +12,13 @@ globs: ["*.gradle.kts", "gradle/**", ".github/workflows/**", "gradle.properties"
   - 直接运行：`./gradlew :desktopApp:run`
   - 免安装绿色版（内置精简版 JRE，产物位于 `desktopApp/build/compose/binaries/main/app/`）：`./gradlew :desktopApp:createDistributable`
   - 原生安装包（MSI/EXE/DMG，产物位于 `desktopApp/build/compose/binaries/main/msi/`、`exe/`、`dmg/`）：`./gradlew :desktopApp:packageDistributionForCurrentOS`
+  - Inno Setup 安装包（需本机安装 Inno Setup 6，产物位于 `desktopApp/build/compose/binaries/main/inno/UIForge-Setup-<version>.exe`）：`./gradlew :desktopApp:packageInnoSetup`（脚本位于 `scripts/installer/uiforge.iss`）
   - 独立 Fat Jar（产物位于 `desktopApp/build/compose/jars/`）：`./gradlew :desktopApp:packageUberJarForCurrentOS`
 - **CI 按需发布与发版步骤**：`.github/workflows/release.yml` 通过 Git Tag 触发（也支持 `workflow_dispatch`）：
   | 标签格式 | 触发行为 | 生成产物 |
   | :--- | :--- | :--- |
-  | `v1.0.0` | 全平台构建 | Win (.exe, .msi, .jar, .zip), Mac (.dmg, .zip), Android (.apk) |
-  | `v1.0.0-win` | 仅 Windows | .exe, .msi, .jar, `UIForge-Windows-Portable.zip`（内置精简 JRE） |
+  | `v1.0.0` | 全平台构建 | Win (Inno Setup 安装包 `UIForge-Setup-*.exe`, .msi, .jar, `UIForge-Windows-Portable.zip`), Mac (.dmg, .jar, `UIForge-macOS-Portable.zip`), Android (.apk) |
+  | `v1.0.0-win` | 仅 Windows | Inno Setup 安装包 (`UIForge-Setup-*.exe`), .msi, .jar, `UIForge-Windows-Portable.zip`（内置精简 JRE） |
   | `v1.0.0-mac` | 仅 macOS | .dmg, .jar, `UIForge-macOS-Portable.zip` |
   | `v1.0.0-android` | 仅 Android | .apk（未签名测试版） |
   - 发版步骤：确认代码已提交并推送 ➔ 本地打标签（如 `git tag v1.0.1-win`）➔ 推送标签（`git push origin v1.0.1-win`）➔ 在 GitHub **Actions** 查看进度（异常时在 `FAILED` 标识上方查看日志）➔ 构建完成后在 **Releases** 下载产物。

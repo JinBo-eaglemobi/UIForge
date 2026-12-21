@@ -33,8 +33,8 @@ fun PerformanceMonitorDialog(
         cacheKey = "performance_monitor_dialog_v2",
         minWidth = 820.dp,
         minHeight = 560.dp,
-        initialWidth = 1180.dp,
-        initialHeight = 780.dp
+        initialWidthRatio = 0.70f,
+        initialHeightRatio = 0.80f
     )
 
     AppDraggableDialog(

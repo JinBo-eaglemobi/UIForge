@@ -124,7 +124,18 @@
    - **开发模式环境感知与更新免除机制 (Development Mode & Update Exemption)**：
      - **跨平台智能判定**：通过 `Platform.isDevMode` 自动识别当前运行态（检测 IDE 运行时探针、Gradle `build/classes`、热重载代理或 `app.dev=true` 环境变量）；仅打包发布的 Native 安装包（具备 `jpackage.app-path`）确认为生产发布环境；
      - **启动自检秒级免除**：在开发模式下，应用启动生命周期（`App.kt`）自动跳过 GitHub Releases API 更新探测，杜绝非鉴权 IP 频率超限（HTTP 403 Rate Limit）与冗余网络请求；
-     - **UI 自适应 DEV 标识**：在“关于”界面中，开发模式下版本号旁点缀醒目的「开发模式 (DEV)」胶囊药丸徽章，更新区域自适应展示开发态免检卡片，并提供「强制检查更新」备用通道供开发者定向测试接口。
+     - **UI 自适应 DEV 标识**：在“关于”界面中，开发模式下版本号旁点缀醒目的「开发模式 (DEV)」胶囊药丸徽章，更新区域自适应展示开发态免检卡片，并提供「强制检查更新」备用通道供开发者定向测试接口；
+   - **首次启动引导重开入口**：在“关于”界面提供「重新运行首次启动引导」按钮，点击后关闭设置弹窗并重新拉起 `OnboardingWizardDialog` 供随时重新配置。
+
+### 5. 首次启动引导向导 (`OnboardingWizardDialog`)
+针对全新安装用户提供 ≤60 秒的 4 步非阻塞式初始化向导（支持随时跳过、老用户无感静默迁移）：
+1. **触发与老用户静默迁移 (`AppViewModel.reloadEffectiveSettings`)**：
+   - 使用 `ONBOARDING_COMPLETED` 持久化标记；若未记录且检测到本地已配置 `GEMINI_API_KEY` 或已有本地工程（老用户升级），自动静默补写 `ONBOARDING_COMPLETED="true"` 不打扰；仅当全新无历史数据时自动弹出引导向导；
+2. **4 步引导闭环 (`ui/dialog/onboarding/`)**：
+   - **Step 1 欢迎与外观 (`OnboardingWelcomeStep`)**：实时切换语言（跟随系统/中文/English）、外观主题（跟随系统/深色/浅色）与布局模式；
+   - **Step 2 工程目录 (`OnboardingWorkspaceStep`)**：选择或保持默认本地工程存储根目录（Web 端自动跳过此步）；
+   - **Step 3 AI 与环境 (`OnboardingAiEnvStep`)**：支持环境变量自动识别（`GEMINI_API_KEY` 自动回填与徽章提示）、API Key 与通信协议配置，以及 Python / Rembg 抠图依赖实时检测与非阻塞后台一键安装；
+   - **Step 4 就绪起航 (`OnboardingReadyStep`)**：汇总 4 项配置就绪状态，提供「进入工程大厅」与「创建第一个项目」直达 `AppScreen.GAME_PROJECT_MANAGER`。
 
 ---
 

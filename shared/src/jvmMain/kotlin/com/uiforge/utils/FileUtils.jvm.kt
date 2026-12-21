@@ -10,9 +10,9 @@ private fun resolve(path: String): String {
     if (path.startsWith("http") || path.startsWith("data:")) return path
     val file = File(path)
     if (file.isAbsolute) return path
-    // 相对路径，通过与 LocalFileStorage 一致的规则解析
-    val dataDir = File(com.uiforge.userHomePath, ".uiforge")
-    return File(dataDir, path).absolutePath
+    GlobalAppEnv.remapTemplatePath(path)?.let { remapped -> return File(remapped).absolutePath }
+    val root = GlobalAppEnv.currentRootPath.ifBlank { File(com.uiforge.userHomePath, ".uiforge").absolutePath }
+    return File(root, path).absolutePath
 }
 
 actual fun Throwable.getPlatformStackTrace(): String {

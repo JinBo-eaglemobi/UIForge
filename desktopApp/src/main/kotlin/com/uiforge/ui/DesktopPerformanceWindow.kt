@@ -37,12 +37,19 @@ import uiforge.composeapp.generated.resources.action_close
 import uiforge.composeapp.generated.resources.window_maximize
 import uiforge.composeapp.generated.resources.window_minimize
 import uiforge.composeapp.generated.resources.window_restore
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.runBlocking
+import com.uiforge.manager.ConfigManager
 import java.awt.Cursor
 
 /**
  * 桌面端真正独立的性能与掉帧监控窗体
  * 与主应用工作台和日志弹窗完全解耦，可自由在任意屏幕平移、缩放、最大化/还原、甚至拖至多副屏工作。
  */
+@OptIn(FlowPreview::class)
 @Composable
 fun DesktopPerformanceWindow() {
     val showPerformanceWindow by PerformanceWindowController.showPerformanceWindow.collectAsState()
@@ -51,11 +58,49 @@ fun DesktopPerformanceWindow() {
     val hudThemeMode by PerformanceWindowController.hudThemeMode.collectAsState()
 
     val isVisible = showPerformanceWindow && useStandaloneWindow && monitorEnabled
+    val configManager = remember { ConfigManager() }
+
+    val perfWindowSpec = remember {
+        runBlocking {
+            DesktopWindowBoundsSupport.restoreWindowSpec(
+                configManager = configManager,
+                keyPrefix = "PERF_WINDOW",
+                defaultWidthRatio = 0.65f,
+                defaultHeightRatio = 0.80f
+            )
+        }
+    }
 
     val perfWindowState = rememberWindowState(
-        size = DpSize(1180.dp, 780.dp),
-        position = WindowPosition.Aligned(Alignment.Center)
+        size = perfWindowSpec.size,
+        position = perfWindowSpec.position
     )
+
+    LaunchedEffect(perfWindowState, isVisible) {
+        snapshotFlow { perfWindowState.size to perfWindowState.position }
+            .filter { perfWindowState.placement == WindowPlacement.Floating && isVisible }
+            .debounce(350)
+            .collect { (size, position) ->
+                val usableBounds = DesktopWindowBoundsSupport.getUsableBounds()
+                val posX = when (position) {
+                    is WindowPosition.Absolute -> position.x.value
+                    else -> (usableBounds.x + (usableBounds.width - size.width.value) / 2)
+                }
+                val posY = when (position) {
+                    is WindowPosition.Absolute -> position.y.value
+                    else -> (usableBounds.y + (usableBounds.height - size.height.value) / 2)
+                }
+                DesktopWindowBoundsSupport.saveWindowBoundsRatios(
+                    configManager = configManager,
+                    keyPrefix = "PERF_WINDOW",
+                    widthDp = size.width.value,
+                    heightDp = size.height.value,
+                    posX = posX,
+                    posY = posY,
+                    usableBounds = usableBounds
+                )
+            }
+    }
 
     val minWidthPx = 820
     val minHeightPx = 560

@@ -177,7 +177,7 @@ UIForge/
 
 ---
 
-## 六、 `shared/commonMain/kotlin/com/uiforge/ui/` 表现层索引（315 个文件）
+## 六、 `shared/commonMain/kotlin/com/uiforge/ui/` 表现层索引（321 个文件）
 
 ### 6.1 `ui/theme/` 与 `ui/common/`
 - **`ui/theme/`**：`AppTheme.kt`（`IndustrialDarkColorScheme` / `AppShapes` / 紧凑排版）、`AppSpacing.kt`（`LocalAppSpacing`、5 阶弹窗宽度 Tokens）、`ColorSchemeExt.kt`、`PlatformTheme.kt`
@@ -199,11 +199,12 @@ UIForge/
 | **`component/markdown/`（6 个）** | `AppMarkdown`、`AppMarkdownCodeBlock`、`AppMarkdownCodeHeader`、`CodeBlockScrollCoordinator`、`CodeLineFoldHandle`、`LocalMarkdownConfig` |
 
 ### 6.3 `ui/dialog/`、`ui/feature/` 与 `ui/sandbox/`
-- **`ui/dialog/`（38 个文件）**：
+- **`ui/dialog/`（44 个文件）**：
   - 根：`NotificationCenterDialog.kt`
   - `asset/`：`CloudAssetDialog.kt`、`ImageEditorDialog.kt`
   - `doc/`：`DocumentPreviewDialog.kt`
   - `mcp/`：`McpServerDialog.kt`、`McpTrafficInspectorDialog.kt` 及 `component/{ClientBentoCard, CollapsibleSectionCard, CommandDictionaryDialog, TrafficRecordItem}.kt`
+  - `onboarding/`：`OnboardingStep.kt`、`OnboardingWizardDialog.kt`、`OnboardingWelcomeStep.kt`、`OnboardingWorkspaceStep.kt`、`OnboardingAiEnvStep.kt`、`OnboardingReadyStep.kt`
   - `system/`：`AppConfirmDialog.kt`、`AppImportConflictDialog.kt`、`AppSettingsDialog.kt`、`AskUserQuestionDialog.kt`、`HelpDialog.kt`、`LogViewerDialog.kt`、`McpInteractionHost.kt`、`PerformanceMonitorDialog.kt`、`component/{CustomAnswerOptionCard, QuestionOptionCard, PerformanceOverviewStrip, PerformanceLogItemCard, PerformanceMonitorPanel}.kt`、`settings/{AboutSection, AISettings, EnvironmentSettings, GeneralSettings, PromptSettings, SettingSharedUI, ShortcutSettings}.kt` 及 `settings/component/{EnvironmentCoreItemCard, EnvironmentItemLogPanel, EnvironmentMarketPackageCard, EnvironmentPipPackageCard, PromptTemplateFlowRow, SettingGroupHeader, SettingItemRow, SettingSectionCard, ShortcutSettingRow}.kt`
 - **`ui/feature/`（30 个文件）**：
   - 根：`HomeScreen.kt`、`ModuleCard.kt`

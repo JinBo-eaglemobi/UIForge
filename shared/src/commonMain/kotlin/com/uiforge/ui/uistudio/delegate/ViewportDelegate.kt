@@ -23,6 +23,7 @@ import com.uiforge.ui.uistudio.ViewportState
 import com.uiforge.ui.uistudio.UIStudioLayoutConfig
 import com.uiforge.ui.uistudio.UIStudioLeftBottomTab
 import com.uiforge.ui.uistudio.defaultToolWindowWidths
+import com.uiforge.ui.uistudio.defaultToolWindowWidthRatios
 import com.uiforge.ui.uistudio.model.UIStudioRightTab
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.bindParents
@@ -187,33 +188,30 @@ class ViewportDelegate(
                             rightTopHeightRatio = layout.propertyPanelHeightRatio.coerceIn(0.1f, 0.9f)
                         )).normalized()
 
-                        val defaults = defaultToolWindowWidths()
-                        val restoredWidths = if (layout.toolWindowWidthsDp.isNotEmpty()) {
-                            defaults + layout.toolWindowWidthsDp.mapValues { (_, w) -> w.coerceIn(60f, 1200f).dp }
+                        val defaultRatios = defaultToolWindowWidthRatios()
+                        val isRatiosValid = layout.toolWindowWidthRatios.isNotEmpty() &&
+                            layout.toolWindowWidthRatios.values.all { it.isFinite() && it in 0.05f..0.75f }
+                        val restoredRatios = if (isRatiosValid) {
+                            defaultRatios + layout.toolWindowWidthRatios
                         } else {
-                            val legacyLeft = layout.leftPanelWidthDp.coerceIn(60f, 1200f).dp
-                            val legacyProp = layout.propertySidebarWidthDp.coerceIn(180f, 1200f).dp
-                            val legacyChat = layout.aiChatSidebarWidthDp.coerceIn(180f, 1200f).dp
-                            defaults + mapOf(
-                                UIStudioToolWindow.VIEWS to legacyLeft,
-                                UIStudioToolWindow.ASSETS to legacyLeft,
-                                UIStudioToolWindow.HIERARCHY to legacyLeft,
-                                UIStudioToolWindow.PREVIEW to legacyLeft,
-                                UIStudioToolWindow.PROPERTY to legacyProp,
-                                UIStudioToolWindow.AI_CHAT to legacyChat
-                            )
+                            defaultRatios
+                        }
+
+                        val currentContainerWidth = state.containerWidthDp
+                        val restoredWidths = restoredRatios.mapValues { (tool, ratio) ->
+                            calculateClampedWidth(tool, ratio, currentContainerWidth)
                         }
                         val resolvedLeftWidth = resolveSideWidth(
                             side = ToolWindowSide.LEFT,
                             layout = restoredToolWindowLayout,
                             widths = restoredWidths,
-                            fallback = layout.leftPanelWidthDp.coerceIn(60f, 1200f).dp
+                            fallback = calculateClampedWidth(UIStudioToolWindow.VIEWS, restoredRatios[UIStudioToolWindow.VIEWS] ?: 0.146f, currentContainerWidth)
                         )
                         val resolvedRightWidth = resolveSideWidth(
                             side = ToolWindowSide.RIGHT,
                             layout = restoredToolWindowLayout,
                             widths = restoredWidths,
-                            fallback = layout.rightPanelWidthDp.coerceIn(180f, 1200f).dp
+                            fallback = calculateClampedWidth(UIStudioToolWindow.PROPERTY, restoredRatios[UIStudioToolWindow.PROPERTY] ?: 0.167f, currentContainerWidth)
                         )
 
                         // 仅当上次记录的页面在当前工程 studioPages 中仍然合法存在时，才进行恢复
@@ -234,7 +232,8 @@ class ViewportDelegate(
                                 leftPanelWidth = resolvedLeftWidth,
                                 rightPanelWidth = resolvedRightWidth,
                                 propertySidebarWidth = restoredWidths[UIStudioToolWindow.PROPERTY] ?: 320.dp,
-                                aiChatSidebarWidth = restoredWidths[UIStudioToolWindow.AI_CHAT] ?: 440.dp,
+                                aiChatSidebarWidth = restoredWidths[UIStudioToolWindow.AI_CHAT] ?: 716.dp,
+                                toolWindowWidthRatios = restoredRatios,
                                 toolWindowWidths = restoredWidths,
                                 activeRightTab = restoredTab,
                                 leftBottomTab = restoredLeftBottomTab,
@@ -286,7 +285,8 @@ class ViewportDelegate(
                     expandedViewFolderIds = state.expandedViewFolderIds.toList(),
                     activeLeftBottomTabName = state.leftBottomTab.name,
                     toolWindowLayout = state.toolWindowLayout,
-                    toolWindowWidthsDp = state.toolWindowWidths.mapValues { (_, w) -> w.value }
+                    toolWindowWidthsDp = state.toolWindowWidths.mapValues { (_, w) -> w.value },
+                    toolWindowWidthRatios = state.toolWindowWidthRatios
                 )
                 val tFile = TemplateFile(path)
                 tFile.createParentDirs()
@@ -439,47 +439,113 @@ class ViewportDelegate(
 
     // ====== 边栏尺寸与自适应居中 ======
 
+    /**
+     * 当外层工作台容器宽度变动时响应式重算各侧栏 Dp 宽度。
+     * 当 totalContainerWidth > 100.dp 且与当前记录的 containerWidthDp 差值 > 1.dp 时触发，
+     * 按现有 toolWindowWidthRatios 重新计算各工具窗口与侧栏尺寸，不标记 isDirty。
+     */
+    fun updateContainerWidth(totalContainerWidth: Dp) {
+        if (totalContainerWidth <= 100.dp) return
+        val diff = kotlin.math.abs(totalContainerWidth.value - state.containerWidthDp.value)
+        if (diff <= 1f) return
+
+        val currentRatios = state.toolWindowWidthRatios
+        val updatedWidths = currentRatios.mapValues { (tool, ratio) ->
+            calculateClampedWidth(tool, ratio, totalContainerWidth)
+        }
+        val nextLeftWidth = resolveSideWidth(
+            side = ToolWindowSide.LEFT,
+            layout = state.toolWindowLayout,
+            widths = updatedWidths,
+            fallback = calculateClampedWidth(UIStudioToolWindow.VIEWS, currentRatios[UIStudioToolWindow.VIEWS] ?: 0.146f, totalContainerWidth)
+        )
+        val nextRightWidth = resolveSideWidth(
+            side = ToolWindowSide.RIGHT,
+            layout = state.toolWindowLayout,
+            widths = updatedWidths,
+            fallback = calculateClampedWidth(UIStudioToolWindow.PROPERTY, currentRatios[UIStudioToolWindow.PROPERTY] ?: 0.167f, totalContainerWidth)
+        )
+
+        state = state.copy(
+            containerWidthDp = totalContainerWidth,
+            leftPanelWidth = nextLeftWidth,
+            rightPanelWidth = nextRightWidth,
+            propertySidebarWidth = updatedWidths[UIStudioToolWindow.PROPERTY] ?: state.propertySidebarWidth,
+            aiChatSidebarWidth = updatedWidths[UIStudioToolWindow.AI_CHAT] ?: state.aiChatSidebarWidth,
+            toolWindowWidths = updatedWidths
+        )
+    }
+
     fun updateLeftPanelWidth(width: Dp, totalContainerWidth: Dp? = null) {
-        val minWidth = 60.dp
+        val containerWidth = (totalContainerWidth ?: state.containerWidthDp).coerceAtLeast(100.dp)
+        val minWidth = 180.dp
         val maxWidth = if (totalContainerWidth != null && totalContainerWidth > minWidth) {
             val intersectWidth = (totalContainerWidth - state.rightPanelWidth).coerceAtLeast(minWidth)
             (intersectWidth * 0.90f).coerceAtLeast(minWidth)
         } else {
-            1200.dp
+            (containerWidth * 0.65f).coerceAtLeast(minWidth)
         }
         val clamped = width.coerceIn(minWidth, maxWidth)
+        val ratio = (clamped.value / containerWidth.value).coerceIn(0.08f, 0.65f)
         val updatedWidths = state.toolWindowWidths.toMutableMap().apply {
             put(UIStudioToolWindow.VIEWS, clamped)
             put(UIStudioToolWindow.HIERARCHY, clamped)
             put(UIStudioToolWindow.PREVIEW, clamped)
             put(UIStudioToolWindow.ASSETS, clamped)
         }
+        val updatedRatios = state.toolWindowWidthRatios.toMutableMap().apply {
+            put(UIStudioToolWindow.VIEWS, ratio)
+            put(UIStudioToolWindow.HIERARCHY, ratio)
+            put(UIStudioToolWindow.PREVIEW, ratio)
+            put(UIStudioToolWindow.ASSETS, ratio)
+        }
         state = state.copy(
             leftPanelWidth = clamped,
             toolWindowWidths = updatedWidths,
+            toolWindowWidthRatios = updatedRatios,
             propertySidebarWidth = updatedWidths[UIStudioToolWindow.PROPERTY] ?: state.propertySidebarWidth,
             aiChatSidebarWidth = updatedWidths[UIStudioToolWindow.AI_CHAT] ?: state.aiChatSidebarWidth
         )
     }
 
     fun updateRightPanelWidth(width: Dp, totalContainerWidth: Dp? = null) {
-        val minWidth = 180.dp
+        val containerWidth = (totalContainerWidth ?: state.containerWidthDp).coerceAtLeast(100.dp)
+        val layout = state.toolWindowLayout
+        val activeRightTop = layout.activeRightTop
+        val minWidth = when {
+            activeRightTop == UIStudioToolWindow.AI_CHAT -> 320.dp
+            activeRightTop == UIStudioToolWindow.PROPERTY -> 220.dp
+            state.activeRightTab == UIStudioRightTab.AI_CHAT -> 320.dp
+            else -> 180.dp
+        }
         val maxWidth = if (totalContainerWidth != null && totalContainerWidth > minWidth) {
             val leftW = if (state.isAssetPanelVisible) state.leftPanelWidth else 0.dp
             val intersectWidth = (totalContainerWidth - leftW).coerceAtLeast(minWidth)
             (intersectWidth * 0.90f).coerceAtLeast(minWidth)
         } else {
-            1200.dp
+            (containerWidth * 0.65f).coerceAtLeast(minWidth)
         }
         val clamped = width.coerceIn(minWidth, maxWidth)
-        val layout = state.toolWindowLayout
+        val ratio = (clamped.value / containerWidth.value).coerceIn(0.08f, 0.65f)
+        val targetTools = listOfNotNull(
+            layout.activeRightTop,
+            layout.activeRightBottom
+        ).ifEmpty {
+            listOf(when (state.activeRightTab) {
+                UIStudioRightTab.PROPERTY -> UIStudioToolWindow.PROPERTY
+                UIStudioRightTab.AI_CHAT -> UIStudioToolWindow.AI_CHAT
+            })
+        }
         val updatedWidths = state.toolWindowWidths.toMutableMap().apply {
-            layout.activeRightTop?.let { put(it, clamped) }
-            layout.activeRightBottom?.let { put(it, clamped) }
+            targetTools.forEach { put(it, clamped) }
+        }
+        val updatedRatios = state.toolWindowWidthRatios.toMutableMap().apply {
+            targetTools.forEach { put(it, ratio) }
         }
         state = state.copy(
             rightPanelWidth = clamped,
             toolWindowWidths = updatedWidths,
+            toolWindowWidthRatios = updatedRatios,
             propertySidebarWidth = updatedWidths[UIStudioToolWindow.PROPERTY] ?: state.propertySidebarWidth,
             aiChatSidebarWidth = updatedWidths[UIStudioToolWindow.AI_CHAT] ?: state.aiChatSidebarWidth
         )
@@ -767,6 +833,16 @@ class ViewportDelegate(
         }
     }
 
+    private fun calculateClampedWidth(tool: UIStudioToolWindow, ratio: Float, containerWidth: Dp): Dp {
+        val minWidth = when (tool) {
+            UIStudioToolWindow.PROPERTY -> 220.dp
+            UIStudioToolWindow.AI_CHAT -> 320.dp
+            else -> 180.dp
+        }
+        val maxWidth = (containerWidth * 0.65f).coerceAtLeast(minWidth)
+        return (containerWidth * ratio).coerceIn(minWidth, maxWidth)
+    }
+
     private fun resolveSideWidth(
         side: ToolWindowSide,
         layout: ToolWindowLayoutState,
@@ -774,13 +850,17 @@ class ViewportDelegate(
         fallback: Dp
     ): Dp {
         if (side == ToolWindowSide.LEFT) {
-            val minWidth = 60.dp
+            val minWidth = 180.dp
             val viewsWidth = widths[UIStudioToolWindow.VIEWS] ?: fallback
             return viewsWidth.coerceAtLeast(minWidth)
         }
         val topTool = layout.activeFor(side, ToolWindowSlot.TOP)
         val bottomTool = layout.activeFor(side, ToolWindowSlot.BOTTOM)
-        val minWidth = 180.dp
+        val minWidth = when {
+            topTool == UIStudioToolWindow.AI_CHAT || bottomTool == UIStudioToolWindow.AI_CHAT -> 320.dp
+            topTool == UIStudioToolWindow.PROPERTY || bottomTool == UIStudioToolWindow.PROPERTY -> 220.dp
+            else -> 180.dp
+        }
         val candidates = listOfNotNull(topTool, bottomTool).mapNotNull { widths[it] }
         return if (candidates.isEmpty()) {
             fallback.coerceAtLeast(minWidth)

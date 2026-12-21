@@ -447,6 +447,7 @@
     <string name="project_duplicate_msg">检测到已存在同名项目文件夹“%1$s”。请选择打开已有项目，或返回修改新项目名称后继续创建。</string>
     <string name="project_duplicate_open_existing">打开已有项目</string>
     <string name="project_duplicate_rename">修改项目名称</string>
+    <string name="project_duplicate_conflict_path">冲突工程路径：%1$s</string>
 
     <!-- UI Studio 应用界面排版确认弹窗 -->
     <string name="apply_layout_dialog_title">应用 AI 界面排版方案</string>
@@ -1412,4 +1413,41 @@
     <string name="window_maximize">最大化</string>
     <string name="window_restore">还原</string>
     <string name="chat_error_continue_execution">继续执行</string>
+
+    <!-- Onboarding Setup Wizard -->
+    <string name="onboarding_title">UIForge 首次启动引导</string>
+    <string name="onboarding_subtitle">4 步快速完成工作区与 AI 引擎初始化</string>
+    <string name="onboarding_step_welcome">基础偏好</string>
+    <string name="onboarding_step_workspace">工作区</string>
+    <string name="onboarding_step_ai_env">AI 与环境</string>
+    <string name="onboarding_step_ready">就绪起步</string>
+    <string name="onboarding_skip">跳过引导</string>
+    <string name="onboarding_prev">上一步</string>
+    <string name="onboarding_next">下一步</string>
+    <string name="onboarding_finish_create">创建第一个项目</string>
+    <string name="onboarding_finish_lobby">进入工程大厅</string>
+    <string name="onboarding_welcome_heading">欢迎使用 UIForge</string>
+    <string name="onboarding_welcome_desc">选择您偏好的界面语言、外观主题与排版密度，调整将实时生效。</string>
+    <string name="onboarding_workspace_heading">工程存储目录</string>
+    <string name="onboarding_workspace_desc">所有本地 UI 工程、图元切片与配置将保存于此目录，日后可随时在设置中更改。</string>
+    <string name="onboarding_workspace_browse">浏览选择目录</string>
+    <string name="onboarding_ai_heading">AI 引擎与凭证</string>
+    <string name="onboarding_ai_desc">配置 Gemini API 密钥以启用 AI 生图、智能排版与界面辅助生成能力。</string>
+    <string name="onboarding_ai_env_detected">已自动从系统环境识别可用密钥</string>
+    <string name="onboarding_ai_configured">已配置</string>
+    <string name="onboarding_ai_not_configured">暂未配置（可稍后补充）</string>
+    <string name="onboarding_env_heading">本地智能抠图环境（可选）</string>
+    <string name="onboarding_env_desc">Python 与 Rembg 用于图集切片的一键智能去背；点击安装将在后台异步执行，不阻塞您继续引导。</string>
+    <string name="onboarding_env_ready">核心抠图依赖已就绪</string>
+    <string name="onboarding_env_missing">缺少以下依赖：%1$s</string>
+    <string name="onboarding_env_install_bg">一键后台安装</string>
+    <string name="onboarding_env_installing">后台安装中...</string>
+    <string name="onboarding_ready_heading">初始化配置已完成！</string>
+    <string name="onboarding_ready_desc">以下是您当前的环境就绪状态，日后可随时在「设置 -> 关于」中重新打开本引导。</string>
+    <string name="onboarding_summary_pref">语言与外观</string>
+    <string name="onboarding_summary_workspace">工程存储目录</string>
+    <string name="onboarding_summary_ai">Gemini AI 引擎</string>
+    <string name="onboarding_summary_env">智能抠图环境</string>
+    <string name="onboarding_rerun_button">重新运行首次启动引导</string>
+    <string name="onboarding_rerun_desc">再次打开首次启动初始化向导，重新检查偏好、工作区与 AI 环境配置。</string>
 </resources>

@@ -38,13 +38,17 @@
 
 ## 二、 核心功能与规范清单
 
-### 1. 五阶标准弹窗宽度 Tokens 体系
-全项目自定义弹窗（Dialog / Surface / AlertDialog）严禁手写非标数字，必须统一使用 `LocalAppSpacing.current` 声明的标准 Tokens：
-1. **`dialogAlertWidth` (440.dp)**：专职于轻量警告、操作二次确认弹窗（如删除工程确认）；
-2. **`dialogConfigWidth` (520.dp)**：专职于单列基础设置、简单表单配置（如新建视图、编译导出配置）；
-3. **`dialogMediumWidth` (720.dp)**：专职于中型详情展示、图元重命名与普通列表弹窗；
-4. **`dialogLargeWidth` (960.dp)**：专职于大型 PC 仪表盘、2 列 Bento、MCP 服务中心与调试控制台；
-5. **`dialogHugeWidth` (1280.dp)**：专职于全景宽屏通信档案、切片导入微观校对（VerifyDialog）与全景对比编辑器；
+### 1. 五阶标准弹窗宽度与高度 Tokens 体系（全量百分比响应式）
+全项目自定义弹窗（Dialog / Surface / AlertDialog）严禁手写非标数字或固定写死绝对尺寸，必须统一使用 `LocalAppSpacing.current` 声明的标准 Tokens。所有弹窗尺寸与高度约束均基于当前视口宽高百分比（`viewportWidth` / `viewportHeight`）动态计算并结合安全范围钳位：
+1. **`dialogAlertWidth` (`dialogAlertWidthRatio = 0.28f`)**：基于当前视口宽度 28% 动态计算（下限 320.dp，钳位区间 `320.dp ~ (viewportWidth * 0.92f)`），专职于轻量警告、操作二次确认、简单单行输入等微型弹窗（如删除工程确认、重命名视图、新建文件夹）；
+2. **`dialogConfirmWidth` (`dialogConfirmWidthRatio = 0.28f`)**：兼容现有确认弹窗调用点，对应 `dialogAlertWidth`（28% 视口宽），专职于二次确认、风险提示等微型确认弹窗；
+3. **`dialogConfigWidth` (`dialogConfigWidthRatio = 0.34f`)**：基于当前视口宽度 34% 动态计算（下限 380.dp，钳位区间 `380.dp ~ (viewportWidth * 0.92f)`），专职于单列基础设置、添加图层、编译环境配置、保存切片图片配置、布局应用确认与崩溃详情弹窗；
+4. **`dialogMediumWidth` (`dialogMediumWidthRatio = 0.45f`)**：基于当前视口宽度 45% 动态计算（下限 480.dp，钳位区间 `480.dp ~ (viewportWidth * 0.94f)`），专职于中型详情展示、图元重命名、历史版本记录、MCP 交互提问与普通列表弹窗；
+5. **`dialogLargeWidth` (`dialogLargeWidthRatio = 0.62f`)**：基于当前视口宽度 62% 动态计算（下限 640.dp，钳位区间 `640.dp ~ (viewportWidth * 0.95f)`），专职于大型 PC 仪表盘、工程克隆、2 列 Bento、MCP 服务中心与调试控制台；
+6. **`dialogHugeWidth` (`dialogHugeWidthRatio = 0.80f`)**：基于当前视口宽度 80% 动态计算（下限 760.dp，钳位区间 `760.dp ~ (viewportWidth * 0.96f)`），专职于全景宽屏通信档案、切片导入微观校对（VerifyDialog）与全景对比编辑器；
+- **弹窗内部高度约束 Tokens**：
+  - **`dialogListMaxHeight` (`dialogListMaxHeightRatio = 0.28f`)**：基于当前视口高度 28% 动态计算（下限 180.dp，钳位区间 `180.dp ~ (viewportHeight * 0.60f)`），约束弹窗内列表、冲突文件清单、日志控制台等滚动条区域的最大高度；
+  - **`dialogContentMaxHeight` (`dialogContentMaxHeightRatio = 0.58f`)**：基于当前视口高度 58% 动态计算（下限 320.dp，钳位区间 `320.dp ~ (viewportHeight * 0.85f)`），约束弹窗内复杂表单配置区、长文本滚动区等内容容器的最大高度；
 - **平台默认宽度逃逸铁律**：所有自定义弹窗必须声明 `properties = DialogProperties(usePlatformDefaultWidth = false)`，防止 Compose 原生平台默认窄宽度（约 280~320dp）破坏设计排版。
 
 ### 2. 色彩、字阶与双布局模式 Tokens 规范
@@ -108,16 +112,26 @@
 - **全域收口复用**：报文档案、MCP 监控、配置片段、代码/JSON 预览统一复用 `AppMarkdownCodeBlock`，结构化问询与记忆卡片正文统一复用 `AppMarkdown`（首帧同步解析防闪烁）。
 - 👉 **详细参数签名与用法速查**：[05 Markdown 与 AI 对话](components/05_markdown_and_ai_chat.md)
 
+### 11. 界面尺寸与布局位置百分比缓存规范
+- **全域归一化百分比持久化**：桌面主窗体、独立监控窗体、UI Studio 边栏/工具窗口、可拖拽弹窗及内部分栏面板（`VerticalSplitter` / `HorizontalSplitter`）的尺寸与坐标持久化，**必须统一使用相对于宿主屏幕可用区（usableBounds）或直接父容器的归一化百分比（`0f..1f`）**，严禁新增写死 `dp`/`px` 尺寸或绝对坐标的持久化字段。
+- **非法与旧版缓存直接抛弃原则**：读取本地缓存时必须执行严格的有限值与合法区间校验（如 `isFinite()` 且落入规定上下限比例内）；凡识别到缺失、格式非法、越界或旧版非百分比字段的缓存数据，**一律直接抛弃，不作历史折算兼容，直接使用默认百分比值渲染显示**。
+- **防抖与状态隔离**：尺寸与拖拽位置持久化需做防抖处理（建议 $\ge 300\text{ms}$），且绝不触发工程业务脏标记（`isDirty`）。
+- **安全边界钳位**：运行时由百分比还原为像素/dp 后，必须配合最小可读宽度/高度下限与视口/屏幕边缘安全边距钳位。
+- **核心容器与窗口默认比例参考基线**：
+  - **独立性能监控窗（桌面原生独立窗口）**：默认比例 `0.65f × 0.80f`（宽度占屏幕 65%，高度占屏幕 80%）；
+  - **UI Studio 工作台布局**：属性面板（`PROPERTY`）默认宽度占比 `0.30f`，AI 助手栏（`AI_CHAT`）默认宽度占比 `0.40f`，左侧一体化边栏（`VIEWS` / `HIERARCHY` / `PREVIEW`）默认宽度占比 `0.146f`；左侧一体化三栏高度权重默认为 `0.50f / 0.25f / 0.25f`（`leftViewsHeightWeight = 0.50f` / `leftHierarchyHeightWeight = 0.25f` / `leftPreviewHeightWeight = 0.25f`）；
+  - **三大可拖拽/可缩放核心弹窗**：应用设置弹窗（`AppSettingsDialog`）、AI Studio 工程生成弹窗（`UIProjectAiStudioDialog`）、性能监控弹窗（`PerformanceMonitorDialog`）默认宽高比例统一为 `0.70f × 0.80f`。
+
 ---
 
 ## 三、 跨模块联动关系
 
 设计系统贯穿整个项目的全部工作台与数十个弹窗组件，所有界面自适应读取 `LocalAppSpacing`、`AppTheme` 并在主题与尺寸发生全局调整时，实现一处变更、全应用秒级自动响应：
 - **弹窗尺寸 Tokens 联动**：
-  - 440dp 轻量告警弹窗服务于 [01 工程大厅与项目管理体系](01_project_lobby_and_management.md) 的工程删除与 [05 素材资产管理系统](05_asset_library_and_disk_sync.md) 的切片物理删除二次确认；
-  - 520dp 置顶安全弹窗服务于真实物理鼠标自动化接管门禁（3 秒倒计时前置拦截、执行中锁定提示与完成后 3 秒自闭环）；
-  - 600dp Task 步骤列表弹窗服务于 [04 切片图集导入与透明图智能去背校对系统](04_sprite_sheet_import_and_matting.md) 的背景消除执行过程；
-  - 720dp / 960dp / 1280dp 宽屏弹窗服务于 [07 游戏工程管线与转译导出系统](07_game_project_pipeline_and_export.md) 的工程创建向导与转译导出配置中心；
+  - `dialogAlertWidth` / `dialogConfirmWidth` (`0.28f`) 轻量告警与确认弹窗服务于 [01 工程大厅与项目管理体系](01_project_lobby_and_management.md) 的工程删除与 [05 素材资产管理系统](05_asset_library_and_disk_sync.md) 的切片物理删除二次确认；
+  - `dialogConfigWidth` (`0.34f`) 配置弹窗服务于新建视图、编译环境配置、保存切片图片配置与真实物理鼠标自动化接管门禁（3 秒倒计时前置拦截、执行中锁定提示与完成后 3 秒自闭环）；
+  - `dialogMediumWidth` (`0.45f`) 详情弹窗服务于任务历史记录、MCP 交互提问与通知中心；
+  - `dialogLargeWidth` (`0.62f`) 与 `dialogHugeWidth` (`0.80f`) 宽屏弹窗服务于 [07 游戏工程管线与转译导出系统](07_game_project_pipeline_and_export.md) 的工程创建向导与转译导出配置中心；
 - **基础交互手柄联动**：
   - `VerticalSplitter` 与 `HorizontalSplitter` 全量承载 [03 UI Studio独立工作台](03_ui_studio_workbench_and_layout.md) 与 [07 游戏专属工作台](07_game_project_pipeline_and_export.md) 的三栏拖拽排版；
 - **统一下拉菜单与搜索栏联动**：
@@ -150,7 +164,8 @@
 6. **【真实鼠标自动化接管安全门禁铁律】**：凡是在测试、校准或自动化中需要真实接管物理鼠标设备时，**必须强制先弹出置顶弹窗并倒计时结束后方可开始操作；操作结束后立即提示告知并在 3 秒后自动关闭**，严禁静默直接夺取光标控制权；
 7. **【图标按钮强制封装与四阶守恒红线】**：全项目严禁裸调 Compose `IconButton` 散落手写随意尺寸，必须统一调用 `AppIconButton`，外框与内图标尺寸必须且仅能由 `tier` 成对守恒接管；
 8. **【标准操作按钮强制封装与圆角去药丸红线】**：全项目严禁裸写官方 Material 3 `Button` / `OutlinedButton` 导致 100dp 胶囊药丸泄漏，统一调用 `AppButton`，外框高度、内边距与字号必须且仅能由 `tier` 成对守恒接管，且形状强制为 6dp/8dp 工业微圆角；若个别底层场景必须使用原生官方组件，全局主题 `AppShapes.extraLarge` 统一收敛为 8dp 进行兜底保护；
-9. **【未捕获异常应用内视觉取证与生命周期契约铁律】**：严禁任由底层弹出操作系统原生模态灰色 Error 对话框阻断 MCP 截图与事件循环。所有未捕获异常必须由 AWT 事件队列安全代理与 `GlobalCrashState` 路由至应用自建的 `AppCrashDialog`，确保 MCP 截图 100% 捕获完整报错画面与堆栈，点击确定并退出后严格遵循系统原有退出契约。
+9. **【未捕获异常应用内视觉取证与生命周期契约铁律】**：严禁任由底层弹出操作系统原生模态灰色 Error 对话框阻断 MCP 截图与事件循环。所有未捕获异常必须由 AWT 事件队列安全代理与 `GlobalCrashState` 路由至应用自建的 `AppCrashDialog`，确保 MCP 截图 100% 捕获完整报错画面与堆栈，点击确定并退出后严格遵循系统原有退出契约；
+10. **【界面尺寸与布局位置归一化百分比缓存与非法抛弃铁律】**：严禁在本地缓存或配置文件中新增硬编码像素/dp 的绝对尺寸或窗口坐标持久化字段。桌面主窗体、独立监控窗体、UI Studio 边栏/工具窗口、可拖拽弹窗及内部分栏面板必须统一采用相对于宿主屏幕可用区（usableBounds）或直接父容器的归一化百分比（`0f..1f`）；凡读取到缺失、格式非法、越界或旧版非百分比字段的缓存数据，**一律直接抛弃，不作历史折算兼容，直接使用默认百分比值渲染显示**；运行时必须严格执行最小尺寸与屏幕边缘安全边距钳位，持久化须防抖（建议 $\ge 300\text{ms}$）且绝不触发工程业务脏标记（`isDirty`）。
 
 ---
 

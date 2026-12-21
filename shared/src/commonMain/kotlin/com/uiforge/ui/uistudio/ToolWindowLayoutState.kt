@@ -35,8 +35,8 @@ data class ToolWindowLayoutState(
     val isLeftHierarchyVisible: Boolean = true,
     val isLeftPreviewVisible: Boolean = true,
     /** 左侧一体化三段式工具组高度权重 */
-    val leftViewsHeightWeight: Float = 0.42f,
-    val leftHierarchyHeightWeight: Float = 0.33f,
+    val leftViewsHeightWeight: Float = 0.50f,
+    val leftHierarchyHeightWeight: Float = 0.25f,
     val leftPreviewHeightWeight: Float = 0.25f,
     /** 上次收起左侧面板前各段显隐状态，用于 TopBar 一键展开恢复 */
     val lastLeftViewsVisible: Boolean = true,

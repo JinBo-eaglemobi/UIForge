@@ -44,7 +44,8 @@ private fun formatBytes(bytes: Long): String = when {
  */
 @Composable
 fun AboutSection(
-    updateViewModel: com.uiforge.viewmodel.AppUpdateViewModel
+    updateViewModel: com.uiforge.viewmodel.AppUpdateViewModel,
+    onRerunOnboarding: (() -> Unit)? = null
 ) {
     val statusState by updateViewModel.status.collectAsState()
     val spacing = LocalAppSpacing.current
@@ -336,7 +337,50 @@ fun AboutSection(
             }
         }
 
-        // ── 3. 软件定位说明长卡片与版权 ──
+        // ── 3. 重新运行首次启动引导向导 ──
+        if (onRerunOnboarding != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = AppShapes.medium,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.20f),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.medium),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = spacing.medium)
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.onboarding_rerun_button),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(Res.string.onboarding_rerun_desc),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    AppButton(
+                        text = stringResource(Res.string.onboarding_rerun_button),
+                        icon = Icons.Default.RestartAlt,
+                        tier = AppButtonTier.COMPACT,
+                        variant = AppButtonVariant.TONAL,
+                        onClick = onRerunOnboarding
+                    )
+                }
+            }
+        }
+
+        // ── 4. 软件定位说明长卡片与版权 ──
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = AppShapes.medium,

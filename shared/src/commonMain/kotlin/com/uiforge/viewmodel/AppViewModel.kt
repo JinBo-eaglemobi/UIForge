@@ -40,6 +40,11 @@ class AppViewModel(
     private val _state = MutableStateFlow(AppState())
     val state: StateFlow<AppState> = _state.asStateFlow()
 
+    companion object {
+        const val KEY_ONBOARDING_COMPLETED = "ONBOARDING_COMPLETED"
+    }
+
+    private var hasEvaluatedInitialOnboarding = false
     private var cachedConfigManager: ConfigManager? = null
 
     init {
@@ -207,6 +212,28 @@ class AppViewModel(
             }
         }
 
+        val onboardingFlag = configManager.loadKey(KEY_ONBOARDING_COMPLETED)
+        val isCompleted: Boolean
+        val shouldShowWizard: Boolean?
+        if (onboardingFlag == "true") {
+            isCompleted = true
+            shouldShowWizard = if (!hasEvaluatedInitialOnboarding) false else null
+        } else if (onboardingFlag == "false") {
+            isCompleted = false
+            shouldShowWizard = if (!hasEvaluatedInitialOnboarding) true else null
+        } else {
+            val isExistingUser = apiKey.isNotBlank() || templateRepo.getTemplates().isNotEmpty()
+            if (isExistingUser) {
+                configManager.saveKey(KEY_ONBOARDING_COMPLETED, "true")
+                isCompleted = true
+                shouldShowWizard = if (!hasEvaluatedInitialOnboarding) false else null
+            } else {
+                isCompleted = false
+                shouldShowWizard = if (!hasEvaluatedInitialOnboarding) true else null
+            }
+        }
+        hasEvaluatedInitialOnboarding = true
+
         _state.update {
             it.copy(
                 globalState = it.globalState.copy(
@@ -227,6 +254,8 @@ class AppViewModel(
                     bringSelectedBlockToFrontInCanvas = bringSelectedBlockToFrontInCanvas,
                     showFpsHud = showFpsHud,
                     frameDropMonitorEnabled = frameDropMonitorEnabled,
+                    hasCompletedOnboarding = isCompleted,
+                    showOnboardingWizard = shouldShowWizard ?: it.globalState.showOnboardingWizard,
                     shortcuts = it.globalState.shortcuts + loadedShortcuts
                 )
             )
@@ -376,4 +405,30 @@ class AppViewModel(
         _state.update {
             it.copy(globalState = it.globalState.copy(promptLangPref = pref))
         }
+
+    fun openOnboardingWizard() {
+        _state.update {
+            it.copy(globalState = it.globalState.copy(showOnboardingWizard = true))
+        }
+    }
+
+    fun dismissOnboardingWizard() {
+        _state.update {
+            it.copy(globalState = it.globalState.copy(showOnboardingWizard = false))
+        }
+    }
+
+    fun completeOnboarding() {
+        _state.update {
+            it.copy(
+                globalState = it.globalState.copy(
+                    hasCompletedOnboarding = true,
+                    showOnboardingWizard = false
+                )
+            )
+        }
+        viewModelScope.launch {
+            cachedConfigManager?.saveKey(KEY_ONBOARDING_COMPLETED, "true")
+        }
+    }
 }

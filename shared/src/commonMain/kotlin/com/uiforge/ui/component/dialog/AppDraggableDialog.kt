@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -66,6 +67,13 @@ fun AppDraggableDialog(
                 state.restoreFromCacheIfNeeded(density)
             }
 
+            LaunchedEffect(state.cacheKey) {
+                if (state.cacheKey != null) {
+                    DialogSizeCacheStore.ensureLoaded()
+                    state.restoreFromCacheIfNeeded(density)
+                }
+            }
+
             val sizeModifier: Modifier = if (state.resizable) {
                 var m: Modifier = Modifier
                 val marginPx = with(density) { 48.dp.toPx() }
@@ -73,14 +81,24 @@ fun AppDraggableDialog(
                 val minWPx = with(density) { state.minWidthDp.toPx() }
                 val minHPx = with(density) { state.minHeightDp.toPx() }
 
-                val effectiveW = state.customWidthPx ?: state.initialWidthDp?.let { initW ->
-                    val maxW = (vpW - marginPx).coerceAtLeast(minWPx)
-                    with(density) { initW.toPx().coerceIn(minWPx, maxW) }
-                }
-                val effectiveH = state.customHeightPx ?: state.initialHeightDp?.let { initH ->
-                    val maxH = (vpH - marginPx).coerceAtLeast(minHPx)
-                    with(density) { initH.toPx().coerceIn(minHPx, maxH) }
-                }
+                val effectiveW = state.customWidthPx
+                    ?: state.initialWidthRatio?.let { ratio ->
+                        val maxW = (vpW - marginPx).coerceAtLeast(minWPx)
+                        (vpW * ratio).coerceIn(minWPx, maxW)
+                    }
+                    ?: state.initialWidthDp?.let { initW ->
+                        val maxW = (vpW - marginPx).coerceAtLeast(minWPx)
+                        with(density) { initW.toPx().coerceIn(minWPx, maxW) }
+                    }
+                val effectiveH = state.customHeightPx
+                    ?: state.initialHeightRatio?.let { ratio ->
+                        val maxH = (vpH - marginPx).coerceAtLeast(minHPx)
+                        (vpH * ratio).coerceIn(minHPx, maxH)
+                    }
+                    ?: state.initialHeightDp?.let { initH ->
+                        val maxH = (vpH - marginPx).coerceAtLeast(minHPx)
+                        with(density) { initH.toPx().coerceIn(minHPx, maxH) }
+                    }
 
                 effectiveW?.let { wPx ->
                     val maxWPx = (vpW - resizeMaxMarginPx).coerceAtLeast(minWPx)

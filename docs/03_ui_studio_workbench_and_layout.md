@@ -43,8 +43,8 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
 ### 1. JetBrains IDEA 风格左右常驻工具条与可拖拽边栏架构 (Tool Stripe & Splitter System)
 - **左右中三栏解耦与一体化左侧三段工作区**：
   - 最左侧常驻一条紧凑竖向图标工具条（`UIStudioToolStripeBar`），固定收纳一体化左侧工具组：**`视图`（`VIEWS`）、`图层树`（`HIERARCHY`）与 `预览`（`PREVIEW`）**；最右侧常驻一条竖向图标工具条，收纳 **`属性`（`PROPERTY`）与 `AI 助手`（`AI_CHAT`）**；原独立工具栏入口 `素材库`（`ASSETS`）已作为永久系统文件夹「资源」融合进左侧 `视图` 面板内部（历史布局配置自动迁移）；
-  - 左侧一体化工具组展开时共用同一左侧栏宽度（`leftPanelWidth`），按固定自上而下顺序 **`视图 → 图层 → 预览`** 垂直堆叠，各面板均可独立点击工具条图标或面板折叠按钮显隐，多面板同时展开时通过 `HorizontalSplitter` 自由调节各自高度权重（`leftViewsHeightWeight` / `leftHierarchyHeightWeight` / `leftPreviewHeightWeight`）；
-  - 左侧边栏容器、中间交互画布与右侧边栏容器（`UIStudioSidePanelContainer`）通过 `VerticalSplitter` 相互解耦，支持双向自由拉伸；**工具窗口宽度持久化至 `workspace_layout.json` 的 `toolWindowWidthsDp` 字段**（左侧一体化工具组同步读写 `VIEWS` / `HIERARCHY` / `PREVIEW` 统一宽度，右侧 `PROPERTY` 默认 `280dp`、`AI_CHAT` 默认 `400dp` 各自独立）；
+  - 左侧一体化工具组展开时共用同一左侧栏宽度（`leftPanelWidth`），按固定自上而下顺序 **`视图 → 图层 → 预览`** 垂直堆叠，各面板均可独立点击工具条图标或面板折叠按钮显隐，多面板同时展开时通过 `HorizontalSplitter` 自由调节各自高度权重，默认高度权重分配为 **`0.50f / 0.25f / 0.25f`**（`leftViewsHeightWeight = 0.50f` / `leftHierarchyHeightWeight = 0.25f` / `leftPreviewHeightWeight = 0.25f`）；
+  - 左侧边栏容器、中间交互画布与右侧边栏容器（`UIStudioSidePanelContainer`）通过 `VerticalSplitter` 相互解耦，支持双向自由拉伸；**工具窗口宽度持久化字段已统一采用相对容器宽度的归一化百分比至 `workspace_layout.json` 的 `toolWindowWidthRatios` 字段**（默认属性栏 `PROPERTY = 0.30f` / AI 助手栏 `AI_CHAT = 0.40f` / 左侧一体化面板 `VIEWS`、`HIERARCHY`、`PREVIEW` 统一为 `0.146f`；非法或旧版非百分比缓存直接抛弃回退默认值）；
   - 在左侧「视图」面板单击任意视图页、素材项或 `src` 代码文件时，若左侧「预览」面板处于关闭状态，系统将自动展开「预览」面板（`ensureLeftPreviewVisible`）以便即时预览。
 - **右侧跨区拖拽与布局状态持久化**：
   - 右侧工具条图标长按或拖拽超越 `touchSlop` 阈值后，触发悬浮胶囊跟随（`UIStudioToolDragOverlay`），支持在右侧顶部与底部停靠槽之间移动与上下分屏，布局状态实时持久化至 `workspace_layout.json` 的 `toolWindowLayout` 字段（兼容迁移旧版配置）。

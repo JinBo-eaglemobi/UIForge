@@ -128,11 +128,14 @@ data class UIStudioState(
     val activeRightTab: UIStudioRightTab = UIStudioRightTab.PROPERTY,
     val isRightSidebarVisible: Boolean = true,
     val propertySidebarWidth: Dp = 320.dp,
-    val aiChatSidebarWidth: Dp = 440.dp,
+    val aiChatSidebarWidth: Dp = 716.dp,
     val viewsPanelHeightRatio: Float = 0.45f,
     val propertyPanelHeightRatio: Float = 0.55f,
+    val containerWidthDp: Dp = 1920.dp,
     /** IDEA 风格左右工具条与双区面板布局状态 */
     val toolWindowLayout: ToolWindowLayoutState = ToolWindowLayoutState(),
+    /** 各工具窗口宽度占视口容器宽度的归一化比例映射 */
+    val toolWindowWidthRatios: Map<UIStudioToolWindow, Float> = defaultToolWindowWidthRatios(),
     /** 各工具窗口独立记忆的宽度映射 */
     val toolWindowWidths: Map<UIStudioToolWindow, Dp> = defaultToolWindowWidths(),
     val isCanvasDragHovered: Boolean = false,
@@ -339,7 +342,21 @@ data class UIStudioLayoutConfig(
     /** IDEA 风格左右工具条与双区面板布局持久化（为空时从旧版字段自动迁移） */
     val toolWindowLayout: ToolWindowLayoutState? = null,
     /** 各工具窗口独立记忆的宽度映射（单位 dp，为空时从旧版字段自动迁移） */
-    val toolWindowWidthsDp: Map<UIStudioToolWindow, Float> = emptyMap()
+    val toolWindowWidthsDp: Map<UIStudioToolWindow, Float> = emptyMap(),
+    /** 各工具窗口独立记忆的宽度归一化比例映射 */
+    val toolWindowWidthRatios: Map<UIStudioToolWindow, Float> = emptyMap()
+)
+
+/**
+ * 返回所有工具窗口的默认宽度占视口容器宽度的归一化比例映射。
+ */
+fun defaultToolWindowWidthRatios(): Map<UIStudioToolWindow, Float> = mapOf(
+    UIStudioToolWindow.VIEWS to 0.146f,
+    UIStudioToolWindow.ASSETS to 0.146f,
+    UIStudioToolWindow.HIERARCHY to 0.146f,
+    UIStudioToolWindow.PREVIEW to 0.146f,
+    UIStudioToolWindow.PROPERTY to 0.30f,
+    UIStudioToolWindow.AI_CHAT to 0.40f
 )
 
 /**
@@ -351,7 +368,7 @@ fun defaultToolWindowWidths(): Map<UIStudioToolWindow, Dp> = mapOf(
     UIStudioToolWindow.HIERARCHY to 280.dp,
     UIStudioToolWindow.PREVIEW to 280.dp,
     UIStudioToolWindow.PROPERTY to 320.dp,
-    UIStudioToolWindow.AI_CHAT to 440.dp
+    UIStudioToolWindow.AI_CHAT to 716.dp
 )
 
 /**

@@ -516,6 +516,26 @@ fun App(typography: Typography? = null) {
                         )
                     }
 
+                    if (globalState.showOnboardingWizard) {
+                        com.uiforge.ui.dialog.onboarding.OnboardingWizardDialog(
+                            globalState = globalState,
+                            appViewModel = appViewModel,
+                            settingsViewModel = settingsViewModel,
+                            envViewModel = envViewModel,
+                            envStatus = envStatus,
+                            onLanguageChanged = { languageKey++ },
+                            onDismiss = { appViewModel.completeOnboarding() },
+                            onFinishToCreateProject = {
+                                appViewModel.completeOnboarding()
+                                appViewModel.navigateTo(AppScreen.GAME_PROJECT_MANAGER)
+                            },
+                            onFinishToLobby = {
+                                appViewModel.completeOnboarding()
+                                appViewModel.navigateTo(AppScreen.HOME)
+                            }
+                        )
+                    }
+
 
                     val statusMessage by AppLogger.statusMessage.collectAsState()
 

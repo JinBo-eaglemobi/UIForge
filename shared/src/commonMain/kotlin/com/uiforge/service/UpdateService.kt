@@ -84,12 +84,15 @@ class UpdateService(private val currentVersion: String) {
             AppLogger.i("UpdateService", "📡 检查完成。远程最新版本: $latestVersion, 当前本地版本: $currentVersion")
             
             if (isNewer(latestVersion, currentVersion)) {
-                val targetExt = when {
-                    hostOs.isWindows -> "exe"
-                    hostOs.isMacOS -> "dmg"
-                    else -> "tar.gz" // 预留或其他系统
+                val asset = if (hostOs.isWindows) {
+                    release.assets.find { it.name.contains("Setup", ignoreCase = true) && it.name.endsWith(".exe", ignoreCase = true) }
+                        ?: release.assets.find { it.name.endsWith(".exe", ignoreCase = true) }
+                        ?: release.assets.firstOrNull()
+                } else {
+                    val targetExt = if (hostOs.isMacOS) "dmg" else "tar.gz"
+                    release.assets.find { it.name.endsWith(targetExt, ignoreCase = true) }
+                        ?: release.assets.firstOrNull()
                 }
-                val asset = release.assets.find { it.name.endsWith(targetExt) } ?: release.assets.firstOrNull()
                 
                 if (asset != null) {
                     AppLogger.i("UpdateService", "✨ 发现新版本！准备下载资产: ${asset.name} (${(asset.size / 1024 / 1024)} MB)")

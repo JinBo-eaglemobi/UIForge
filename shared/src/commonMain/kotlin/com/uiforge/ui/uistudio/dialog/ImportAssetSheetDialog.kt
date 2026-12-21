@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -107,23 +108,28 @@ fun ImportAssetSheetDialog(
         path?.let { viewModel.sliceImport.updateSourceJsonPath(it) }
     }
 
-    val draggableState = rememberDraggableDialogState()
+    val draggableState = rememberDraggableDialogState(
+        resizable = true,
+        cacheKey = "import_asset_sheet_dialog",
+        minWidth = 720.dp,
+        minHeight = 480.dp,
+        initialWidthRatio = 0.55f,
+        initialHeightRatio = 0.72f
+    )
 
     AppDraggableDialog(
         onDismissRequest = { viewModel.sliceImport.closeImportSheetDialog() },
         state = draggableState
     ) {
         Surface(
-            modifier = Modifier
-                .widthIn(min = 760.dp, max = 840.dp)
-                .padding(spacing.medium),
+            modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .padding(spacing.large)
             ) {
                 // 顶部标题栏
@@ -691,7 +697,7 @@ fun ImportAssetSheetDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(spacing.medium))
+                Spacer(modifier = Modifier.weight(1f, fill = false).heightIn(min = spacing.medium))
 
                 // 底部操作按钮
                 Row(

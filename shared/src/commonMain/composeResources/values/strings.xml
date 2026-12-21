@@ -447,6 +447,7 @@
     <string name="project_duplicate_msg">A project folder named \"%1$s\" already exists. Would you like to open the existing project, or change the new project name to continue?</string>
     <string name="project_duplicate_open_existing">Open Existing Project</string>
     <string name="project_duplicate_rename">Change Project Name</string>
+    <string name="project_duplicate_conflict_path">Existing path: %1$s</string>
 
     <!-- UI Studio Apply Layout Confirm Dialog -->
     <string name="apply_layout_dialog_title">Apply AI View Layout</string>
@@ -1412,4 +1413,41 @@
     <string name="window_maximize">Maximize</string>
     <string name="window_restore">Restore</string>
     <string name="chat_error_continue_execution">Continue Execution</string>
+
+    <!-- Onboarding Setup Wizard -->
+    <string name="onboarding_title">UIForge Setup Wizard</string>
+    <string name="onboarding_subtitle">Quickly configure your workspace and AI engine in 4 simple steps</string>
+    <string name="onboarding_step_welcome">Preferences</string>
+    <string name="onboarding_step_workspace">Workspace</string>
+    <string name="onboarding_step_ai_env">AI &amp; Env</string>
+    <string name="onboarding_step_ready">Ready</string>
+    <string name="onboarding_skip">Skip Setup</string>
+    <string name="onboarding_prev">Back</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_finish_create">Create First Project</string>
+    <string name="onboarding_finish_lobby">Enter Lobby</string>
+    <string name="onboarding_welcome_heading">Welcome to UIForge</string>
+    <string name="onboarding_welcome_desc">Choose your preferred language, appearance theme, and interface density. Changes preview immediately.</string>
+    <string name="onboarding_workspace_heading">Workspace Storage</string>
+    <string name="onboarding_workspace_desc">Local UI templates, assets, and generated configs are stored here. You can change this anytime in Settings.</string>
+    <string name="onboarding_workspace_browse">Browse Folder</string>
+    <string name="onboarding_ai_heading">AI Engine &amp; Credentials</string>
+    <string name="onboarding_ai_desc">Configure your Gemini API Key to unlock AI UI generation, image editing, and smart layout tools.</string>
+    <string name="onboarding_ai_env_detected">Auto-detected from system environment</string>
+    <string name="onboarding_ai_configured">Configured</string>
+    <string name="onboarding_ai_not_configured">Not configured yet (optional)</string>
+    <string name="onboarding_env_heading">Local Matting Environment (Optional)</string>
+    <string name="onboarding_env_desc">Python &amp; Rembg enable one-click background removal for sliced game UI assets. Installing runs in the background without blocking setup.</string>
+    <string name="onboarding_env_ready">All core dependencies ready</string>
+    <string name="onboarding_env_missing">Missing dependencies: %1$s</string>
+    <string name="onboarding_env_install_bg">Install in Background</string>
+    <string name="onboarding_env_installing">Installing in background...</string>
+    <string name="onboarding_ready_heading">You're All Set!</string>
+    <string name="onboarding_ready_desc">Here is a summary of your current setup. You can revisit this wizard anytime from Settings &gt; About.</string>
+    <string name="onboarding_summary_pref">Language &amp; Theme</string>
+    <string name="onboarding_summary_workspace">Workspace Directory</string>
+    <string name="onboarding_summary_ai">Gemini AI Engine</string>
+    <string name="onboarding_summary_env">Matting Environment</string>
+    <string name="onboarding_rerun_button">Re-run Setup Wizard</string>
+    <string name="onboarding_rerun_desc">Launch the first-time initialization wizard again to review preferences, workspace, and AI setup.</string>
 </resources>

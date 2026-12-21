@@ -105,43 +105,123 @@ class JVMPlatform : Platform {
 
     override fun applyUpdateAndRestart(tempFilePath: String) {
         try {
-            // 1. 获取当前程序路径
-            val currentFile = File(System.getProperty("compose.application.resources.dir") ?: ".").parentFile
-                ?.let { File(it, "UIForge.exe") } // 假设打包后的名称
-                ?: File(JVMPlatform::class.java.protectionDomain.codeSource.location.toURI().path)
-            
-            val destPath = currentFile.absolutePath
+            // 1. 获取当前程序路径 destPath
+            val destPath = when {
+                hostOs.isWindows -> {
+                    val candidate = File(System.getProperty("compose.application.resources.dir") ?: ".").parentFile
+                        ?.let { File(it, "UIForge.exe") }
+                        ?: File(JVMPlatform::class.java.protectionDomain.codeSource.location.toURI().path)
+                    candidate.absolutePath
+                }
+                hostOs.isMacOS -> {
+                    val jpackageAppPath = System.getProperty("jpackage.app-path")
+                    val appBundle = if (!jpackageAppPath.isNullOrBlank()) {
+                        val file = File(jpackageAppPath)
+                        if (file.absolutePath.contains(".app/Contents/MacOS")) {
+                            file.parentFile?.parentFile?.parentFile ?: file
+                        } else {
+                            file
+                        }
+                    } else {
+                        val resDir = System.getProperty("compose.application.resources.dir")
+                        var candidate: File? = if (resDir != null) File(resDir) else null
+                        while (candidate != null && !candidate.name.endsWith(".app")) {
+                            candidate = candidate.parentFile
+                        }
+                        candidate ?: try {
+                            File(JVMPlatform::class.java.protectionDomain.codeSource.location.toURI().path)
+                        } catch (_: Throwable) {
+                            File(".")
+                        }
+                    }
+                    appBundle.absolutePath
+                }
+                else -> {
+                    try {
+                        File(JVMPlatform::class.java.protectionDomain.codeSource.location.toURI().path).absolutePath
+                    } catch (_: Throwable) {
+                        "."
+                    }
+                }
+            }
             val pid = ManagementFactory.getRuntimeMXBean().name.split("@")[0]
 
-            val cmd = if (hostOs.isWindows) {
-                val batchFile = File.createTempFile("updater", ".bat")
+            // 辅助构建分支 A（普通重启脚本）
+            fun buildRestartCmd(): List<String> = if (hostOs.isWindows) {
+                val batchFile = File.createTempFile("restart", ".bat")
                 batchFile.writeText("""
                     @echo off
-                    title UIForge Updater
+                    title UIForge Restart
                     :wait
                     tasklist /fi "pid eq $pid" | find ":" > nul
                     if errorlevel 1 (
                         timeout /t 1 /nobreak > nul
                         goto wait
                     )
-                    copy /y "$tempFilePath" "$destPath"
                     start "" "$destPath"
                     del "%~f0"
                 """.trimIndent(), charset("GBK"))
-                
                 listOf("cmd", "/c", "start", "", batchFile.absolutePath)
             } else {
-                val shFile = File.createTempFile("updater", ".sh")
+                val shFile = File.createTempFile("restart", ".sh")
                 shFile.setExecutable(true)
+                val launchCmd = if (hostOs.isMacOS) "open \"$destPath\"" else "\"$destPath\" &"
                 shFile.writeText("""
                     #!/bin/bash
                     while kill -0 $pid 2>/dev/null; do sleep 1; done
-                    cp -f "$tempFilePath" "$destPath"
-                    open "$destPath"
+                    $launchCmd
                     rm -- "${'$'}0"
                 """.trimIndent())
-                
                 listOf("bash", shFile.absolutePath)
+            }
+
+            val isNoUpdatePackage = tempFilePath.isBlank() || !File(tempFilePath).exists()
+            val cmd = when {
+                // 分支 A — 普通重启
+                isNoUpdatePackage -> buildRestartCmd()
+
+                // 分支 B — Windows 自更新安装包
+                hostOs.isWindows && tempFilePath.endsWith(".exe", ignoreCase = true) -> {
+                    val batchFile = File.createTempFile("updater", ".bat")
+                    batchFile.writeText("""
+                        @echo off
+                        title UIForge Updater
+                        :wait
+                        tasklist /fi "pid eq $pid" | find ":" > nul
+                        if errorlevel 1 (
+                            timeout /t 1 /nobreak > nul
+                            goto wait
+                        )
+                        start /wait "" "$tempFilePath" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS
+                        del /f /q "$tempFilePath"
+                        del "%~f0"
+                    """.trimIndent(), charset("GBK"))
+                    listOf("cmd", "/c", "start", "", batchFile.absolutePath)
+                }
+
+                // 分支 C — macOS .dmg 更新
+                hostOs.isMacOS && tempFilePath.endsWith(".dmg", ignoreCase = true) -> {
+                    val shFile = File.createTempFile("updater", ".sh")
+                    shFile.setExecutable(true)
+                    shFile.writeText("""
+                        #!/bin/bash
+                        while kill -0 $pid 2>/dev/null; do sleep 1; done
+                        MOUNT_POINT=`mktemp -d`
+                        hdiutil attach "$tempFilePath" -mountpoint "${'$'}MOUNT_POINT" -nobrowse -quiet
+                        SRC_APP=`find "${'$'}MOUNT_POINT" -maxdepth 1 -name "*.app" | head -n 1`
+                        if [ -n "${'$'}SRC_APP" ]; then
+                            rm -rf "$destPath" && cp -R "${'$'}SRC_APP" "$destPath"
+                        fi
+                        hdiutil detach "${'$'}MOUNT_POINT" -quiet
+                        rm -rf "${'$'}MOUNT_POINT"
+                        rm -f "$tempFilePath"
+                        open "$destPath"
+                        rm -- "${'$'}0"
+                    """.trimIndent())
+                    listOf("bash", shFile.absolutePath)
+                }
+
+                else -> buildRestartCmd()
             }
 
             try {

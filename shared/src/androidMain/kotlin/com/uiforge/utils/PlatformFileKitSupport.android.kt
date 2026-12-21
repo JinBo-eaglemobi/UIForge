@@ -6,7 +6,7 @@ import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 actual fun createPlatformFileFromPath(path: String?): PlatformFile? = null
 
 actual fun createPlatformFileKitDialogSettings(title: String?): FileKitDialogSettings =
-    FileKitDialogSettings(title = title)
+    FileKitDialogSettings()
 
 actual fun runWithNormalizedNativeFilePicker(block: () -> Unit) {
     block()

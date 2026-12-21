@@ -22,15 +22,33 @@ globs: ["shared/**/*.kt", "shared/**/values*/strings.xml", "desktopApp/**/*.kt",
   所有颜色统一从 `MaterialTheme.colorScheme.*` 获取；扩展语义（如 `selectedBorder`、`selectedBackground`、`cardBackground`、`destructiveBorder`、`pathBannerBackground`、`success`、`warning`）统一定义在 `ColorSchemeExt.kt`。面板采用深炭黑/深炭灰基底（`0xFF16181D` / `0xFF20232A` / `0xFF22252C`）与细腻中性冷灰高光描边；破坏性按钮常态边框与普通线框按钮保持一致，仅文字使用内敛暗红（`0xFFEF5350`）。
 - **字阶单一事实源 (`MaterialTheme.typography.*`)**：
   所有文本字号统一从 `MaterialTheme.typography.*` 获取（对齐 `CompactTypography` 与 `COMPACT_DENSITY_SCALE`）：正文/输入框/数值用 `bodyMedium`（`13.sp`）、副文本/说明/只读路径用 `bodySmall`（`11.sp`）、标准按钮用 `labelLarge`（`12.sp`）、检查器标签用 `labelMedium`（`11.sp`）、微胶囊/状态字用 `labelSmall`（`10.sp`）、分段标题用 `titleSmall`（`12.sp` 加粗）、弹窗与顶栏主标题用 `titleMedium`（`14.sp`）/`titleLarge`（`16.sp`）。
-- **间距、栅格与弹窗尺寸 (`LocalAppSpacing.current`)**：
+- **间距、栅格与弹窗全量百分比尺寸 Tokens (`LocalAppSpacing.current`)**：
   - 间距与尺寸统一从 `LocalAppSpacing.current` / `AppSpacing.kt` 读取；表单行统一使用 `InspectorPropRow`（左侧 `68.dp` 单行标签，右侧 `50%/50%` 垂直共线栅格）。
-  - 自定义 `Dialog` 显式声明 `properties = DialogProperties(usePlatformDefaultWidth = false)`，宽度严格对应标准五阶 Tokens：`dialogAlertWidth`（`440.dp`）、`dialogConfigWidth`（`520.dp`）、`dialogMediumWidth`（`720.dp`）、`dialogLargeWidth`（`960.dp`）、`dialogHugeWidth`（`1280.dp`）。
+  - **弹窗尺寸与高度全量百分比 Tokens 体系**：自定义 `Dialog` 统一显式声明 `properties = DialogProperties(usePlatformDefaultWidth = false)`，尺寸由 `LocalAppSpacing.current` 基于视口宽高动态计算并安全钳位：
+    - `dialogAlertWidth` (`0.28f` 视口宽，下限 320.dp)：微型警告、单行输入；
+    - `dialogConfirmWidth` (`0.28f` 视口宽，下限 320.dp)：二次确认；
+    - `dialogConfigWidth` (`0.34f` 视口宽，下限 380.dp)：配置表单、添加图层、编译环境、崩溃取证；
+    - `dialogMediumWidth` (`0.45f` 视口宽，下限 480.dp)：中型详情、历史记录、MCP 交互提问；
+    - `dialogLargeWidth` (`0.62f` 视口宽，下限 640.dp)：大型面板、工程克隆、调试控制台；
+    - `dialogHugeWidth` (`0.80f` 视口宽，下限 760.dp)：全景通信档案、切片微观校对；
+    - `dialogListMaxHeight` (`0.28f` 视口高，下限 180.dp)：列表/日志/冲突项滚动区最大高；
+    - `dialogContentMaxHeight` (`0.58f` 视口高，下限 320.dp)：复杂表单内容区最大高。
+  - 响应式百分比与断点布局约定：面板分栏与可变容器优先基于父容器比例（`0f..1f`）或 `weight` 分配，配合最小/最大安全边界钳位与 `BoxWithConstraints` 适配不同屏幕宽度。
 
 ## 4.3 公共组件强制复用红线与按需检索路由
 
 - **UI Studio 弹窗单宿主铁律**：UI Studio 内所有业务弹窗与浮动配置器 100% 集中挂载于 `UIStudioDialogHost.kt`（状态收口至 `UIStudioState`），严禁在属性面板或树节点卡片中局部挂载 `if (showDialog) ...`（详见 `docs/08_design_system_and_ui_components.md`）。
 - **禁止裸调原生控件**：严禁裸用原生 `Button`/`OutlinedButton`（统一用 `AppButton`）、`IconButton`（统一用 `AppIconButton`）、`DropdownMenu` 或 `Popup + Surface`（纯下拉用 `AppDropdownSelect<T>`，自定义触发器用 `AppDropdownMenu`，浮层内核用 `AppMenu`）、手写气泡（统一用 `Toast.show`）或裸滚动容器（统一接入 `VerticalScrollbarAdapter` / `HorizontalScrollbarAdapter`）。
 - **交互与操作安全红线**：PC 端可交互按钮必挂 `Modifier.tip(...)`（文案取自 `stringResource`）；剪贴板写入使用 `rememberClipboardAction()` / `Modifier.copyOnClick(...)`；破坏性/覆写操作通过 `AppConfirmDialog` + `executeConfirmedAction` 即时清理并持久化；含 2 个及以上可折叠卡片的界面顶部需提供 `UnfoldLess` / `UnfoldMore` 一键折叠按钮。
+- **界面尺寸与位置百分比缓存红线**：所有窗口、边栏、弹窗、分栏的持久化缓存必须使用相对屏幕可用区或父容器的归一化百分比（`0f..1f`），严禁持久化写死 dp/px；读取到缺失、越界或旧版非百分比缓存时直接抛弃并回退默认百分比（详见 `docs/08_design_system_and_ui_components.md` 第 11 节）。
+- **五大核心可缩放弹窗与独立窗体默认基线比例**：
+  - 应用设置弹窗（`AppSettingsDialog`）：默认 `0.70f × 0.80f`（最小 `720.dp × 480.dp`）；
+  - AI Studio 工程生成弹窗（`UIProjectAiStudioDialog`）：默认 `0.70f × 0.80f`（最小 `760.dp × 500.dp`）；
+  - 性能监控弹窗（`PerformanceMonitorDialog`）：默认 `0.70f × 0.80f`（最小 `820.dp × 560.dp`）；
+  - 切片导入与图集弹窗（`ImportAssetSheetDialog`）：默认 `0.55f × 0.72f`（最小 `720.dp × 480.dp`）；
+  - 新手引导向导弹窗（`OnboardingWizardDialog`）：默认 `0.48f × 0.65f`（最小 `640.dp × 500.dp`）；
+  - 独立性能监控窗（桌面原生独立窗口）：默认 `0.65f × 0.80f`；
+  - 桌面主窗体（`main.kt`）：默认 `0.90f × 0.85f`。
 
 > 需要核查精确 `@Composable` 函数签名、枚举变体、尺寸默认值与典型用法时，**按业务场景按需读取 `docs/components/` 对应分册**（单一权威 API 事实源）：
 

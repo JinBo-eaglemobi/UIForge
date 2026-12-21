@@ -26,6 +26,36 @@ data class AppSpacing(
     /** 是否处于桌面紧凑模式 */
     val isCompact: Boolean = false,
 
+    /** 响应式视口宽度（用于计算弹窗与面板等比尺寸） */
+    val viewportWidth: Dp = 1920.dp,
+
+    /** 响应式视口高度（用于计算弹窗与面板等比尺寸） */
+    val viewportHeight: Dp = 1080.dp,
+
+    /** 警告/轻量确认弹窗宽度占比 */
+    val dialogAlertWidthRatio: Float = 0.28f,
+
+    /** 操作确认弹窗宽度占比 */
+    val dialogConfirmWidthRatio: Float = 0.28f,
+
+    /** 配置/表单弹窗宽度占比 */
+    val dialogConfigWidthRatio: Float = 0.34f,
+
+    /** 中型详情弹窗宽度占比 */
+    val dialogMediumWidthRatio: Float = 0.45f,
+
+    /** 大型面板弹窗宽度占比 */
+    val dialogLargeWidthRatio: Float = 0.62f,
+
+    /** 全景巨型弹窗宽度占比 */
+    val dialogHugeWidthRatio: Float = 0.80f,
+
+    /** 列表区最大高度占比 */
+    val dialogListMaxHeightRatio: Float = 0.28f,
+
+    /** 内容区最大高度占比 */
+    val dialogContentMaxHeightRatio: Float = 0.58f,
+
     /** 输入框内部水平内边距 (水平 padding) */
     val textFieldPaddingHorizontal: Dp = if (isCompact) 10.dp else 16.dp,
 
@@ -38,42 +68,6 @@ data class AppSpacing(
     /** 表单控件列间距 (同一行内多输入框的水平间距)：保证如 X 与 Y、W 与 H 之间有清晰舒适的分隔 */
     val formColumnSpacing: Dp = if (isCompact) 10.dp else 14.dp,
 
-    /**
-     * 弹窗标准宽度 Tokens 阶梯体系 (Design Tokens)
-     * [dialogAlertWidth] 用于轻量警告、操作二次确认、简单输入等微型弹窗（默认 440.dp）。
-     */
-    val dialogAlertWidth: Dp = 440.dp,
-
-    /**
-     * [dialogConfirmWidth] 兼容现有调用点，对应 [dialogAlertWidth]（默认 440.dp）。
-     */
-    val dialogConfirmWidth: Dp = 440.dp,
-    
-    /**
-     * [dialogConfigWidth] 用于添加图层、编译环境、通用配置等复杂表单弹窗（默认 520.dp）。
-     */
-    val dialogConfigWidth: Dp = 520.dp,
-
-    /**
-     * [dialogMediumWidth] 用于中型详情、资产列表、快捷操作等弹窗（默认 720.dp）。
-     */
-    val dialogMediumWidth: Dp = 720.dp,
-
-    /**
-     * [dialogLargeWidth] 用于大型多栏布局、大图对比与编辑器类弹窗（默认 960.dp）。
-     */
-    val dialogLargeWidth: Dp = 960.dp,
-
-    /**
-     * [dialogHugeWidth] 用于全景工作台、会话原始网络通信档案等信息密集型宽屏弹窗（默认 1280.dp）。
-     */
-    val dialogHugeWidth: Dp = 1280.dp,
-
-    /** 弹窗内列表/条目滚动区域最大高度约束（默认 240.dp） */
-    val dialogListMaxHeight: Dp = 240.dp,
-
-    /** 弹窗内复杂配置表单区最大高度约束（默认 500.dp） */
-    val dialogContentMaxHeight: Dp = 500.dp,
 
     /** 行内置操作按钮（如“更新”、“卸载”、“安装”）最小安全宽度 */
     val buttonActionMinWidth: Dp = if (isCompact) 60.dp else 64.dp,
@@ -175,7 +169,52 @@ data class AppSpacing(
     val toolStripeIconSize: Dp = if (isCompact) 18.dp else 20.dp,
     val toolStripeButtonRadius: Dp = 6.dp,
     val toolPanelHeaderHeight: Dp = if (isCompact) 34.dp else 40.dp
-)
+) {
+    /**
+     * 弹窗标准宽度 Tokens 阶梯体系 (Design Tokens)
+     * [dialogAlertWidth] 用于轻量警告、操作二次确认、简单输入等微型弹窗（默认按 28% 视口宽动态计算，收敛于 320dp ~ 92% 视口宽）。
+     */
+    val dialogAlertWidth: Dp
+        get() = (viewportWidth * dialogAlertWidthRatio).coerceIn(320.dp, (viewportWidth * 0.92f).coerceAtLeast(320.dp))
+
+    /**
+     * [dialogConfirmWidth] 兼容现有调用点，对应 [dialogAlertWidth]。
+     */
+    val dialogConfirmWidth: Dp
+        get() = (viewportWidth * dialogConfirmWidthRatio).coerceIn(320.dp, (viewportWidth * 0.92f).coerceAtLeast(320.dp))
+
+    /**
+     * [dialogConfigWidth] 用于添加图层、编译环境、通用配置等复杂表单弹窗。
+     */
+    val dialogConfigWidth: Dp
+        get() = (viewportWidth * dialogConfigWidthRatio).coerceIn(380.dp, (viewportWidth * 0.92f).coerceAtLeast(380.dp))
+
+    /**
+     * [dialogMediumWidth] 用于中型详情、资产列表、快捷操作等弹窗。
+     */
+    val dialogMediumWidth: Dp
+        get() = (viewportWidth * dialogMediumWidthRatio).coerceIn(480.dp, (viewportWidth * 0.94f).coerceAtLeast(480.dp))
+
+    /**
+     * [dialogLargeWidth] 用于大型多栏布局、大图对比与编辑器类弹窗。
+     */
+    val dialogLargeWidth: Dp
+        get() = (viewportWidth * dialogLargeWidthRatio).coerceIn(640.dp, (viewportWidth * 0.95f).coerceAtLeast(640.dp))
+
+    /**
+     * [dialogHugeWidth] 用于全景工作台、会话原始网络通信档案等信息密集型宽屏弹窗。
+     */
+    val dialogHugeWidth: Dp
+        get() = (viewportWidth * dialogHugeWidthRatio).coerceIn(760.dp, (viewportWidth * 0.96f).coerceAtLeast(760.dp))
+
+    /** 弹窗内列表/条目滚动区域最大高度约束 */
+    val dialogListMaxHeight: Dp
+        get() = (viewportHeight * dialogListMaxHeightRatio).coerceIn(180.dp, (viewportHeight * 0.60f).coerceAtLeast(180.dp))
+
+    /** 弹窗内复杂配置表单区最大高度约束 */
+    val dialogContentMaxHeight: Dp
+        get() = (viewportHeight * dialogContentMaxHeightRatio).coerceIn(320.dp, (viewportHeight * 0.85f).coerceAtLeast(320.dp))
+}
 
 /**
  * 用于在 Compose 树中向下传递 [AppSpacing] 实例的 CompositionLocal。

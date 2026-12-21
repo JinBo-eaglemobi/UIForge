@@ -36,7 +36,6 @@ import uiforge.composeapp.generated.resources.gp_form_standalone_save_dir_defaul
 import uiforge.composeapp.generated.resources.gp_form_standalone_save_dir_create_failed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import com.uiforge.data.TemplateFile
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.extend.rememberClipboardAction
 import com.uiforge.manager.BackgroundTaskManager
@@ -53,6 +52,7 @@ import com.uiforge.ui.theme.AppShapes
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.selectedBackground
 import com.uiforge.ui.theme.selectedBorder
+import com.uiforge.utils.GlobalAppEnv
 import com.uiforge.utils.LocalFileStorage
 import com.uiforge.utils.Toast
 import com.uiforge.utils.rememberFilePicker
@@ -109,6 +109,7 @@ fun StandaloneUIProjectForm(
     var isCheckingDuplicate by remember { mutableStateOf(false) }
     var showDuplicateDialog by remember { mutableStateOf(false) }
     var duplicateProjectName by remember { mutableStateOf("") }
+    var duplicateConflictPath by remember { mutableStateOf<String?>(null) }
     var existingLoadedProject by remember { mutableStateOf<ProjectState?>(null) }
 
     val createFailedFormat = stringResource(Res.string.gp_form_standalone_save_dir_create_failed, "%s")
@@ -483,16 +484,21 @@ fun StandaloneUIProjectForm(
                         try {
                             val sanitized = templateRepo.sanitizeName(effectiveName)
                             val targetProjectDir = "$cleanParentDir/$sanitized"
+                            val targetTemplateExists = storage.exists("$targetProjectDir/template.json")
                             val existing = templateRepo.getTemplateByName(effectiveName)
-                            val dirExists = existing != null ||
-                                storage.exists("$targetProjectDir/template.json") ||
-                                storage.exists(targetProjectDir) ||
-                                TemplateFile("templates/$sanitized").exists()
+                            val dirExists = existing != null || targetTemplateExists
 
                             if (dirExists) {
                                 // 发现同名项目：拦截并弹出决策弹窗
+                                val conflictPath = if (targetTemplateExists) {
+                                    targetProjectDir
+                                } else {
+                                    existing?.projectDir?.takeIf { it.isNotBlank() }
+                                        ?: GlobalAppEnv.resolveProjectDir(sanitized)
+                                }
                                 existingLoadedProject = existing
                                 duplicateProjectName = effectiveName
+                                duplicateConflictPath = conflictPath
                                 showDuplicateDialog = true
                                 BackgroundTaskManager.completeTask("create_ui_project", "检测到同名工程「$effectiveName」，等待用户决策")
                             } else {
@@ -564,9 +570,17 @@ fun StandaloneUIProjectForm(
         if (showDuplicateDialog) {
             DuplicateProjectDialog(
                 projectName = duplicateProjectName,
+                conflictPath = duplicateConflictPath,
                 onOpenExisting = {
                     showDuplicateDialog = false
                     scope.launch {
+                        val sanitizedName = templateRepo.sanitizeName(duplicateProjectName)
+                        val orphanTemplatePath = "$cleanParentDir/$sanitizedName/template.json"
+                        if (existingLoadedProject == null && storage.exists(orphanTemplatePath)) {
+                            if (!cleanParentDir.equals(defaultParentDir, ignoreCase = true)) {
+                                templateRepo.registerCustomProject(sanitizedName, "$cleanParentDir/$sanitizedName")
+                            }
+                        }
                         val projToLoad = existingLoadedProject ?: templateRepo.getTemplateByName(duplicateProjectName)
                         if (projToLoad != null) {
                             appViewModel.loadProject(duplicateProjectName, projToLoad)

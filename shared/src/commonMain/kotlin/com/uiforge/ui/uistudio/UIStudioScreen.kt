@@ -511,6 +511,10 @@ fun UIStudioScreen(
             val totalContainerWidth = maxWidth
             val toolLayout = state.toolWindowLayout
 
+            LaunchedEffect(totalContainerWidth) {
+                viewModel.viewport.updateContainerWidth(totalContainerWidth)
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()

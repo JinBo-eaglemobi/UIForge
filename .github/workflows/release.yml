@@ -33,13 +33,25 @@ jobs:
           $projectVersion = if ($rawTag.startsWith("v")) { $rawTag.substring(1).Split("-")[0] } else { "1.0.0" }
           echo "PROJECT_VERSION=$projectVersion" >> $env:GITHUB_ENV
           Write-Host "Resolved Version: $projectVersion"
+
+      - name: 安装 Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y
       
       - name: 构建 Windows 绿色版、安装包与 UberJar
-        run: ./gradlew :desktopApp:createDistributable :desktopApp:packageDistributionForCurrentOS :desktopApp:packageUberJarForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache --build-cache
+        run: ./gradlew :desktopApp:createDistributable :desktopApp:packageMsi :desktopApp:packageUberJarForCurrentOS -PversionName="${{ env.PROJECT_VERSION }}" --no-configuration-cache --build-cache
 
       - name: 压缩绿色版
         shell: pwsh
         run: Compress-Archive -Path "desktopApp/build/compose/binaries/main/app/UIForge/*" -DestinationPath "UIForge-Windows-Portable.zip"
+
+      - name: 构建 Inno Setup 安装包
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "C:\Program Files\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=${{ env.PROJECT_VERSION }}" "scripts/installer/uiforge.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       
       - name: 打印详细错误日志 (仅在失败时)
         if: failure()
@@ -67,7 +79,7 @@ jobs:
         with:
           files: |
             desktopApp/build/compose/binaries/main/msi/*.msi
-            desktopApp/build/compose/binaries/main/exe/*.exe
+            desktopApp/build/compose/binaries/main/inno/*.exe
             desktopApp/build/compose/jars/*.jar
             UIForge-Windows-Portable.zip
         env:

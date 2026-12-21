@@ -74,6 +74,7 @@ compose.desktop {
             windows {
                 shortcut = true
                 menu = true
+                upgradeUuid = "8F6A4C2E-3B7D-4E91-A5C0-7D2E9B1F4A88"
             }
         }
     }
@@ -116,6 +117,47 @@ val injectAdminManifest = tasks.register<Exec>("injectAdminManifest") {
     )
 }
 
+val packageInnoSetup = tasks.register("packageInnoSetup") {
+    group = "distribution"
+    description = "使用 Inno Setup 将绿色版产物打包为可定制的 Windows 安装包"
+    dependsOn("createDistributable", "injectAdminManifest")
+    onlyIf {
+        System.getProperty("os.name").lowercase().contains("windows")
+    }
+    doLast {
+        val candidates = mutableListOf<File>()
+        val pathEnv = System.getenv("PATH") ?: ""
+        for (dir in pathEnv.split(File.pathSeparator)) {
+            val trimmed = dir.trim()
+            if (trimmed.isNotEmpty()) {
+                candidates.add(File(trimmed, "ISCC.exe"))
+                candidates.add(File(trimmed, "iscc.exe"))
+            }
+        }
+        candidates.add(File("C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe"))
+        candidates.add(File("C:\\Program Files\\Inno Setup 6\\ISCC.exe"))
+        System.getenv("LOCALAPPDATA")?.let { localAppData ->
+            candidates.add(File("$localAppData\\Programs\\Inno Setup 6\\ISCC.exe"))
+        }
+
+        val isccExe = candidates.firstOrNull { it.isFile }
+            ?: throw GradleException("未检测到 Inno Setup (ISCC.exe)。若仅需云端自动发版可忽略；本地打包请先安装 Inno Setup 6。")
+
+        val process = ProcessBuilder(
+            isccExe.absolutePath,
+            "/DAppVersion=$appVersion",
+            "scripts/installer/uiforge.iss"
+        ).directory(rootDir)
+            .inheritIO()
+            .start()
+
+        val exitCode = process.waitFor()
+        if (exitCode != 0) {
+            throw GradleException("Inno Setup 打包失败，退出码: $exitCode")
+        }
+    }
+}
+
 tasks.matching {
     it.name in listOf(
         "createDistributable",
@@ -136,7 +178,8 @@ tasks.matching {
         "packageDistributionForCurrentOS",
         "packageUberJarForCurrentOS",
         "packageReleaseUberJarForCurrentOS",
-        "injectAdminManifest"
+        "injectAdminManifest",
+        "packageInnoSetup"
     )
 }.configureEach {
     notCompatibleWithConfigurationCache("Desktop distribution/packaging tasks are not compatible with Gradle configuration cache")

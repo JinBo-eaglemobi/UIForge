@@ -135,7 +135,11 @@ fun AppSettingsDialog(
                             settingsViewModel = ctx.settingsViewModel
                         )
                         SettingCategory.ABOUT -> AboutSection(
-                            updateViewModel = ctx.updateViewModel
+                            updateViewModel = ctx.updateViewModel,
+                            onRerunOnboarding = {
+                                onDismiss()
+                                ctx.appViewModel.openOnboardingWizard()
+                            }
                         )
                     }
                 }
@@ -163,12 +167,18 @@ fun AppSettingsDialog(
         com.uiforge.utils.AppLogger.d("AppSettingsDialog", "Current Project Version: ${ProjectConfig.VERSION}")
     }
 
-    val draggableState = rememberDraggableDialogState()
+    val draggableState = rememberDraggableDialogState(
+        resizable = true,
+        cacheKey = "app_settings_dialog",
+        minWidth = 720.dp,
+        minHeight = 480.dp,
+        initialWidthRatio = 0.70f,
+        initialHeightRatio = 0.80f
+    )
 
     AppDraggableDialog(
         onDismissRequest = onDismiss,
-        state = draggableState,
-        modifier = Modifier.fillMaxWidth(0.90f).fillMaxHeight(0.90f)
+        state = draggableState
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),

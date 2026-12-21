@@ -14,12 +14,15 @@ import androidx.compose.ui.window.*
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.app_icon
 import org.jetbrains.compose.resources.painterResource
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.runBlocking
 import com.uiforge.manager.ConfigManager
 import com.uiforge.service.PerformanceWindowController
 import com.uiforge.ui.DesktopExitConfirmDialog
 import com.uiforge.ui.DesktopPerformanceWindow
+import com.uiforge.ui.DesktopWindowBoundsSupport
 import com.uiforge.extension.DesktopExtensions
 import com.uiforge.extension.DesktopWindowChromeState
 import com.uiforge.extension.LocalAppExtensionRegistry
@@ -40,6 +43,7 @@ import kotlin.math.abs
  *
  * @param args 命令行启动入参
  */
+@OptIn(FlowPreview::class)
 fun main(args: Array<String>) {
     // 0. 注册全局未捕获崩溃异常拦截器，确保任何 EDT/后台协程致命异常均被持久化写入本地日志
     Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
@@ -147,9 +151,15 @@ fun main(args: Array<String>) {
         com.uiforge.service.mcp.McpServerManager.start(host = host, port = port)
     }
 
-    // 同步加载上次保存的窗口状态
-    val savedWidth = runBlocking { configManager.loadKey("WINDOW_WIDTH") }?.toFloatOrNull() ?: 1280f
-    val savedHeight = runBlocking { configManager.loadKey("WINDOW_HEIGHT") }?.toFloatOrNull() ?: 800f
+    // 同步加载上次保存的窗口状态（归一化百分比，非法时直接回退默认比例并居中）
+    val windowSpec = runBlocking {
+        DesktopWindowBoundsSupport.restoreWindowSpec(
+            configManager = configManager,
+            keyPrefix = "WINDOW",
+            defaultWidthRatio = 0.90f,
+            defaultHeightRatio = 0.85f
+        )
+    }
     val isMaximized = runBlocking { configManager.loadKey("WINDOW_MAXIMIZED") } == "true"
 
     // 注册桌面宿主多窗口能力：由桌面独立置顶窗体接管 FPS HUD 与性能监控面板
@@ -159,20 +169,39 @@ fun main(args: Array<String>) {
     application {
         val windowState = rememberWindowState(
             placement = if (isMaximized) WindowPlacement.Maximized else WindowPlacement.Floating,
-            size = DpSize(savedWidth.dp, savedHeight.dp),
-            position = WindowPosition.Aligned(androidx.compose.ui.Alignment.Center)
+            size = windowSpec.size,
+            position = windowSpec.position
         )
 
         var showExitConfirmDialog by remember { mutableStateOf(false) }
         var mainComposeWindow by remember { mutableStateOf<androidx.compose.ui.awt.ComposeWindow?>(null) }
+        var isCustomMaximized by remember { mutableStateOf(isMaximized) }
+        var savedFloatingBounds by remember { mutableStateOf<java.awt.Rectangle?>(null) }
 
-        // 监听窗口尺寸变化，只在非全屏时实时保存尺寸
-        LaunchedEffect(windowState) {
-            snapshotFlow { windowState.size }
-                .filter { windowState.placement == WindowPlacement.Floating }
-                .collect { size ->
-                    configManager.saveKey("WINDOW_WIDTH", size.width.value.toString())
-                    configManager.saveKey("WINDOW_HEIGHT", size.height.value.toString())
+        // 监听窗口尺寸与位置变化，仅在浮动且未自定义最大化时防抖 350ms 保存百分比
+        LaunchedEffect(windowState, isCustomMaximized) {
+            snapshotFlow { windowState.size to windowState.position }
+                .filter { windowState.placement == WindowPlacement.Floating && !isCustomMaximized }
+                .debounce(350)
+                .collect { (size, position) ->
+                    val usableBounds = DesktopWindowBoundsSupport.getUsableBounds()
+                    val posX = when (position) {
+                        is WindowPosition.Absolute -> position.x.value
+                        else -> (usableBounds.x + (usableBounds.width - size.width.value) / 2)
+                    }
+                    val posY = when (position) {
+                        is WindowPosition.Absolute -> position.y.value
+                        else -> (usableBounds.y + (usableBounds.height - size.height.value) / 2)
+                    }
+                    DesktopWindowBoundsSupport.saveWindowBoundsRatios(
+                        configManager = configManager,
+                        keyPrefix = "WINDOW",
+                        widthDp = size.width.value,
+                        heightDp = size.height.value,
+                        posX = posX,
+                        posY = posY,
+                        usableBounds = usableBounds
+                    )
                 }
         }
 
@@ -199,9 +228,6 @@ fun main(args: Array<String>) {
             } catch (_: Throwable) {
                 // 忽略图标读取异常
             }
-
-            var isCustomMaximized by remember { mutableStateOf(isMaximized) }
-            var savedFloatingBounds by remember { mutableStateOf<java.awt.Rectangle?>(null) }
 
             // 首次启动时，若上次保存为最大化，根据配置决定是否贴合任务栏
             LaunchedEffect(Unit) {
@@ -230,7 +256,15 @@ fun main(args: Array<String>) {
                     if (windowState.placement == WindowPlacement.Maximized || isCustomMaximized) {
                         windowState.placement = WindowPlacement.Floating
                         isCustomMaximized = false
-                        savedFloatingBounds?.let { window.bounds = it }
+                        val gc = window.graphicsConfiguration
+                        val screenBounds = gc.bounds
+                        val targetBounds = savedFloatingBounds ?: java.awt.Rectangle(
+                            screenBounds.x + (screenBounds.width - windowSpec.pixelWidth) / 2,
+                            screenBounds.y + (screenBounds.height - windowSpec.pixelHeight) / 2,
+                            windowSpec.pixelWidth,
+                            windowSpec.pixelHeight
+                        )
+                        window.bounds = targetBounds
                     } else {
                         savedFloatingBounds = window.bounds
                         windowState.placement = WindowPlacement.Maximized
@@ -241,11 +275,13 @@ fun main(args: Array<String>) {
                     if (isCustomMaximized || windowState.placement == WindowPlacement.Maximized) {
                         windowState.placement = WindowPlacement.Floating
                         isCustomMaximized = false
-                        val fbW = (savedWidth.takeIf { it > 100f } ?: 1280f).toInt()
-                        val fbH = (savedHeight.takeIf { it > 100f } ?: 800f).toInt()
+                        val gc = window.graphicsConfiguration
+                        val usableBounds = DesktopWindowBoundsSupport.getUsableBounds(gc)
+                        val fbW = windowSpec.pixelWidth
+                        val fbH = windowSpec.pixelHeight
                         val targetBounds = savedFloatingBounds ?: java.awt.Rectangle(
-                            (window.graphicsConfiguration.bounds.width - fbW) / 2,
-                            (window.graphicsConfiguration.bounds.height - fbH) / 2,
+                            usableBounds.x + (usableBounds.width - fbW) / 2,
+                            usableBounds.y + (usableBounds.height - fbH) / 2,
                             fbW,
                             fbH
                         )

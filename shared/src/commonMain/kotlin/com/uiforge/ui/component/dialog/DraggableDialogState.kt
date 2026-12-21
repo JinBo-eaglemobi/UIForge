@@ -24,6 +24,8 @@ class DraggableDialogState(
     val minHeightDp: Dp = 260.dp,
     val initialWidthDp: Dp? = null,
     val initialHeightDp: Dp? = null,
+    val initialWidthRatio: Float? = null,
+    val initialHeightRatio: Float? = null,
     initialOffset: IntOffset = IntOffset.Zero
 ) {
     constructor(initialOffset: IntOffset) : this(
@@ -33,6 +35,8 @@ class DraggableDialogState(
         minHeightDp = 260.dp,
         initialWidthDp = null,
         initialHeightDp = null,
+        initialWidthRatio = null,
+        initialHeightRatio = null,
         initialOffset = initialOffset
     )
 
@@ -327,6 +331,8 @@ fun rememberDraggableDialogState(
     cacheKey: String? = null,
     initialWidth: Dp? = null,
     initialHeight: Dp? = null,
+    initialWidthRatio: Float? = null,
+    initialHeightRatio: Float? = null,
     minWidth: Dp = 360.dp,
     minHeight: Dp = 260.dp,
     initialOffset: IntOffset = IntOffset.Zero
@@ -339,6 +345,8 @@ fun rememberDraggableDialogState(
             minHeightDp = minHeight,
             initialWidthDp = initialWidth,
             initialHeightDp = initialHeight,
+            initialWidthRatio = initialWidthRatio,
+            initialHeightRatio = initialHeightRatio,
             initialOffset = initialOffset
         )
     }

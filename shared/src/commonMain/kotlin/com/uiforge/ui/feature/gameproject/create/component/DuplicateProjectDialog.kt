@@ -30,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.uiforge.ui.component.dialog.AppDraggableDialog
 import com.uiforge.ui.component.dialog.draggableDialogHandle
@@ -38,6 +37,8 @@ import com.uiforge.ui.component.dialog.rememberDraggableDialogState
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.warning
 import com.uiforge.ui.theme.warningContainer
+import org.jetbrains.compose.resources.stringResource
+import uiforge.composeapp.generated.resources.*
 
 /**
  * 项目同名冲突检测与决策弹窗组件。
@@ -48,6 +49,7 @@ import com.uiforge.ui.theme.warningContainer
 @Composable
 fun DuplicateProjectDialog(
     projectName: String,
+    conflictPath: String? = null,
     onOpenExisting: () -> Unit,
     onRenameOrDismiss: () -> Unit
 ) {
@@ -96,7 +98,7 @@ fun DuplicateProjectDialog(
 
                 // 标题
                 Text(
-                    text = "项目名称已存在",
+                    text = stringResource(Res.string.project_duplicate_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -119,24 +121,37 @@ fun DuplicateProjectDialog(
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.FolderOpen,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(spacing.small))
-                        Text(
-                            text = projectName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FolderOpen,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(spacing.small))
+                            Text(
+                                text = projectName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        if (!conflictPath.isNullOrBlank()) {
+                            Text(
+                                text = stringResource(Res.string.project_duplicate_conflict_path, conflictPath),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
 
@@ -153,7 +168,7 @@ fun DuplicateProjectDialog(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text("修改项目名称")
+                        Text(stringResource(Res.string.project_duplicate_rename))
                     }
 
                     // 打开已有项目（直接加载并进入工作区）
@@ -166,7 +181,7 @@ fun DuplicateProjectDialog(
                             contentColor = MaterialTheme.colorScheme.surface
                         )
                     ) {
-                        Text("打开已有项目")
+                        Text(stringResource(Res.string.project_duplicate_open_existing))
                     }
                 }
             }

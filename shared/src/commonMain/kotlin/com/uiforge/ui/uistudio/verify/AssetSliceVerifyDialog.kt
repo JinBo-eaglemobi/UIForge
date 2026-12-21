@@ -127,10 +127,10 @@ fun AssetSliceVerifyDialog(
     var toolMode by remember { mutableStateOf(VerifyToolMode.SELECT) }
     var isSnapping by remember { mutableStateOf(false) }
 
-    // 左右边栏动态可调节宽度（遵循 column-resizer 规范）
+    // 左右边栏动态可调节宽度比例（遵循 column-resizer 规范）
     val density = LocalDensity.current
-    var leftPanelWidth by remember { mutableStateOf(260.dp) }
-    var rightPanelWidth by remember { mutableStateOf(280.dp) }
+    var leftPanelWidthRatio by remember { mutableStateOf(0.22f) }
+    var rightPanelWidthRatio by remember { mutableStateOf(0.24f) }
 
     // 撤销与重做历史快照栈（最大深度 50 步）
     val undoStack = remember { mutableStateListOf<List<EditableSliceItem>>() }
@@ -603,138 +603,149 @@ fun AssetSliceVerifyDialog(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
                     // 三栏工作台主体：左侧元件清单 | 中间交互画布 | 右侧固定属性面板
-                    Row(modifier = Modifier.fillMaxSize()) {
-                        // 1. 左侧元件清单面板 (动态宽度，支持拖拽调整)
-                        AssetSliceListPanel(
-                            items = editableItems,
-                            selectedItemId = selectedItemId,
-                            modifier = Modifier.width(leftPanelWidth),
-                            onSelectItem = { id ->
-                                selectedItemId = id
-                                if (id != null) {
-                                    val target = editableItems.find { it.id == id }
-                                    if (target != null) {
-                                        val b = target.bounds
-                                        val centerX = (b.left + b.right) / 2f
-                                        val centerY = (b.top + b.bottom) / 2f
-                                        val vpW = if (canvasViewportSize.width > 0) canvasViewportSize.width.toFloat() else 800f
-                                        val vpH = if (canvasViewportSize.height > 0) canvasViewportSize.height.toFloat() else 600f
-                                        panOffset = Offset(
-                                            x = vpW / 2f - centerX * scale,
-                                            y = vpH / 2f - centerY * scale
-                                        )
-                                    }
-                                }
-                            },
-                            onDeleteItem = { id ->
-                                recordSnapshot()
-                                editableItems.removeAll { it.id == id }
-                                if (selectedItemId == id) selectedItemId = null
-                                autoPersistDraft()
-                            }
-                        )
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val leftPanelWidth = (this.maxWidth * leftPanelWidthRatio).coerceIn(160.dp, 500.dp)
+                        val rightPanelWidth = (this.maxWidth * rightPanelWidthRatio).coerceIn(180.dp, 560.dp)
 
-                        // 左侧拖拽调宽手柄
-                        VerticalSplitter(onDrag = { delta ->
-                            val deltaDp = with(density) { delta.toDp() }
-                            leftPanelWidth = (leftPanelWidth + deltaDp).coerceIn(160.dp, 500.dp)
-                        })
-
-                        // 2. 中间交互画布区域 (自适应撑满剩余宽度，强制 clipToBounds 防止溢出遮盖侧栏)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clipToBounds()
-                                .onSizeChanged { canvasViewportSize = it }
-                        ) {
-                            if (isLoadingImage) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator()
-                                }
-                            } else {
-                                AssetSliceCanvas(
-                                    imageBitmap = effectiveBitmap,
-                                    items = editableItems,
-                                    selectedItemId = selectedItemId,
-                                    toolMode = toolMode,
-                                    scale = scale,
-                                    panOffset = panOffset,
-                                    onScaleChange = { scale = it },
-                                    onPanChange = { panOffset = it },
-                                    onSelectItem = { selectedItemId = it },
-                                    onUpdateItemBounds = { id, newRect ->
-                                        val idx = editableItems.indexOfFirst { it.id == id }
-                                        if (idx != -1) {
-                                            editableItems[idx] = editableItems[idx].copy(bounds = newRect)
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            // 1. 左侧元件清单面板 (动态宽度，支持拖拽调整)
+                            AssetSliceListPanel(
+                                items = editableItems,
+                                selectedItemId = selectedItemId,
+                                modifier = Modifier.width(leftPanelWidth),
+                                onSelectItem = { id ->
+                                    selectedItemId = id
+                                    if (id != null) {
+                                        val target = editableItems.find { it.id == id }
+                                        if (target != null) {
+                                            val b = target.bounds
+                                            val centerX = (b.left + b.right) / 2f
+                                            val centerY = (b.top + b.bottom) / 2f
+                                            val vpW = if (canvasViewportSize.width > 0) canvasViewportSize.width.toFloat() else 800f
+                                            val vpH = if (canvasViewportSize.height > 0) canvasViewportSize.height.toFloat() else 600f
+                                            panOffset = Offset(
+                                                x = vpW / 2f - centerX * scale,
+                                                y = vpH / 2f - centerY * scale
+                                            )
                                         }
-                                    },
-                                    onBeforeTransform = { recordSnapshot() },
-                                    onAddNewItem = { newRect ->
-                                        recordSnapshot()
-                                        val newId = "asset_${editableItems.size + 1}"
-                                        val newItem = EditableSliceItem(
-                                            id = newId,
-                                            name = "新图元 ${editableItems.size + 1}",
-                                            category = "自定义",
-                                            blockType = UIBlockType.IMAGE,
-                                            bounds = newRect
-                                        )
-                                        editableItems.add(newItem)
-                                        selectedItemId = newId
-                                        autoPersistDraft()
-                                        Toast.show("已补录新图元: ${newItem.name} (可继续画框)", ToastType.SUCCESS)
                                     }
-                                )
-                            }
-
-                            if (isMattingSource) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(Color.Black.copy(alpha = 0.65f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    MattingTaskProgressCard(
-                                        steps = mattingSteps,
-                                        totalElapsedSeconds = mattingElapsedSeconds,
-                                        overallProgressRatio = mattingProgressRatio
-                                    )
-                                }
-                            }
-                        }
-
-                        // 右侧拖拽调宽手柄
-                        VerticalSplitter(onDrag = { delta ->
-                            val deltaDp = with(density) { delta.toDp() }
-                            rightPanelWidth = (rightPanelWidth - deltaDp).coerceIn(180.dp, 560.dp)
-                        })
-
-                        // 3. 右侧固定属性面板 (Inspector, 动态宽度，支持拖拽调整)
-                        val currentSelectedItem = editableItems.find { it.id == selectedItemId }
-                        AssetSlicePropertyPanel(
-                            selectedItem = currentSelectedItem,
-                            modifier = Modifier.width(rightPanelWidth),
-                            onDeselect = { selectedItemId = null },
-                            onSnapItem = { snapSingleItem(it) },
-                            onUpdateItem = { updated ->
-                                recordSnapshot()
-                                val idx = editableItems.indexOfFirst { it.id == updated.id }
-                                if (idx != -1) {
-                                    editableItems[idx] = updated
+                                },
+                                onDeleteItem = { id ->
+                                    recordSnapshot()
+                                    editableItems.removeAll { it.id == id }
+                                    if (selectedItemId == id) selectedItemId = null
                                     autoPersistDraft()
                                 }
-                            },
-                            onDeleteItem = { id ->
-                                recordSnapshot()
-                                editableItems.removeAll { it.id == id }
-                                if (selectedItemId == id) selectedItemId = null
-                                autoPersistDraft()
+                            )
+
+                            // 左侧拖拽调宽手柄
+                            VerticalSplitter(onDrag = { delta ->
+                                val deltaDp = with(density) { delta.toDp() }
+                                val newWidth = (leftPanelWidth + deltaDp).coerceIn(160.dp, 500.dp)
+                                if (this@BoxWithConstraints.maxWidth > 0.dp) {
+                                    leftPanelWidthRatio = (newWidth / this@BoxWithConstraints.maxWidth).coerceIn(0.12f, 0.42f)
+                                }
+                            })
+
+                            // 2. 中间交互画布区域 (自适应撑满剩余宽度，强制 clipToBounds 防止溢出遮盖侧栏)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clipToBounds()
+                                    .onSizeChanged { canvasViewportSize = it }
+                            ) {
+                                if (isLoadingImage) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator()
+                                    }
+                                } else {
+                                    AssetSliceCanvas(
+                                        imageBitmap = effectiveBitmap,
+                                        items = editableItems,
+                                        selectedItemId = selectedItemId,
+                                        toolMode = toolMode,
+                                        scale = scale,
+                                        panOffset = panOffset,
+                                        onScaleChange = { scale = it },
+                                        onPanChange = { panOffset = it },
+                                        onSelectItem = { selectedItemId = it },
+                                        onUpdateItemBounds = { id, newRect ->
+                                            val idx = editableItems.indexOfFirst { it.id == id }
+                                            if (idx != -1) {
+                                                editableItems[idx] = editableItems[idx].copy(bounds = newRect)
+                                            }
+                                        },
+                                        onBeforeTransform = { recordSnapshot() },
+                                        onAddNewItem = { newRect ->
+                                            recordSnapshot()
+                                            val newId = "asset_${editableItems.size + 1}"
+                                            val newItem = EditableSliceItem(
+                                                id = newId,
+                                                name = "新图元 ${editableItems.size + 1}",
+                                                category = "自定义",
+                                                blockType = UIBlockType.IMAGE,
+                                                bounds = newRect
+                                            )
+                                            editableItems.add(newItem)
+                                            selectedItemId = newId
+                                            autoPersistDraft()
+                                            Toast.show("已补录新图元: ${newItem.name} (可继续画框)", ToastType.SUCCESS)
+                                        }
+                                    )
+                                }
+
+                                if (isMattingSource) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Color.Black.copy(alpha = 0.65f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        MattingTaskProgressCard(
+                                            steps = mattingSteps,
+                                            totalElapsedSeconds = mattingElapsedSeconds,
+                                            overallProgressRatio = mattingProgressRatio
+                                        )
+                                    }
+                                }
                             }
-                        )
+
+                            // 右侧拖拽调宽手柄
+                            VerticalSplitter(onDrag = { delta ->
+                                val deltaDp = with(density) { delta.toDp() }
+                                val newWidth = (rightPanelWidth - deltaDp).coerceIn(180.dp, 560.dp)
+                                if (this@BoxWithConstraints.maxWidth > 0.dp) {
+                                    rightPanelWidthRatio = (newWidth / this@BoxWithConstraints.maxWidth).coerceIn(0.12f, 0.42f)
+                                }
+                            })
+
+                            // 3. 右侧固定属性面板 (Inspector, 动态宽度，支持拖拽调整)
+                            val currentSelectedItem = editableItems.find { it.id == selectedItemId }
+                            AssetSlicePropertyPanel(
+                                selectedItem = currentSelectedItem,
+                                modifier = Modifier.width(rightPanelWidth),
+                                onDeselect = { selectedItemId = null },
+                                onSnapItem = { snapSingleItem(it) },
+                                onUpdateItem = { updated ->
+                                    recordSnapshot()
+                                    val idx = editableItems.indexOfFirst { it.id == updated.id }
+                                    if (idx != -1) {
+                                        editableItems[idx] = updated
+                                        autoPersistDraft()
+                                    }
+                                },
+                                onDeleteItem = { id ->
+                                    recordSnapshot()
+                                    editableItems.removeAll { it.id == id }
+                                    if (selectedItemId == id) selectedItemId = null
+                                    autoPersistDraft()
+                                }
+                            )
+                        }
                     }
                 }
             }
