@@ -70,9 +70,10 @@
     - 自动感知系统安装环境，支持一键无损热注入 6 大主流 AI 研发客户端配置文件：`OpenCode`、`Claude Code`、`Claude Desktop`、`Gemini CLI`、`Cursor` 与 `Antigravity`；
     - 每个客户端提供专属卡片与独立 Toggle 开关，一键开启即自动将端口与协议注入对应配置 JSON，杜绝人工修改语法的踩坑风险；
   - **手动高级配置代码区块**：提供标准 `mcpServers` JSON 片段一键拷贝，供自研客户端或定制代理快速接入。
-- **运行态工作区实时感知与性能诊断 (`get_runtime_status` / `get_performance_metrics`)**：
+- **运行态工作区实时感知与性能诊断 (`get_runtime_status` / `get_performance_metrics` / 独立性能监控窗体)**：
   - `get_runtime_status` 除返回软件版本与 API 凭证脱敏状态外，实时通过 `McpUiActionPipeline` 暴露 `activeWorkspace` 对象；
-  - `get_performance_metrics`（核心直露工具）实时聚合返回 FPS、平均/P95/峰值帧耗时、`SystemPerformanceMonitor` 历史样本趋势（最多 120 条）、`PerformanceMonitor` 自动捕获并归因的掉帧场景明细（支持 `minSeverity`、`minFrameMs`、`dropLimit` 过滤与 `resetStats`）及可选 `app_perf.log` 磁盘尾日志；
+  - `get_performance_metrics`（核心直露工具）实时聚合返回 FPS、平均/P95/峰值帧耗时、`SystemPerformanceMonitor` 历史样本趋势（最多 120 条）、`PerformanceMonitor` 自动捕获并归因的掉帧场景明细（支持 `minSeverity`、`minFrameMs`、`dropLimit` 过滤与 `resetStats`）、真实采样并脱敏的 UI 线程阻塞堆栈（`FrameDropStackSampler`）及可选 `app_perf.log` 磁盘尾日志；
+  - **独立性能监控窗体与置顶 FPS HUD**：性能诊断已从 `LogViewerDialog` 彻底拆分为独立桌面自由窗体 `DesktopPerformanceWindow`（非桌面端回退 `PerformanceMonitorDialog`），支持即时设定掉帧判定阈值（最低 FPS / 单帧耗时上限 / 堆栈采样阈值）并在卡片内展开与复制阻塞堆栈；FPS 浮窗在桌面端以独立 `alwaysOnTop = true`、`Type.UTILITY`、非抢焦透明小窗（`DesktopFpsHudWindow`）常驻置顶，不会被应用内任意弹窗或遮罩盖住；底栏“系统和性能”浮层（`SystemResourceCapsule`）点击钉住后支持点击外部区域自动收起；
   - 涵盖当前活跃工作区模式（`UI_STUDIO`）、工程名（`projectName`）、当前活动视图与分辨率、当前页面被选中的元素组件（`selectedBlock` 及其内部子组件 `children` 的 ID/类型/宽高摘要）以及当前激活容器视口（`activeContainer`），供 AI 自主调用工具查询，零上下文注入污染；
 - **Compose 动态语义感知与拟人化交互（由 `compose-hot-reload` 提供）**：
   - 调用 `compose-hot-reload_get_semantic_tree` 实时获取运行中 UI 的原生无障碍语义树（含 `isPopup` 浮层弹窗节点与精确 `bounds`）；

@@ -182,7 +182,16 @@ fun SelectAllOutlinedTextField(
                     innerTextField = innerTextField,
                     placeholder = placeholder,
                     label = label,
-                    leadingIcon = leadingIcon,
+                    leadingIcon = if (leadingIcon != null) {
+                        {
+                            Box(
+                                modifier = Modifier.padding(start = spacing.small),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                leadingIcon()
+                            }
+                        }
+                    } else null,
                     trailingIcon = trailingIcon,
                     singleLine = singleLine,
                     enabled = enabled,

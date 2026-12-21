@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import com.uiforge.data.repository.TemplateRepository
+import com.uiforge.model.FrameDropThresholdConfig
 import com.uiforge.model.app.PromptLanguage
 import com.uiforge.model.app.ShortcutAction
 import com.uiforge.manager.ConfigManager
+import com.uiforge.service.PerformanceMonitor
 
 /**
  * 专门负责应用配置持久化管理的 ViewModel
@@ -19,6 +21,7 @@ class AppSettingsViewModel(
     companion object {
         const val KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS = "BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS"
         const val KEY_SHOW_FPS_HUD = "SHOW_FPS_HUD"
+        const val KEY_FRAME_DROP_MONITOR_ENABLED = "FRAME_DROP_MONITOR_ENABLED"
     }
 
     /**
@@ -224,6 +227,46 @@ class AppSettingsViewModel(
      */
     suspend fun getShowFpsHud(): Boolean {
         return configManager.loadKey(KEY_SHOW_FPS_HUD)?.toBooleanStrictOrNull() ?: false
+    }
+
+    /**
+     * 保存是否开启掉帧监控与堆栈采样
+     */
+    fun saveFrameDropMonitorEnabled(enabled: Boolean) {
+        PerformanceMonitor.setMonitorEnabled(enabled)
+        viewModelScope.launch {
+            configManager.saveKey(KEY_FRAME_DROP_MONITOR_ENABLED, enabled.toString())
+        }
+    }
+
+    /**
+     * 获取是否开启掉帧监控与堆栈采样（默认 false）
+     */
+    suspend fun getFrameDropMonitorEnabled(): Boolean {
+        return configManager.loadKey(KEY_FRAME_DROP_MONITOR_ENABLED)?.toBooleanStrictOrNull() ?: false
+    }
+
+    /**
+     * 保存掉帧告警与堆栈采样阈值配置
+     */
+    fun savePerfThresholds(config: FrameDropThresholdConfig) {
+        viewModelScope.launch {
+            configManager.saveKey(FrameDropThresholdConfig.KEY_FRAME_DROP_MIN_FPS, config.minFpsThreshold.toString())
+            configManager.saveKey(FrameDropThresholdConfig.KEY_FRAME_DROP_MAX_MS, config.maxFrameMsThreshold.toString())
+            configManager.saveKey(FrameDropThresholdConfig.KEY_STACK_SAMPLE_THRESHOLD_MS, config.stackSampleThresholdMs.toString())
+        }
+    }
+
+    /**
+     * 加载掉帧告警与堆栈采样阈值配置（不存在时返回默认配置）
+     */
+    suspend fun loadPerfThresholds(): FrameDropThresholdConfig {
+        val minFps = configManager.loadKey(FrameDropThresholdConfig.KEY_FRAME_DROP_MIN_FPS)?.toIntOrNull() ?: 20
+        val maxMs = configManager.loadKey(FrameDropThresholdConfig.KEY_FRAME_DROP_MAX_MS)?.toDoubleOrNull() ?: 50.0
+        val stackMs = configManager.loadKey(FrameDropThresholdConfig.KEY_STACK_SAMPLE_THRESHOLD_MS)?.toDoubleOrNull() ?: 50.0
+        return FrameDropThresholdConfig.fromMinFps(minFps, stackMs).copy(
+            maxFrameMsThreshold = maxMs
+        )
     }
     
     /**

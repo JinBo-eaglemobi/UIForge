@@ -6,7 +6,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,8 +26,6 @@ import com.uiforge.service.SystemPerformanceMonitor
 import com.uiforge.ui.theme.AppShapes
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.warning
-import com.uiforge.utils.AppLogger
-import com.uiforge.utils.LogFilterType
 import com.uiforge.utils.Toast
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -93,7 +91,7 @@ fun SystemResourceBentoPopup(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Default.Speed,
+                        imageVector = Icons.Default.Memory,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(18.dp)
@@ -141,11 +139,11 @@ fun SystemResourceBentoPopup(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "堆内存: $heapUsed / $heapCommitted",
+                        text = stringResource(Res.string.sys_res_heap_detail, heapUsed, heapCommitted),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text(
-                        text = "上限 $heapMax",
+                        text = stringResource(Res.string.sys_res_heap_limit, heapMax),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -170,17 +168,20 @@ fun SystemResourceBentoPopup(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "进程 CPU: ${((snapshot.cpu.processCpuPercent * 10).roundToInt() / 10.0)}%",
+                        text = stringResource(
+                            Res.string.sys_res_proc_cpu_short,
+                            ((snapshot.cpu.processCpuPercent * 10).roundToInt() / 10.0).toString()
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "线程: ${snapshot.activeThreads} 个",
+                        text = stringResource(Res.string.sys_res_threads_short, snapshot.activeThreads),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "GC: ${snapshot.gcCount}次 (${snapshot.gcTimeMs}ms)",
+                        text = stringResource(Res.string.sys_res_gc_short, snapshot.gcCount.toInt(), snapshot.gcTimeMs.toInt()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -208,7 +209,7 @@ fun SystemResourceBentoPopup(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "物理内存: $usedPhysical / $totalPhysical",
+                        text = stringResource(Res.string.sys_res_phys_mem_short, usedPhysical, totalPhysical),
                         style = MaterialTheme.typography.bodySmall,
                         fontSize = 11.sp
                     )
@@ -239,7 +240,7 @@ fun SystemResourceBentoPopup(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "整机 CPU (${snapshot.cpu.availableProcessors} 核心)",
+                        text = stringResource(Res.string.sys_res_host_cpu_short, snapshot.cpu.availableProcessors),
                         style = MaterialTheme.typography.bodySmall
                     )
                     Text(
@@ -263,38 +264,19 @@ fun SystemResourceBentoPopup(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
-            // 4. 底部操作栏：GC 清理 + 查看性能日志
-            Row(
+            // 4. 底部操作栏：全宽 GC 清理按钮
+            AppButton(
+                text = stringResource(Res.string.sys_res_action_gc),
+                onClick = {
+                    SystemPerformanceMonitor.triggerGc()
+                    Toast.show(gcSuccessMsg, ToastType.SUCCESS)
+                },
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        SystemPerformanceMonitor.triggerGc()
-                        Toast.show(gcSuccessMsg, ToastType.SUCCESS)
-                    },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    modifier = Modifier.height(28.dp).tip("手动触发 JVM 垃圾回收，即刻回收闲置内存")
-                ) {
-                    Icon(Icons.Default.CleaningServices, null, modifier = Modifier.size(13.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(Res.string.sys_res_action_gc), style = MaterialTheme.typography.labelSmall)
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        onDismiss()
-                        AppLogger.openLogViewer(LogFilterType.PERF)
-                    },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    modifier = Modifier.height(28.dp).tip("打开日志查看器并定位到性能诊断日志")
-                ) {
-                    Icon(Icons.Default.Speed, null, modifier = Modifier.size(13.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(Res.string.sys_res_view_perf_logs), style = MaterialTheme.typography.labelSmall)
-                }
-            }
+                icon = Icons.Default.CleaningServices,
+                tier = AppButtonTier.COMPACT,
+                variant = AppButtonVariant.TONAL,
+                tooltip = stringResource(Res.string.sys_res_gc_tooltip)
+            )
         }
     }
 }

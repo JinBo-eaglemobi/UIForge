@@ -229,6 +229,11 @@ AI 体系是 UI Forge 的智能大脑与核心生产力引擎。系统聚焦**�
     - **Token 估算为近似值**：阈值取 0.7 倍上限留余量，仅用于触发清洗，不作为精确计量；
     - **图片回传增加云端上下文累积**：已通过缩略 + 单次 8 张 / 每请求 6 张预算控制，长会话下仍会逐步增长，由守卫兜底；
     - **素材哈希一致性副作用**（详见 05 册 §四）：`TurnCheckpoint` 回滚与撤销栈可能把旧哈希写回页面（下次加载/刷新自愈）；`selectedAssetHash` 等 UI 状态不重映射；`removeAssetBackground` 的「去背景保持原哈希」不再成立（下次加载/刷新会改为真实 SHA-256 并迁移引用）。
+29. **【智能继续执行、错误自适应恢复与严禁切换协议规范】**：
+    - **严禁切换 API 协议铁律**：在 AI 对话、工具流与错误恢复卡片（`ChatErrorActionCard` / `ChatErrorRecoveryPolicy`）中**永远禁止**实现或引导“切换 API 协议”的功能与提示；API 通信协议（`GENERATE_CONTENT` / `INTERACTIONS`）仅允许用户自行前往全局「设置」手动切换；
+    - **重试次数严格遵循设置**：所有自动重试与自愈循环（`GeminiChatEngine` 网络重试及 `AiAgentDelegate` 的 `INPUT_TOKEN_EXCEEDED` 自动压缩自愈续跑）均统一读取 `chatEngine.resolveEffectiveMaxRetryCount()`，严禁硬编码额外静默重试；
+    - **未识别服务端错误码记录与显式提示**：`ChatErrorClassifier` 在 `UNKNOWN` 分支自动提取未适配的 HTTP 错误码（`unrecognizedErrorCode`），通过 `AppLogger.w` 落盘并在 `ChatErrorActionCard` 展示开发者提示条，便于后续针对性适配；
+    - **工具轨迹投影与断点智能续跑**：`AiAgentToolFeedback.buildHistoryItemText` 与 `buildResumeContextBlock` 将中断/失败消息的 `toolCalls` 摘要与 `errorMessage` 投影至历史上下文；`checkAndResumePendingAiTurn` 在远端 `interactionId` 过期时降级为本地历史续跑；用户点击错误卡片「继续执行」按钮（`resumeInterruptedTurn`）或输入短恢复指令（如「继续」「继续执行」「continue」）时自动注入 `<resume_context>` 并约束模型先核对最新状态、勿重复已完成工作。
 
 ---
 

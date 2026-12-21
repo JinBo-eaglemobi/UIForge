@@ -19,7 +19,7 @@
 | **图元模型与树协议** | `model/ui/BaseBlock.kt`、`UIStudioBlock.kt`、`UIStudioPage.kt`、`UIStudioProjectConfig.kt`、`UIViewFolder.kt`、`BlockProperties.kt`、`UIBlockType.kt`、`SerialRect.kt` |
 | **工程持久化 / 分页落盘** | `data/repository/TemplateRepository.kt`、`data/TemplateFile.kt`、`utils/LocalFileStorage.kt` |
 | **素材库双向同步 / 切片导入 / 去背** | `service/studio/StudioAssetManagerService.kt`、`ui/uistudio/delegate/AssetLibraryDelegate.kt`（`healAssetLibrary` / `revalidateAssetHashes` 门面）、`ui/uistudio/delegate/AssetHashRevalidator.kt`（哈希重校验算法）、`ui/uistudio/model/AssetHashRemapper.kt`（图元 `assetHash` 引用迁移）、`service/assetsheet/*`、`ui/uistudio/verify/AssetSliceVerifyDialog.kt`、`service/LocalMattingService.kt`、`composeResources/files/scripts/remove_bg.py` |
-| **AI 多轮对话 / 生图 / 流量日志** | `service/ai/GeminiChatEngine.kt`、`service/ai/InteractionsInputSanitizer.kt`（输入 Token 守卫）、`service/chat/ChatErrorClassifier.kt`、`service/AIGenerationService.kt`、`service/job/ImageJobManager.kt`、`utils/SecretRedactor.kt`（密钥脱敏）、`ui/uistudio/delegate/AiAgentDelegate.kt`、`ui/uistudio/delegate/AiAgentToolFeedback.kt`（工具反馈：完整性校验 / FunctionResponse 装配）、`ui/component/chat/*`、`ui/component/chat/traffic/StudioSessionLogDialog.kt`、`ui/uistudio/chat/UIProjectAiStudioDialog.kt` |
+| **AI 多轮对话 / 生图 / 流量日志** | `service/ai/GeminiChatEngine.kt`、`service/ai/InteractionsInputSanitizer.kt`（输入 Token 守卫）、`service/chat/ChatErrorClassifier.kt`、`service/chat/ChatErrorRecoveryPolicy.kt`、`service/AIGenerationService.kt`、`service/job/ImageJobManager.kt`、`utils/SecretRedactor.kt`（密钥脱敏）、`ui/uistudio/delegate/AiAgentDelegate.kt`、`ui/uistudio/delegate/AiAgentToolFeedback.kt`（工具反馈：完整性校验 / FunctionResponse 装配）、`ui/component/chat/*`、`ui/component/chat/traffic/StudioSessionLogDialog.kt`、`ui/uistudio/chat/UIProjectAiStudioDialog.kt` |
 | **MCP 服务 / 双通道工具注册与策略** | `service/tool/ToolHub.kt`、`ToolExposurePolicy.kt`、`service/tool/mcp/McpToolRegistry.kt`、`service/tool/ai/AiToolRegistry.kt`、`AiToolExecutionDispatcher.kt`、`service/mcp/*`、`jvmMain/.../McpServerManager.kt` |
 | **游戏工程脚手架 / UI 导出 / 图集打包** | `viewmodel/GameProjectViewModel.kt`、`ui/feature/gameproject/GameProjectWorkspaceScreen.kt`、`service/game/GameScaffoldBridge.kt`、`jvmMain/.../GameUiExportService.kt`、`GameUiLayoutSerializer.kt`、`service/atlas/AtlasPackerService.kt`、`MaxRectsBinPacker.kt` |
 | **外部文件只读隔离沙盒** | `service/sandbox/ExternalSandboxManager.kt`、`UifbBinaryCodec.kt`、`SandboxJsonLayoutParser.kt`、`ui/sandbox/ExternalSandboxScreen.kt` |
@@ -78,12 +78,13 @@ UIForge/
 
 ### 3.2 运行时本地数据目录 (`~/.uiforge/`)
 由 `GlobalAppEnv` 与 `LocalFileStorage` 管理：
-- `templates/{sanitizedProjectName}/`：
-  - `template.json`：`UIStudioProjectConfig`（工程元信息、`viewFolders`、`pageIndex` 轻量清单、`exportConfig`、`gameProjectPath`）
+- `templates/{sanitizedProjectName}/`（或自定义保存父目录 `{customParentDir}/{sanitizedProjectName}/`，由 `ui_projects_registry.json` 映射）：
+  - `template.json`：`UIStudioProjectConfig`（工程元信息、`projectDir`、`viewFolders`、`pageIndex` 轻量清单、`exportConfig`、`gameProjectPath`）
   - `pages/{pageId}.json`：各平级视图 `UIStudioPage` 独立原子落盘
   - `asset_library.json` 与 `assets/`：素材库账本与本地切片资产
   - `viewport_cache.json`、`workspace_layout.json`：视图/容器缩放平移记忆、面板比例与文件夹展开态（`expandedFolderIds` / `expandedViewFolderIds`）
   - `sessions/{sessionId}.json`、`agent_config.json`、`agent_pref.json`、`reference_docs.json`：项目级 AI 会话、Agent 偏好与外链文档索引
+- `ui_projects_registry.json`：自定义目录 UI Studio 项目路径映射注册表（`UIProjectRegistry`）
 - `sessions/{safeScope}/{sessionId}/traffic/`：`{seq}_REQ.json` / `{seq}_RESP.json` 原始模型通信报文
 - `prompts/`、`skills/`、`scripts/`：外部覆写优先的 AI 提示词、技能规范与 Python 抠图脚本
 - `gameProjects/registry.json`：已纳管游戏工程注册表
@@ -96,14 +97,14 @@ UIForge/
 ### 4.1 四端宿主模块
 | 模块 | 关键文件与职责 |
 | :--- | :--- |
-| **`desktopApp/`** | `build.gradle.kts`（Tag 版本推导、JVM 参数与 MSI/EXE/DMG/DEB 打包）；`src/main/kotlin/com/uiforge/main.kt`（异常拦截、Windows UAC 自提权、`app.vmoptions` 启动注入与重启、`LocalAppExtensionRegistry` 注入）；`extension/{DesktopExtensions, DesktopWindowChromeState}.kt`；`rendering/{SkikoRenderApiOption, SkikoGpuPriorityOption, SkikoBufferingOption, SkikoRenderingConfig, SkikoVmOptionsCodec, SkikoVmOptionsStore}.kt`（27 项 Skiko 参数与差分落盘）；`ui/{DesktopWindowDragArea, DesktopWindowControls, DesktopExitConfirmDialog}.kt`、`ui/settings/{DesktopSkikoRenderingSettings.kt, component/{SkikoSettingRowWrapper, SkikoTextSettingControl}.kt}`；`src/test/.../SkikoVmOptionsCodecTest.kt`；`resources/app.manifest`（`requireAdministrator`） |
+| **`desktopApp/`** | `build.gradle.kts`（Tag 版本推导、JVM 参数与 MSI/EXE/DMG/DEB 打包）；`src/main/kotlin/com/uiforge/main.kt`（异常拦截、Windows UAC 自提权、`app.vmoptions` 启动注入与重启、`LocalAppExtensionRegistry` 注入、独立置顶 FPS HUD 与性能监控窗体宿主）；`extension/{DesktopExtensions, DesktopWindowChromeState}.kt`；`rendering/{SkikoRenderApiOption, SkikoGpuPriorityOption, SkikoBufferingOption, SkikoRenderingConfig, SkikoVmOptionsCodec, SkikoVmOptionsStore}.kt`（27 项 Skiko 参数与差分落盘）；`ui/{DesktopWindowDragArea, DesktopWindowControls, DesktopExitConfirmDialog, DesktopFpsHudWindow, DesktopPerformanceWindow}.kt`、`ui/settings/{DesktopSkikoRenderingSettings.kt, component/{SkikoSettingRowWrapper, SkikoTextSettingControl}.kt}`；`src/test/.../SkikoVmOptionsCodecTest.kt`；`resources/app.manifest`（`requireAdministrator`） |
 | **`androidApp/`** | `build.gradle.kts`；`AndroidManifest.xml`；`src/main/kotlin/com/uiforge/MainActivity.kt`（Edge-to-Edge、初始化 Context 并挂载 `App()`）；`res/`（图标与 `strings.xml`） |
 | **`webApp/`** | `build.gradle.kts`；`webpack.config.d/`（`force_dev_mode.js`, `https.js`, `webpack.resolve.js`）；`src/webMain/kotlin/com/uiforge/main.kt`（预加载 `AlimamaShuHeiTi-Bold.woff2` 后 `ComposeViewport` 挂载 `App()`）；`resources/{index.html, styles.css}` |
 | **`iosApp/`** | Xcode 工程（独立于 Gradle）：`Configuration/Config.xcconfig`、`iosApp/{iOSApp.swift, ContentView.swift, Info.plist, Assets.xcassets}`，消费 `shared/iosMain` 导出的 `Shared.framework`（`MainViewControllerKt.MainViewController()`） |
 
 ### 4.2 `shared` 平台源码集 (`jvmMain` / `androidMain` / `jsMain` / `iosMain` / `commonTest`)
 - **共性 `expect/actual` 桥接（四端均具备对应 `.jvm.kt` / `.android.kt` / `.js.kt` / `.ios.kt`）**：
-  `Platform`、`AppWindowHolder`、`PlatformLocale`、`accessibility/PlatformSemanticsBridge`、`data/TemplateFile`、`manager/ConfigManager`、`service/{EnvironmentCheckService, SystemMetricsCollector}`、`service/game/GameScaffoldBridge`、`service/mcp/{McpController, McpClientConfigManager}`、`service/sandbox/UifbBinaryCodec`、`ui/theme/PlatformTheme`、`ui/uistudio/model/BuiltInTemplateResourceLoader`、`utils/{AppLogger, BlockingAwait, ConcurrentCollections, DeviceIdProvider, FileSystemExtend, FileUtils, ImageExtensions, LocalFileStorage, ResourceUtils}`。
+  `Platform`、`AppWindowHolder`、`PlatformLocale`、`accessibility/PlatformSemanticsBridge`、`data/TemplateFile`、`manager/ConfigManager`、`service/{EnvironmentCheckService, FrameDropStackSampler, SystemMetricsCollector}`、`service/game/GameScaffoldBridge`、`service/mcp/{McpController, McpClientConfigManager}`、`service/sandbox/UifbBinaryCodec`、`ui/theme/PlatformTheme`、`ui/uistudio/model/BuiltInTemplateResourceLoader`、`utils/{AppLogger, BlockingAwait, ConcurrentCollections, DeviceIdProvider, FileSystemExtend, FileUtils, ImageExtensions, LocalFileStorage, PlatformFileKitSupport, ResourceUtils}`。
 - **桌面端/移动端特有 `actual`**：
   - `extend/ClipboardExtend.{jvm,android}.kt`、`ui/component/chat/drop/FileDropTarget.{jvm,android}.kt`
   - `ui/common/{ScrollbarAdapter, HorizontalScrollbarAdapter}.{jvm,android,js}.kt`
@@ -144,11 +145,11 @@ UIForge/
   - `AppViewModel.kt`、`AppSettingsViewModel.kt`、`AppUpdateViewModel.kt`、`AppEnvViewModel.kt`、`GameProjectViewModel.kt`
   - *(注：`UIStudioViewModel` 位于 `ui/uistudio/UIStudioViewModel.kt`)*
 
-### 5.3 `model/`（领域数据模型，102 个文件）
+### 5.3 `model/`（领域数据模型，105 个文件）
 | 子包 | 核心模型 |
 | :--- | :--- |
-| **`model/` 根 & `model/ai/`** | `SystemMetrics.kt`、`FrameDropEvent.kt`、`FrameDropSeverity.kt`、`LivePerformanceSummary.kt`；`model/ai/`：`AiModelInfo.kt`、`ImageModelCapabilities.kt`、`AiModelCatalog.kt`、`AiModelRole.kt`、`AiModelDefaultsConfig.kt`、`AiModelDefaults.kt`、`AiModelGroup.kt`、`AiModelMeta.kt`、`AiModelResolver.kt`、`ToolGateRule.kt`、`ToolGateCatalog.kt` |
-| **`model/ui/`** | `BaseBlock.kt`、`UIStudioBlock.kt`、`UIStudioPage.kt`、`UIPageExtensionType.kt`、`UIStudioPageIndexItem.kt`、`UIStudioProjectConfig.kt`、`UIViewFolder.kt`、`UIStudioNestingContract.kt`、`BlockProperties.kt`（`TextStyled`/`ImageResizeMode`/`NinePatchConfig`/`BlockProperties`）、`UIBlockType.kt`、`UIBlockTypeSerializer.kt`、`SerialRect.kt`、`SerialRectSerializer.kt`、`DropPosition.kt` |
+| **`model/` 根 & `model/ai/`** | `SystemMetrics.kt`、`FrameDropEvent.kt`、`FrameDropSeverity.kt`、`FrameDropThresholdConfig.kt`、`CapturedUiStack.kt`、`LivePerformanceSummary.kt`；`model/ai/`：`AiModelInfo.kt`、`ImageModelCapabilities.kt`、`AiModelCatalog.kt`、`AiModelRole.kt`、`AiModelDefaultsConfig.kt`、`AiModelDefaults.kt`、`AiModelGroup.kt`、`AiModelMeta.kt`、`AiModelResolver.kt`、`ToolGateRule.kt`、`ToolGateCatalog.kt` |
+| **`model/ui/`** | `BaseBlock.kt`、`UIStudioBlock.kt`、`UIStudioPage.kt`、`UIPageExtensionType.kt`、`UIStudioPageIndexItem.kt`、`UIStudioProjectConfig.kt`、`UIProjectRegistry.kt`、`UIViewFolder.kt`、`UIStudioNestingContract.kt`、`BlockProperties.kt`（`TextStyled`/`ImageResizeMode`/`NinePatchConfig`/`BlockProperties`）、`UIBlockType.kt`、`UIBlockTypeSerializer.kt`、`SerialRect.kt`、`SerialRectSerializer.kt`、`DropPosition.kt` |
 | **`model/export/`** | `PreviewUrlParam.kt`、`UIExportConfig.kt`、`UIExportFormat.kt`、`AtlasMetadataFormat.kt`、`UIExportManifest.kt`、`UIFactoryLayoutBundle.kt`、`UIFactoryPanelConfig.kt` |
 | **`model/sandbox/`** | `SandboxDocumentTab.kt`、`SandboxContentType.kt`、`SandboxLayoutPage.kt`、`SandboxLayoutNode.kt`、`SandboxLayoutFormat.kt`、`SandboxJsonNode.kt`、`SandboxJsonKind.kt`、`SandboxControllerDef.kt`、`SandboxControllerPageDef.kt`、`SandboxControllerBinding.kt`、`SandboxControllerBindingRole.kt`、`SandboxTransitionDef.kt`、`SandboxRelationItem.kt`、`SandboxRelationCategory.kt`、`SandboxAssetResolution.kt`、`SandboxUifbMetadata.kt`、`UifbDecodeOutcome.kt`、`MarkdownHeadingItem.kt` |
 | **`model/gameproject/`** | `GameProjectInfo.kt`、`GameProjectRegistry.kt`、`GameProjectSession.kt`、`GameProjectKind.kt`、`GameProjectInspection.kt`、`GameLanguage.kt`、`ForgeGameProjectConfig.kt`、`CloneStep.kt`、`CloneProgress.kt`、`GitCredentialInfo.kt`、`NodeEnvStatus.kt`、`PnpmDependencyStatus.kt`、`PackageManagerMode.kt`、`ResourceTreeNode.kt`、`DebugBridgeModels.kt` |
@@ -167,16 +168,16 @@ UIForge/
 - **`service/atlas/`**：`MaxRectsBinPacker.kt`、`AtlasPackerService.kt` 及 `Atlas{SpriteInput, SizeItem, PageLayout, PackedFrame, PageResult, PackResult}.kt`
 - **`service/game/`**：`GameScaffoldBridge.kt`（跨平台契约，具体实现在 `jvmMain/service/game/`）
 - **`service/sandbox/`**：`ExternalSandboxManager.kt`、`UifbBinaryCodec.kt`、`SandboxJsonLayoutParser.kt`、`SandboxLayoutMetadataExtractor.kt`、`SandboxAssetResolver.kt`、`SandboxMarkdownHeadingParser.kt`、`SandboxSecurityConfig.kt`、`SandboxParseOutcome.kt`、`SandboxPageParseStats.kt`、`AtlasFrameEntry.kt`
-- **`service/assetsheet/`、`canvas/`、`chat/`、`job/` 与顶层**：`AssetSheetAiDetector.kt`、`AssetSheetNormalizer.kt`；`CanvasScreenshotService.kt`、`ListPreviewExpander.kt`（多层嵌套 LIST 独立展开与防跨层覆盖）；`ChatErrorClassifier.kt`（`ChatErrorType.INPUT_TOKEN_EXCEEDED` `:13`，`classify` 首分支 `:42-49`）；`ImageJobManager.kt`（`awaitJobCompleted` `:130-157`、`awaitJobRegistration` `:165-172`、`onLog` 脱敏 `:256`）、`ImageJobRecord.kt`、`ImageJobStatus.kt`；顶层 `AIGenerationService.kt`、`BaseImageGenerator.kt`、`GeminiImageGenerator.kt`、`GeminiClient.kt`（`logRequest` `:177-185` 单行摘要回调，`onRawTraffic` 回调 URL 统一脱敏）、`ContextCompressionEngine.kt`、`LocalMattingService.kt`、`UpdateService.kt`、`EnvironmentCheckService.kt`、`NodeEnvService.kt`、`ScriptExecutionService.kt`、`PnpmDependencyService.kt`、`GitService.kt`、`GitIgnoreMatcher.kt`、`GameProjectCloneService.kt`、`ResourceTreeService.kt`、`SystemMetricsCollector.kt`、`SystemPerformanceMonitor.kt`、`PerformanceMonitor.kt`、`PerformanceContextTracker.kt`、`PerformanceContextSnapshot.kt`
+- **`service/assetsheet/`、`canvas/`、`chat/`、`job/` 与顶层**：`AssetSheetAiDetector.kt`、`AssetSheetNormalizer.kt`；`CanvasScreenshotService.kt`、`ListPreviewExpander.kt`（多层嵌套 LIST 独立展开与防跨层覆盖）；`ChatErrorClassifier.kt`（`ChatErrorType.INPUT_TOKEN_EXCEEDED` `:13`，`classify` 首分支 `:42-49`，未识别错误码提取）、`ChatErrorRecoveryPolicy.kt`（错误自适应恢复决策）；`ImageJobManager.kt`（`awaitJobCompleted` `:130-157`、`awaitJobRegistration` `:165-172`、`onLog` 脱敏 `:256`）、`ImageJobRecord.kt`、`ImageJobStatus.kt`；顶层 `AIGenerationService.kt`、`BaseImageGenerator.kt`、`GeminiImageGenerator.kt`、`GeminiClient.kt`（`logRequest` `:177-185` 单行摘要回调，`onRawTraffic` 回调 URL 统一脱敏）、`ContextCompressionEngine.kt`、`LocalMattingService.kt`、`UpdateService.kt`、`EnvironmentCheckService.kt`、`NodeEnvService.kt`、`ScriptExecutionService.kt`、`PnpmDependencyService.kt`、`GitService.kt`、`GitIgnoreMatcher.kt`、`GameProjectCloneService.kt`、`ResourceTreeService.kt`、`SystemMetricsCollector.kt`、`SystemPerformanceMonitor.kt`、`PerformanceMonitor.kt`、`PerformanceContextTracker.kt`、`PerformanceContextSnapshot.kt`、`FrameDropStackSampler.kt`、`PerformanceWindowController.kt`
 
 ### 5.5 `utils/`（通用工具层）
-- **存储与环境**：`LocalFileStorage.kt`、`GlobalAppEnv.kt`、`FileUtils.kt`、`FileSystemExtend.kt`、`FilePicker.kt`、`MultiFilePicker.kt`、`FileDownloader.kt`、`ResourceUtils.kt`、`JvmOptionsDefaults.kt`、`EnvCliPromptCoordinator.kt`
+- **存储与环境**：`LocalFileStorage.kt`、`GlobalAppEnv.kt`、`FileUtils.kt`、`FileSystemExtend.kt`、`FilePicker.kt`、`MultiFilePicker.kt`、`PlatformFileKitSupport.kt`、`FileDownloader.kt`、`ResourceUtils.kt`、`JvmOptionsDefaults.kt`、`EnvCliPromptCoordinator.kt`
 - **几何、图元与图像**：`UiGeometryHelper.kt`（视口投影与 `BaseBlock` 窗口裁剪框）、`UIBlockUtils.kt`（`bindParents` / `findHitBlock` / `findDirectScopeHitBlock` / `toAbsoluteBounds` / `toLocalBounds` 等）、`geometry/RectTransformHelper.kt`（8 手柄锚定拉伸算法）、`SmartEdgeSnapper.kt`、`PatternOverlapEvaluator.kt`、`TextDimensionCalculator.kt`、`PlatformTextMeasurer.kt`、`ImageUtils.kt`、`ImageExtensions.kt`、`ImageCacheManager.kt`、`ImageDownscaler.kt`（`downscaleToDataUri` `:28-63` 回传模型缩略图长边 ≤768 / `decodeDataUri` `:65-77`）
 - **资产、代码与通信辅助**：`asset/{AssetFileNameGuard, AssetManifestHelper}.kt`、`code/CodeScopeFoldingEngine.kt`、`AppJson.kt`（`looseJson`）、`JsonFormatterUtils.kt`、`AppLogger.kt`（`log()` `:195-205` 出口统一脱敏、`redactedStackTraceOf` `:100`）、`LogFilterType.kt`、`SecretRedactor.kt`（`redact` / `redactUrl` / `mask`）、`GlobalCrashState.kt`、`TrafficSummaryExtractor.kt`、`Toast.kt`、`ConfirmedActionHelper.kt`、`ShortcutUtils.kt`、`RetryingClipboard.kt`、`MentionFuzzyMatcher.kt`、`ConcurrentCollections.kt`、`BlockingAwait.kt`
 
 ---
 
-## 六、 `shared/commonMain/kotlin/com/uiforge/ui/` 表现层索引（312 个文件）
+## 六、 `shared/commonMain/kotlin/com/uiforge/ui/` 表现层索引（315 个文件）
 
 ### 6.1 `ui/theme/` 与 `ui/common/`
 - **`ui/theme/`**：`AppTheme.kt`（`IndustrialDarkColorScheme` / `AppShapes` / 紧凑排版）、`AppSpacing.kt`（`LocalAppSpacing`、5 阶弹窗宽度 Tokens）、`ColorSchemeExt.kt`、`PlatformTheme.kt`
@@ -193,17 +194,17 @@ UIForge/
 | **`chat/mention/`（12 个）** | `MentionDropdownPanel`、`MentionCategoryHeader`、`MentionItemRow`、`MentionPillBar`、`MentionPillChip`、`MentionHoverPreviewPopup`、`MentionHoverPreviewCard`、`MentionHoverPreviewConfig`、`MentionHoverAssetPreview`、`MentionHoverCanvasPreview`、`MentionHoverDocPreview`、`MentionHoverSlicePreview` |
 | **`chat/skill/`（4 个）** | `CommonSkillSelectionMenu`、`SkillItemCard`、`SkillModeItemCard`、`SkillSelectorPill` |
 | **`chat/traffic/`（6 个）** | `StudioSessionLogDialog`、`TrafficListToolbar`、`TrafficRecordCard`、`TrafficPayloadViewer`、`TrafficSortOrder`、`StatsInfo` |
-| **`component/dialog/`（7 个）** | `AppDraggableDialog`、`AppDraggableAlertDialog`、`AppDialogHeader`、`DraggableDialogState`、`DraggableDialogExtensions`、`AppCrashDialog`、`BackgroundTasksDialog` |
+| **`component/dialog/`（8 个）** | `AppDraggableDialog`、`AppDraggableAlertDialog`、`AppDialogHeader`、`DraggableDialogState`、`DraggableDialogExtensions`、`DialogResizeEdge`、`AppCrashDialog`、`BackgroundTasksDialog` |
 | **`component/icon/` & `topbar/`（3 个）** | `SidebarToggleIcons`；`HomeTopBarItems`、`TopBarItem` |
 | **`component/markdown/`（6 个）** | `AppMarkdown`、`AppMarkdownCodeBlock`、`AppMarkdownCodeHeader`、`CodeBlockScrollCoordinator`、`CodeLineFoldHandle`、`LocalMarkdownConfig` |
 
 ### 6.3 `ui/dialog/`、`ui/feature/` 与 `ui/sandbox/`
-- **`ui/dialog/`（36 个文件）**：
+- **`ui/dialog/`（38 个文件）**：
   - 根：`NotificationCenterDialog.kt`
   - `asset/`：`CloudAssetDialog.kt`、`ImageEditorDialog.kt`
   - `doc/`：`DocumentPreviewDialog.kt`
   - `mcp/`：`McpServerDialog.kt`、`McpTrafficInspectorDialog.kt` 及 `component/{ClientBentoCard, CollapsibleSectionCard, CommandDictionaryDialog, TrafficRecordItem}.kt`
-  - `system/`：`AppConfirmDialog.kt`、`AppImportConflictDialog.kt`、`AppSettingsDialog.kt`、`AskUserQuestionDialog.kt`、`HelpDialog.kt`、`LogViewerDialog.kt`、`McpInteractionHost.kt`、`component/{CustomAnswerOptionCard, QuestionOptionCard, PerformanceOverviewStrip, PerformanceLogItemCard}.kt`、`settings/{AboutSection, AISettings, EnvironmentSettings, GeneralSettings, PromptSettings, SettingSharedUI, ShortcutSettings}.kt` 及 `settings/component/{EnvironmentCoreItemCard, EnvironmentItemLogPanel, EnvironmentMarketPackageCard, EnvironmentPipPackageCard, PromptTemplateFlowRow, SettingGroupHeader, SettingItemRow, SettingSectionCard, ShortcutSettingRow}.kt`
+  - `system/`：`AppConfirmDialog.kt`、`AppImportConflictDialog.kt`、`AppSettingsDialog.kt`、`AskUserQuestionDialog.kt`、`HelpDialog.kt`、`LogViewerDialog.kt`、`McpInteractionHost.kt`、`PerformanceMonitorDialog.kt`、`component/{CustomAnswerOptionCard, QuestionOptionCard, PerformanceOverviewStrip, PerformanceLogItemCard, PerformanceMonitorPanel}.kt`、`settings/{AboutSection, AISettings, EnvironmentSettings, GeneralSettings, PromptSettings, SettingSharedUI, ShortcutSettings}.kt` 及 `settings/component/{EnvironmentCoreItemCard, EnvironmentItemLogPanel, EnvironmentMarketPackageCard, EnvironmentPipPackageCard, PromptTemplateFlowRow, SettingGroupHeader, SettingItemRow, SettingSectionCard, ShortcutSettingRow}.kt`
 - **`ui/feature/`（30 个文件）**：
   - 根：`HomeScreen.kt`、`ModuleCard.kt`
   - `gameproject/`：`GameProjectCreateScreen.kt`、`GameProjectWorkspaceScreen.kt`、`GameProjectCloneDialog.kt`、`GameProjectCard.kt`、`NewGameProjectCard.kt`、`preview/GameHtmlPreview.kt`、以及 `clone/component/*`（5 个）、`create/component/*`（6 个）、`workspace/*`（7 个 + `property/component/*` 4 个）

@@ -167,25 +167,15 @@ fun AppSettingsDialog(
 
     AppDraggableDialog(
         onDismissRequest = onDismiss,
-        state = draggableState
+        state = draggableState,
+        modifier = Modifier.fillMaxWidth(0.90f).fillMaxHeight(0.90f)
     ) {
-        BoxWithConstraints(
+        Surface(
             modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
+            shape = AppShapes.large,
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 8.dp
         ) {
-            // 人机工程学响应式尺寸：宽度范围收拢在 980dp ~ 1280dp，高度 680dp ~ 880dp，保持优雅黄金比例
-            val dialogWidth = (maxWidth * 0.88f).coerceIn(980.dp, 1280.dp)
-            val dialogHeight = (maxHeight * 0.88f).coerceIn(680.dp, 880.dp)
-
-            Surface(
-                modifier = Modifier
-                    .width(dialogWidth)
-                    .height(dialogHeight)
-                    .padding(spacing.medium),
-                shape = AppShapes.large,
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
-            ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Header 顶栏 (工业流线徽章与拖拽手柄)
                     Row(
@@ -324,10 +314,3 @@ fun AppSettingsDialog(
             }
         }
     }
-}
-
-
-
-
-
-

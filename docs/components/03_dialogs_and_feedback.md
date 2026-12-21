@@ -10,26 +10,47 @@
 
 ---
 
-## 1. 可拖拽弹窗基座与状态 (`AppDraggableDialog` / `DraggableDialogState`)
+## 1. 可拖拽与可缩放弹窗基座与状态 (`AppDraggableDialog` / `DraggableDialogState`)
 
 - **包名**：`com.uiforge.ui.component.dialog`
-- **源码路径**：`shared/src/commonMain/kotlin/com/uiforge/ui/component/dialog/AppDraggableDialog.kt` / `DraggableDialogState.kt`
-- **核心能力**：内置桌面端可拖拽偏移状态，配合 `AppDialogHeader(state = ...)` 实现标题栏拖拽移动与视口边界钳制。
+- **源码路径**：`shared/src/commonMain/kotlin/com/uiforge/ui/component/dialog/AppDraggableDialog.kt` / `DraggableDialogState.kt` / `DialogResizeEdge.kt` / `DialogSizeCacheStore.kt`
+- **核心能力**：内置桌面端可拖拽偏移状态与按需开启（默认 `resizable = false`）的 8 向边角拖拽调整大小能力，配合 `cacheKey` 按当前视口分辨率百分比（`widthRatio`/`heightRatio`/`offsetXRatio`/`offsetYRatio`）自动缓存与跨屏还原，以及 `AppDialogHeader(state = ...)` 标题栏拖拽移动；文件/目录选择器（`FilePicker` / `MultiFilePicker`）同步绑定主窗口父级句柄与标题参数（`PlatformFileKitSupport` + `WindowsFilePickerNormalizer` 自动还原 Windows 全屏/最大化 `#32770` 对话框至居中工作区百分比尺寸）。
 
 ```kotlin
-class DraggableDialogState(initialOffset: IntOffset = IntOffset.Zero) {
+class DraggableDialogState(
+    initialOffset: IntOffset = IntOffset.Zero,
+    val resizable: Boolean = false,
+    val cacheKey: String? = null,
+    val minWidthDp: Dp = 360.dp,
+    val minHeightDp: Dp = 260.dp,
+    val initialWidthDp: Dp? = null,
+    val initialHeightDp: Dp? = null
+) {
     var offset: IntOffset private set
     var isDragging: Boolean
+    var isResizing: Boolean
+    var customWidthPx: Float?
+    var customHeightPx: Float?
     var dialogSize: IntSize
     var viewportSize: IntSize
 
     fun onDragDelta(dragAmount: Offset)
+    fun onResizeDelta(edge: DialogResizeEdge, dragDelta: Offset, density: Density)
+    fun restoreFromCacheIfNeeded(density: Density)
+    fun persistSizeAndOffsetRatio(density: Density)
     fun reset()
+    fun resetSize()
 }
 
 @Composable
 fun rememberDraggableDialogState(
-    initialOffset: IntOffset = IntOffset.Zero
+    initialOffset: IntOffset = IntOffset.Zero,
+    resizable: Boolean = false,
+    cacheKey: String? = null,
+    minWidth: Dp = 360.dp,
+    minHeight: Dp = 260.dp,
+    initialWidth: Dp? = null,
+    initialHeight: Dp? = null
 ): DraggableDialogState
 
 @Composable

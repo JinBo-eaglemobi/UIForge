@@ -19,10 +19,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.uiforge.ui.component.dialog.AppDraggableDialog
+import com.uiforge.ui.component.dialog.draggableDialogHandle
+import com.uiforge.ui.component.dialog.rememberDraggableDialogState
 import uiforge.composeapp.generated.resources.*
 import com.uiforge.ui.component.SelectAllOutlinedTextField
 import com.uiforge.ui.theme.LocalAppSpacing
@@ -96,23 +99,19 @@ fun SaveChatImageToAssetDialog(
 
     val canSave = if (showFileNameField) fileName.isNotBlank() else true
 
-    Dialog(
+    val dialogState = rememberDraggableDialogState()
+
+    AppDraggableDialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+        state = dialogState,
+        modifier = Modifier.width(spacing.dialogConfigWidth).wrapContentHeight()
+    ) { state ->
         Surface(
-            modifier = Modifier
-                .width(spacing.dialogConfigWidth)
-                .wrapContentHeight()
-                .clip(RoundedCornerShape(16.dp))
-                .border(
-                    1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    RoundedCornerShape(16.dp)
-                ),
+            modifier = Modifier.fillMaxWidth().wrapContentHeight(),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp
+            tonalElevation = 6.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         ) {
             Column(
                 modifier = Modifier
@@ -121,7 +120,9 @@ fun SaveChatImageToAssetDialog(
             ) {
                 // 1. 顶部标题栏
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .draggableDialogHandle(state),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -164,7 +165,13 @@ fun SaveChatImageToAssetDialog(
 
                 Spacer(modifier = Modifier.height(spacing.medium))
 
-                if (showFileNameField) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    if (showFileNameField) {
                     // 2. 文件名输入
                     Text(
                         text = stringResource(Res.string.chat_image_dialog_filename),
@@ -393,7 +400,9 @@ fun SaveChatImageToAssetDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(spacing.large))
+                } // 中间可滚动区域结束
+
+                Spacer(modifier = Modifier.height(spacing.medium))
 
                 // 5. 底部操作按钮
                 Row(

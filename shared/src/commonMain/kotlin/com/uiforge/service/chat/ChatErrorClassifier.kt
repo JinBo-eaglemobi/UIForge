@@ -1,6 +1,7 @@
 package com.uiforge.service.chat
 
 import com.uiforge.service.ai.InteractionsInputSanitizer
+import com.uiforge.utils.AppLogger
 
 /**
  * AI 对话异常类型分类枚举
@@ -22,13 +23,16 @@ data class ClassifiedChatError(
     val type: ChatErrorType,
     val friendlyTitle: String,
     val friendlyAdvice: String,
-    val originalMessage: String
+    val originalMessage: String,
+    val unrecognizedErrorCode: Int? = null
 )
 
 /**
  * AI 对话网络与服务端异常智能诊断分类器
  */
 object ChatErrorClassifier {
+
+    private val UNRECOGNIZED_HTTP_CODE_REGEX = Regex("""(?:HTTP\s*|status[_\s:=]+|code[_\s:=]+|\b)(4\d{2}|5\d{2})\b""", RegexOption.IGNORE_CASE)
 
     /**
      * 对原始异常信息进行特征匹配，提取错误类型与客观排查提示
@@ -94,12 +98,29 @@ object ChatErrorClassifier {
             }
             // 兜底
             else -> {
-                ClassifiedChatError(
-                    type = ChatErrorType.UNKNOWN,
-                    friendlyTitle = "服务响应异常 (API Error)",
-                    friendlyAdvice = "未能成功获取 AI 模型的回复，请展开下方原始错误信息或核验网络通信档案。",
-                    originalMessage = msg.ifBlank { "未捕获到服务详细错误正文（可点击顶部工具栏查看网络通信档案核验原始响应）" }
-                )
+                val extractedCode = UNRECOGNIZED_HTTP_CODE_REGEX.find(msg)
+                    ?.groupValues
+                    ?.getOrNull(1)
+                    ?.toIntOrNull()
+                    ?.takeIf { it != 429 && it != 503 }
+
+                if (extractedCode != null) {
+                    AppLogger.w("ChatErrorClassifier", "检测到未识别的服务端错误码: HTTP $extractedCode | raw=${msg.take(300)}")
+                    ClassifiedChatError(
+                        type = ChatErrorType.UNKNOWN,
+                        friendlyTitle = "未识别的服务端异常 (HTTP $extractedCode)",
+                        friendlyAdvice = "服务器返回了尚未适配的错误码 [HTTP $extractedCode]，已记录至运行日志以便后续针对性处理。",
+                        originalMessage = msg.ifBlank { "未捕获到服务详细错误正文（可点击顶部工具栏查看网络通信档案核验原始响应）" },
+                        unrecognizedErrorCode = extractedCode
+                    )
+                } else {
+                    ClassifiedChatError(
+                        type = ChatErrorType.UNKNOWN,
+                        friendlyTitle = "服务响应异常 (API Error)",
+                        friendlyAdvice = "未能成功获取 AI 模型的回复，请展开下方原始错误信息或核验网络通信档案。",
+                        originalMessage = msg.ifBlank { "未捕获到服务详细错误正文（可点击顶部工具栏查看网络通信档案核验原始响应）" }
+                    )
+                }
             }
         }
     }

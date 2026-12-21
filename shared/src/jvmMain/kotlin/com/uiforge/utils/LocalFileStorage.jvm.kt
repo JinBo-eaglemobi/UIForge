@@ -99,13 +99,22 @@ actual class LocalFileStorage {
      * 会直接字符串拼接出非法路径（如 `C:\data\C:\Games\x`），所有条目定位必须经由此方法归一。
      */
     private fun resolveEntryPath(fileName: String): File {
+        val remapped = GlobalAppEnv.remapTemplatePath(fileName)
+        if (remapped != null) return File(remapped)
         val candidate = File(fileName)
         return if (candidate.isAbsolute) candidate else File(dataDir, fileName)
     }
 
+    private fun ensureParentDirectory(target: File) {
+        val parent = target.parentFile ?: return
+        if (!parent.exists() && !parent.mkdirs() && !parent.exists()) {
+            throw IllegalStateException("无法创建目标目录: ${parent.absolutePath}")
+        }
+    }
+
     actual suspend fun saveToFile(fileName: String, content: String): String = withContext(Dispatchers.IO) {
         val target = resolveEntryPath(fileName)
-        target.parentFile.mkdirs()
+        ensureParentDirectory(target)
         target.writeText(content)
         AppLogger.d("LocalFileStorage", "📝 文本已保存: $fileName (${content.length} chars)")
         return@withContext target.absolutePath
@@ -114,7 +123,7 @@ actual class LocalFileStorage {
     actual suspend fun saveToFileAtomic(fileName: String, content: String): String = withContext(Dispatchers.IO) {
         val target = resolveEntryPath(fileName)
         val parent = target.parentFile
-        parent.mkdirs()
+        ensureParentDirectory(target)
 
         val tempFile = java.io.File(parent, "${target.name}.${java.util.UUID.randomUUID().toString().take(8)}.tmp")
         try {
@@ -154,7 +163,7 @@ actual class LocalFileStorage {
 
     actual suspend fun saveBytesToFile(fileName: String, bytes: ByteArray): String = withContext(Dispatchers.IO) {
         val target = resolveEntryPath(fileName)
-        target.parentFile.mkdirs()
+        ensureParentDirectory(target)
         target.writeBytes(bytes)
         AppLogger.d("LocalFileStorage", "🎨 资源已保存: $fileName (${bytes.size / 1024} KB)")
         return@withContext target.absolutePath

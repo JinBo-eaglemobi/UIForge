@@ -60,13 +60,24 @@ fun GameProjectActivationDialog(
     val state = viewModel.state
     val currentProject = state.project
     val initialProjectName = currentProject?.projectId ?: "NewGameProject"
+    val defaultProjectName = if (currentProject?.gameProjectPath.isNullOrBlank()) {
+        "${initialProjectName}_Runtime"
+    } else {
+        initialProjectName
+    }
 
-    var inputProjectName by remember { mutableStateOf(initialProjectName) }
+    var inputProjectName by remember { mutableStateOf(defaultProjectName) }
     var inputParentPath by remember {
         val existingPath = currentProject?.gameProjectPath?.replace('\\', '/')
         val defaultParent = if (!existingPath.isNullOrBlank()) {
             existingPath.substringBeforeLast('/', "").ifBlank { existingPath }
-        } else ""
+        } else {
+            val sanitized = (currentProject?.projectId ?: initialProjectName).trim().replace(" ", "_")
+            (currentProject?.projectDir?.takeIf { it.isNotBlank() }
+                ?: com.uiforge.utils.GlobalAppEnv.resolveProjectDir(sanitized))
+                .replace('\\', '/')
+                .trimEnd('/')
+        }
         mutableStateOf(defaultParent)
     }
 
@@ -114,7 +125,7 @@ fun GameProjectActivationDialog(
 
     LaunchedEffect(inspection?.detectedName) {
         val detected = inspection?.detectedName
-        if (!detected.isNullOrBlank() && inputProjectName == initialProjectName) {
+        if (!detected.isNullOrBlank() && inputProjectName == defaultProjectName) {
             inputProjectName = detected
         }
     }

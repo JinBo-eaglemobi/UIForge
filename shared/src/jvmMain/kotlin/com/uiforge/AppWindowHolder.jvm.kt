@@ -80,6 +80,8 @@ actual object AppWindowHolder {
         }
     }
 
+    internal fun getHostWindowOrNull(): JFrame? = windowRef
+
     /**
      * 挂载窗口焦点/激活/最小化恢复及图形配置变更监听：
      * - 常规焦点/激活走轻量重绘，避免切窗闪烁；
@@ -612,6 +614,12 @@ actual object AppWindowHolder {
                     frame.toFront()
                     frame.requestFocus()
                     frame.repaint()
+                    // 保持同进程独立置顶浮窗（如 FPS HUD）始终位于主窗及模态弹窗之上
+                    Window.getWindows().forEach { w ->
+                        if (w !== frame && w.isShowing && w.isAlwaysOnTop) {
+                            w.toFront()
+                        }
+                    }
                 }
             }
 

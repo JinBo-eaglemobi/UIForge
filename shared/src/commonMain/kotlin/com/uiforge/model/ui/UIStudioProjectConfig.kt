@@ -17,6 +17,7 @@ import com.uiforge.model.export.UIExportConfig
  * @property gameProjectPath 关联的游戏代码工程物理路径
  * @property pageIndex 项目包含的所有页面轻量索引清单
  * @property exportConfig 专属定制化导出配置（导出格式三态、输出目录与选项，首次由弹窗引导记录）
+ * @property projectDir 工程自定义物理存储根目录（为 null 时默认落盘于全局数据根目录的 templates/{projectId} 下）
  */
 @Serializable
 data class UIStudioProjectConfig(
@@ -28,5 +29,7 @@ data class UIStudioProjectConfig(
     val gameProjectPath: String? = null,
     val pageIndex: List<UIStudioPageIndexItem> = emptyList(),
     val exportConfig: UIExportConfig? = null,
-    val viewFolders: List<UIViewFolder> = emptyList()
+    val viewFolders: List<UIViewFolder> = emptyList(),
+    /** 工程自定义物理存储根目录（为 null 时默认落盘于全局数据根目录的 templates/{projectId} 下） */
+    val projectDir: String? = null
 )

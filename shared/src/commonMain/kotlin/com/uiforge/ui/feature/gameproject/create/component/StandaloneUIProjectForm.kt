@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,13 @@ import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.gp_btn_create
 import uiforge.composeapp.generated.resources.gp_form_name
 import uiforge.composeapp.generated.resources.gp_form_name_placeholder
+import uiforge.composeapp.generated.resources.gp_form_save_path_pick
+import uiforge.composeapp.generated.resources.gp_form_standalone_save_dir
+import uiforge.composeapp.generated.resources.gp_form_standalone_save_dir_placeholder
+import uiforge.composeapp.generated.resources.gp_form_standalone_save_dir_reset_tip
+import uiforge.composeapp.generated.resources.gp_form_standalone_save_dir_pick_tip
+import uiforge.composeapp.generated.resources.gp_form_standalone_save_dir_default_badge
+import uiforge.composeapp.generated.resources.gp_form_standalone_save_dir_create_failed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.uiforge.data.TemplateFile
@@ -35,6 +43,10 @@ import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.model.app.AppScreen
 import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.state.ui.ProjectState
+import com.uiforge.ui.component.AppIconButton
+import com.uiforge.ui.component.AppIconButtonTier
+import com.uiforge.ui.component.DropdownInputField
+import com.uiforge.ui.component.SelectAllOutlinedTextField
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.tip
 import com.uiforge.ui.theme.AppShapes
@@ -43,6 +55,7 @@ import com.uiforge.ui.theme.selectedBackground
 import com.uiforge.ui.theme.selectedBorder
 import com.uiforge.utils.LocalFileStorage
 import com.uiforge.utils.Toast
+import com.uiforge.utils.rememberFilePicker
 import com.uiforge.viewmodel.AppViewModel
 import org.jetbrains.compose.resources.stringResource
 
@@ -55,6 +68,11 @@ private data class ResolutionPreset(
     val width: Float,
     val height: Float,
     val isPortrait: Boolean
+)
+
+private data class SaveDirOption(
+    val path: String,
+    val isDefault: Boolean
 )
 
 /**
@@ -93,6 +111,11 @@ fun StandaloneUIProjectForm(
     var duplicateProjectName by remember { mutableStateOf("") }
     var existingLoadedProject by remember { mutableStateOf<ProjectState?>(null) }
 
+    val createFailedFormat = stringResource(Res.string.gp_form_standalone_save_dir_create_failed, "%s")
+
+    var customParentDir by remember { mutableStateOf("") }
+    var recentParentDirs by remember { mutableStateOf<List<String>>(emptyList()) }
+
     // 物理磁盘存储根路径探测
     val storage = remember { LocalFileStorage() }
     var baseDataDir by remember { mutableStateOf("") }
@@ -102,8 +125,39 @@ fun StandaloneUIProjectForm(
         } catch (_: Exception) {
             baseDataDir = "~/.uiforge"
         }
+        val defaultParentDir = if (baseDataDir.isNotEmpty()) "$baseDataDir/templates" else "~/.uiforge/templates"
+        if (customParentDir.isBlank()) {
+            customParentDir = defaultParentDir
+        }
+        recentParentDirs = templateRepo.getRecentParentDirs()
     }
-    val physicalDiskPath = if (baseDataDir.isNotEmpty()) "$baseDataDir/templates/$effectiveName" else "~/.uiforge/templates/$effectiveName"
+    val defaultParentDir = if (baseDataDir.isNotEmpty()) "$baseDataDir/templates" else "~/.uiforge/templates"
+    val cleanParentDir = customParentDir.trim().replace("\\", "/").trimEnd('/').ifBlank { defaultParentDir }
+    val physicalDiskPath = "$cleanParentDir/$effectiveName"
+
+    val saveDirOptions = remember(defaultParentDir, recentParentDirs) {
+        buildList {
+            add(SaveDirOption(defaultParentDir, isDefault = true))
+            recentParentDirs
+                .filter { !it.equals(defaultParentDir, ignoreCase = true) }
+                .forEach { add(SaveDirOption(it, isDefault = false)) }
+        }
+    }
+
+    var cleanParentDirExists by remember { mutableStateOf(true) }
+    LaunchedEffect(cleanParentDir) {
+        cleanParentDirExists = storage.exists(cleanParentDir)
+    }
+
+    val dirPicker = rememberFilePicker(
+        title = stringResource(Res.string.gp_form_save_path_pick),
+        isFolder = true,
+        initialPath = if (cleanParentDirExists) cleanParentDir else defaultParentDir
+    ) { selectedPath ->
+        if (!selectedPath.isNullOrBlank()) {
+            customParentDir = selectedPath.replace("\\", "/").trimEnd('/')
+        }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -127,7 +181,7 @@ fun StandaloneUIProjectForm(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                OutlinedTextField(
+                SelectAllOutlinedTextField(
                     value = projectName,
                     onValueChange = { projectName = it },
                     label = { Text(stringResource(Res.string.gp_form_name)) },
@@ -136,12 +190,58 @@ fun StandaloneUIProjectForm(
                         Icon(
                             imageVector = Icons.Default.Palette,
                             contentDescription = null,
+                            modifier = Modifier.size(spacing.inspectorInlineIconSize),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(spacing.small),
                     modifier = Modifier.fillMaxWidth()
+                )
+
+                val defaultBadgeText = stringResource(Res.string.gp_form_standalone_save_dir_default_badge)
+
+                DropdownInputField<SaveDirOption>(
+                    value = customParentDir,
+                    onValueChange = { customParentDir = it },
+                    items = saveDirOptions,
+                    onItemSelected = { option -> customParentDir = option.path },
+                    itemLabel = { it.path },
+                    isSelected = { it.path.equals(cleanParentDir, ignoreCase = true) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(Res.string.gp_form_standalone_save_dir)) },
+                    placeholder = stringResource(Res.string.gp_form_standalone_save_dir_placeholder),
+                    leadingIcon = Icons.Default.Folder,
+                    itemIcon = { option -> if (option.isDefault) Icons.Default.FolderSpecial else Icons.Default.History },
+                    itemBadge = { option -> if (option.isDefault) defaultBadgeText else null },
+                    canDeleteItem = { !it.isDefault },
+                    onDeleteItem = { option ->
+                        scope.launch {
+                            templateRepo.removeRecentParentDir(option.path)
+                            recentParentDirs = templateRepo.getRecentParentDirs()
+                        }
+                    },
+                    showClearButton = false,
+                    shape = RoundedCornerShape(spacing.small),
+                    matchAnchorWidth = true,
+                    trailingExtraContent = {
+                        if (cleanParentDir != defaultParentDir) {
+                            AppIconButton(
+                                onClick = { customParentDir = defaultParentDir },
+                                imageVector = Icons.Default.RestartAlt,
+                                contentDescription = stringResource(Res.string.gp_form_standalone_save_dir_reset_tip),
+                                tier = AppIconButtonTier.COMPACT,
+                                modifier = Modifier.tip(stringResource(Res.string.gp_form_standalone_save_dir_reset_tip))
+                            )
+                        }
+                        AppIconButton(
+                            onClick = { dirPicker() },
+                            imageVector = Icons.Default.FolderOpen,
+                            contentDescription = stringResource(Res.string.gp_form_standalone_save_dir_pick_tip),
+                            tier = AppIconButtonTier.COMPACT,
+                            modifier = Modifier.tip(stringResource(Res.string.gp_form_standalone_save_dir_pick_tip))
+                        )
+                    }
                 )
 
                 // 物理磁盘保存路径预览条
@@ -382,8 +482,12 @@ fun StandaloneUIProjectForm(
                         )
                         try {
                             val sanitized = templateRepo.sanitizeName(effectiveName)
+                            val targetProjectDir = "$cleanParentDir/$sanitized"
                             val existing = templateRepo.getTemplateByName(effectiveName)
-                            val dirExists = existing != null || TemplateFile("templates/$sanitized").exists()
+                            val dirExists = existing != null ||
+                                storage.exists("$targetProjectDir/template.json") ||
+                                storage.exists(targetProjectDir) ||
+                                TemplateFile("templates/$sanitized").exists()
 
                             if (dirExists) {
                                 // 发现同名项目：拦截并弹出决策弹窗
@@ -403,7 +507,8 @@ fun StandaloneUIProjectForm(
                                     canvasWidth = finalWidth,
                                     canvasHeight = finalHeight,
                                     initialViewId = "MainPage",
-                                    persistToDisk = true
+                                    persistToDisk = true,
+                                    customParentDir = cleanParentDir
                                 )
 
                                 // 将新建工程绑定至内存并直接路由导航进入 UI Studio
@@ -416,8 +521,10 @@ fun StandaloneUIProjectForm(
                             BackgroundTaskManager.cancelTask("create_ui_project", "已取消")
                             throw e
                         } catch (e: Exception) {
-                            BackgroundTaskManager.failTask("create_ui_project", e.message ?: "创建工程失败")
-                            throw e
+                            val failureReason = e.message ?: "请检查保存路径"
+                            val errorMsg = createFailedFormat.replace("%1\$s", failureReason)
+                            BackgroundTaskManager.failTask("create_ui_project", errorMsg)
+                            Toast.show(errorMsg, type = ToastType.ERROR)
                         } finally {
                             isCheckingDuplicate = false
                         }
@@ -474,7 +581,8 @@ fun StandaloneUIProjectForm(
                                 canvasWidth = finalWidth,
                                 canvasHeight = finalHeight,
                                 persistToDisk = true,
-                                includeBuiltInPackages = false
+                                includeBuiltInPackages = false,
+                                customParentDir = cleanParentDir
                             )
                             appViewModel.loadProject(duplicateProjectName, fallbackProj)
                             appViewModel.navigateTo(AppScreen.UI_STUDIO)

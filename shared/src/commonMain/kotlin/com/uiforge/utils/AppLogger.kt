@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import com.uiforge.event.LogEvent
-import com.uiforge.service.PerformanceMonitor
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -55,9 +54,6 @@ object AppLogger {
     }
 
     suspend fun clearLogFile(tab: LogFilterType): Boolean {
-        if (tab == LogFilterType.PERF) {
-            return PerformanceMonitor.clearPerfLogs()
-        }
         val logDir = getPlatformLogDirectory()
         if (logDir.isEmpty()) return false
         val fileName = when (tab) {
@@ -65,7 +61,6 @@ object AppLogger {
             LogFilterType.INFO -> "app_info.log"
             LogFilterType.ERROR -> "app_error.log"
             LogFilterType.COMMAND -> "app_command.log"
-            LogFilterType.PERF -> return true
         }
         val filePath = "$logDir/$fileName"
         return if (isFileExists(filePath)) {

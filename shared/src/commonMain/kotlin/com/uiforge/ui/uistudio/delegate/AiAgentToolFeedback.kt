@@ -1,6 +1,7 @@
 package com.uiforge.ui.uistudio.delegate
 
 import com.uiforge.model.chat.ChatToolCallRecord
+import com.uiforge.model.chat.VisualChatMessage
 import com.uiforge.service.ai.GeminiChatHistoryItem
 import com.uiforge.service.ai.GeminiFunctionCallRecord
 import com.uiforge.service.ai.GeminiFunctionImage
@@ -116,5 +117,86 @@ object AiAgentToolFeedback {
                 functionResults = functionResponses.map { it.copy(images = emptyList()) }
             )
         )
+    }
+
+    private val CONTINUE_EXECUTION_COMMANDS: Set<String> = setOf(
+        "继续", "继续执行", "接着做", "接着执行", "从断点继续", "continue", "resume", "continue execution"
+    )
+
+    /**
+     * 判断用户输入是否为「从断点继续执行」意图的短指令
+     */
+    fun isContinueExecutionIntent(userText: String): Boolean {
+        return userText.trim().lowercase() in CONTINUE_EXECUTION_COMMANDS
+    }
+
+    /**
+     * 构建历史项文本：基础文本为 msg.effectiveText；
+     * 若角色为 model 且属于异常中断/取消/仅有工具无正文，则在基础文本后追加中断摘要 XML
+     */
+    fun buildHistoryItemText(msg: VisualChatMessage): String {
+        val baseText = msg.effectiveText
+        val needsSummary = msg.role == "model" && (
+            msg.isError || msg.isCancelled || (msg.toolCalls.isNotEmpty() && baseText.isBlank())
+        )
+        if (!needsSummary) return baseText
+
+        val status = if (msg.isCancelled) "cancelled" else "interrupted_with_error"
+        val recentCalls = msg.toolCalls.takeLast(12)
+        val sb = StringBuilder()
+        sb.append("<interrupted_turn_summary status=\"$status\">\n")
+        if (recentCalls.isNotEmpty()) {
+            sb.append("  <tool_calls>\n")
+            for (call in recentCalls) {
+                val callStatus = if (call.isSuccess) "success" else "failed"
+                val summary = call.resultSummary?.take(160).orEmpty()
+                sb.append("    <tool name=\"${call.toolName}\" status=\"$callStatus\">$summary</tool>\n")
+            }
+            sb.append("  </tool_calls>\n")
+        }
+        msg.errorMessage?.take(200)?.let { err ->
+            sb.append("  <error_message>$err</error_message>\n")
+        }
+        sb.append("</interrupted_turn_summary>")
+
+        return if (baseText.isBlank()) {
+            sb.toString()
+        } else {
+            "$baseText\n\n$sb"
+        }
+    }
+
+    /**
+     * 输出 <resume_context> XML 块，含已完成/失败工具记录、中断原因、挂起待执行工具（若有），以及强制约束指令
+     */
+    fun buildResumeContextBlock(
+        toolRecords: List<ChatToolCallRecord>,
+        errorMessage: String?,
+        pendingCalls: List<GeminiFunctionCallRecord> = emptyList()
+    ): String {
+        val sb = StringBuilder()
+        sb.append("<resume_context>\n")
+        sb.append("  <instruction>上次执行在完成部分操作后意外中断。请先核对当前画布/工程最新状态，从断点继续执行，不要重复已完成的工作。</instruction>\n")
+        if (!errorMessage.isNullOrBlank()) {
+            sb.append("  <interruption_reason>${errorMessage.trim()}</interruption_reason>\n")
+        }
+        if (toolRecords.isNotEmpty()) {
+            sb.append("  <executed_tools>\n")
+            for (rec in toolRecords) {
+                val status = if (rec.isSuccess) "success" else "failed"
+                val summary = rec.resultSummary?.take(200).orEmpty()
+                sb.append("    <tool name=\"${rec.toolName}\" status=\"$status\">$summary</tool>\n")
+            }
+            sb.append("  </executed_tools>\n")
+        }
+        if (pendingCalls.isNotEmpty()) {
+            sb.append("  <pending_tools>\n")
+            for (call in pendingCalls) {
+                sb.append("    <tool name=\"${call.name}\">${call.argsJson}</tool>\n")
+            }
+            sb.append("  </pending_tools>\n")
+        }
+        sb.append("</resume_context>")
+        return sb.toString()
     }
 }

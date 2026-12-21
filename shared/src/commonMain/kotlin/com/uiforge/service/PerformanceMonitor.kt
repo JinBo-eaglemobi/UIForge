@@ -5,6 +5,7 @@ import com.uiforge.getCurrentDate
 import com.uiforge.getCurrentTimeMillis
 import com.uiforge.model.FrameDropEvent
 import com.uiforge.model.FrameDropSeverity
+import com.uiforge.model.FrameDropThresholdConfig
 import com.uiforge.model.LivePerformanceSummary
 import com.uiforge.model.SystemMetricsSnapshot
 import com.uiforge.utils.SecretRedactor
@@ -48,6 +49,39 @@ object PerformanceMonitor {
 
     private val _summary = MutableStateFlow(LivePerformanceSummary())
     val summary: StateFlow<LivePerformanceSummary> = _summary.asStateFlow()
+
+    private val _monitorEnabled = MutableStateFlow(false)
+    val monitorEnabled: StateFlow<Boolean> = _monitorEnabled.asStateFlow()
+
+    fun setMonitorEnabled(enabled: Boolean) {
+        val changed = _monitorEnabled.value != enabled
+        _monitorEnabled.value = enabled
+        if (changed && !enabled) {
+            lastFrameNanos = 0L
+            consecutiveSlowFrames = 0
+        }
+        FrameDropStackSampler.setEnabled(enabled)
+    }
+
+    private val _thresholdConfig = MutableStateFlow(FrameDropThresholdConfig())
+    val thresholdConfig: StateFlow<FrameDropThresholdConfig> = _thresholdConfig.asStateFlow()
+
+    fun updateThresholdConfig(config: FrameDropThresholdConfig) {
+        _thresholdConfig.value = config
+        FrameDropStackSampler.updateSampleThresholdMs(config.stackSampleThresholdMs)
+    }
+
+    fun updateFpsThreshold(minFps: Int, stackSampleThresholdMs: Double? = null) {
+        updateThresholdConfig(FrameDropThresholdConfig.fromMinFps(minFps, stackSampleThresholdMs))
+    }
+
+    fun updateMaxFrameMsThreshold(maxFrameMs: Double, stackSampleThresholdMs: Double? = null) {
+        updateThresholdConfig(FrameDropThresholdConfig.fromMaxFrameMs(maxFrameMs, stackSampleThresholdMs))
+    }
+
+    fun resetThresholdConfig() {
+        updateThresholdConfig(FrameDropThresholdConfig())
+    }
 
     private val _frameDrops = MutableStateFlow<List<FrameDropEvent>>(emptyList())
     val frameDrops: StateFlow<List<FrameDropEvent>> = _frameDrops.asStateFlow()
@@ -163,20 +197,61 @@ object PerformanceMonitor {
     fun onFrameRendered(frameTimeNanos: Long) {
         val prevNanos = lastFrameNanos
         lastFrameNanos = frameTimeNanos
+        if (_monitorEnabled.value) {
+            FrameDropStackSampler.markFrameTick()
+        }
         if (prevNanos <= 0L) return
         val deltaMs = (frameTimeNanos - prevNanos) / 1_000_000.0
         val nowMs = getCurrentTimeMillis()
-        processFrameInterval(deltaMs, nowMs)
+        processFrameInterval(deltaMs, nowMs, requireMonitorEnabled = true)
     }
 
     internal fun processFrameInterval(
         deltaMs: Double,
         nowMs: Long,
         contextProvider: () -> PerformanceContextSnapshot = { PerformanceContextTracker.captureSnapshot(nowMs) },
-        persistToDisk: Boolean = true
+        persistToDisk: Boolean = true,
+        requireMonitorEnabled: Boolean = false
     ): FrameDropEvent? {
         if (deltaMs <= 0.0 || deltaMs >= IDLE_WAKE_THRESHOLD_MS) {
             consecutiveSlowFrames = 0
+            return null
+        }
+
+        if (requireMonitorEnabled && !_monitorEnabled.value) {
+            totalFrames++
+            if (deltaMs > maxFrameMsInSession) {
+                maxFrameMsInSession = deltaMs
+            }
+
+            frameWindow[windowWriteIndex] = deltaMs
+            windowWriteIndex = (windowWriteIndex + 1) % 128
+            if (windowCount < 128) {
+                windowCount++
+            }
+
+            if ((nowMs - lastSummaryUpdateMs) >= 500L || totalFrames <= 1L) {
+                lastSummaryUpdateMs = nowMs
+                val currentCount = windowCount
+                var sumMs = 0.0
+                var maxInWindow = 0.0
+                for (i in 0 until currentCount) {
+                    val v = frameWindow[i]
+                    sumMs += v
+                    if (v > maxInWindow) maxInWindow = v
+                }
+                val avgFrameMs = if (currentCount > 0) sumMs / currentCount else 0.0
+                val currentFps = if (avgFrameMs > 0.0) minOf(120, (1000.0 / avgFrameMs).roundToInt()) else 0
+
+                _summary.value = _summary.value.copy(
+                    currentFps = currentFps,
+                    avgFrameMs = avgFrameMs,
+                    maxFrameMsInWindow = maxInWindow,
+                    maxFrameMsInSession = maxFrameMsInSession,
+                    totalFrames = totalFrames,
+                    lastUpdatedMs = nowMs
+                )
+            }
             return null
         }
 
@@ -191,16 +266,17 @@ object PerformanceMonitor {
             windowCount++
         }
 
-        if (deltaMs >= SLOW_STREAK_FRAME_MS) {
+        val config = _thresholdConfig.value
+        if (deltaMs >= config.slowStreakFrameMs) {
             consecutiveSlowFrames++
         } else {
             consecutiveSlowFrames = 0
         }
 
         val severity: FrameDropSeverity? = when {
-            deltaMs >= CRITICAL_FRAME_MS -> FrameDropSeverity.CRITICAL
-            deltaMs >= SEVERE_FRAME_MS || consecutiveSlowFrames >= SLOW_STREAK_COUNT -> FrameDropSeverity.SEVERE
-            deltaMs >= MODERATE_FRAME_MS -> FrameDropSeverity.MODERATE
+            deltaMs >= config.criticalFrameMs -> FrameDropSeverity.CRITICAL
+            deltaMs >= config.severeFrameMs || consecutiveSlowFrames >= config.slowStreakCount -> FrameDropSeverity.SEVERE
+            deltaMs >= config.maxFrameMsThreshold -> FrameDropSeverity.MODERATE
             else -> null
         }
 
@@ -343,6 +419,11 @@ object PerformanceMonitor {
         val estimatedFps = if (deltaMs > 0.0) (1000.0 / deltaMs) else 0.0
         val summaryText = "[${severity.name}] ${deltaMs.roundToInt()}ms 掉帧 (${context.screen}, 慢帧连续${consecutiveSlowFrames}次)"
 
+        val capturedStack = FrameDropStackSampler.consumeRecentStackTrace(nowMs)
+        val sanitizedStackTrace = capturedStack?.frames?.map { SecretRedactor.redact(it) } ?: emptyList()
+        val stackThreadName = capturedStack?.threadName
+        val stackSampledDurationMs = capturedStack?.durationMs
+
         val event = FrameDropEvent(
             id = id,
             timestampMs = nowMs,
@@ -369,7 +450,10 @@ object PerformanceMonitor {
             activeThreads = activeThreads,
             gcDeltaCount = gcDeltaCount,
             gcDeltaTimeMs = gcDeltaTimeMs,
-            summary = summaryText
+            summary = summaryText,
+            stackTrace = sanitizedStackTrace,
+            stackThreadName = stackThreadName,
+            stackSampledDurationMs = stackSampledDurationMs
         )
 
         _frameDrops.update { list -> (listOf(event) + list).take(MAX_DROP_HISTORY) }
@@ -507,6 +591,7 @@ object PerformanceMonitor {
         _frameDrops.value = emptyList()
         _systemSamples.value = emptyList()
         _latestSystemSample.value = null
+        resetThresholdConfig()
     }
 
     fun parsePerfLogLine(line: String): FrameDropEvent? {

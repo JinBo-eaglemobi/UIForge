@@ -29,6 +29,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.uiforge.ui.component.BackgroundTaskCapsule
 import com.uiforge.ui.component.NotificationCapsule
 import com.uiforge.ui.component.dialog.BackgroundTasksDialog
@@ -98,6 +100,7 @@ import com.uiforge.viewmodel.AppViewModel
 import com.uiforge.viewmodel.GameProjectViewModel
 import com.uiforge.ui.uistudio.UIStudioScreen
 import com.uiforge.service.PerformanceMonitor
+import com.uiforge.service.PerformanceWindowController
 import com.uiforge.service.PerformanceContextTracker
 import com.uiforge.state.app.AppState
 import androidx.compose.runtime.withFrameNanos
@@ -184,6 +187,20 @@ fun App(typography: Typography? = null) {
             var settingsInitialCategory by remember { mutableStateOf(SettingCategory.GENERAL) }
             var settingsInitialExtensionCategoryId by remember { mutableStateOf<String?>(null) }
             val showLogViewer by AppLogger.showLogViewer.collectAsState()
+            val showPerfWindow by PerformanceWindowController.showPerformanceWindow.collectAsState()
+            val useStandaloneWindow by PerformanceWindowController.useStandaloneWindow.collectAsState()
+            val isPerfMonitorEnabled by PerformanceMonitor.monitorEnabled.collectAsState()
+            val isDesktopFpsWindowHosted by PerformanceWindowController.isDesktopFpsWindowHosted.collectAsState()
+            val isDesktopPerfWindowHosted by PerformanceWindowController.isDesktopPerfWindowHosted.collectAsState()
+
+            LaunchedEffect(globalState.showFpsHud, globalState.themeMode) {
+                PerformanceWindowController.setFpsHudVisible(globalState.showFpsHud)
+                PerformanceWindowController.setHudThemeMode(globalState.themeMode)
+            }
+
+            LaunchedEffect(globalState.frameDropMonitorEnabled) {
+                PerformanceMonitor.setMonitorEnabled(globalState.frameDropMonitorEnabled)
+            }
 
             LaunchedEffect(appState.currentScreen) {
                 PerformanceContextTracker.updateScreen(appState.currentScreen.name)
@@ -276,11 +293,15 @@ fun App(typography: Typography? = null) {
                 }
                 // 启动系统与进程性能监控 (1.5秒实时轮询)
                 com.uiforge.service.SystemPerformanceMonitor.start()
-                launch {
-                    while (isActive) {
-                        withFrameNanos { frameTimeNanos ->
-                            PerformanceMonitor.onFrameRendered(frameTimeNanos)
-                        }
+            }
+
+            // 仅在开启 FPS HUD 或掉帧监控时才驱动高频帧时钟回调，消除空闲开销
+            val isFrameMonitoringActive = globalState.showFpsHud || globalState.frameDropMonitorEnabled
+            LaunchedEffect(isFrameMonitoringActive) {
+                if (!isFrameMonitoringActive) return@LaunchedEffect
+                while (isActive) {
+                    withFrameNanos { frameTimeNanos ->
+                        PerformanceMonitor.onFrameRendered(frameTimeNanos)
                     }
                 }
             }
@@ -504,6 +525,12 @@ fun App(typography: Typography? = null) {
                         )
                     }
 
+                    if (showPerfWindow && isPerfMonitorEnabled && !useStandaloneWindow) {
+                        PerformanceMonitorDialog(
+                            onDismiss = { PerformanceWindowController.closePerformanceWindow() }
+                        )
+                    }
+
                     // 全局应用内未捕获异常崩溃取证弹窗 (In-App Crash Dialog)
                     val currentCrashPayload by GlobalCrashState.currentCrash.collectAsState()
                     currentCrashPayload?.let { crashPayload ->
@@ -585,11 +612,16 @@ fun App(typography: Typography? = null) {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    // 左侧：状态消息
+                                    // 左侧：FPS 实时帧率微胶囊 + 状态消息
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         modifier = Modifier.weight(1f, fill = false)
                                     ) {
+                                        FpsHudOverlay(
+                                            visible = globalState.showFpsHud,
+                                            onClick = { PerformanceWindowController.openPerformanceWindow() }
+                                        )
                                         Text(
                                             text = statusMessage,
                                             style = MaterialTheme.typography.labelSmall,
@@ -775,14 +807,6 @@ fun App(typography: Typography? = null) {
                         toastData = toastData,
                         onDismiss = { Toast.hide() },
                         modifier = Modifier.align(Alignment.TopCenter)
-                    )
-
-                    // 实时帧率监控 (FPS HUD) 悬浮角标
-                    FpsHudOverlay(
-                        visible = globalState.showFpsHud,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = LocalAppSpacing.current.topBarHeight + 8.dp, end = 12.dp)
                     )
 
                     // 挂载全局提示宿主 (Tooltip)

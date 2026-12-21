@@ -24,6 +24,7 @@ import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.uiforge.getCurrentTimeMillis
 import com.uiforge.model.formatBytes
 import com.uiforge.service.SystemPerformanceMonitor
 import com.uiforge.ui.theme.AppShapes
@@ -56,6 +57,16 @@ fun SystemResourceCapsule(
     var isPinned by remember { mutableStateOf(false) }
     var isPopupVisible by remember { mutableStateOf(false) }
     var dismissJob by remember { mutableStateOf<Job?>(null) }
+    var lastDismissedAtMs by remember { mutableStateOf(0L) }
+
+    fun dismissPopup() {
+        dismissJob?.cancel()
+        isCapsuleHovered = false
+        isPopupHovered = false
+        isPinned = false
+        isPopupVisible = false
+        lastDismissedAtMs = getCurrentTimeMillis()
+    }
 
     fun scheduleDismissCheck() {
         dismissJob?.cancel()
@@ -143,12 +154,17 @@ fun SystemResourceCapsule(
             modifier = Modifier
                 .clip(AppShapes.small)
                 .clickable {
+                    val now = getCurrentTimeMillis()
+                    if (now - lastDismissedAtMs < 250L) {
+                        // 刚刚触发外部点击关闭，防重开闪烁
+                        return@clickable
+                    }
                     isPinned = !isPinned
                     if (isPinned) {
                         dismissJob?.cancel()
                         isPopupVisible = true
                     } else {
-                        isPopupVisible = false
+                        dismissPopup()
                     }
                 }
         ) {
@@ -199,31 +215,32 @@ fun SystemResourceCapsule(
             val targetY = -(effectivePopupHeight + gapPx)
             val targetX = ((capsuleWidthPx - effectivePopupWidthPx) / 2)
 
-            Popup(
-                offset = IntOffset(targetX, targetY),
-                properties = PopupProperties(
-                    focusable = false,
-                    dismissOnClickOutside = false
-                )
-            ) {
-                SystemResourceBentoPopup(
-                    snapshot = snapshot,
-                    minAnchorWidthDp = capsuleWidthDp,
-                    onHoverStateChanged = { hovered ->
-                        onPopupHoverChanged(hovered)
-                    },
-                    onSizeMeasured = { w, h ->
-                        popupWidthPx = w
-                        popupHeightPx = h
-                    },
-                    onDismiss = {
-                        dismissJob?.cancel()
-                        isCapsuleHovered = false
-                        isPopupHovered = false
-                        isPinned = false
-                        isPopupVisible = false
+            key(isPinned) {
+                Popup(
+                    offset = IntOffset(targetX, targetY),
+                    properties = PopupProperties(
+                        focusable = isPinned,
+                        dismissOnClickOutside = isPinned
+                    ),
+                    onDismissRequest = {
+                        dismissPopup()
                     }
-                )
+                ) {
+                    SystemResourceBentoPopup(
+                        snapshot = snapshot,
+                        minAnchorWidthDp = capsuleWidthDp,
+                        onHoverStateChanged = { hovered ->
+                            onPopupHoverChanged(hovered)
+                        },
+                        onSizeMeasured = { w, h ->
+                            popupWidthPx = w
+                            popupHeightPx = h
+                        },
+                        onDismiss = {
+                            dismissPopup()
+                        }
+                    )
+                }
             }
         }
     }

@@ -26,6 +26,7 @@ import com.uiforge.model.app.LayoutMode
  * @property bringSelectedBlockToFrontInCanvas 画布选中图元时是否临时置顶显示（默认关闭）
  * @property deviceIdentity 当前设备唯一标识及多维指纹摘要
  * @property showFpsHud 是否开启全平台通用实时帧率监控 (FPS HUD)
+ * @property frameDropMonitorEnabled 是否开启全平台通用掉帧监控与堆栈采样
  */
 data class AppGlobalState(
     val currentScreen: AppScreen = AppScreen.HOME,
@@ -46,5 +47,6 @@ data class AppGlobalState(
     val maxHistorySteps: Int = 500,
     val bringSelectedBlockToFrontInCanvas: Boolean = false,
     val deviceIdentity: DeviceIdentity = DeviceIdentity(),
-    val showFpsHud: Boolean = false
+    val showFpsHud: Boolean = false,
+    val frameDropMonitorEnabled: Boolean = false
 )

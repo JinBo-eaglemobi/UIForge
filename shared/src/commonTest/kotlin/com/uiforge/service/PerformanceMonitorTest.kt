@@ -1,10 +1,13 @@
 package com.uiforge.service
 
 import com.uiforge.model.CpuMetrics
+import com.uiforge.model.FrameDropEvent
 import com.uiforge.model.FrameDropSeverity
+import com.uiforge.model.FrameDropThresholdConfig
 import com.uiforge.model.ProcessMemoryMetrics
 import com.uiforge.model.SystemMemoryMetrics
 import com.uiforge.model.SystemMetricsSnapshot
+import kotlinx.serialization.json.Json
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -288,5 +291,104 @@ class PerformanceMonitorTest {
         // 测试异常行
         assertNull(PerformanceMonitor.parsePerfLogLine("plain message without json"))
         assertNull(PerformanceMonitor.parsePerfLogLine("[PERF] something | json={invalid json}"))
+    }
+
+    @Test
+    fun testDynamicThresholdConfiguration() {
+        // 初始状态为默认配置 (20 FPS / 50.0ms)
+        val initialConfig = PerformanceMonitor.thresholdConfig.value
+        assertEquals(20, initialConfig.minFpsThreshold)
+        assertEquals(50.0, initialConfig.maxFrameMsThreshold)
+
+        // 40ms 单帧在默认 20 FPS (50.0ms) 下不构成掉帧
+        val eventDefault = PerformanceMonitor.processFrameInterval(
+            deltaMs = 40.0,
+            nowMs = 1000L,
+            contextProvider = { createDummyContext(activeViewId = "view_dyn_1") },
+            persistToDisk = false
+        )
+        assertNull(eventDefault, "40ms 耗时在 20 FPS (50ms) 阈值下不构成掉帧")
+
+        // 动态提升至 30 FPS (即 33.3ms)
+        PerformanceMonitor.updateFpsThreshold(30)
+        val config30Fps = PerformanceMonitor.thresholdConfig.value
+        assertEquals(30, config30Fps.minFpsThreshold)
+        assertEquals(33.3, config30Fps.maxFrameMsThreshold)
+
+        // 在 30 FPS 下，40ms 耗时构成 MODERATE 掉帧
+        val event30Fps = PerformanceMonitor.processFrameInterval(
+            deltaMs = 40.0,
+            nowMs = 5000L,
+            contextProvider = { createDummyContext(activeViewId = "view_dyn_2") },
+            persistToDisk = false
+        )
+        assertNotNull(event30Fps, "40ms 耗时在 30 FPS (33.3ms) 阈值下应当判定为掉帧")
+        assertEquals(FrameDropSeverity.MODERATE, event30Fps.severity)
+
+        // 通过 maxFrameMs 直接配置
+        PerformanceMonitor.updateMaxFrameMsThreshold(25.0)
+        val config25Ms = PerformanceMonitor.thresholdConfig.value
+        assertEquals(25.0, config25Ms.maxFrameMsThreshold)
+        assertEquals(40, config25Ms.minFpsThreshold)
+
+        // 重置阈值
+        PerformanceMonitor.resetThresholdConfig()
+        val resetConfig = PerformanceMonitor.thresholdConfig.value
+        assertEquals(20, resetConfig.minFpsThreshold)
+        assertEquals(50.0, resetConfig.maxFrameMsThreshold)
+    }
+
+    @Test
+    fun testFrameDropEventStackTraceSerialization() {
+        val json = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
+
+        val eventWithStack = FrameDropEvent(
+            id = "drop_test_stack",
+            timestampMs = 1700000000000L,
+            formattedTime = "2026-12-19 12:00:00.000",
+            frameDurationMs = 85.0,
+            estimatedFps = 11.76,
+            consecutiveSlowFrames = 1,
+            severity = FrameDropSeverity.MODERATE,
+            screen = "UI_STUDIO",
+            stackTrace = listOf(
+                "com.uiforge.Main.run(Main.kt:12)",
+                "androidx.compose.ui.draw.draw(Draw.kt:45)"
+            ),
+            stackThreadName = "AWT-EventQueue-0",
+            stackSampledDurationMs = 78.5
+        )
+
+        val encoded = json.encodeToString(FrameDropEvent.serializer(), eventWithStack)
+        assertTrue(encoded.contains("stackTrace"))
+        assertTrue(encoded.contains("AWT-EventQueue-0"))
+
+        val decoded = json.decodeFromString(FrameDropEvent.serializer(), encoded)
+        assertEquals(2, decoded.stackTrace.size)
+        assertEquals("com.uiforge.Main.run(Main.kt:12)", decoded.stackTrace[0])
+        assertEquals("AWT-EventQueue-0", decoded.stackThreadName)
+        assertEquals(78.5, decoded.stackSampledDurationMs)
+
+        // 验证旧版本无堆栈字段 JSON 的向后兼容反序列化
+        val legacyJson = """
+            {
+                "id": "legacy_drop",
+                "timestampMs": 1700000000000,
+                "formattedTime": "2026-12-19 12:00:00.000",
+                "frameDurationMs": 60.0,
+                "estimatedFps": 16.6,
+                "consecutiveSlowFrames": 1,
+                "severity": "MODERATE",
+                "screen": "UI_STUDIO"
+            }
+        """.trimIndent()
+
+        val decodedLegacy = json.decodeFromString(FrameDropEvent.serializer(), legacyJson)
+        assertEquals(emptyList<String>(), decodedLegacy.stackTrace)
+        assertNull(decodedLegacy.stackThreadName)
+        assertNull(decodedLegacy.stackSampledDurationMs)
     }
 }

@@ -54,10 +54,11 @@ fun HelpDialog(onDismiss: () -> Unit) {
 
     AppDraggableDialog(
         onDismissRequest = onDismiss,
-        state = draggableState
+        state = draggableState,
+        modifier = Modifier.widthIn(max = 1100.dp).fillMaxWidth(0.90f).fillMaxHeight(0.90f)
     ) {
         Card(
-            modifier = Modifier.widthIn(max = 1100.dp).fillMaxWidth(0.90f).fillMaxHeight(0.90f),
+            modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(16.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {

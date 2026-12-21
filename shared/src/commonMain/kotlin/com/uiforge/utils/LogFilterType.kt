@@ -7,6 +7,5 @@ enum class LogFilterType {
     ALL,
     INFO,
     ERROR,
-    COMMAND,
-    PERF
+    COMMAND
 }

@@ -10,7 +10,7 @@
 
 - **包名**：`com.uiforge.ui.component`
 - **源码路径**：`shared/src/commonMain/kotlin/com/uiforge/ui/component/DropdownInputField.kt`
-- **核心能力**：同时支持「可编辑 + 候选下拉」与「`readOnly = true` 纯只读选择器」两种模式；内置 `AppMenu` 浮层、清除按钮、拖放值接收（`draggedValue`/`onDropValue`）与紧凑模式（`compactCell`）。
+- **核心能力**：同时支持「可编辑 + 候选下拉」与「`readOnly = true` 纯只读选择器」两种模式；内置 `AppMenu` 浮层、清除按钮、条目徽标（`itemBadge`）、单条候选删除按钮（`onDeleteItem` / `canDeleteItem`）、尾部扩展插槽（`trailingExtraContent`）、拖放值接收（`draggedValue`/`onDropValue`）与紧凑模式（`compactCell`）。
 
 ```kotlin
 @Composable
@@ -26,6 +26,10 @@ fun <T> DropdownInputField(
     placeholder: String = "",
     leadingIcon: ImageVector? = null,
     itemIcon: ((T) -> ImageVector?)? = null,
+    itemBadge: ((T) -> String?)? = null,
+    onDeleteItem: ((T) -> Unit)? = null,
+    canDeleteItem: ((T) -> Boolean) = { true },
+    trailingExtraContent: (@Composable RowScope.() -> Unit)? = null,
     readOnly: Boolean = false,
     enabled: Boolean = true,
     visualTransformation: VisualTransformation = VisualTransformation.None,

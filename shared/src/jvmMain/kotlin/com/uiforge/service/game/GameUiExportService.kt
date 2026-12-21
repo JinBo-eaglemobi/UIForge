@@ -117,7 +117,7 @@ object GameUiExportService {
         // 4. 计算当前项目最后修改时间（综合内存 updatedAt 与本地工程磁盘文件最大修改时间）
         val sanitizedName = projectId.trim().replace(" ", "_")
         val userHome = System.getProperty("user.home") ?: ""
-        val projectDir = File(userHome, ".uiforge/templates/$sanitizedName")
+        val projectDir = File(com.uiforge.utils.GlobalAppEnv.resolveProjectDir(sanitizedName))
         var diskProjectMaxTime = 0L
         if (projectDir.isDirectory) {
             val templateFile = File(projectDir, "template.json")

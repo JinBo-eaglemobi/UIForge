@@ -125,13 +125,14 @@ fun Modifier.tip(text: String?): Modifier = composed {
 @Composable
 fun GlobalTooltipHost() {
     val state = LocalGlobalTooltip.current
-    if (state.isVisible && !state.text.isNullOrBlank()) {
+    val currentText = state.text
+    if (state.isVisible && !currentText.isNullOrBlank()) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val windowWidthPx = constraints.maxWidth.toFloat()
             val windowHeightPx = constraints.maxHeight.toFloat()
 
-            var tooltipWidthPx by remember(state.text) { mutableStateOf(0f) }
-            var tooltipHeightPx by remember(state.text) { mutableStateOf(0f) }
+            var tooltipWidthPx by remember(currentText) { mutableStateOf(0f) }
+            var tooltipHeightPx by remember(currentText) { mutableStateOf(0f) }
 
             val pointerX = state.pointerPosition.x
             val pointerY = state.pointerPosition.y
@@ -178,7 +179,7 @@ fun GlobalTooltipHost() {
                     }
                 ) {
                     Text(
-                        text = state.text!!,
+                        text = currentText,
                         color = Color(0xFFF0F0F0),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall

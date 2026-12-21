@@ -26,8 +26,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.uiforge.ui.component.dialog.AppDraggableDialog
+import com.uiforge.ui.component.dialog.draggableDialogHandle
+import com.uiforge.ui.component.dialog.rememberDraggableDialogState
 import com.uiforge.formatTimestamp
 import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.model.app.BackgroundTaskCategory
@@ -110,15 +111,15 @@ fun UIStudioAiAssetGalleryDialog(
         }
     }
 
-    Dialog(
+    val dialogState = rememberDraggableDialogState()
+
+    AppDraggableDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+        state = dialogState,
+        modifier = Modifier.width(spacing.dialogLargeWidth).heightIn(min = 460.dp, max = 720.dp)
+    ) { state ->
         Surface(
-            modifier = Modifier
-                .width(spacing.dialogLargeWidth)
-                .heightIn(min = 460.dp, max = 720.dp)
-                .padding(spacing.medium),
+            modifier = Modifier.fillMaxSize(),
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
@@ -129,6 +130,7 @@ fun UIStudioAiAssetGalleryDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .draggableDialogHandle(state)
                         .padding(horizontal = spacing.medium, vertical = spacing.small),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween

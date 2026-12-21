@@ -271,6 +271,12 @@
     <string name="gp_form_repo_invalid">Repository URL does not match the selected credential mode</string>
     <string name="gp_form_save_path_preview">Save to: %1$s</string>
     <string name="gp_form_save_path_copy">Copy save path</string>
+    <string name="gp_form_standalone_save_dir">Save directory</string>
+    <string name="gp_form_standalone_save_dir_placeholder">Default templates directory</string>
+    <string name="gp_form_standalone_save_dir_pick_tip">Choose custom parent directory</string>
+    <string name="gp_form_standalone_save_dir_reset_tip">Reset to default directory</string>
+    <string name="gp_form_standalone_save_dir_default_badge">Default</string>
+    <string name="gp_form_standalone_save_dir_create_failed">Failed to create project: %1$s</string>
     <string name="gp_save_path_copied">Save path copied to clipboard</string>
     <string name="gp_cred_entry">%1$s (%2$s)</string>
     <string name="gp_cred_entry_host_user">%1$s@%2$s</string>
@@ -1229,7 +1235,9 @@
 
     <!-- FPS HUD & Skiko Rendering Settings -->
     <string name="settings_fps_hud_title">Real-Time FPS HUD</string>
-    <string name="settings_fps_hud_subtitle">Display real-time frame rate and hardware draw latency in top-right corner</string>
+    <string name="settings_fps_hud_subtitle">Display real-time frame rate and hardware draw latency in the bottom status bar</string>
+    <string name="settings_frame_drop_monitor_title">Frame Drop Monitor &amp; Stack Sampler</string>
+    <string name="settings_frame_drop_monitor_desc">Sample UI thread stack trace and record events when frame drop threshold is exceeded</string>
     <string name="settings_category_rendering">Rendering &amp; Graphics</string>
     <string name="skiko_banner_active_backend">Active Runtime Backend: %1$s</string>
     <string name="skiko_banner_modified_count">%1$d customized (synced to app.vmoptions)</string>
@@ -1370,4 +1378,38 @@
     <string name="perf_label_tasks">Background Tasks</string>
     <string name="perf_label_resource_delta">Metrics &amp; Delta</string>
     <string name="sys_res_view_perf_logs">Performance Logs</string>
+    <string name="perf_window_title">Performance &amp; Frame Drop Monitor</string>
+    <string name="perf_window_empty">No frame drop events recorded under current threshold. Smooth!</string>
+    <string name="perf_threshold_fps_label">Drop Alert FPS (&lt;)</string>
+    <string name="perf_threshold_ms_label">Frame Time (&gt; ms)</string>
+    <string name="perf_threshold_stack_label">Stack Sample (&gt; ms)</string>
+    <string name="perf_threshold_apply">Apply</string>
+    <string name="perf_threshold_reset">Reset</string>
+    <string name="perf_threshold_applied_toast">Frame drop threshold updated: &lt; %1$d FPS (&gt; %2$s ms)</string>
+    <string name="perf_threshold_hint">Events slower than threshold will be captured with UI thread call stack</string>
+    <string name="perf_label_stack_trace">UI Thread Stack Trace</string>
+    <string name="perf_stack_expand">Expand Stack (%1$d frames)</string>
+    <string name="perf_stack_collapse">Collapse Stack</string>
+    <string name="perf_stack_copy">Copy Stack</string>
+    <string name="perf_stack_copied_toast">Stack trace copied</string>
+    <string name="perf_stack_empty_hint">No blocking call stack captured for this frame</string>
+    <string name="perf_clear_btn">Clear Records</string>
+    <string name="perf_clear_confirm_title">Clear Performance Records</string>
+    <string name="perf_clear_confirm_msg">Clear all recorded frame drop events and stack traces?</string>
+    <string name="perf_cleared_toast">Performance records cleared</string>
+    <string name="sys_res_open_perf_window">Open Performance Monitor</string>
+    <string name="perf_window_detach">Pop out to standalone window</string>
+    <string name="perf_window_attach">Dock back to in-app dialog</string>
+    <string name="sys_res_heap_detail">Heap: %1$s / %2$s</string>
+    <string name="sys_res_heap_limit">Limit %1$s</string>
+    <string name="sys_res_proc_cpu_short">Process CPU: %1$s%%</string>
+    <string name="sys_res_threads_short">Threads: %1$d</string>
+    <string name="sys_res_gc_short">GC: %1$d (%2$dms)</string>
+    <string name="sys_res_phys_mem_short">Physical RAM: %1$s / %2$s</string>
+    <string name="sys_res_host_cpu_short">Host CPU (%1$d cores)</string>
+    <string name="sys_res_gc_tooltip">Trigger JVM garbage collection to reclaim idle memory</string>
+    <string name="window_minimize">Minimize</string>
+    <string name="window_maximize">Maximize</string>
+    <string name="window_restore">Restore</string>
+    <string name="chat_error_continue_execution">Continue Execution</string>
 </resources>

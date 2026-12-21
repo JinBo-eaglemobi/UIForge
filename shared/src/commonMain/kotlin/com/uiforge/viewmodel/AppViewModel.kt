@@ -145,6 +145,17 @@ class AppViewModel(
             val showFpsHud = configManager.loadKey(
                 AppSettingsViewModel.KEY_SHOW_FPS_HUD
             )?.toBooleanStrictOrNull() ?: false
+            val frameDropMonitorEnabled = configManager.loadKey(
+                AppSettingsViewModel.KEY_FRAME_DROP_MONITOR_ENABLED
+            )?.toBooleanStrictOrNull() ?: false
+
+            val minFps = configManager.loadKey(com.uiforge.model.FrameDropThresholdConfig.KEY_FRAME_DROP_MIN_FPS)?.toIntOrNull() ?: 20
+            val maxMs = configManager.loadKey(com.uiforge.model.FrameDropThresholdConfig.KEY_FRAME_DROP_MAX_MS)?.toDoubleOrNull() ?: 50.0
+            val stackMs = configManager.loadKey(com.uiforge.model.FrameDropThresholdConfig.KEY_STACK_SAMPLE_THRESHOLD_MS)?.toDoubleOrNull() ?: 50.0
+            val perfConfig = com.uiforge.model.FrameDropThresholdConfig.fromMinFps(minFps, stackMs).copy(maxFrameMsThreshold = maxMs)
+            com.uiforge.service.PerformanceMonitor.updateThresholdConfig(perfConfig)
+            com.uiforge.service.PerformanceMonitor.setMonitorEnabled(frameDropMonitorEnabled)
+            com.uiforge.service.PerformanceWindowController.setFpsHudVisible(showFpsHud)
 
             _state.update {
                 it.copy(
@@ -163,7 +174,8 @@ class AppViewModel(
                         promptOptimizeModel = promptOptimizeModel,
                         maxHistorySteps = maxHistorySteps,
                         bringSelectedBlockToFrontInCanvas = bringSelectedBlockToFrontInCanvas,
-                        showFpsHud = showFpsHud
+                        showFpsHud = showFpsHud,
+                        frameDropMonitorEnabled = frameDropMonitorEnabled
                     )
                 )
             }
@@ -203,8 +215,11 @@ class AppViewModel(
             it.copy(globalState = it.globalState.copy(currentScreen = screen))
         }
 
-    fun setThemeMode(mode: ThemeMode) = _state.update {
-        it.copy(globalState = it.globalState.copy(themeMode = mode))
+    fun setThemeMode(mode: ThemeMode) {
+        com.uiforge.service.PerformanceWindowController.setHudThemeMode(mode)
+        _state.update {
+            it.copy(globalState = it.globalState.copy(themeMode = mode))
+        }
     }
 
     fun setLanguage(code: String) = _state.update {
@@ -238,10 +253,19 @@ class AppViewModel(
         }
     }
 
-    fun setShowFpsHud(enabled: Boolean) =
+    fun setShowFpsHud(enabled: Boolean) {
+        com.uiforge.service.PerformanceWindowController.setFpsHudVisible(enabled)
         _state.update {
             it.copy(globalState = it.globalState.copy(showFpsHud = enabled))
         }
+    }
+
+    fun setFrameDropMonitorEnabled(enabled: Boolean) {
+        com.uiforge.service.PerformanceMonitor.setMonitorEnabled(enabled)
+        _state.update {
+            it.copy(globalState = it.globalState.copy(frameDropMonitorEnabled = enabled))
+        }
+    }
 
     fun updateShowFpsHud(enabled: Boolean) {
         setShowFpsHud(enabled)

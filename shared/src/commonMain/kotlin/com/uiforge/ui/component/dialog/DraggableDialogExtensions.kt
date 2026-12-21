@@ -41,13 +41,13 @@ fun Modifier.draggableDialogHandle(
     .pointerInput(state) {
         detectDragGestures(
             onDragStart = {
-                state.isDragging = true
+                state.beginDrag()
             },
             onDragEnd = {
-                state.isDragging = false
+                state.endDrag()
             },
             onDragCancel = {
-                state.isDragging = false
+                state.endDrag()
             },
             onDrag = { change, dragAmount ->
                 change.consume()

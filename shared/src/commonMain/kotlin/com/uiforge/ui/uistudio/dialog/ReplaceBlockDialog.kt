@@ -25,8 +25,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.uiforge.ui.component.dialog.AppDraggableDialog
+import com.uiforge.ui.component.dialog.draggableDialogHandle
+import com.uiforge.ui.component.dialog.rememberDraggableDialogState
 import com.uiforge.data.TemplateFile
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
@@ -110,25 +111,27 @@ fun ReplaceBlockDialog(
     val showBuiltInSection = (activeTab == ReplaceBlockTab.ALL || activeTab == ReplaceBlockTab.BUILTIN) && filteredBuiltIns.isNotEmpty()
     val isEmptyResult = !showPagesSection && !showAssetsSection && !showBuiltInSection
 
-    Dialog(
+    val dialogState = rememberDraggableDialogState()
+
+    AppDraggableDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+        state = dialogState,
+        modifier = Modifier.width(520.dp).heightIn(min = 360.dp, max = 600.dp)
+    ) { state ->
         Surface(
-            modifier = Modifier
-                .width(520.dp)
-                .heightIn(min = 360.dp, max = 600.dp),
+            modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             shadowElevation = 12.dp,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxSize()) {
                 // 1. 弹窗顶部标题栏
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .draggableDialogHandle(state)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
                         .padding(horizontal = spacing.medium, vertical = spacing.small),
                     verticalAlignment = Alignment.CenterVertically

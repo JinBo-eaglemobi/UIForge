@@ -7,6 +7,7 @@ import java.awt.Desktop
 import java.io.File
 import java.lang.management.ManagementFactory
 import kotlin.system.exitProcess
+import com.uiforge.service.FrameDropStackSampler
 
 class JVMPlatform : Platform {
     override val name: String = "Java ${System.getProperty("java.version")}"
@@ -283,12 +284,18 @@ actual fun exitApplicationProcess(exitCode: Int) {
 
 actual fun installAwtEventDispatchProtection() {
     try {
+        FrameDropStackSampler.installIfNeeded()
         java.awt.Toolkit.getDefaultToolkit().systemEventQueue.push(object : java.awt.EventQueue() {
             override fun dispatchEvent(event: java.awt.AWTEvent) {
                 try {
-                    super.dispatchEvent(event)
-                } catch (throwable: Throwable) {
-                    com.uiforge.utils.GlobalCrashState.capture(throwable, "AWT-EventQueue-0")
+                    FrameDropStackSampler.beginDispatchWindow(event.javaClass.simpleName)
+                    try {
+                        super.dispatchEvent(event)
+                    } catch (throwable: Throwable) {
+                        com.uiforge.utils.GlobalCrashState.capture(throwable, "AWT-EventQueue-0")
+                    }
+                } finally {
+                    FrameDropStackSampler.endDispatchWindow()
                 }
             }
         })

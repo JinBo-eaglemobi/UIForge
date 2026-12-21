@@ -48,6 +48,8 @@ import com.uiforge.service.tool.ai.AiToolExecutionDispatcher
 import com.uiforge.service.ai.AiModelRegistry
 import com.uiforge.service.ai.ChatCompressionManager
 import com.uiforge.service.ai.ChatPayloadAssembler
+import com.uiforge.service.chat.ChatErrorClassifier
+import com.uiforge.service.chat.ChatErrorType
 import com.uiforge.service.ai.GeminiChatAttachment
 import com.uiforge.service.ai.GeminiChatEngine
 import com.uiforge.service.ai.GeminiChatHistoryItem
@@ -122,6 +124,9 @@ class AiAgentDelegate(
 
     /** 防重入标志：避免并发触发 Pending AI Turn 断点续跑 */
     private var isResumingPendingTurn: Boolean = false
+
+    /** 显式恢复指定断点消息的 ID（用于手动触发继续执行时的目标消息对齐） */
+    private var pendingExplicitResumeMessageId: String? = null
 
     /** 标记是否为用户主动点击停止按钮触发的协程取消（区分于返回大厅等作用域销毁） */
     private var isUserExplicitStop: Boolean = false
@@ -952,11 +957,11 @@ class AiAgentDelegate(
                     canvasSnapshotMeta = canvasSnapshotMeta
                 )
 
-                // 注入历史消息（过滤已被压缩的消息）
+                // 注入历史消息（过滤已被压缩的消息，基于工具轨迹自愈投影）
                 val historyItems = sessionToUse.messages.filter { !it.isCompressed && it.id != userMsg.id }.map { msg ->
                     GeminiChatHistoryItem(
                         role = msg.role,
-                        text = msg.effectiveText
+                        text = AiAgentToolFeedback.buildHistoryItemText(msg)
                     )
                 }
 
@@ -969,11 +974,26 @@ class AiAgentDelegate(
                     "\n\n<attached_local_images>\n${persistedLocalImagePaths.joinToString("\n") { "  <image path=\"$it\"/>" }}\n</attached_local_images>"
                 } else ""
 
+                val explicitTargetId = pendingExplicitResumeMessageId
+                pendingExplicitResumeMessageId = null
+                val lastModelMsg = if (explicitTargetId != null) {
+                    sessionToUse.messages.find { it.id == explicitTargetId && it.role == "model" }
+                        ?: sessionToUse.messages.filter { it.id != userMsg.id }.lastOrNull { it.role == "model" }
+                } else {
+                    sessionToUse.messages.filter { it.id != userMsg.id }.lastOrNull { it.role == "model" }
+                }
+                val resumeContextHint = if (lastModelMsg != null &&
+                    (lastModelMsg.isError || lastModelMsg.isCancelled || (lastModelMsg.toolCalls.isNotEmpty() && lastModelMsg.effectiveText.isBlank())) &&
+                    AiAgentToolFeedback.isContinueExecutionIntent(userText)
+                ) {
+                    "\n\n" + AiAgentToolFeedback.buildResumeContextBlock(lastModelMsg.toolCalls, lastModelMsg.errorMessage)
+                } else ""
+
                 val chatRequest = GeminiChatRequest(
                     apiKey = effectiveApiKey,
                     model = requestModel,
                     apiFlavor = apiFlavor,
-                    prompt = assembledPayload.compositeUserPrompt + attachedPathsHint,
+                    prompt = assembledPayload.compositeUserPrompt + attachedPathsHint + resumeContextHint,
                     systemInstruction = assembledPayload.pureSystemInstruction,
                     tools = if (isImageGenTurn) emptyList() else toolConfigs,
                     attachments = chatAttachments,
@@ -1155,22 +1175,7 @@ class AiAgentDelegate(
                 )
                 Toast.show("检测到上次未完成的 AI 任务，正在向服务端确认进度…", ToastType.INFO)
 
-                // 1. 立即向 Google 服务器探活
-                var remoteState = chatEngine.getInteraction(snapshot.interactionId, explicitKey = effectiveApiKey)
-                if (remoteState == null) {
-                    AppLogger.i("AiAgentDelegate", "远端 Interaction (${snapshot.interactionId}) 已过期或不存在，清理本地断点快照")
-                    clearPendingTurnSnapshot(snapshot.projectId)
-                    state = state.copy(
-                        isAiChatSending = false,
-                        pendingAiResumeStatus = null,
-                        streamingAiText = "",
-                        streamingAiThought = ""
-                    )
-                    Toast.show("上次中断的 AI 任务服务端缓存已过期，无法继续", ToastType.INFO)
-                    return@launch
-                }
-
-                // 2. 定位目标会话
+                // 1. 定位目标会话
                 val targetSession = state.chatSessions.find { it.id == snapshot.sessionId }
                 if (targetSession == null) {
                     AppLogger.w("AiAgentDelegate", "未找到断点快照关联的会话 ${snapshot.sessionId}，清理快照")
@@ -1183,7 +1188,8 @@ class AiAgentDelegate(
                     return@launch
                 }
 
-                Toast.show("已连接远端缓存，正在继续上次未完成的 AI 任务", ToastType.SUCCESS)
+                // 2. 立即向 Google 服务器探活
+                var remoteState = chatEngine.getInteraction(snapshot.interactionId, explicitKey = effectiveApiKey)
 
                 val requestModel = AiModelRegistry.resolveOrFallback(snapshot.modelId, fallbackRole = AiModelRole.CHAT)
                 val liveMsgId = snapshot.assistantMessageId
@@ -1221,7 +1227,7 @@ class AiAgentDelegate(
                     currentChatSessionId = targetSession.id,
                     chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it },
                     isAiChatSending = true,
-                    pendingAiResumeStatus = "已连接远端缓存，正在继续上次未完成的 AI 任务...",
+                    pendingAiResumeStatus = if (remoteState != null) "已连接远端缓存，正在继续上次未完成的 AI 任务..." else "远端缓存已过期，正在降级从断点继续执行...",
                     streamingAiText = "",
                     streamingAiThought = "🔄 正在恢复中断的 AI 任务..."
                 )
@@ -1245,6 +1251,67 @@ class AiAgentDelegate(
                     val addition = triggeredSkills.joinToString("\n\n") { it.effectiveInstructions }
                     if (addition.isNotBlank()) "$basePrompt\n\n$addition".trim() else basePrompt
                 }
+
+                if (remoteState == null) {
+                    AppLogger.i("AiAgentDelegate", "远端 Interaction (${snapshot.interactionId}) 已过期或不存在，降级为本地历史恢复模式续跑")
+                    Toast.show("上次中断的 AI 任务服务端缓存已过期，已降级为基于本地历史从断点继续执行", ToastType.INFO)
+
+                    val historyItems = targetSession.messages.filter { !it.isCompressed && it.id != liveMsgId }.map { msg ->
+                        GeminiChatHistoryItem(
+                            role = msg.role,
+                            text = AiAgentToolFeedback.buildHistoryItemText(msg)
+                        )
+                    }
+                    val pendingCalls = snapshot.pendingFunctionCalls.map {
+                        GeminiFunctionCallRecord(it.name, it.argsJson, it.callId)
+                    }
+                    val resumeContextBlock = AiAgentToolFeedback.buildResumeContextBlock(
+                        snapshot.allExecutedToolRecords,
+                        "宿主重启或云端缓存已过期",
+                        pendingCalls
+                    )
+                    val promptInstruction = "上次会话在执行过程中意外中断（宿主重启或缓存过期）。请先核对当前画布/工程最新状态，从断点继续执行，不要重复已完成的工作。"
+                    val fallbackPrompt = "$promptInstruction\n\n$resumeContextBlock"
+
+                    val resumeRequest = GeminiChatRequest(
+                        apiKey = effectiveApiKey,
+                        model = requestModel,
+                        apiFlavor = ApiFlavor.INTERACTIONS,
+                        prompt = fallbackPrompt,
+                        systemInstruction = systemInstruction,
+                        tools = toolConfigs,
+                        previousInteractionId = null,
+                        history = historyItems,
+                        generationConfig = GeminiGenerationConfig(
+                            temperature = state.projectAgentConfig.temperature.toDouble(),
+                            thinkingConfig = state.projectAgentConfig.thinkingLevel.toGeminiThinkingConfig(requestModel)
+                        )
+                    )
+
+                    runToolLoopAndFinalize(
+                        projectId = snapshot.projectId,
+                        activeSession = targetSession,
+                        initialLiveSession = currentLiveSession,
+                        initialLiveAssistantMsg = restoredMsg,
+                        liveMsgId = liveMsgId,
+                        requestModel = requestModel,
+                        apiFlavor = ApiFlavor.INTERACTIONS,
+                        isImageGenTurn = false,
+                        initialChatRequest = resumeRequest,
+                        historyItems = historyItems,
+                        initialRound = snapshot.currentRound,
+                        initialMaxToolRounds = snapshot.maxToolRounds.coerceAtLeast(snapshot.currentRound + 1),
+                        toolRoundStep = toolRoundStep,
+                        initialAllExecutedToolRecords = mergedToolCalls,
+                        initialPreviousRoundsThoughts = snapshot.previousRoundsThoughts.toMutableList(),
+                        initialPendingFunctionCalls = emptyList(),
+                        initialCurrentRoundExecutedRecords = emptyList(),
+                        initialPreFetchedResult = null
+                    )
+                    return@launch
+                }
+
+                Toast.show("已连接远端缓存，正在继续上次未完成的 AI 任务", ToastType.SUCCESS)
 
                 val resumeRequest = GeminiChatRequest(
                     apiKey = effectiveApiKey,
@@ -1357,6 +1424,51 @@ class AiAgentDelegate(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * 手动触发断点续跑：定位目标 model 消息（或会话最后一条失败/中断的 model 消息），
+     * 构建包含其 toolCalls 和 errorMessage 的恢复上下文，并调用 sendChatMessage 发送继续执行指令。
+     * 若同时存在匹配当前会话的本地 PendingAiTurnSnapshot 且远端仍有效，优先走 checkAndResumePendingAiTurn 语义。
+     */
+    fun resumeInterruptedTurn(targetMessageId: String? = null) {
+        if (activeChatJob?.isActive == true) return
+        val currentSession = state.currentChatSession ?: return
+        val projectId = state.project?.projectId
+
+        scope.launch(Dispatchers.Default) {
+            val snapshot = if (projectId != null) loadPendingTurnSnapshot(projectId) else null
+            if (snapshot != null && snapshot.sessionId == currentSession.id && snapshot.interactionId.isNotBlank()) {
+                val effectiveApiKey = configManager.loadKey("GEMINI_API_KEY") ?: configManager.loadGlobalGeminiKey() ?: ""
+                if (effectiveApiKey.isNotBlank()) {
+                    val remoteState = chatEngine.getInteraction(snapshot.interactionId, explicitKey = effectiveApiKey)
+                    if (remoteState != null) {
+                        withContext(Dispatchers.Main) {
+                            checkAndResumePendingAiTurn()
+                        }
+                        return@launch
+                    }
+                }
+            }
+
+            withContext(Dispatchers.Main) {
+                if (activeChatJob?.isActive == true) return@withContext
+                val latestSession = state.currentChatSession ?: return@withContext
+                val targetMsg = if (targetMessageId != null) {
+                    latestSession.messages.find { it.id == targetMessageId && it.role == "model" }
+                } else {
+                    latestSession.messages.lastOrNull { it.role == "model" && (it.isError || it.isCancelled || (it.toolCalls.isNotEmpty() && it.effectiveText.isBlank())) }
+                        ?: latestSession.messages.lastOrNull { it.role == "model" }
+                }
+                if (targetMsg == null) {
+                    AppLogger.w("AiAgentDelegate", "未找到可供断点续跑的目标消息")
+                    return@withContext
+                }
+
+                pendingExplicitResumeMessageId = targetMsg.id
+                sendChatMessage("继续执行（从断点续跑，不重复已完成的工作）")
             }
         }
     }
@@ -1619,6 +1731,7 @@ class AiAgentDelegate(
             }
         }
 
+        var autoCompressedRetries = 0
         while (!isImageGenTurn && shouldEnterLoop && round < maxToolRounds) {
             round++
             val currentRound = round
@@ -1811,6 +1924,36 @@ class AiAgentDelegate(
                     )
                 } finally {
                     state = state.copy(streamingAiText = "", streamingAiThought = "")
+                }
+            }
+
+            // 【Token 超限自动压缩自愈】：当 actualResult 失败且属于输入 token 超限时，根据配置的最大重试次数自动触发会话压缩与历史精简
+            if (!actualResult.isSuccess && ChatErrorClassifier.classify(actualResult.errorMessage).type == ChatErrorType.INPUT_TOKEN_EXCEEDED) {
+                val configuredMaxRetries = chatEngine.resolveEffectiveMaxRetryCount()
+                if (configuredMaxRetries > 0 && autoCompressedRetries < 1) {
+                    autoCompressedRetries++
+                    AppLogger.w("AiAgentDelegate", "检测到输入 Token 超限，触发自动压缩会话与上下文精简自愈重试 (已配置最大重试次数: $configuredMaxRetries)...")
+                    try {
+                        val compressed = ChatCompressionManager.compressSession(
+                            session = currentLiveSession,
+                            apiFlavor = apiFlavor,
+                            chatEngine = chatEngine,
+                            apiKey = currentChatRequest.apiKey,
+                            customSystemPrompt = currentChatRequest.systemInstruction ?: ""
+                        )
+                        currentLiveSession = compressed
+                        chatSession.saveSession(compressed)
+                        state = state.copy(
+                            chatSessions = state.chatSessions.map { if (it.id == compressed.id) compressed else it }
+                        )
+                    } catch (e: Exception) {
+                        AppLogger.w("AiAgentDelegate", "Token超限后自动压缩会话异常", e)
+                    }
+                    currentChatRequest = currentChatRequest.copy(
+                        history = currentChatRequest.history.takeLast(4),
+                        attachments = emptyList()
+                    )
+                    continue
                 }
             }
 
@@ -2164,7 +2307,7 @@ class AiAgentDelegate(
                 val historyItems = activeSession.messages.take(targetIndex).filter { !it.isCompressed && it.id != userMsg.id }.map { msg ->
                     GeminiChatHistoryItem(
                         role = msg.role,
-                        text = msg.effectiveText
+                        text = AiAgentToolFeedback.buildHistoryItemText(msg)
                     )
                 }
 

@@ -25,8 +25,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import com.uiforge.ui.component.dialog.AppDraggableDialog
+import com.uiforge.ui.component.dialog.draggableDialogHandle
+import com.uiforge.ui.component.dialog.rememberDraggableDialogState
 import com.uiforge.formatTimestamp
 import com.uiforge.ui.common.VerticalScrollbarAdapter
 import com.uiforge.ui.component.AppButton
@@ -72,25 +73,26 @@ fun UIStudioHistoryDialog(
     val reversedRedo = remember(redoStack) { redoStack.asReversed() }
     val reversedUndo = remember(undoStack) { undoStack.asReversed() }
 
-    Dialog(
+    val dialogState = rememberDraggableDialogState()
+
+    AppDraggableDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+        state = dialogState,
+        modifier = Modifier.width(spacing.dialogMediumWidth).heightIn(max = 680.dp)
+    ) { state ->
         Surface(
-            modifier = Modifier
-                .width(spacing.dialogMediumWidth)
-                .heightIn(min = 380.dp, max = 620.dp)
-                .padding(spacing.medium),
+            modifier = Modifier.fillMaxSize(),
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxSize()) {
                 // 顶部标题栏
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .draggableDialogHandle(state)
                         .padding(horizontal = spacing.medium, vertical = spacing.small),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -138,9 +140,8 @@ fun UIStudioHistoryDialog(
                 // 主体步骤列表
                 Box(
                     modifier = Modifier
-                        .weight(1f, fill = false)
+                        .weight(1f)
                         .fillMaxWidth()
-                        .heightIn(min = 240.dp, max = 460.dp)
                 ) {
                     if (undoStack.isEmpty() && redoStack.isEmpty()) {
                         Box(

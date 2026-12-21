@@ -126,6 +126,7 @@ fun CommonChatStudioContent(
     onSwitchVariant: ((messageId: String, variantIndex: Int) -> Unit)? = null,
     onRegenerate: ((messageId: String) -> Unit)? = null,
     onDeleteMessage: ((messageId: String) -> Unit)? = null,
+    onContinueExecution: ((messageId: String) -> Unit)? = null,
     onOpenViewRequested: ((String) -> Unit)? = null,
     mentionState: MentionState? = null,
     mentionCandidates: List<MentionItem> = emptyList(),
@@ -484,6 +485,9 @@ fun CommonChatStudioContent(
                         },
                         onDeleteRequested = { msg ->
                             onDeleteMessage?.invoke(msg.id)
+                        },
+                        onContinueExecution = { msg ->
+                            onContinueExecution?.invoke(msg.id)
                         },
                         onEditRequested = { msg ->
                             // 1. 回填文案

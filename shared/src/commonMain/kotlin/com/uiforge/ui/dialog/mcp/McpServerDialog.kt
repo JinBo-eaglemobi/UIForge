@@ -155,13 +155,11 @@ fun McpServerDialog(
 
     AppDraggableDialog(
         onDismissRequest = onDismissRequest,
-        state = draggableState
+        state = draggableState,
+        modifier = Modifier.width(spacing.dialogLargeWidth).fillMaxHeight(0.92f)
     ) {
         Surface(
-            modifier = Modifier
-                .width(spacing.dialogLargeWidth)
-                .fillMaxHeight(0.92f)
-                .padding(spacing.medium),
+            modifier = Modifier.fillMaxSize(),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 8.dp

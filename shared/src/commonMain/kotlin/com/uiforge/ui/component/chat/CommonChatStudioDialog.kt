@@ -64,6 +64,7 @@ fun CommonChatStudioDialog(
     onSwitchVariant: ((messageId: String, variantIndex: Int) -> Unit)? = null,
     onRegenerate: ((messageId: String) -> Unit)? = null,
     onDeleteMessage: ((messageId: String) -> Unit)? = null,
+    onContinueExecution: ((messageId: String) -> Unit)? = null,
     onOpenAiSettings: (() -> Unit)? = null,
     onOptimizePrompt: (suspend (String) -> String?)? = null,
     topBarActions: @Composable RowScope.() -> Unit = {},
@@ -104,6 +105,7 @@ fun CommonChatStudioDialog(
                 onSwitchVariant = onSwitchVariant,
                 onRegenerate = onRegenerate,
                 onDeleteMessage = onDeleteMessage,
+                onContinueExecution = onContinueExecution,
                 onOpenAiSettings = onOpenAiSettings,
                 onOptimizePrompt = onOptimizePrompt,
                 topBarActions = {

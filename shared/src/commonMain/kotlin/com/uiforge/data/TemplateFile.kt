@@ -44,16 +44,37 @@ class TemplateFile(
         val root = (customRootPath ?: GlobalAppEnv.ensureInitialized()).replace("\\", "/").trimEnd('/')
         val normalized = path.replace("\\", "/").trim('/')
 
+        val customMappedPath = if (isAbsoluteInternal(normalized) && !normalized.startsWith(root, ignoreCase = true)) {
+            var matched: String? = null
+            for ((projectKey, customDir) in GlobalAppEnv.getCustomProjectDirs()) {
+                val cleanCustom = customDir.trimEnd('/')
+                if (normalized.equals(cleanCustom, ignoreCase = true)) {
+                    matched = "templates/$projectKey"
+                    break
+                } else if (normalized.startsWith("$cleanCustom/", ignoreCase = true)) {
+                    val subPath = normalized.substring(cleanCustom.length + 1).trim('/')
+                    matched = if (subPath.isEmpty()) "templates/$projectKey" else "templates/$projectKey/$subPath"
+                    break
+                }
+            }
+            matched
+        } else {
+            null
+        }
+
         relativePath = when {
-            // 情况 1: 已经是绝对路径
+            // 情况 1: 命中自定义工程目录映射
+            customMappedPath != null -> customMappedPath
+
+            // 情况 2: 已经是相对路径
             !isAbsoluteInternal(normalized) -> normalized
 
-            // 情况 2: 是绝对路径且位于 root 目录下
+            // 情况 3: 是绝对路径且位于 root 目录下
             normalized.startsWith(root, ignoreCase = true) -> {
                 normalized.removePrefix(root).trim('/')
             }
 
-            // 情况 3: 非法路径 (远程、Base64 或工作区外的绝对路径)
+            // 情况 4: 非法路径 (远程、Base64 或工作区外的绝对路径)
             else -> {
                 throw IllegalArgumentException(
                     "TemplateFile 路径非法！\n" +
@@ -67,6 +88,12 @@ class TemplateFile(
 
     /** 拼接基准根目录，获取当前的绝对物理路径（优先自定义根，缺省回退全局根） */
     fun getAbsolutePath(): String {
+        if (customRootPath == null) {
+            val remapped = GlobalAppEnv.remapTemplatePath(relativePath)
+            if (remapped != null) {
+                return remapped.replace('/', SystemPathSeparator)
+            }
+        }
         val root = (customRootPath ?: GlobalAppEnv.ensureInitialized()).trimEnd {
             it == '/' || it == '\\'
         }

@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,7 +73,11 @@ fun <T> DropdownInputField(
     dragCursorPosition: Offset? = null,
     onDropValue: ((String) -> Unit)? = null,
     compactCell: Boolean = false,
-    matchAnchorWidth: Boolean = true
+    matchAnchorWidth: Boolean = true,
+    itemBadge: ((T) -> String?)? = null,
+    onDeleteItem: ((T) -> Unit)? = null,
+    canDeleteItem: (T) -> Boolean = { true },
+    trailingExtraContent: (@Composable RowScope.() -> Unit)? = null
 ) {
     val spacing = LocalAppSpacing.current
     var expanded by remember { mutableStateOf(false) }
@@ -291,6 +296,7 @@ fun <T> DropdownInputField(
                                 )
                             }
                         }
+                        trailingExtraContent?.invoke(this)
                         if (hasMenu) {
                             Spacer(Modifier.width(dropdownButtonWidth))
                         }
@@ -343,7 +349,9 @@ fun <T> DropdownInputField(
                     } ?: 0.dp
                 }
             }
-            val estimatedContentWidth = maxEstimatedTextWidthDp + (if (itemIcon != null) 28.dp else 0.dp) + 48.dp
+            val badgeExtraWidth = if (itemBadge != null) 40.dp else 0.dp
+            val deleteExtraWidth = if (onDeleteItem != null) 28.dp else 0.dp
+            val estimatedContentWidth = maxEstimatedTextWidthDp + (if (itemIcon != null) 28.dp else 0.dp) + badgeExtraWidth + deleteExtraWidth + 48.dp
             val targetWidthDp = if (matchAnchorWidth) {
                 safeAnchorWidth
             } else {
@@ -365,10 +373,23 @@ fun <T> DropdownInputField(
                     )
                 } else {
                     items.forEach { item ->
+                        val showDelete = onDeleteItem != null && canDeleteItem(item)
                         AppMenuItemRow(
                             title = itemLabel(item),
                             icon = itemIcon?.invoke(item),
                             isSelected = isSelected(item),
+                            trailingBadge = itemBadge?.invoke(item),
+                            trailingAction = if (showDelete) {
+                                {
+                                    AppIconButton(
+                                        onClick = { onDeleteItem(item) },
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "删除记录",
+                                        tooltip = "删除此记录",
+                                        tier = AppIconButtonTier.MICRO
+                                    )
+                                }
+                            } else null,
                             onClick = {
                                 onItemSelected(item)
                                 expanded = false

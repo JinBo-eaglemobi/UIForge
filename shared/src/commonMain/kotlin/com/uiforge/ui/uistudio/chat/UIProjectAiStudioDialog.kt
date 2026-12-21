@@ -157,6 +157,9 @@ fun UIProjectAiStudioDialog(
                     onRegenerate = { messageId ->
                         viewModel.aiAgent.regenerateChatMessage(messageId)
                     },
+                    onContinueExecution = { messageId ->
+                        viewModel.aiAgent.resumeInterruptedTurn(messageId)
+                    },
                     onDeleteMessage = { messageId ->
                         viewModel.aiAgent.deleteChatMessage(messageId)
                     },

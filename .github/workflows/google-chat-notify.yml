@@ -17,130 +17,102 @@ jobs:
       - name: Send Cards v2 message to Google Chat
         env:
           WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
-          EVENT_NAME: ${{ github.event_name }}
           GITHUB_TOKEN: ${{ github.token }}
           REF_NAME: ${{ github.ref_name }}
-          GITHUB_ACTOR: ${{ github.actor }}
           REPO_NAME: ${{ github.repository }}
-          RELEASE_NAME: ${{ github.event.release.name || github.event.release.tag_name }}
           TAG_NAME: ${{ github.event.release.tag_name }}
           RELEASE_URL: ${{ github.event.release.html_url }}
-          RELEASE_BODY: ${{ github.event.release.body || '暂无详细更新说明' }}
-          AUTHOR: ${{ github.event.release.author.login }}
-          AVATAR_URL: ${{ github.event.release.author.avatar_url }}
-          # 第二个按钮的跳转地址（比如你的下载页、文档站或线上环境地址）
-          DOWNLOAD_URL: "https://github.com/${{ github.repository }}/releases/latest"
         run: |
           if [ -z "$WEBHOOK_URL" ]; then
             echo "GOOGLE_CHAT_WEBHOOK 未配置，跳过 Google Chat 通知。"
             exit 0
           fi
 
-          if [ "$EVENT_NAME" = "workflow_call" ]; then
-            ENCODED_TAG=$(printf '%s' "$REF_NAME" | jq -sRr '@uri')
-            RELEASE_JSON=$(curl -sS --fail-with-body \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${REPO_NAME}/releases/tags/${ENCODED_TAG}")
-
-            IS_PRERELEASE=$(printf '%s' "$RELEASE_JSON" | jq -r '.prerelease // false')
-            if [ "$IS_PRERELEASE" = "true" ]; then
-              echo "Release $REF_NAME 为预发布版本 (prerelease)，跳过通知。"
-              exit 0
-            fi
-
-            TAG_NAME=$(printf '%s' "$RELEASE_JSON" | jq -r '.tag_name // empty')
-            RELEASE_NAME=$(printf '%s' "$RELEASE_JSON" | jq -r '(.name | select(. != null and . != "")) // .tag_name // empty')
-            RELEASE_URL=$(printf '%s' "$RELEASE_JSON" | jq -r '.html_url // empty')
-            RELEASE_BODY=$(printf '%s' "$RELEASE_JSON" | jq -r '(.body | select(. != null and . != "")) // empty')
-            AUTHOR=$(printf '%s' "$RELEASE_JSON" | jq -r '(.author.login | select(. != null and . != "")) // empty')
-            AVATAR_URL=$(printf '%s' "$RELEASE_JSON" | jq -r '.author.avatar_url // empty')
-          fi
-
           if [ -z "$TAG_NAME" ]; then
             TAG_NAME="$REF_NAME"
           fi
-          if [ -z "$RELEASE_NAME" ]; then
-            RELEASE_NAME="$TAG_NAME"
-          fi
-          if [ -z "$RELEASE_BODY" ]; then
-            RELEASE_BODY="暂无详细更新说明"
-          fi
-          if [ -z "$AUTHOR" ]; then
-            AUTHOR="$GITHUB_ACTOR"
-          fi
-          if [ -z "$AVATAR_URL" ] && [ -n "$AUTHOR" ]; then
-            AVATAR_URL="https://github.com/${AUTHOR}.png"
+
+          ENCODED_TAG=$(printf '%s' "$TAG_NAME" | jq -sRr '@uri')
+          RELEASE_JSON=$(curl -sS --fail-with-body \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPO_NAME}/releases/tags/${ENCODED_TAG}")
+
+          IS_PRERELEASE=$(printf '%s' "$RELEASE_JSON" | jq -r '.prerelease // false')
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            echo "Release $TAG_NAME 为预发布版本 (prerelease)，跳过通知。"
+            exit 0
           fi
 
-          TRUNCATED_BODY=$(printf "%.1500s" "$RELEASE_BODY")
-          if [ ${#RELEASE_BODY} -gt 1500 ]; then
-            TRUNCATED_BODY="${TRUNCATED_BODY}...\n\n<i>(内容过长，请点击下方按钮查看完整日志)</i>"
+          TAG_NAME=$(printf '%s' "$RELEASE_JSON" | jq -r '.tag_name // empty')
+          if [ -z "$TAG_NAME" ]; then
+            TAG_NAME="$REF_NAME"
           fi
+
+          RELEASE_URL=$(printf '%s' "$RELEASE_JSON" | jq -r '.html_url // empty')
+          if [ -z "$RELEASE_URL" ]; then
+            RELEASE_URL="https://github.com/${REPO_NAME}/releases/tag/${ENCODED_TAG}"
+          fi
+
+          APP_NAME="${REPO_NAME##*/}"
+          RELEASES_URL="https://github.com/${REPO_NAME}/releases"
+
+          DOWNLOAD_WIDGETS=$(printf '%s' "$RELEASE_JSON" | jq -c '
+            (.assets // []) as $assets |
+            [ $assets[:10][] | {
+              decoratedText: {
+                text: .name,
+                button: {
+                  text: "直接下载",
+                  onClick: {
+                    openLink: {
+                      url: .browser_download_url
+                    }
+                  }
+                }
+              }
+            } ] + (
+              if ($assets | length) > 10 then
+                [{
+                  textParagraph: {
+                    text: "<i>还有更多文件未展示，请点击下方「访问更新页面」查看全部附件。</i>"
+                  }
+                }]
+              else
+                []
+              end
+            )
+          ')
 
           PAYLOAD=$(jq -n \
-            --arg repo "$REPO_NAME" \
-            --arg title "$RELEASE_NAME" \
+            --arg app_name "$APP_NAME" \
             --arg tag "$TAG_NAME" \
             --arg url "$RELEASE_URL" \
-            --arg dl_url "$DOWNLOAD_URL" \
-            --arg body "$TRUNCATED_BODY" \
-            --arg author "$AUTHOR" \
-            --arg avatar "$AVATAR_URL" \
+            --arg releases_url "$RELEASES_URL" \
+            --argjson download_widgets "$DOWNLOAD_WIDGETS" \
             '{
-              text: "<users/all> 🎉 新版本已发布，请大家及时关注！",
+              text: ("<users/all> 🎉 " + $app_name + " " + $tag + " 已发布，请大家及时关注！"),
               cardsV2: [
                 {
                   cardId: "github-release-card",
                   card: {
-                    header: {
-                      title: ("🚀 新版本发布: " + $title),
-                      subtitle: $repo,
-                      imageUrl: $avatar,
-                      imageType: "CIRCLE"
-                    },
-                    sections: [
-                      {
-                        widgets: [
-                          {
-                            decoratedText: {
-                              topLabel: "版本号 (Tag)",
-                              text: ("<b>" + $tag + "</b>"),
-                              startIcon: {
-                                knownIcon: "BOOKMARK"
-                              }
-                            }
-                          },
-                          {
-                            decoratedText: {
-                              topLabel: "发布者",
-                              text: $author,
-                              startIcon: {
-                                knownIcon: "PERSON"
-                              }
-                            }
-                          }
-                        ]
-                      },
-                      {
-                        header: "📝 更新内容",
-                        collapsible: true,
-                        uncollapsibleWidgetsCount: 1,
-                        widgets: [
-                          {
-                            textParagraph: {
-                              text: $body
-                            }
-                          }
-                        ]
-                      },
-                      {
+                    sections: (
+                      (if ($download_widgets | length) > 0 then
+                        [{
+                          header: "📦 直接下载",
+                          widgets: $download_widgets
+                        }]
+                      else
+                        []
+                      end)
+                      +
+                      [{
                         widgets: [
                           {
                             buttonList: {
                               buttons: [
                                 {
-                                  text: "查看 Release 详情",
+                                  text: "访问更新页面",
                                   onClick: {
                                     openLink: {
                                       url: $url
@@ -148,10 +120,10 @@ jobs:
                                   }
                                 },
                                 {
-                                  text: "前往下载 / 预览",
+                                  text: "查看全部版本",
                                   onClick: {
                                     openLink: {
-                                      url: $dl_url
+                                      url: $releases_url
                                     }
                                   }
                                 }
@@ -159,8 +131,8 @@ jobs:
                             }
                           }
                         ]
-                      }
-                    ]
+                      }]
+                    )
                   }
                 }
               ]

@@ -41,7 +41,7 @@
 
 #### 左侧：工程创建双模式分段器
 - **模式 A（默认第一个 Tab）：独立新建 UI 项目 (UI Studio)**：
-  - **项目名称与目录**：输入工程唯一名称（如 `New_UI_Project`）与本地磁盘保存路径；
+  - **项目名称与目录**：输入工程唯一名称（如 `New_UI_Project`）并可自定义落盘保存父目录（默认 `~/.uiforge/templates`，支持手输、文件夹选择器与一键恢复默认，落盘路径实时预览，自定义目录通过 `~/.uiforge/ui_projects_registry.json` 与 `GlobalAppEnv` 路径路由同步纳管）；
   - **5 大预设画布分辨率卡片**：
     1. `1920 × 1080`：标准 16:9 横屏 FHD（主流 PC / 平板 / 横屏 Slots 游戏）；
     2. `1280 × 720`：经典 16:9 横屏 HD（轻量级休闲网页游戏）；
@@ -127,7 +127,7 @@
 彻底废除将界面布局拼装为单个 TypeScript 源码类（`layoutConfig.ts`）的违规旧模式（对齐《UIFactory 指南》§九 铁律九：**UI 布局配置必须 100% 静态数据驱动，严禁在业务代码中动态拼装配置**）。确立标准的三维定制化纯静态资源导出体系：
 
 - **项目配置与导出控制中心 (`GameProjectActivationDialog`)**：
-  - **多合一高度集成**：将外部游戏工程物理保存路径配置、环境健康扫描、主界面入口选择、运行预览 URL 参数缓存与纯代码资源导出格式定制 100% 深度融合为一个统一弹窗（「项目配置」）；
+  - **多合一高度集成**：将外部游戏工程物理保存路径配置（尚未绑定 `gameProjectPath` 时，默认以当前 UI 项目物理目录 `projectDir ?: GlobalAppEnv.resolveProjectDir(sanitized)` 作为初始保存目录，项目名称默认附加 `_Runtime` 后缀以避免与保存目录形成双层同名路径）、环境健康扫描、主界面入口选择、运行预览 URL 参数缓存与纯代码资源导出格式定制 100% 深度融合为一个统一弹窗（「项目配置」）；
   - **顶栏常驻唤起手柄**：UI Studio 顶栏常驻配备「项目配置」图标按钮 (`Icons.Default.Tune`)，支持随时点击调整；
   - **主界面入口指定 (`UIExportConfig.mainPageId` / `MainPageConfigSection`)**：从当前 UI Studio 工程的现有页面（支持按所属文件夹分组展示，仅限根节点 `type == "panel"` 的界面）显式指定游戏启动加载的主界面入口，默认 `"Main"`；导出时校验所选主界面是否有效并精确计算其所属包路径 `mainBundleUrl` 与布局键 `mainLayoutKey`，写入 `build/config.js` 的 `window.__uiforgeExported`；
   - **运行预览参数缓存 (`UIExportConfig.previewParams` / `PreviewParamsConfigSection`)**：支持动态增删改及启停控制运行预览 URL 查询参数（`PreviewUrlParam(key, value, enabled)`），默认预置 `gameId=1001` 与 `demo=1`，随 `UIExportConfig` 原子持久化至 `template.json`；`GameExportDelegate` 全部预览/复用服务打开入口统一通过 `UIExportConfig.buildPreviewUrl(baseUrl)` 自动追加已启用的查询参数；

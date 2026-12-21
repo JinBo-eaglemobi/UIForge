@@ -17,7 +17,9 @@ import org.jetbrains.compose.resources.painterResource
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.runBlocking
 import com.uiforge.manager.ConfigManager
+import com.uiforge.service.PerformanceWindowController
 import com.uiforge.ui.DesktopExitConfirmDialog
+import com.uiforge.ui.DesktopPerformanceWindow
 import com.uiforge.extension.DesktopExtensions
 import com.uiforge.extension.DesktopWindowChromeState
 import com.uiforge.extension.LocalAppExtensionRegistry
@@ -150,6 +152,10 @@ fun main(args: Array<String>) {
     val savedHeight = runBlocking { configManager.loadKey("WINDOW_HEIGHT") }?.toFloatOrNull() ?: 800f
     val isMaximized = runBlocking { configManager.loadKey("WINDOW_MAXIMIZED") } == "true"
 
+    // 注册桌面宿主多窗口能力：由桌面独立置顶窗体接管 FPS HUD 与性能监控面板
+    PerformanceWindowController.setDesktopFpsWindowHosted(true)
+    PerformanceWindowController.setDesktopPerfWindowHosted(true)
+
     application {
         val windowState = rememberWindowState(
             placement = if (isMaximized) WindowPlacement.Maximized else WindowPlacement.Floating,
@@ -158,6 +164,7 @@ fun main(args: Array<String>) {
         )
 
         var showExitConfirmDialog by remember { mutableStateOf(false) }
+        var mainComposeWindow by remember { mutableStateOf<androidx.compose.ui.awt.ComposeWindow?>(null) }
 
         // 监听窗口尺寸变化，只在非全屏时实时保存尺寸
         LaunchedEffect(windowState) {
@@ -179,6 +186,7 @@ fun main(args: Array<String>) {
             undecorated = true
         ) {
             // 持有主窗口引用：供 MCP 应用窗口离屏截图与坐标真实事件注入使用 (最小化/后台均可用)
+            mainComposeWindow = window
             AppWindowHolder.holdWindow(window)
 
             // 安全加载任务栏图标 (避免 Compose painterResource 空列表致命崩溃)
@@ -308,5 +316,8 @@ fun main(args: Array<String>) {
                 }
             }
         }
+
+        // 独立桌面级窗体：性能与掉帧监控独立窗口（可拖至副屏，可独立缩放与最大化）
+        DesktopPerformanceWindow()
     }
 }

@@ -271,6 +271,12 @@
     <string name="gp_form_repo_invalid">仓库地址与当前凭据模式不匹配</string>
     <string name="gp_form_save_path_preview">保存至：%1$s</string>
     <string name="gp_form_save_path_copy">复制保存路径</string>
+    <string name="gp_form_standalone_save_dir">保存目录</string>
+    <string name="gp_form_standalone_save_dir_placeholder">默认保存至应用模板目录</string>
+    <string name="gp_form_standalone_save_dir_pick_tip">选择自定义保存父目录</string>
+    <string name="gp_form_standalone_save_dir_reset_tip">恢复默认保存目录</string>
+    <string name="gp_form_standalone_save_dir_default_badge">默认</string>
+    <string name="gp_form_standalone_save_dir_create_failed">创建工程失败: %1$s</string>
     <string name="gp_save_path_copied">保存路径已复制到剪贴板</string>
     <string name="gp_cred_entry">%1$s（%2$s）</string>
     <string name="gp_cred_entry_host_user">%1$s@%2$s</string>
@@ -1229,7 +1235,9 @@
 
     <!-- FPS HUD 与 Skiko 渲染配置 -->
     <string name="settings_fps_hud_title">实时帧率监控 (FPS HUD)</string>
-    <string name="settings_fps_hud_subtitle">在界面右上角常驻显示当前实时帧率与硬件绘制耗时</string>
+    <string name="settings_fps_hud_subtitle">在底部状态栏常驻显示当前实时帧率与硬件绘制耗时</string>
+    <string name="settings_frame_drop_monitor_title">掉帧监控与堆栈采样</string>
+    <string name="settings_frame_drop_monitor_desc">当单帧耗时突破阈值时自动采集 UI 线程调用堆栈并记录性能日志</string>
     <string name="settings_category_rendering">渲染与图形</string>
     <string name="skiko_banner_active_backend">当前运行后端：%1$s</string>
     <string name="skiko_banner_modified_count">已修改 %1$d 项（已差分写入 app.vmoptions）</string>
@@ -1370,4 +1378,38 @@
     <string name="perf_label_tasks">后台任务</string>
     <string name="perf_label_resource_delta">资源与增量</string>
     <string name="sys_res_view_perf_logs">查看性能日志</string>
+    <string name="perf_window_title">性能与掉帧监控</string>
+    <string name="perf_window_empty">当前阈值下暂未检测到掉帧事件，运行流畅！</string>
+    <string name="perf_threshold_fps_label">掉帧阈值 FPS (低于)</string>
+    <string name="perf_threshold_ms_label">单帧耗时 (高于 ms)</string>
+    <string name="perf_threshold_stack_label">堆栈采样阈值 (ms)</string>
+    <string name="perf_threshold_apply">应用阈值</string>
+    <string name="perf_threshold_reset">恢复默认</string>
+    <string name="perf_threshold_applied_toast">掉帧记录阈值已更新：低于 %1$d FPS（高于 %2$s ms）</string>
+    <string name="perf_threshold_hint">低于设定 FPS 或高于设定耗时的帧将被记录，并自动采集 UI 线程卡顿堆栈</string>
+    <string name="perf_label_stack_trace">UI 线程卡顿堆栈</string>
+    <string name="perf_stack_expand">展开堆栈 (%1$d 帧)</string>
+    <string name="perf_stack_collapse">收起堆栈</string>
+    <string name="perf_stack_copy">复制堆栈</string>
+    <string name="perf_stack_copied_toast">已复制卡顿堆栈</string>
+    <string name="perf_stack_empty_hint">本次瞬时掉帧未捕获到阻塞调用堆栈</string>
+    <string name="perf_clear_btn">清空记录</string>
+    <string name="perf_clear_confirm_title">确认清空性能记录</string>
+    <string name="perf_clear_confirm_msg">确定清空全部已记录的掉帧事件与堆栈信息吗？</string>
+    <string name="perf_cleared_toast">性能记录已清空</string>
+    <string name="sys_res_open_perf_window">打开性能监控窗口</string>
+    <string name="perf_window_detach">切换为独立窗体</string>
+    <string name="perf_window_attach">切回应用内弹窗</string>
+    <string name="sys_res_heap_detail">堆内存: %1$s / %2$s</string>
+    <string name="sys_res_heap_limit">上限 %1$s</string>
+    <string name="sys_res_proc_cpu_short">进程 CPU: %1$s%%</string>
+    <string name="sys_res_threads_short">线程: %1$d 个</string>
+    <string name="sys_res_gc_short">GC: %1$d次 (%2$dms)</string>
+    <string name="sys_res_phys_mem_short">物理内存: %1$s / %2$s</string>
+    <string name="sys_res_host_cpu_short">整机 CPU (%1$d 核心)</string>
+    <string name="sys_res_gc_tooltip">手动触发 JVM 垃圾回收，即刻回收闲置内存</string>
+    <string name="window_minimize">最小化</string>
+    <string name="window_maximize">最大化</string>
+    <string name="window_restore">还原</string>
+    <string name="chat_error_continue_execution">继续执行</string>
 </resources>

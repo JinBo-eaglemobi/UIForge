@@ -15,6 +15,7 @@ import com.uiforge.model.ui.UIViewFolder
  * @property updatedAt 工程最后修改时间戳（毫秒）
  * @property gameProjectPath 绑定的外部游戏工程物理根目录
  * @property exportConfig UI Studio 专属资源导出配置
+ * @property projectDir 工程自定义物理存储根目录（为 null 时默认落盘于全局数据根目录的 templates/{projectId} 下）
  */
 @Serializable
 data class ProjectState(
@@ -30,5 +31,7 @@ data class ProjectState(
     /** 绑定的外部游戏工程物理根目录（为 UI Studio 提供游戏运行预览与代码生成对接） */
     val gameProjectPath: String? = null,
     /** UI Studio 专属资源导出配置（定制格式模式、路径等，首次弹窗配置并持久化） */
-    val exportConfig: UIExportConfig? = null
+    val exportConfig: UIExportConfig? = null,
+    /** 工程自定义物理存储根目录（为 null 时默认落盘于全局数据根目录的 templates/{projectId} 下） */
+    val projectDir: String? = null
 )

@@ -28,6 +28,149 @@ class TemplateRepository(
     /** 模板项目存放在数据根目录下的相对子目录名称 */
     val PROJECTS_DIR = "templates"
 
+    /** 自定义项目物理路径注册表持久化文件名 */
+    private val REGISTRY_FILE = "ui_projects_registry.json"
+
+    /**
+     * 读取自定义工程与历史目录注册表。
+     */
+    private suspend fun readRegistry(): UIProjectRegistry {
+        return try {
+            val content = fileStorage.readFromFile(REGISTRY_FILE)
+            if (!content.isNullOrBlank()) {
+                looseJson.decodeFromString<UIProjectRegistry>(content)
+            } else {
+                UIProjectRegistry()
+            }
+        } catch (_: Exception) {
+            UIProjectRegistry()
+        }
+    }
+
+    /**
+     * 原子写入自定义工程与历史目录注册表。
+     */
+    private suspend fun writeRegistry(registry: UIProjectRegistry) {
+        val json = looseJson.encodeToString(registry)
+        fileStorage.saveToFileAtomic(REGISTRY_FILE, json)
+    }
+
+    /**
+     * 获取最近使用的自定义项目父目录列表（置顶最新，去重且过滤空白与默认目录）。
+     */
+    suspend fun getRecentParentDirs(): List<String> {
+        val registry = readRegistry()
+        val defaultParent = "${fileStorage.getDataDir().replace("\\", "/").trimEnd('/')}/$PROJECTS_DIR"
+        val result = mutableListOf<String>()
+        val seen = mutableSetOf<String>()
+        for (rawPath in registry.recentParentDirs) {
+            val normalized = rawPath.replace("\\", "/").trimEnd('/')
+            if (normalized.isNotBlank() && !normalized.equals(defaultParent, ignoreCase = true)) {
+                if (seen.add(normalized.lowercase())) {
+                    result.add(normalized)
+                }
+            }
+        }
+        return result
+    }
+
+    /**
+     * 将自定义父目录添加至历史记录（置顶插入、去重，最多保留 20 条）。
+     */
+    suspend fun addRecentParentDir(parentDir: String) {
+        val normalized = parentDir.replace("\\", "/").trimEnd('/')
+        if (normalized.isBlank()) return
+        val defaultParent = "${fileStorage.getDataDir().replace("\\", "/").trimEnd('/')}/$PROJECTS_DIR"
+        if (normalized.equals(defaultParent, ignoreCase = true)) return
+
+        try {
+            val currentRegistry = readRegistry()
+            val existing = currentRegistry.recentParentDirs
+                .map { it.replace("\\", "/").trimEnd('/') }
+                .filter { it.isNotBlank() && !it.equals(defaultParent, ignoreCase = true) }
+
+            val newList = mutableListOf<String>()
+            newList.add(normalized)
+            val seen = mutableSetOf(normalized.lowercase())
+            for (item in existing) {
+                if (seen.add(item.lowercase())) {
+                    newList.add(item)
+                }
+            }
+            val capped = newList.take(20)
+            writeRegistry(currentRegistry.copy(recentParentDirs = capped))
+            AppLogger.d("TemplateRepository", "📌 已记录最近工程父目录: $normalized (共 ${capped.size} 条)")
+        } catch (e: Exception) {
+            AppLogger.w("TemplateRepository", "⚠️ 记录最近工程父目录失败: $parentDir: ${e.message}")
+        }
+    }
+
+    /**
+     * 从历史记录中移除指定的自定义父目录（仅删除记忆记录，不删除物理磁盘目录）。
+     */
+    suspend fun removeRecentParentDir(parentDir: String) {
+        val normalized = parentDir.replace("\\", "/").trimEnd('/')
+        try {
+            val currentRegistry = readRegistry()
+            val updated = currentRegistry.recentParentDirs.filterNot {
+                it.replace("\\", "/").trimEnd('/').equals(normalized, ignoreCase = true)
+            }
+            if (updated.size != currentRegistry.recentParentDirs.size) {
+                writeRegistry(currentRegistry.copy(recentParentDirs = updated))
+                AppLogger.d("TemplateRepository", "🗑️ 已移除最近工程父目录记录: $normalized")
+            }
+        } catch (e: Exception) {
+            AppLogger.w("TemplateRepository", "⚠️ 移除最近工程父目录记录失败: $parentDir: ${e.message}")
+        }
+    }
+
+    /**
+     * 同步自定义项目注册表至全局运行环境 [GlobalAppEnv]。
+     */
+    suspend fun syncCustomProjectRegistry() {
+        try {
+            val registry = readRegistry()
+            GlobalAppEnv.replaceCustomProjectDirs(registry.projects)
+        } catch (e: Exception) {
+            AppLogger.w("TemplateRepository", "⚠️ 同步自定义工程注册表失败: ${e.message}")
+        }
+    }
+
+    /**
+     * 注册自定义工程物理路径映射至持久化注册表与 [GlobalAppEnv]。
+     */
+    suspend fun registerCustomProject(sanitizedName: String, projectDir: String) {
+        val cleanDir = projectDir.replace("\\", "/").trimEnd('/')
+        try {
+            val currentRegistry = readRegistry()
+            val updatedProjects = currentRegistry.projects + (sanitizedName to cleanDir)
+            val updatedRegistry = currentRegistry.copy(projects = updatedProjects)
+            writeRegistry(updatedRegistry)
+            GlobalAppEnv.registerCustomProjectDir(sanitizedName, cleanDir)
+            AppLogger.i("TemplateRepository", "📝 已持久化注册自定义工程目录: $sanitizedName -> $cleanDir")
+        } catch (e: Exception) {
+            AppLogger.e("TemplateRepository", "❌ 注册自定义工程目录失败: $sanitizedName", e)
+        }
+    }
+
+    /**
+     * 注销指定自定义工程的物理路径映射并持久化更新注册表。
+     */
+    suspend fun unregisterCustomProject(sanitizedName: String) {
+        try {
+            val currentRegistry = readRegistry()
+            if (sanitizedName in currentRegistry.projects) {
+                val updatedProjects = currentRegistry.projects - sanitizedName
+                val updatedRegistry = currentRegistry.copy(projects = updatedProjects)
+                writeRegistry(updatedRegistry)
+            }
+            GlobalAppEnv.unregisterCustomProjectDir(sanitizedName)
+            AppLogger.i("TemplateRepository", "🗑️ 已注销自定义工程目录: $sanitizedName")
+        } catch (e: Exception) {
+            AppLogger.e("TemplateRepository", "❌ 注销自定义工程目录失败: $sanitizedName", e)
+        }
+    }
+
     /**
      * 保存 UI Studio 工程到本地。
      * 遵循工业级分包复合文档规范（Figma/VSCode 模式）：
@@ -81,7 +224,8 @@ class TemplateRepository(
             viewFolders = projectState.studioViewFolders,
             pageIndex = projectState.studioPages.map { page ->
                 UIStudioPageIndexItem(id = page.id)
-            }
+            },
+            projectDir = projectState.projectDir
         )
         val jsonRelPath = "$PROJECTS_DIR/$sanitizedName/template.json"
         val configJson = looseJson.encodeToString(projectConfig)
@@ -178,6 +322,7 @@ class TemplateRepository(
         val sanitizedName = templateName.replace(" ", "_")
         AppLogger.i("TemplateRepository", "🗑️ 正在删除模板目录: $sanitizedName")
         fileStorage.deleteDirectory("$PROJECTS_DIR/$sanitizedName")
+        unregisterCustomProject(sanitizedName)
     }
 
     /**
@@ -203,7 +348,8 @@ class TemplateRepository(
         canvasHeight: Float = 720f,
         initialViewId: String = "MainPage",
         persistToDisk: Boolean = true,
-        includeBuiltInPackages: Boolean = true
+        includeBuiltInPackages: Boolean = true,
+        customParentDir: String? = null
     ): ProjectState {
         val sanitized = sanitizeName(projectName).ifBlank { "New_UI_Project" }
         val cleanViewId = initialViewId.trim().ifBlank { "MainPage" }
@@ -235,31 +381,50 @@ class TemplateRepository(
             }
         }
 
+        val defaultParent = "${fileStorage.getDataDir().replace("\\", "/").trimEnd('/')}/$PROJECTS_DIR"
+        val cleanParent = customParentDir?.trim()?.replace("\\", "/")?.trimEnd('/')
+        val isCustom = !cleanParent.isNullOrBlank() && !cleanParent.equals(defaultParent, ignoreCase = true)
+        val targetProjectDir = if (isCustom) "$cleanParent/$sanitized" else "$defaultParent/$sanitized"
+        if (isCustom) {
+            registerCustomProject(sanitized, targetProjectDir)
+        }
+
         val projectState = ProjectState(
             projectId = sanitized,
             studioPages = pages,
-            studioViewFolders = folders
+            studioViewFolders = folders,
+            projectDir = targetProjectDir
         )
         if (persistToDisk) {
-            saveTemplate(sanitized, projectState)
-            if (includeBuiltInPackages) {
-                for (pkgType in BuiltInViewPackageType.entries) {
-                    val assetBytesMap = BuiltInTemplateResourceLoader.loadAssetBytes(pkgType.packageKey)
-                    for ((fileName, bytes) in assetBytesMap) {
-                        StudioAssetManagerService.saveImageToLibrary(
-                            projectName = sanitized,
-                            imageBytes = bytes,
-                            fileName = fileName,
-                            folderPath = pkgType.packageKey,
-                            isTransparent = true,
-                            autoRemoveBg = false,
-                            conflictPolicy = NameConflictPolicy.OVERWRITE,
-                            storage = fileStorage,
-                            syncActiveWorkspace = false,
-                            showToast = false
-                        )
+            try {
+                saveTemplate(sanitized, projectState)
+                if (includeBuiltInPackages) {
+                    for (pkgType in BuiltInViewPackageType.entries) {
+                        val assetBytesMap = BuiltInTemplateResourceLoader.loadAssetBytes(pkgType.packageKey)
+                        for ((fileName, bytes) in assetBytesMap) {
+                            StudioAssetManagerService.saveImageToLibrary(
+                                projectName = sanitized,
+                                imageBytes = bytes,
+                                fileName = fileName,
+                                folderPath = pkgType.packageKey,
+                                isTransparent = true,
+                                autoRemoveBg = false,
+                                conflictPolicy = NameConflictPolicy.OVERWRITE,
+                                storage = fileStorage,
+                                syncActiveWorkspace = false,
+                                showToast = false
+                            )
+                        }
                     }
                 }
+                if (isCustom && !cleanParent.isNullOrBlank()) {
+                    addRecentParentDir(cleanParent)
+                }
+            } catch (e: Exception) {
+                if (isCustom) {
+                    unregisterCustomProject(sanitized)
+                }
+                throw e
             }
         }
         return projectState
@@ -330,7 +495,11 @@ class TemplateRepository(
      * 单点统一解析 template.json 内容：优先按照 UIStudioProjectConfig 纯净公用配置解码并组装独立页面；
      * 优雅向后兼容存量旧版 ProjectState 并在读取时无感拆分。
      */
-    private suspend fun parseTemplateJsonContent(dirName: String, content: String): ProjectState? {
+    private suspend fun parseTemplateJsonContent(
+        dirName: String,
+        content: String,
+        projectDirOverride: String? = null
+    ): ProjectState? {
         val sanitizedName = sanitizeName(dirName)
         val cleanBomContent = content.trim().removePrefix("\uFEFF")
         val normalizedContent = if (cleanBomContent.contains("org.gemini.ui.forge")) {
@@ -341,6 +510,7 @@ class TemplateRepository(
             try {
                 val config = looseJson.decodeFromString<UIStudioProjectConfig>(normalizedContent)
                 val assembledPages = assembleStudioPagesFromConfig(sanitizedName, config)
+                val resolvedProjectDir = projectDirOverride ?: config.projectDir ?: GlobalAppEnv.resolveProjectDir(sanitizedName)
                 val runtimeState = ProjectState(
                     projectId = config.projectId,
                     studioPages = assembledPages,
@@ -348,7 +518,8 @@ class TemplateRepository(
                     createdAt = config.createdAt,
                     updatedAt = config.updatedAt,
                     gameProjectPath = config.gameProjectPath,
-                    exportConfig = config.exportConfig
+                    exportConfig = config.exportConfig,
+                    projectDir = resolvedProjectDir
                 )
                 return runtimeState
             } catch (e: Exception) {
@@ -359,7 +530,9 @@ class TemplateRepository(
         // 2. 存量早期 UI Studio 工程兼容：解码旧版 ProjectState 并自动组装/无感拆分 pages/ 目录
         return try {
             val state = looseJson.decodeFromString<ProjectState>(normalizedContent)
-            assembleStudioPages(sanitizedName, state)
+            val assembled = assembleStudioPages(sanitizedName, state)
+            val resolvedProjectDir = projectDirOverride ?: assembled.projectDir ?: state.projectDir ?: GlobalAppEnv.resolveProjectDir(sanitizedName)
+            assembled.copy(projectDir = resolvedProjectDir)
         } catch (e: Exception) {
             AppLogger.e("TemplateRepository", "❌ 解析模板 JSON 失败: $dirName", e)
             null
@@ -430,6 +603,21 @@ class TemplateRepository(
      */
     suspend fun getTemplateByName(name: String): ProjectState? {
         val sanitizedName = sanitizeName(name)
+        val customDir = GlobalAppEnv.getCustomProjectDir(sanitizedName)
+        if (customDir != null) {
+            val customContent = fileStorage.readFromFile("$customDir/template.json")
+            if (customContent != null) {
+                val state = parseTemplateJsonContent(sanitizedName, customContent, projectDirOverride = customDir)
+                if (state != null) return state
+            }
+        }
+        val resolvedDir = GlobalAppEnv.resolveProjectDir(sanitizedName)
+        val resolvedContent = fileStorage.readFromFile("$resolvedDir/template.json")
+        if (resolvedContent != null) {
+            val state = parseTemplateJsonContent(sanitizedName, resolvedContent, projectDirOverride = resolvedDir)
+            if (state != null) return state
+        }
+
         val directPath = "$PROJECTS_DIR/$sanitizedName/template.json"
         val directContent = fileStorage.readFromFile(directPath)
         if (directContent != null) {
@@ -471,8 +659,9 @@ class TemplateRepository(
      */
     suspend fun getTemplates(): List<Pair<String, ProjectState>> {
         AppLogger.d("TemplateRepository", "🔍 正在扫描本地模板列表...")
+        syncCustomProjectRegistry()
         val dirs = fileStorage.listDirectories(PROJECTS_DIR)
-        return dirs.mapNotNull { dirName ->
+        val defaultTemplates = dirs.mapNotNull { dirName ->
             val relativePath = "$PROJECTS_DIR/$dirName"
             val content = fileStorage.readFromFile("$relativePath/template.json")
             if (content != null) {
@@ -484,6 +673,22 @@ class TemplateRepository(
                 } else null
             } else null
         }
+        val defaultDirSet = dirs.map { it.lowercase() }.toSet()
+        val customProjects = mutableListOf<Pair<String, ProjectState>>()
+        for ((customName, customDir) in GlobalAppEnv.getCustomProjectDirs()) {
+            if (customName.lowercase() !in defaultDirSet) {
+                val content = fileStorage.readFromFile("$customDir/template.json")
+                if (content != null) {
+                    val state = parseTemplateJsonContent(customName, content, projectDirOverride = customDir)
+                    if (state != null) {
+                        val title = customName.replace("_", " ")
+                        AppLogger.d("TemplateRepository", "📖 已加载自定义路径模板: $title ($customDir)")
+                        customProjects.add(title to state)
+                    }
+                }
+            }
+        }
+        return defaultTemplates + customProjects
     }
 
     /**
@@ -511,9 +716,9 @@ class TemplateRepository(
      * @param module 目标 UI 模块或模板工程信息
      */
     suspend fun openFileDir(module: UIModule) {
-        val sanitizedName = module.id.replace(" ", "_")
-        val path = fileStorage.getDataDir() + "/$PROJECTS_DIR/$sanitizedName"
-        AppLogger.i("TemplateRepository", "🗑️ 正在打开模板目录: $path")
+        val sanitizedName = sanitizeName(module.id)
+        val path = GlobalAppEnv.resolveProjectDir(sanitizedName)
+        AppLogger.i("TemplateRepository", "📂 正在打开模板目录: $path")
         getPlatform().openInFileExplorer(path)
     }
 }

@@ -29,5 +29,8 @@ data class FrameDropEvent(
     val activeThreads: Int? = null,
     val gcDeltaCount: Long = 0L,
     val gcDeltaTimeMs: Long = 0L,
-    val summary: String = ""
+    val summary: String = "",
+    val stackTrace: List<String> = emptyList(),
+    val stackThreadName: String? = null,
+    val stackSampledDurationMs: Double? = null
 )

@@ -364,6 +364,27 @@ fun GeneralSettings(
                     )
                 }
             }
+
+            // 掉帧监控与堆栈采样
+            SettingItemRow(
+                title = stringResource(Res.string.settings_frame_drop_monitor_title),
+                subtitle = stringResource(Res.string.settings_frame_drop_monitor_desc)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Switch(
+                        checked = globalState.frameDropMonitorEnabled,
+                        onCheckedChange = { checked ->
+                            settingsViewModel.saveFrameDropMonitorEnabled(checked)
+                            appViewModel.setFrameDropMonitorEnabled(checked)
+                        },
+                        colors = MaterialTheme.colorScheme.appSwitchColors()
+                    )
+                }
+            }
         }
 
         // ── 3. 存储与数据分组 ──

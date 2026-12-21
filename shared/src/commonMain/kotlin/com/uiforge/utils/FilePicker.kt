@@ -35,22 +35,30 @@ fun rememberFilePicker(
     val fileLauncher = rememberFilePickerLauncher(
         type = fileType,
         mode = FileKitMode.Single,
+        directory = createPlatformFileFromPath(initialPath),
+        dialogSettings = createPlatformFileKitDialogSettings(title),
         onResult = { file: PlatformFile? ->
+            notifyFilePickerResult()
             onResult(file?.path)
         }
     )
 
     val dirLauncher = rememberDirectoryPickerLauncher(
+        directory = createPlatformFileFromPath(initialPath),
+        dialogSettings = createPlatformFileKitDialogSettings(title),
         onResult = { directory: PlatformFile? ->
+            notifyFilePickerResult()
             onResult(directory?.path)
         }
     )
 
     return {
-        if (isFolder) {
-            dirLauncher.launch()
-        } else {
-            fileLauncher.launch()
+        runWithNormalizedNativeFilePicker {
+            if (isFolder) {
+                dirLauncher.launch()
+            } else {
+                fileLauncher.launch()
+            }
         }
     }
 }

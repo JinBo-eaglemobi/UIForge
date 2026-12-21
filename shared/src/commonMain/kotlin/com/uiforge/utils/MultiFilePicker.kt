@@ -21,6 +21,7 @@ import io.github.vinceglb.filekit.path
 fun rememberMultiFilePicker(
     title: String = "选择文件",
     extensions: List<String> = emptyList(),
+    initialPath: String? = null,
     onResult: (List<String>) -> Unit
 ): () -> Unit {
     val fileType = if (extensions.isEmpty()) {
@@ -32,12 +33,17 @@ fun rememberMultiFilePicker(
     val multiLauncher = rememberFilePickerLauncher(
         type = fileType,
         mode = FileKitMode.Multiple(),
+        directory = createPlatformFileFromPath(initialPath),
+        dialogSettings = createPlatformFileKitDialogSettings(title),
         onResult = { files: List<PlatformFile>? ->
+            notifyFilePickerResult()
             onResult(files?.map { it.path } ?: emptyList())
         }
     )
 
     return {
-        multiLauncher.launch()
+        runWithNormalizedNativeFilePicker {
+            multiLauncher.launch()
+        }
     }
 }
