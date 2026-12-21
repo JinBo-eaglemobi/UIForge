@@ -212,6 +212,7 @@ fun GeneralSettings(
                     itemLabel = { it.second },
                     isSelected = { it.first == globalState.themeMode },
                     onItemSelected = { (mode, _) ->
+                        settingsViewModel.saveThemeMode(mode)
                         appViewModel.setThemeMode(mode)
                     }
                 )

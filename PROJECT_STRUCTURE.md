@@ -136,7 +136,7 @@ UIForge/
   - `repository/TemplateRepository.kt`（`UIStudioProjectConfig` 与 `pages/{id}.json` 分包读写、`createStudioProject`、兼容降级解析旧工程）
   - `remote/ApiConfig.kt`、`remote/NetworkClient.kt`（Gemini REST / Interactions / File API 端点与 Ktor 单例）
 - **`manager/`**：
-  - `BackgroundTaskManager.kt`、`NotificationManager.kt`、`ConfigManager.kt`、`CalibrationOptionsManager.kt`、`CloudAssetManager.kt`、`DeviceIdManager.kt`、`EnvironmentCacheManager.kt`、`ExternalDocManager.kt`、`GameProjectManager.kt`、`PromptManager.kt`、`PromptPresetManager.kt`、`ScriptManager.kt`、`SessionCacheManager.kt`、`SessionTrafficStore.kt`、`TrafficLogPreferences.kt`、`UiStudioSkillManager.kt`（`buildToolConfigs` `:202-223`）、`resource/ExternalResourceLoader.kt`
+  - `AppConfigStore.kt`、`BackgroundTaskManager.kt`、`NotificationManager.kt`、`ConfigManager.kt`、`CalibrationOptionsManager.kt`、`CloudAssetManager.kt`、`DeviceIdManager.kt`、`EnvironmentCacheManager.kt`、`ExternalDocManager.kt`、`GameProjectManager.kt`、`PromptManager.kt`、`PromptPresetManager.kt`、`ScriptManager.kt`、`SessionCacheManager.kt`、`SessionTrafficStore.kt`、`TrafficLogPreferences.kt`、`UiStudioSkillManager.kt`（`buildToolConfigs` `:202-223`）、`resource/ExternalResourceLoader.kt`
 - **`state/`**：
   - `app/AppGlobalState.kt`、`app/AppState.kt`
   - `ui/ProjectState.kt`、`ui/GameProjectFormState.kt`

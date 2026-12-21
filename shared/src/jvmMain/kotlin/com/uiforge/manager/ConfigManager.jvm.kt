@@ -149,12 +149,13 @@ actual open class ConfigManager {
         withContext(Dispatchers.IO) {
             val lines = if (envFile.exists()) envFile.readLines() else emptyList()
             val newLines = mutableListOf<String>()
-            val targetEntry = "export $keyName=\"$keyValue\""
+            val targetEntry = "$keyName=\"$keyValue\""
             var found = false
             
             // 逐行检查，若发现存在相同 key，则替换该行
             for (line in lines) {
-                if (line.trim().startsWith("export $keyName=")) {
+                val trimmed = line.trim()
+                if (trimmed.startsWith("$keyName=") || trimmed.startsWith("export $keyName=")) {
                     newLines.add(targetEntry)
                     found = true
                 } else {
@@ -170,7 +171,10 @@ actual open class ConfigManager {
     actual open suspend fun loadKey(keyName: String): String? = withContext(Dispatchers.IO) {
         if (!envFile.exists()) return@withContext null
         return@withContext envFile.readLines()
-            .firstOrNull { it.trim().startsWith("export $keyName=") }
+            .firstOrNull {
+                val trimmed = it.trim()
+                trimmed.startsWith("$keyName=") || trimmed.startsWith("export $keyName=")
+            }
             ?.substringAfter("=")?.trim()?.removeSurrounding("\"")
     }
 }

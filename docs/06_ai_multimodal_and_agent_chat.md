@@ -234,6 +234,9 @@ AI 体系是 UI Forge 的智能大脑与核心生产力引擎。系统聚焦**�
     - **重试次数严格遵循设置**：所有自动重试与自愈循环（`GeminiChatEngine` 网络重试及 `AiAgentDelegate` 的 `INPUT_TOKEN_EXCEEDED` 自动压缩自愈续跑）均统一读取 `chatEngine.resolveEffectiveMaxRetryCount()`，严禁硬编码额外静默重试；
     - **未识别服务端错误码记录与显式提示**：`ChatErrorClassifier` 在 `UNKNOWN` 分支自动提取未适配的 HTTP 错误码（`unrecognizedErrorCode`），通过 `AppLogger.w` 落盘并在 `ChatErrorActionCard` 展示开发者提示条，便于后续针对性适配；
     - **工具轨迹投影与断点智能续跑**：`AiAgentToolFeedback.buildHistoryItemText` 与 `buildResumeContextBlock` 将中断/失败消息的 `toolCalls` 摘要与 `errorMessage` 投影至历史上下文；`checkAndResumePendingAiTurn` 在远端 `interactionId` 过期时降级为本地历史续跑；用户点击错误卡片「继续执行」按钮（`resumeInterruptedTurn`）或输入短恢复指令（如「继续」「继续执行」「continue」）时自动注入 `<resume_context>` 并约束模型先核对最新状态、勿重复已完成工作。
+30. **【断点快照增量持久化与流式引擎协程帧隔离规范】**：
+    - **快照完整持久化与时间线还原**：`PendingAiTurnSnapshot` 同步持久化 `timelineSteps`、`assistantPrompt` 与 `assistantTimestamp`，且 `AiAgentDelegate` 在关键节点通过互斥锁串行增量落盘会话，恢复时完整还原或兜底合成历史时间线，杜绝断点续跑后思维链与正文气泡丢失；
+    - **流式引擎协程状态机隔离**：`GeminiChatEngine.streamChat` 通过独立挂起函数 `executeSingleStreamAttempt` 隔离单次流式缓冲（`StringBuilder`）与重试循环协程帧（如 `sanitizedOnce`、`toolOverride`），彻底消除 Kotlin JVM 协程编译器局部变量槽位复用导致的 `ClassCastException: StringBuilder cannot be cast to Boolean`，保障网络断开重连稳定性。
 
 ---
 

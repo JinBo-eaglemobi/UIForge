@@ -28,6 +28,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 import com.uiforge.data.TemplateFile
 import com.uiforge.data.isFileExistsInternal
 import com.uiforge.getCurrentTimeMillis
+import com.uiforge.manager.AppConfigStore
 import com.uiforge.manager.ConfigManager
 import com.uiforge.manager.PromptManager
 import com.uiforge.manager.SessionTrafficStore
@@ -65,7 +66,6 @@ import com.uiforge.service.tool.ToolResult
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.chat.CommonChatAttachment
 import com.uiforge.ui.uistudio.UIStudioState
-import com.uiforge.ui.uistudio.model.AgentPreference
 import com.uiforge.ui.uistudio.model.PendingAiTurnSnapshot
 import com.uiforge.ui.uistudio.model.PendingAiTurnSnapshot.PendingFunctionCallItem
 import com.uiforge.utils.AppLogger
@@ -369,12 +369,12 @@ class AiAgentDelegate(
      * 若检测到纯生图意图且 baseModel 非生图模型，静默分流至 Imagen 或指定生图模型
      */
     private suspend fun resolveChatRequestModel(baseModel: AiModelInfo, userText: String): AiModelInfo {
-        val autoSwitch = configManager.loadKey("AI_AUTO_SWITCH_IMAGE_GEN_MODEL")?.toBooleanStrictOrNull() ?: true
+        val autoSwitch = AppConfigStore.loadEffectiveKey("AUTO_SWITCH_IMAGE_GEN_MODEL", state.project?.projectId, configManager)?.toBooleanStrictOrNull() ?: true
         if (!autoSwitch) return baseModel
         if (ImageGenIntentDetector.isImageSpecialized(baseModel)) return baseModel
         if (!ImageGenIntentDetector.isImageGenIntent(userText)) return baseModel
 
-        val preset = configManager.loadKey("AI_DEFAULT_IMAGE_MODEL")?.ifBlank { null }
+        val preset = AppConfigStore.loadEffectiveKey("DEFAULT_IMAGE_GEN_MODEL", state.project?.projectId, configManager)?.ifBlank { null }
         return ImageGenIntentDetector.resolveTargetModel(preset)
     }
 
@@ -1033,6 +1033,7 @@ class AiAgentDelegate(
                 state = state.copy(
                     chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it }
                 )
+                chatSession.saveSession(currentLiveSession)
 
                 val toolRoundStep = configManager.loadKey("AI_AGENT_MAX_TOOL_ROUNDS")?.toIntOrNull()?.coerceIn(5, 500) ?: 50
                 runToolLoopAndFinalize(
@@ -1137,22 +1138,10 @@ class AiAgentDelegate(
 
                 // 从磁盘读取当前工程的真实 apiFlavor（避免在 loadProjectAgentConfig 未完成时误删快照）
                 val effectiveApiFlavor = try {
-                    val safeProjId = projectId.trim().replace(" ", "_")
-                    val projPrefFile = TemplateFile("templates/$safeProjId/agent_pref.json")
-                    val globalPrefFile = TemplateFile("preferences/agent_pref.json")
-                    val targetPrefFile = when {
-                        projPrefFile.exists() -> projPrefFile
-                        globalPrefFile.exists() -> globalPrefFile
-                        else -> null
-                    }
-                    val bytes = targetPrefFile?.readBytes()
-                    if (bytes != null && bytes.isNotEmpty()) {
-                        jsonHelper.decodeFromString(AgentPreference.serializer(), bytes.decodeToString()).apiFlavor
-                    } else {
-                        state.projectAgentConfig.apiFlavor
-                    }
+                    val rawFlavor = AppConfigStore.loadEffectiveKey("API_FLAVOR", state.project?.projectId ?: projectId, configManager)
+                    rawFlavor?.let { runCatching { ApiFlavor.valueOf(it) }.getOrNull() } ?: state.projectAgentConfig.apiFlavor
                 } catch (e: Exception) {
-                    AppLogger.w("AiAgentDelegate", "读取工程 agent_pref.json 失败，回退当前配置: ${e.message}")
+                    AppLogger.w("AiAgentDelegate", "读取工程配置 API_FLAVOR 失败，回退当前配置: ${e.message}")
                     state.projectAgentConfig.apiFlavor
                 }
                 if (effectiveApiFlavor != ApiFlavor.INTERACTIONS) {
@@ -1195,7 +1184,41 @@ class AiAgentDelegate(
                 val liveMsgId = snapshot.assistantMessageId
                 val existingMsg = targetSession.messages.find { it.id == liveMsgId }
                 val mergedToolCalls = if (snapshot.allExecutedToolRecords.isNotEmpty()) snapshot.allExecutedToolRecords else existingMsg?.toolCalls.orEmpty()
+                val effectivePrompt = existingMsg?.prompt?.ifBlank { null } ?: snapshot.assistantPrompt
+                val effectiveTimestamp = existingMsg?.timestamp?.takeIf { it > 0L } ?: snapshot.assistantTimestamp.takeIf { it > 0L } ?: getCurrentTimeMillis()
+                val restoredTimelineSteps = existingMsg?.timelineSteps?.takeIf { it.isNotEmpty() }
+                    ?: snapshot.timelineSteps.takeIf { it.isNotEmpty() }
+                    ?: if (snapshot.previousRoundsThoughts.isNotEmpty() || mergedToolCalls.isNotEmpty()) {
+                        buildList {
+                            snapshot.previousRoundsThoughts.filter { it.isNotBlank() }.forEachIndexed { tIdx, tText ->
+                                add(
+                                    ChatTimelineStep(
+                                        id = "step_thought_restored_$tIdx",
+                                        type = ChatTimelineStepType.THINKING,
+                                        thought = tText,
+                                        isThinkingComplete = true
+                                    )
+                                )
+                            }
+                            mergedToolCalls.forEachIndexed { idx, rec ->
+                                add(
+                                    ChatTimelineStep(
+                                        id = "step_tool_${idx}_${rec.id.ifBlank { rec.callId ?: rec.toolName }}",
+                                        type = ChatTimelineStepType.TOOL_CALL,
+                                        toolCallIndex = idx,
+                                        toolCallId = rec.callId ?: rec.id.ifBlank { null }
+                                    )
+                                )
+                            }
+                        }
+                    } else {
+                        emptyList()
+                    }
+
                 val restoredMsg = existingMsg?.copy(
+                    prompt = effectivePrompt,
+                    timestamp = effectiveTimestamp,
+                    timelineSteps = restoredTimelineSteps,
                     isError = false,
                     errorMessage = null,
                     isCancelled = false,
@@ -1208,13 +1231,14 @@ class AiAgentDelegate(
                 ) ?: VisualChatMessage(
                     id = liveMsgId,
                     role = "model",
-                    prompt = "",
+                    prompt = effectivePrompt,
                     thought = if (snapshot.previousRoundsThoughts.isNotEmpty()) {
                         snapshot.previousRoundsThoughts.joinToString("\n\n---\n\n")
                     } else null,
                     modelName = requestModel.modelName,
-                    timestamp = getCurrentTimeMillis(),
-                    toolCalls = mergedToolCalls
+                    timestamp = effectiveTimestamp,
+                    toolCalls = mergedToolCalls,
+                    timelineSteps = restoredTimelineSteps
                 )
 
                 val currentLiveSession = if (existingMsg != null) {
@@ -1222,6 +1246,7 @@ class AiAgentDelegate(
                 } else {
                     targetSession.copy(messages = targetSession.messages + restoredMsg)
                 }
+                chatSession.saveSession(currentLiveSession)
 
                 state = state.copy(
                     currentChatSessionId = targetSession.id,
@@ -1614,7 +1639,10 @@ class AiAgentDelegate(
                     currentRoundExecutedRecords = currentRoundRecords,
                     allExecutedToolRecords = accumulatedRecords,
                     previousRoundsThoughts = previousRoundsThoughts.toList(),
-                    updatedAt = getCurrentTimeMillis()
+                    updatedAt = getCurrentTimeMillis(),
+                    timelineSteps = liveAssistantMsg.timelineSteps,
+                    assistantPrompt = liveAssistantMsg.prompt,
+                    assistantTimestamp = liveAssistantMsg.timestamp
                 )
             )
         }
@@ -1657,6 +1685,7 @@ class AiAgentDelegate(
             state = state.copy(
                 chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it }
             )
+            chatSession.saveSession(currentLiveSession)
 
             val isUserTerminated = combinedRoundRecords.any { rec ->
                 rec.toolName in setOf("ask_user_question", "ask_user_choice", "ask_user_confirmation") &&
@@ -2033,6 +2062,7 @@ class AiAgentDelegate(
             state = state.copy(
                 chatSessions = state.chatSessions.map { if (it.id == currentLiveSession.id) currentLiveSession else it }
             )
+            chatSession.saveSession(currentLiveSession)
 
             // 如果没有工具调用，跳出循环（模型已完成工具决策，收口输出文本）
             if (executedToolRecords.isEmpty()) {

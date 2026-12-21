@@ -411,6 +411,7 @@ fun UIStudioPageTabBar(
                 AppDropdownMenu(
                     expanded = showOverflowMenu,
                     onDismissRequest = { showOverflowMenu = false },
+                    onExpandRequest = { showOverflowMenu = true },
                     matchAnchorWidth = false,
                     contentWidthDp = 280.dp,
                     tier = AppMenuTier.WIDE,

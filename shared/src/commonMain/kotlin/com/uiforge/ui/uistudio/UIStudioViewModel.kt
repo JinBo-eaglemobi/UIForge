@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 import com.uiforge.data.TemplateFile
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.getCurrentTimeMillis
+import com.uiforge.manager.AppConfigStore
 import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.manager.ConfigManager
 import com.uiforge.manager.SessionTrafficStore
@@ -105,6 +106,7 @@ class UIStudioViewModel : ViewModel() {
      * @param project 传入的工程对象，若为 null 则自动创建默认空白工程
      */
     fun loadProject(project: ProjectState?) {
+        AppConfigStore.setActiveProject(project?.projectId)
         lastExternalProjectRef = project
         canvasEditor.clearUnsavedTypeCache()
         val rawProject = project ?: createDefaultBlankProject("NewUIStudioProject", 1920f, 1080f)
@@ -510,8 +512,21 @@ class UIStudioViewModel : ViewModel() {
         saveProject = ::saveProject
     )
 
+    init {
+        scope.launch {
+            AppConfigStore.configVersionFlow.collect {
+                if (state.project != null) {
+                    aiConfig.syncFromConfigStore()
+                }
+            }
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
+        if (AppConfigStore.activeProjectIdFlow.value == state.project?.projectId) {
+            AppConfigStore.setActiveProject(null)
+        }
         scope.cancel()
     }
 }

@@ -8,6 +8,8 @@ import com.uiforge.model.FrameDropThresholdConfig
 import com.uiforge.model.app.PromptLanguage
 import com.uiforge.model.app.ShortcutAction
 import com.uiforge.manager.ConfigManager
+import com.uiforge.manager.AppConfigStore
+import com.uiforge.model.app.ThemeMode
 import com.uiforge.service.PerformanceMonitor
 
 /**
@@ -59,6 +61,16 @@ class AppSettingsViewModel(
     }
 
     /**
+     * 保存全局主题模式偏好（跟随系统/暗黑/亮色）
+     */
+    fun saveThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            configManager.saveKey("APP_THEME_MODE", mode.name)
+            AppConfigStore.notifyConfigChanged()
+        }
+    }
+
+    /**
      * 保存排版布局模式偏好持久化（自动/触控/紧凑）
      */
     fun saveLayoutMode(mode: com.uiforge.model.app.LayoutMode) {
@@ -81,7 +93,7 @@ class AppSettingsViewModel(
      */
     fun savePromptLanguagePref(pref: PromptLanguage) {
         viewModelScope.launch {
-            configManager.saveKey("PROMPT_LANGUAGE_PREF", pref.name)
+            AppConfigStore.saveEffectiveKey("PROMPT_LANGUAGE_PREF", pref.name, configManager = configManager)
         }
     }
 
@@ -90,7 +102,7 @@ class AppSettingsViewModel(
      */
     fun saveImageGenCount(count: Int) {
         viewModelScope.launch {
-            configManager.saveKey("IMAGE_GEN_COUNT", count.toString())
+            AppConfigStore.saveEffectiveKey("IMAGE_GEN_COUNT", count.toString(), configManager = configManager)
         }
     }
 
@@ -99,7 +111,7 @@ class AppSettingsViewModel(
      */
     fun saveDefaultImageGenModel(modelName: String?) {
         viewModelScope.launch {
-            configManager.saveKey("DEFAULT_IMAGE_GEN_MODEL", modelName ?: "")
+            AppConfigStore.saveEffectiveKey("DEFAULT_IMAGE_GEN_MODEL", modelName ?: "", configManager = configManager)
         }
     }
 
@@ -108,7 +120,7 @@ class AppSettingsViewModel(
      */
     fun saveAutoSwitchImageGenModel(enabled: Boolean) {
         viewModelScope.launch {
-            configManager.saveKey("AUTO_SWITCH_IMAGE_GEN_MODEL", enabled.toString())
+            AppConfigStore.saveEffectiveKey("AUTO_SWITCH_IMAGE_GEN_MODEL", enabled.toString(), configManager = configManager)
         }
     }
 
@@ -117,7 +129,7 @@ class AppSettingsViewModel(
      */
     fun savePromptOptimizeModel(modelName: String?) {
         viewModelScope.launch {
-            configManager.saveKey("PROMPT_OPTIMIZE_MODEL", modelName.orEmpty())
+            AppConfigStore.saveEffectiveKey("PROMPT_OPTIMIZE_MODEL", modelName.orEmpty(), configManager = configManager)
         }
     }
 
@@ -126,7 +138,7 @@ class AppSettingsViewModel(
      */
     fun saveApiFlavor(flavor: com.uiforge.model.app.ApiFlavor) {
         viewModelScope.launch {
-            configManager.saveKey("API_FLAVOR", flavor.name)
+            AppConfigStore.saveEffectiveKey("API_FLAVOR", flavor.name, configManager = configManager)
         }
     }
 
@@ -136,7 +148,7 @@ class AppSettingsViewModel(
     fun saveAiAgentMaxToolRounds(rounds: Int) {
         val safeRounds = rounds.coerceIn(5, 500)
         viewModelScope.launch {
-            configManager.saveKey("AI_AGENT_MAX_TOOL_ROUNDS", safeRounds.toString())
+            AppConfigStore.saveEffectiveKey("AI_AGENT_MAX_TOOL_ROUNDS", safeRounds.toString(), configManager = configManager)
         }
     }
 
@@ -144,7 +156,7 @@ class AppSettingsViewModel(
      * 获取 AI Agent 工具调用最大轮询次数（默认 50）
      */
     suspend fun getAiAgentMaxToolRounds(): Int {
-        return configManager.loadKey("AI_AGENT_MAX_TOOL_ROUNDS")?.toIntOrNull()?.coerceIn(5, 500) ?: 50
+        return AppConfigStore.loadEffectiveKey("AI_AGENT_MAX_TOOL_ROUNDS", configManager = configManager)?.toIntOrNull()?.coerceIn(5, 500) ?: 50
     }
 
     /**
@@ -152,7 +164,7 @@ class AppSettingsViewModel(
      */
     fun saveAllowAiScriptAutoExecution(allowed: Boolean) {
         viewModelScope.launch {
-            configManager.saveKey("ALLOW_AI_SCRIPT_AUTO_EXECUTION", allowed.toString())
+            AppConfigStore.saveEffectiveKey("ALLOW_AI_SCRIPT_AUTO_EXECUTION", allowed.toString(), configManager = configManager)
         }
     }
 
@@ -160,7 +172,7 @@ class AppSettingsViewModel(
      * 获取是否允许 AI 免确认自动执行本地脚本（默认 false）
      */
     suspend fun getAllowAiScriptAutoExecution(): Boolean {
-        return configManager.loadKey("ALLOW_AI_SCRIPT_AUTO_EXECUTION")?.toBooleanStrictOrNull() ?: false
+        return AppConfigStore.loadEffectiveKey("ALLOW_AI_SCRIPT_AUTO_EXECUTION", configManager = configManager)?.toBooleanStrictOrNull() ?: false
     }
 
     /**

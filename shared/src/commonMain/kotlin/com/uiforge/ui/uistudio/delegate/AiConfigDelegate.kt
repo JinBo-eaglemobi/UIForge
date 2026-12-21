@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import com.uiforge.data.TemplateFile
 import com.uiforge.getPlatform
+import com.uiforge.manager.AppConfigStore
 import com.uiforge.manager.ExternalDocManager
 import com.uiforge.manager.ExternalDocRecord
 import com.uiforge.manager.PromptManager
@@ -35,7 +36,6 @@ import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.state.MentionState
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioState
-import com.uiforge.ui.uistudio.model.AgentPreference
 import com.uiforge.ui.uistudio.model.ProjectAgentConfig
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.LocalFileStorage
@@ -49,7 +49,7 @@ import com.uiforge.utils.looseJson
  *
  * 职责范围：
  * - Agent 人设与偏好配置：全局系统指令弹窗、模型/思考等级/通信协议切换、
- *   agent_pref.json 双落盘持久化与启动加载自愈；
+ *   统一通过 AppConfigStore (config.conf) 读写与版本响应式同步；
  * - 技能体系：技能注册清单探测、启用/停用状态持久化、目录指纹监视循环与自动同步；
  * - 外部参考文档与 @ Mention 引用体系：历史引用登记、拖拽文件分流挂载、
  *   多源候选（文档/素材/视图/图元）模糊检索。
@@ -502,79 +502,78 @@ class AiConfigDelegate(
 
     fun loadProjectAgentConfig() {
         val proj = state.project ?: return
-        val sanitized = proj.projectId.trim().replace(" ", "_")
-        val legacyPath = "templates/$sanitized/agent_config.json"
         scope.launch(Dispatchers.Default) {
             try {
-                // 1. 系统人设统一从全局 Markdown 文件 prompts/ui_studio_agent_prompt.md 加载
+                // 1. 先迁移并清理旧 agent_pref.json 及旧版 agent_config.json
+                AppConfigStore.migrateLegacyAgentPrefIfNeeded(proj.projectId)
+
+                // 2. 系统人设统一从全局 Markdown 文件 prompts/ui_studio_agent_prompt.md 加载
                 val globalPrompt = PromptManager.getUiStudioAgentPrompt()
-                if (globalPrompt.isNotBlank()) {
-                    state = state.copy(
-                        projectAgentConfig = state.projectAgentConfig.copy(systemPrompt = globalPrompt)
-                    )
-                }
 
-                // 2. 加载用户偏好配置 (agent_pref.json)，项目私有优先，缺省回退全局默认偏好
-                var pref: AgentPreference? = null
-                val projPrefFile = TemplateFile("templates/$sanitized/agent_pref.json")
-                if (projPrefFile.exists()) {
-                    val bytes = projPrefFile.readBytes()
-                    if (bytes != null && bytes.isNotEmpty()) {
-                        pref = jsonHelper.decodeFromString(AgentPreference.serializer(), bytes.decodeToString())
-                    }
-                }
-                if (pref == null) {
-                    val globalPrefFile = TemplateFile("preferences/agent_pref.json")
-                    if (globalPrefFile.exists()) {
-                        val bytes = globalPrefFile.readBytes()
-                        if (bytes != null && bytes.isNotEmpty()) {
-                            pref = jsonHelper.decodeFromString(AgentPreference.serializer(), bytes.decodeToString())
-                        }
-                    }
-                }
-                if (pref != null) {
-                    state = state.copy(
-                        projectAgentConfig = state.projectAgentConfig.copy(
-                            modelName = pref.modelName,
-                            thinkingLevel = pref.thinkingLevel,
-                            apiFlavor = pref.apiFlavor,
-                            temperature = pref.temperature
-                        )
-                    )
-                    AppLogger.i("AiConfigDelegate", "✨ 已成功恢复智能设计助理偏好: model=${pref.modelName}, thinking=${pref.thinkingLevel}, flavor=${pref.apiFlavor}")
-                }
+                // 3. 随后通过 AppConfigStore.loadEffectiveKey 依次读取项目/全局有效配置
+                val effectiveModel = AppConfigStore.loadEffectiveKey("AI_CHAT_MODEL", proj.projectId)
+                    ?.ifBlank { null }
+                    ?: state.projectAgentConfig.modelName
+                val effectiveThinking = AppConfigStore.loadEffectiveKey("AI_THINKING_LEVEL", proj.projectId)
+                    ?.let { levelStr -> runCatching { ThinkingLevel.valueOf(levelStr) }.getOrNull() }
+                    ?: state.projectAgentConfig.thinkingLevel
+                val effectiveFlavor = AppConfigStore.loadEffectiveKey("API_FLAVOR", proj.projectId)
+                    ?.let { flavorStr -> runCatching { ApiFlavor.valueOf(flavorStr) }.getOrNull() }
+                    ?: state.projectAgentConfig.apiFlavor
+                val effectiveTemperature = AppConfigStore.loadEffectiveKey("AI_TEMPERATURE", proj.projectId)
+                    ?.toFloatOrNull()
+                    ?: state.projectAgentConfig.temperature
 
-                // 3. 无感平滑清理：检测并安全删除单项目目录下遗留的旧版 agent_config.json
-                val legacyFile = TemplateFile(legacyPath)
-                if (legacyFile.exists()) {
-                    legacyFile.delete()
-                    AppLogger.i("AiConfigDelegate", "🧹 已清理项目私有遗留配置文件: $legacyPath")
-                }
+                state = state.copy(
+                    projectAgentConfig = state.projectAgentConfig.copy(
+                        systemPrompt = if (globalPrompt.isNotBlank()) globalPrompt else state.projectAgentConfig.systemPrompt,
+                        modelName = effectiveModel,
+                        thinkingLevel = effectiveThinking,
+                        apiFlavor = effectiveFlavor,
+                        temperature = effectiveTemperature
+                    )
+                )
+                AppLogger.i("AiConfigDelegate", "✨ 已成功加载智能设计助理配置: model=$effectiveModel, thinking=$effectiveThinking, flavor=$effectiveFlavor")
             } catch (e: Exception) {
-                AppLogger.e("AiConfigDelegate", "加载全局 Agent 人设配置或用户偏好失败", e)
+                AppLogger.e("AiConfigDelegate", "加载 Agent 配置失败", e)
             }
         }
     }
 
-    private fun saveAgentPreferenceAsync() {
+    suspend fun syncFromConfigStore() {
         val proj = state.project ?: return
-        val sanitized = proj.projectId.trim().replace(" ", "_")
-        val pref = AgentPreference(
-            modelName = state.projectAgentConfig.modelName,
-            thinkingLevel = state.projectAgentConfig.thinkingLevel,
-            apiFlavor = state.projectAgentConfig.apiFlavor,
-            temperature = state.projectAgentConfig.temperature
-        )
-        scope.launch(Dispatchers.Default) {
-            try {
-                val jsonStr = jsonHelper.encodeToString(AgentPreference.serializer(), pref)
-                val bytes = jsonStr.encodeToByteArray()
-                TemplateFile("templates/$sanitized/agent_pref.json").writeBytes(bytes)
-                TemplateFile("preferences/agent_pref.json").writeBytes(bytes)
-                AppLogger.d("AiConfigDelegate", "💾 已持久化智能设计助理用户偏好: model=${pref.modelName}, thinking=${pref.thinkingLevel}, flavor=${pref.apiFlavor}")
-            } catch (e: Exception) {
-                AppLogger.e("AiConfigDelegate", "持久化智能设计助理偏好失败", e)
+        try {
+            val currentConfig = state.projectAgentConfig
+            val effectiveModel = AppConfigStore.loadEffectiveKey("AI_CHAT_MODEL", proj.projectId)
+                ?.ifBlank { null }
+                ?: currentConfig.modelName
+            val effectiveThinking = AppConfigStore.loadEffectiveKey("AI_THINKING_LEVEL", proj.projectId)
+                ?.let { levelStr -> runCatching { ThinkingLevel.valueOf(levelStr) }.getOrNull() }
+                ?: currentConfig.thinkingLevel
+            val effectiveFlavor = AppConfigStore.loadEffectiveKey("API_FLAVOR", proj.projectId)
+                ?.let { flavorStr -> runCatching { ApiFlavor.valueOf(flavorStr) }.getOrNull() }
+                ?: currentConfig.apiFlavor
+            val effectiveTemperature = AppConfigStore.loadEffectiveKey("AI_TEMPERATURE", proj.projectId)
+                ?.toFloatOrNull()
+                ?: currentConfig.temperature
+
+            if (effectiveModel != currentConfig.modelName ||
+                effectiveThinking != currentConfig.thinkingLevel ||
+                effectiveFlavor != currentConfig.apiFlavor ||
+                effectiveTemperature != currentConfig.temperature
+            ) {
+                state = state.copy(
+                    projectAgentConfig = currentConfig.copy(
+                        modelName = effectiveModel,
+                        thinkingLevel = effectiveThinking,
+                        apiFlavor = effectiveFlavor,
+                        temperature = effectiveTemperature
+                    )
+                )
+                AppLogger.d("AiConfigDelegate", "🔄 从 ConfigStore 同步最新 Agent 配置: model=$effectiveModel, flavor=$effectiveFlavor")
             }
+        } catch (e: Exception) {
+            AppLogger.w("AiConfigDelegate", "syncFromConfigStore 异常: ${e.message}")
         }
     }
 
@@ -584,13 +583,17 @@ class AiConfigDelegate(
 
     fun updateProjectModel(modelName: String) {
         state = state.copy(projectAgentConfig = state.projectAgentConfig.copy(modelName = modelName))
-        saveAgentPreferenceAsync()
+        scope.launch(Dispatchers.Default) {
+            AppConfigStore.saveEffectiveKey("AI_CHAT_MODEL", modelName, state.project?.projectId)
+        }
         Toast.show("已切换模型: $modelName", ToastType.SUCCESS)
     }
 
     fun updateProjectModel(model: AiModelInfo) {
         state = state.copy(projectAgentConfig = state.projectAgentConfig.copy(modelName = model.modelName))
-        saveAgentPreferenceAsync()
+        scope.launch(Dispatchers.Default) {
+            AppConfigStore.saveEffectiveKey("AI_CHAT_MODEL", model.modelName, state.project?.projectId)
+        }
         Toast.show("已切换模型: ${model.displayName}", ToastType.SUCCESS)
     }
 
@@ -601,13 +604,17 @@ class AiConfigDelegate(
 
     fun updateProjectApiFlavor(apiFlavor: ApiFlavor) {
         state = state.copy(projectAgentConfig = state.projectAgentConfig.copy(apiFlavor = apiFlavor))
-        saveAgentPreferenceAsync()
+        scope.launch(Dispatchers.Default) {
+            AppConfigStore.saveEffectiveKey("API_FLAVOR", apiFlavor.name, state.project?.projectId)
+        }
         Toast.show("已切换通信协议: ${apiFlavor.displayNameZh}", ToastType.SUCCESS)
     }
 
     fun updateProjectThinkingLevel(level: ThinkingLevel) {
         state = state.copy(projectAgentConfig = state.projectAgentConfig.copy(thinkingLevel = level))
-        saveAgentPreferenceAsync()
+        scope.launch(Dispatchers.Default) {
+            AppConfigStore.saveEffectiveKey("AI_THINKING_LEVEL", level.name, state.project?.projectId)
+        }
         Toast.show("思考等级: ${level.displayName}", ToastType.SUCCESS)
     }
 

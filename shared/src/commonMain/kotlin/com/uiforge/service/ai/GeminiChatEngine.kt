@@ -315,44 +315,20 @@ class GeminiChatEngine(
         val maxRetries = resolveEffectiveMaxRetryCount()
         var currentAttempt = 0
         var lastResult = GeminiChatResult(text = "", isSuccess = false, errorMessage = "未发起网络请求")
+        var toolOverride = ServerSideToolOverride.AUTO
 
         while (true) {
-            val chunkBuffer = StringBuilder()
-            val chunkInterceptor: (String) -> Unit = { chunk ->
-                chunkBuffer.append(chunk)
-                onChunk(chunk)
-            }
-
-            try {
-                lastResult = when (effectiveRequest.apiFlavor) {
-                    ApiFlavor.GENERATE_CONTENT -> {
-                        executeGenerateContentStream(
-                            request = effectiveRequest.copy(apiKey = apiKey, baseUrl = baseUrl, attachments = processedAttachments),
-                            onChunk = chunkInterceptor,
-                            onThought = onThought,
-                            onStatusLog = onStatusLog,
-                            onRawTraffic = onRawTraffic
-                        )
-                    }
-                    ApiFlavor.INTERACTIONS -> {
-                        executeInteractionsStream(
-                            request = effectiveRequest.copy(apiKey = apiKey, baseUrl = baseUrl, attachments = processedAttachments),
-                            onChunk = chunkInterceptor,
-                            onThought = onThought,
-                            onStatusLog = onStatusLog,
-                            onRawTraffic = onRawTraffic
-                        )
-                    }
-                }
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                val errorDesc = e.message?.ifBlank { null } ?: "${e::class.simpleName ?: "Exception"}: 网络通信异常"
-                lastResult = GeminiChatResult(
-                    text = chunkBuffer.toString(),
-                    isSuccess = false,
-                    errorMessage = errorDesc
-                )
-            }
+            lastResult = executeSingleStreamAttempt(
+                effectiveRequest = effectiveRequest,
+                apiKey = apiKey,
+                baseUrl = baseUrl,
+                processedAttachments = processedAttachments,
+                toolOverride = toolOverride,
+                onChunk = onChunk,
+                onThought = onThought,
+                onStatusLog = onStatusLog,
+                onRawTraffic = onRawTraffic
+            )
 
             if (lastResult.isSuccess) {
                 return lastResult
@@ -366,6 +342,26 @@ class GeminiChatEngine(
                 continue
             }
 
+            // includeServerSideToolInvocations 单次自愈兜底 (仅限 GENERATE_CONTENT 分支)
+            if (effectiveRequest.apiFlavor == ApiFlavor.GENERATE_CONTENT) {
+                val fullErrMsg = (lastResult.errorMessage ?: "") + " " + (lastResult.rawResponseJson ?: "")
+                val mentionsToolInvocations = fullErrMsg.contains("include_server_side_tool_invocations", ignoreCase = true) ||
+                        fullErrMsg.contains("includeServerSideToolInvocations", ignoreCase = true)
+                if (mentionsToolInvocations) {
+                    val isInvalidOrUnknown = fullErrMsg.contains("Invalid value", ignoreCase = true) ||
+                            fullErrMsg.contains("Unknown name", ignoreCase = true)
+                    if (isInvalidOrUnknown && toolOverride != ServerSideToolOverride.DISABLED) {
+                        toolOverride = ServerSideToolOverride.DISABLED
+                        onStatusLog("🔧 检测到网关或模型不支持 include_server_side_tool_invocations，已自动禁用并重试...")
+                        continue
+                    } else if (!isInvalidOrUnknown && toolOverride != ServerSideToolOverride.ENABLED) {
+                        toolOverride = ServerSideToolOverride.ENABLED
+                        onStatusLog("🔧 检测到多工具组合需开启 include_server_side_tool_invocations，已自动启用并重试...")
+                        continue
+                    }
+                }
+            }
+
             if (currentAttempt < maxRetries && isRetryableError(lastResult.errorMessage)) {
                 currentAttempt++
                 val delayMs = (currentAttempt * 1000L).coerceAtMost(5000L)
@@ -377,6 +373,72 @@ class GeminiChatEngine(
         }
 
         return lastResult
+    }
+
+    /**
+     * 单次流式请求执行体：隔离局部缓冲 [StringBuilder] 与外层重试循环协程帧变量，
+     * 消除 Kotlin JVM 协程状态机栈槽复用导致的 ClassCastException。
+     */
+    private suspend fun executeSingleStreamAttempt(
+        effectiveRequest: GeminiChatRequest,
+        apiKey: String,
+        baseUrl: String,
+        processedAttachments: List<GeminiChatAttachment>,
+        toolOverride: ServerSideToolOverride,
+        onChunk: (String) -> Unit,
+        onThought: ((thought: String, signature: String?) -> Unit)?,
+        onStatusLog: (String) -> Unit,
+        onRawTraffic: ((direction: TrafficDirection, url: String, body: String) -> Unit)?
+    ): GeminiChatResult {
+        val chunkBuffer = StringBuilder()
+        val chunkInterceptor: (String) -> Unit = { chunk ->
+            chunkBuffer.append(chunk)
+            onChunk(chunk)
+        }
+
+        val forceIncludeServerSideToolInvocations: Boolean? = when (toolOverride) {
+            ServerSideToolOverride.AUTO -> null
+            ServerSideToolOverride.ENABLED -> true
+            ServerSideToolOverride.DISABLED -> false
+        }
+
+        return try {
+            when (effectiveRequest.apiFlavor) {
+                ApiFlavor.GENERATE_CONTENT -> {
+                    executeGenerateContentStream(
+                        request = effectiveRequest.copy(apiKey = apiKey, baseUrl = baseUrl, attachments = processedAttachments),
+                        onChunk = chunkInterceptor,
+                        onThought = onThought,
+                        onStatusLog = onStatusLog,
+                        onRawTraffic = onRawTraffic,
+                        forceIncludeServerSideToolInvocations = forceIncludeServerSideToolInvocations
+                    )
+                }
+                ApiFlavor.INTERACTIONS -> {
+                    executeInteractionsStream(
+                        request = effectiveRequest.copy(apiKey = apiKey, baseUrl = baseUrl, attachments = processedAttachments),
+                        onChunk = chunkInterceptor,
+                        onThought = onThought,
+                        onStatusLog = onStatusLog,
+                        onRawTraffic = onRawTraffic
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            val errorDesc = e.message?.ifBlank { null } ?: "${e::class.simpleName ?: "Exception"}: 网络通信异常"
+            GeminiChatResult(
+                text = chunkBuffer.toString(),
+                isSuccess = false,
+                errorMessage = errorDesc
+            )
+        }
+    }
+
+    private enum class ServerSideToolOverride {
+        AUTO,
+        ENABLED,
+        DISABLED
     }
 
     /**
@@ -484,6 +546,15 @@ class GeminiChatEngine(
     }
 
     /**
+     * 判断模型版本是否原生默认支持 includeServerSideToolInvocations
+     */
+    private fun supportsServerSideToolInvocations(modelName: String): Boolean {
+        val match = Regex("""gemini-(\d+)""").find(modelName.lowercase()) ?: return false
+        val major = match.groupValues.getOrNull(1)?.toIntOrNull() ?: return false
+        return major >= 3
+    }
+
+    /**
      * generateContent 官方协议流式构建与执行
      */
     private suspend fun executeGenerateContentStream(
@@ -491,7 +562,8 @@ class GeminiChatEngine(
         onChunk: (String) -> Unit,
         onThought: ((String, String?) -> Unit)?,
         onStatusLog: (String) -> Unit,
-        onRawTraffic: ((direction: TrafficDirection, url: String, body: String) -> Unit)?
+        onRawTraffic: ((direction: TrafficDirection, url: String, body: String) -> Unit)?,
+        forceIncludeServerSideToolInvocations: Boolean? = null
     ): GeminiChatResult {
         val url = "${request.baseUrl}/v1beta/models/${request.model.modelName}:streamGenerateContent?key=${request.apiKey}&alt=sse"
 
@@ -605,7 +677,7 @@ class GeminiChatEngine(
 
             // 4. Tools & ToolConfig
             if (request.tools.isNotEmpty()) {
-                put("tools", buildJsonArray {
+                val toolsJsonArray = buildJsonArray {
                     request.tools.forEach { t ->
                         t.functionDeclarations?.let { fns ->
                             add(buildJsonObject {
@@ -615,7 +687,23 @@ class GeminiChatEngine(
                         t.googleSearch?.let { add(buildJsonObject { put("googleSearch", it) }) }
                         t.codeExecution?.let { add(buildJsonObject { put("codeExecution", it) }) }
                     }
-                })
+                }
+                if (toolsJsonArray.isNotEmpty()) {
+                    put("tools", toolsJsonArray)
+                    val hasFunctionDeclarations = toolsJsonArray.any {
+                        it is JsonObject && it.containsKey("functionDeclarations")
+                    }
+                    val hasServerSideTools = toolsJsonArray.any {
+                        it is JsonObject && (it.containsKey("googleSearch") || it.containsKey("codeExecution") || it.containsKey("urlContext"))
+                    }
+                    val shouldInclude = forceIncludeServerSideToolInvocations
+                        ?: supportsServerSideToolInvocations(request.model.modelName)
+                    if (hasFunctionDeclarations && hasServerSideTools && shouldInclude) {
+                        put("toolConfig", buildJsonObject {
+                            put("includeServerSideToolInvocations", true)
+                        })
+                    }
+                }
             }
 
             // 5. SafetySettings

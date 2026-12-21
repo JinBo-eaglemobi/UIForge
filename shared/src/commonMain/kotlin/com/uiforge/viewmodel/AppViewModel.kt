@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.uiforge.data.repository.TemplateRepository
@@ -13,6 +14,7 @@ import com.uiforge.model.app.*
 import com.uiforge.service.AIGenerationService
 import com.uiforge.manager.CloudAssetManager
 import com.uiforge.manager.ConfigManager
+import com.uiforge.manager.AppConfigStore
 import com.uiforge.manager.DeviceIdManager
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.Toast
@@ -39,6 +41,17 @@ class AppViewModel(
     val state: StateFlow<AppState> = _state.asStateFlow()
 
     private var cachedConfigManager: ConfigManager? = null
+
+    init {
+        viewModelScope.launch {
+            combine(
+                AppConfigStore.activeProjectIdFlow,
+                AppConfigStore.configVersionFlow
+            ) { projId, _ -> projId }.collect { projId ->
+                reloadEffectiveSettings(projId)
+            }
+        }
+    }
 
     private val _shortcutEvent = MutableSharedFlow<ShortcutAction>(extraBufferCapacity = 1)
     val shortcutEvent: SharedFlow<ShortcutAction> = _shortcutEvent.asSharedFlow()
@@ -109,76 +122,7 @@ class AppViewModel(
         }
 
         viewModelScope.launch {
-            val apiKey = configManager.loadKey("GEMINI_API_KEY") ?: ""
-            val globalKey = configManager.loadGlobalGeminiKey() ?: ""
-            val languageCode = configManager.loadKey("APP_LANGUAGE") ?: "zh"
-            val promptLangStr = configManager.loadKey("PROMPT_LANGUAGE_PREF") ?: "AUTO"
-            val promptLang = try {
-                PromptLanguage.valueOf(promptLangStr)
-            } catch (e: Exception) {
-                PromptLanguage.AUTO
-            }
-            val storageDir = templateRepo.getDataDir()
-            val retriesStr = configManager.loadKey("API_MAX_RETRIES") ?: "3"
-            val imageGenCountStr = configManager.loadKey("IMAGE_GEN_COUNT") ?: "4"
-            val layoutModeStr = configManager.loadKey("APP_LAYOUT_MODE") ?: "AUTO"
-            val layoutMode = try {
-                LayoutMode.valueOf(layoutModeStr)
-            } catch (e: Exception) {
-                LayoutMode.AUTO
-            }
-
-            val apiFlavorStr = configManager.loadKey("API_FLAVOR") ?: "INTERACTIONS"
-            val apiFlavor = try {
-                ApiFlavor.valueOf(apiFlavorStr)
-            } catch (_: Exception) {
-                ApiFlavor.INTERACTIONS
-            }
-
-            val defaultImageGenModel = configManager.loadKey("DEFAULT_IMAGE_GEN_MODEL")?.ifBlank { null }
-            val autoSwitchImageModel = configManager.loadKey("AUTO_SWITCH_IMAGE_GEN_MODEL")?.toBooleanStrictOrNull() ?: true
-            val promptOptimizeModel = configManager.loadKey("PROMPT_OPTIMIZE_MODEL")?.ifBlank { null }
-            val maxHistorySteps = configManager.loadKey("CANVAS_MAX_HISTORY_STEPS")?.toIntOrNull()?.coerceIn(10, 2000) ?: 500
-            val bringSelectedBlockToFrontInCanvas = configManager.loadKey(
-                AppSettingsViewModel.KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS
-            )?.toBooleanStrictOrNull() ?: false
-            val showFpsHud = configManager.loadKey(
-                AppSettingsViewModel.KEY_SHOW_FPS_HUD
-            )?.toBooleanStrictOrNull() ?: false
-            val frameDropMonitorEnabled = configManager.loadKey(
-                AppSettingsViewModel.KEY_FRAME_DROP_MONITOR_ENABLED
-            )?.toBooleanStrictOrNull() ?: false
-
-            val minFps = configManager.loadKey(com.uiforge.model.FrameDropThresholdConfig.KEY_FRAME_DROP_MIN_FPS)?.toIntOrNull() ?: 20
-            val maxMs = configManager.loadKey(com.uiforge.model.FrameDropThresholdConfig.KEY_FRAME_DROP_MAX_MS)?.toDoubleOrNull() ?: 50.0
-            val stackMs = configManager.loadKey(com.uiforge.model.FrameDropThresholdConfig.KEY_STACK_SAMPLE_THRESHOLD_MS)?.toDoubleOrNull() ?: 50.0
-            val perfConfig = com.uiforge.model.FrameDropThresholdConfig.fromMinFps(minFps, stackMs).copy(maxFrameMsThreshold = maxMs)
-            com.uiforge.service.PerformanceMonitor.updateThresholdConfig(perfConfig)
-            com.uiforge.service.PerformanceMonitor.setMonitorEnabled(frameDropMonitorEnabled)
-            com.uiforge.service.PerformanceWindowController.setFpsHudVisible(showFpsHud)
-
-            _state.update {
-                it.copy(
-                    globalState = it.globalState.copy(
-                        apiKey = apiKey,
-                        effectiveApiKey = apiKey.ifBlank { globalKey },
-                        templateStorageDir = storageDir,
-                        languageCode = languageCode,
-                        promptLangPref = promptLang,
-                        maxRetries = retriesStr.toIntOrNull() ?: 3,
-                        imageGenCount = imageGenCountStr.toIntOrNull() ?: 4,
-                        layoutMode = layoutMode,
-                        apiFlavor = apiFlavor,
-                        defaultImageGenModel = defaultImageGenModel,
-                        isAutoSwitchImageGenModelEnabled = autoSwitchImageModel,
-                        promptOptimizeModel = promptOptimizeModel,
-                        maxHistorySteps = maxHistorySteps,
-                        bringSelectedBlockToFrontInCanvas = bringSelectedBlockToFrontInCanvas,
-                        showFpsHud = showFpsHud,
-                        frameDropMonitorEnabled = frameDropMonitorEnabled
-                    )
-                )
-            }
+            reloadEffectiveSettings()
 
             // ★ 应用启动自检：确保核心提示词规范、Agent 人设与技能出厂种子同步释放至本地外部缓存目录
             try {
@@ -188,6 +132,104 @@ class AppViewModel(
             } catch (e: Exception) {
                 AppLogger.w("AppViewModel", "启动同步出厂种子资源失败", e)
             }
+        }
+    }
+
+    /**
+     * 重新加载当前项目或全局的有效配置，并同步至全局状态
+     */
+    suspend fun reloadEffectiveSettings(projectId: String? = AppConfigStore.activeProjectIdFlow.value) {
+        val configManager = cachedConfigManager ?: ConfigManager()
+        val apiKey = configManager.loadKey("GEMINI_API_KEY") ?: ""
+        val globalKey = configManager.loadGlobalGeminiKey() ?: ""
+        val languageCode = configManager.loadKey("APP_LANGUAGE") ?: "zh"
+        val storageDir = templateRepo.getDataDir()
+        val retriesStr = configManager.loadKey("API_MAX_RETRIES") ?: "3"
+        val layoutModeStr = configManager.loadKey("APP_LAYOUT_MODE") ?: "AUTO"
+        val layoutMode = try {
+            LayoutMode.valueOf(layoutModeStr)
+        } catch (e: Exception) {
+            LayoutMode.AUTO
+        }
+
+        val themeModeStr = configManager.loadKey("APP_THEME_MODE") ?: "SYSTEM"
+        val themeMode = try {
+            ThemeMode.valueOf(themeModeStr)
+        } catch (_: Exception) {
+            ThemeMode.SYSTEM
+        }
+        com.uiforge.service.PerformanceWindowController.setHudThemeMode(themeMode)
+
+        val promptLangStr = AppConfigStore.loadEffectiveKey("PROMPT_LANGUAGE_PREF", projectId, configManager) ?: "AUTO"
+        val promptLang = try {
+            PromptLanguage.valueOf(promptLangStr)
+        } catch (e: Exception) {
+            PromptLanguage.AUTO
+        }
+
+        val imageGenCountStr = AppConfigStore.loadEffectiveKey("IMAGE_GEN_COUNT", projectId, configManager) ?: "4"
+
+        val apiFlavorStr = AppConfigStore.loadEffectiveKey("API_FLAVOR", projectId, configManager) ?: "INTERACTIONS"
+        val apiFlavor = try {
+            ApiFlavor.valueOf(apiFlavorStr)
+        } catch (_: Exception) {
+            ApiFlavor.INTERACTIONS
+        }
+
+        val defaultImageGenModel = AppConfigStore.loadEffectiveKey("DEFAULT_IMAGE_GEN_MODEL", projectId, configManager)?.ifBlank { null }
+        val autoSwitchImageModel = AppConfigStore.loadEffectiveKey("AUTO_SWITCH_IMAGE_GEN_MODEL", projectId, configManager)?.toBooleanStrictOrNull() ?: true
+        val promptOptimizeModel = AppConfigStore.loadEffectiveKey("PROMPT_OPTIMIZE_MODEL", projectId, configManager)?.ifBlank { null }
+
+        val maxHistorySteps = configManager.loadKey("CANVAS_MAX_HISTORY_STEPS")?.toIntOrNull()?.coerceIn(10, 2000) ?: 500
+        val bringSelectedBlockToFrontInCanvas = configManager.loadKey(
+            AppSettingsViewModel.KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS
+        )?.toBooleanStrictOrNull() ?: false
+        val showFpsHud = configManager.loadKey(
+            AppSettingsViewModel.KEY_SHOW_FPS_HUD
+        )?.toBooleanStrictOrNull() ?: false
+        val frameDropMonitorEnabled = configManager.loadKey(
+            AppSettingsViewModel.KEY_FRAME_DROP_MONITOR_ENABLED
+        )?.toBooleanStrictOrNull() ?: false
+
+        val minFps = configManager.loadKey(com.uiforge.model.FrameDropThresholdConfig.KEY_FRAME_DROP_MIN_FPS)?.toIntOrNull() ?: 20
+        val maxMs = configManager.loadKey(com.uiforge.model.FrameDropThresholdConfig.KEY_FRAME_DROP_MAX_MS)?.toDoubleOrNull() ?: 50.0
+        val stackMs = configManager.loadKey(com.uiforge.model.FrameDropThresholdConfig.KEY_STACK_SAMPLE_THRESHOLD_MS)?.toDoubleOrNull() ?: 50.0
+        val perfConfig = com.uiforge.model.FrameDropThresholdConfig.fromMinFps(minFps, stackMs).copy(maxFrameMsThreshold = maxMs)
+        com.uiforge.service.PerformanceMonitor.updateThresholdConfig(perfConfig)
+        com.uiforge.service.PerformanceMonitor.setMonitorEnabled(frameDropMonitorEnabled)
+        com.uiforge.service.PerformanceWindowController.setFpsHudVisible(showFpsHud)
+
+        val loadedShortcuts = mutableMapOf<ShortcutAction, String>()
+        for (action in ShortcutAction.entries) {
+            val chord = configManager.loadKey("SHORTCUT_${action.name}")
+            if (!chord.isNullOrBlank()) {
+                loadedShortcuts[action] = chord
+            }
+        }
+
+        _state.update {
+            it.copy(
+                globalState = it.globalState.copy(
+                    apiKey = apiKey,
+                    effectiveApiKey = apiKey.ifBlank { globalKey },
+                    templateStorageDir = storageDir,
+                    languageCode = languageCode,
+                    themeMode = themeMode,
+                    promptLangPref = promptLang,
+                    maxRetries = retriesStr.toIntOrNull() ?: 3,
+                    imageGenCount = imageGenCountStr.toIntOrNull() ?: 4,
+                    layoutMode = layoutMode,
+                    apiFlavor = apiFlavor,
+                    defaultImageGenModel = defaultImageGenModel,
+                    isAutoSwitchImageGenModelEnabled = autoSwitchImageModel,
+                    promptOptimizeModel = promptOptimizeModel,
+                    maxHistorySteps = maxHistorySteps,
+                    bringSelectedBlockToFrontInCanvas = bringSelectedBlockToFrontInCanvas,
+                    showFpsHud = showFpsHud,
+                    frameDropMonitorEnabled = frameDropMonitorEnabled,
+                    shortcuts = it.globalState.shortcuts + loadedShortcuts
+                )
+            )
         }
     }
 

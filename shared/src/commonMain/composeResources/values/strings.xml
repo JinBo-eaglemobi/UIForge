@@ -133,7 +133,7 @@
     <string name="update_checking">Checking for updates...</string>
     <string name="update_available_title">New version found: %1$s</string>
     <string name="update_action_now">Update Now</string>
-    <string name="update_downloading">Downloading update: %d%%</string>
+    <string name="update_downloading">Downloading update: %1$d%%</string>
     <string name="update_dl_stats">%1$s / %2$s · %3$s/s · connections %4$d/%5$d</string>
     <string name="update_preparing">Update ready, preparing to install...</string>
     <string name="update_latest">Current version is up to date</string>

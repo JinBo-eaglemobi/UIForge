@@ -1,5 +1,6 @@
 package com.uiforge.ui.uistudio.model
 
+import com.uiforge.model.chat.ChatTimelineStep
 import com.uiforge.model.chat.ChatToolCallRecord
 import kotlinx.serialization.Serializable
 
@@ -21,7 +22,10 @@ data class PendingAiTurnSnapshot(
     val currentRoundExecutedRecords: List<ChatToolCallRecord> = emptyList(),
     val allExecutedToolRecords: List<ChatToolCallRecord> = emptyList(),
     val previousRoundsThoughts: List<String> = emptyList(),
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val timelineSteps: List<ChatTimelineStep> = emptyList(),
+    val assistantPrompt: String = "",
+    val assistantTimestamp: Long = 0L,
 ) {
     /**
      * 挂起的工具调用条目（用于断点续传序列化）

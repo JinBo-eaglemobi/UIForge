@@ -260,6 +260,7 @@ fun CommonChatStudioContent(
                                     AppDropdownMenu(
                                         expanded = isSessionMenuExpanded,
                                         onDismissRequest = { isSessionMenuExpanded = false },
+                                        onExpandRequest = { isSessionMenuExpanded = true },
                                         matchAnchorWidth = false,
                                         contentWidthDp = 300.dp,
                                         trigger = { _, toggle ->
@@ -269,7 +270,7 @@ fun CommonChatStudioContent(
                                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(8.dp))
-                                                    .clickable(onClick = toggle)
+                                                    .clickable { isSessionMenuExpanded = !isSessionMenuExpanded }
                                                     .tip("点击切换或新建会话")
                                             ) {
                                                 Row(

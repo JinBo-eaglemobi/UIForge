@@ -27,7 +27,10 @@ object SystemElevationHelper {
         return try {
             val confFile = File(com.uiforge.userHomePath, ".uiforge/config.conf")
             if (!confFile.exists()) return true
-            val line = confFile.readLines().firstOrNull { it.trim().startsWith("export $RUN_AS_ADMIN_KEY=") }
+            val line = confFile.readLines().firstOrNull {
+                val trimmed = it.trim()
+                trimmed.startsWith("$RUN_AS_ADMIN_KEY=") || trimmed.startsWith("export $RUN_AS_ADMIN_KEY=")
+            }
             val value = line?.substringAfter("=")?.trim()?.removeSurrounding("\"")
             // 只有显式写了 false 才禁用，其余一律默认 true
             value?.lowercase() != "false"
@@ -49,11 +52,12 @@ object SystemElevationHelper {
             }
             val lines = if (confFile.exists()) confFile.readLines() else emptyList()
             val newLines = mutableListOf<String>()
-            val targetEntry = "export $RUN_AS_ADMIN_KEY=\"$enabled\""
+            val targetEntry = "$RUN_AS_ADMIN_KEY=\"$enabled\""
             var found = false
 
             for (line in lines) {
-                if (line.trim().startsWith("export $RUN_AS_ADMIN_KEY=")) {
+                val trimmed = line.trim()
+                if (trimmed.startsWith("$RUN_AS_ADMIN_KEY=") || trimmed.startsWith("export $RUN_AS_ADMIN_KEY=")) {
                     newLines.add(targetEntry)
                     found = true
                 } else {

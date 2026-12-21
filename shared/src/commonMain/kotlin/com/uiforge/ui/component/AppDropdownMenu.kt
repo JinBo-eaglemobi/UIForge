@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
  *
  * @param expanded 菜单是否展开
  * @param onDismissRequest 关闭菜单回调
+ * @param onExpandRequest 展开菜单回调（可选）
  * @param modifier 外部修饰符
  * @param matchAnchorWidth 是否限制弹出菜单宽度与展示组件相同，默认为 true
  * @param contentWidthDp 当 [matchAnchorWidth] 为 false 时的目标内容宽度（为 null 时按自然尺寸自适应）
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.dp
 fun AppDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
+    onExpandRequest: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     matchAnchorWidth: Boolean = true,
     contentWidthDp: Dp? = null,
@@ -74,7 +76,7 @@ fun AppDropdownMenu(
     ) {
         // 渲染宿主展示框/触发器
         trigger(expanded) {
-            if (expanded) onDismissRequest()
+            if (expanded) onDismissRequest() else onExpandRequest?.invoke()
         }
 
         // 仅在已展开时挂载 AppMenu，并通过 matchParentSize() 精确传递触发器物理边界

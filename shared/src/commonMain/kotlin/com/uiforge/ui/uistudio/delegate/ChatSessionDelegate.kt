@@ -3,6 +3,8 @@ package com.uiforge.ui.uistudio.delegate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -46,6 +48,8 @@ class ChatSessionDelegate(
     private val chatEngine: GeminiChatEngine,
     private val onSessionsLoaded: (() -> Unit)? = null,
 ) {
+    private val saveSessionMutex = Mutex()
+
     /** 状态桥接属性：使方法体内 state 读写与原宿主实现零改动平移 */
     private var state: UIStudioState
         get() = getState()
@@ -168,11 +172,13 @@ class ChatSessionDelegate(
         val sanitized = proj.projectId.trim().replace(" ", "_")
         val path = "templates/$sanitized/sessions/${session.id}.json"
         scope.launch(Dispatchers.Default) {
-            try {
-                val text = jsonHelper.encodeToString(VisualChatSession.serializer(), session)
-                TemplateFile(path).writeBytes(text.encodeToByteArray())
-            } catch (e: Exception) {
-                AppLogger.e("UIStudioViewModel", "保存会话文件失败: ${session.id}", e)
+            saveSessionMutex.withLock {
+                try {
+                    val text = jsonHelper.encodeToString(VisualChatSession.serializer(), session)
+                    TemplateFile(path).writeBytes(text.encodeToByteArray())
+                } catch (e: Exception) {
+                    AppLogger.e("UIStudioViewModel", "保存会话文件失败: ${session.id}", e)
+                }
             }
         }
     }
