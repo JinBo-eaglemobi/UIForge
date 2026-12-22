@@ -8,6 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import com.uiforge.model.gameproject.InstallChoice
 import com.uiforge.model.gameproject.PnpmDependencyStatus
 import com.uiforge.utils.CommandLogger
+import com.uiforge.utils.SecretRedactor
 import com.uiforge.utils.looseJson
 import org.jetbrains.skiko.hostOs
 import java.io.File
@@ -52,7 +53,11 @@ class JvmPnpmDependencyService : PnpmDependencyService {
             result.sortedBy { it.name }
         }
 
-    override suspend fun installDependencies(projectDir: String, onLog: (String) -> Unit): String? =
+    override suspend fun installDependencies(
+        projectDir: String,
+        onLog: (String) -> Unit,
+        githubToken: String?,
+    ): String? =
         withContext(Dispatchers.IO) {
             val full = if (hostOs.isWindows) {
                 listOf("cmd", "/c", "pnpm", "install")
@@ -63,10 +68,15 @@ class JvmPnpmDependencyService : PnpmDependencyService {
             val startMs = System.currentTimeMillis()
             CommandLogger.logStart(TAG, full, workDir)
             val outputSb = StringBuilder()
+            val effectiveToken = githubToken?.trim()?.ifBlank { null }
+                ?: System.getenv("GITHUB_PACKAGES_TOKEN")?.trim()?.ifBlank { null }
             try {
                 val process = ProcessBuilder(full).apply {
                     directory(workDir)
                     redirectErrorStream(true)
+                    if (effectiveToken != null) {
+                        environment()["GITHUB_PACKAGES_TOKEN"] = effectiveToken
+                    }
                 }.start()
                 // Windows 下 cmd 工具链输出按 GBK 解码（与既有 EnvironmentCheckService 保持一致）
                 val charset = if (hostOs.isWindows) Charset.forName("GBK") else Charsets.UTF_8
@@ -75,7 +85,7 @@ class JvmPnpmDependencyService : PnpmDependencyService {
                 while (reader.readLine().also { line = it } != null) {
                     val currentLine = line!!
                     outputSb.appendLine(currentLine)
-                    onLog(currentLine)
+                    onLog(SecretRedactor.redact(currentLine))
                 }
                 val finished = process.waitFor(30, TimeUnit.MINUTES)
                 val exitCode = if (finished) process.exitValue() else -1
@@ -87,7 +97,7 @@ class JvmPnpmDependencyService : PnpmDependencyService {
                     durationMs = System.currentTimeMillis() - startMs,
                     output = outputSb.toString()
                 )
-                if (finished && exitCode == 0) null else "pnpm install 失败 (退出码 ${process.exitValue()})"
+                if (finished && exitCode == 0) null else SecretRedactor.redact("pnpm install 失败 (退出码 $exitCode)")
             } catch (e: Exception) {
                 CommandLogger.logResult(
                     tag = TAG,
@@ -98,7 +108,7 @@ class JvmPnpmDependencyService : PnpmDependencyService {
                     output = outputSb.toString(),
                     error = e
                 )
-                "pnpm 执行失败: ${e.message}"
+                SecretRedactor.redact("pnpm 执行失败: ${e.message}")
             }
         }
 

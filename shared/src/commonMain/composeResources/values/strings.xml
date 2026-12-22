@@ -1194,6 +1194,8 @@
     <string name="chat_input_menu_attach_subtitle">Upload local images or reference files</string>
     <string name="chat_input_optimize_tip">Optimize input prompt with AI</string>
     <string name="chat_input_optimize_cd">Optimize Input</string>
+    <string name="chat_input_optimizing_tip">Optimizing input prompt with AI, please wait...</string>
+    <string name="chat_input_optimizing_status">Optimizing prompt, input and controls are temporarily locked</string>
 
     <!-- UI Studio Inspector Common & Image Properties -->
     <string name="visible_checkbox">Visible</string>
@@ -1451,4 +1453,9 @@
     <string name="onboarding_rerun_button">Re-run Setup Wizard</string>
     <string name="onboarding_rerun_desc">Launch the first-time initialization wizard again to review preferences, workspace, and AI setup.</string>
     <string name="onboarding_ai_key_env_placeholder">•••••••• (Using env key)</string>
+
+    <!-- AI Chat Timeline Collapse -->
+    <string name="chat_timeline_steps_collapsed">Completed %1$d intermediate steps (%2$d tools / %3$d thoughts)</string>
+    <string name="chat_timeline_steps_expand">Expand</string>
+    <string name="chat_timeline_steps_collapse">Collapse intermediate steps</string>
 </resources>

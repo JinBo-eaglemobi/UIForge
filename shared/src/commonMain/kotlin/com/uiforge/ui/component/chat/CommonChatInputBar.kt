@@ -31,6 +31,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
@@ -90,6 +91,8 @@ import uiforge.composeapp.generated.resources.chat_input_menu_mention_subtitle
 import uiforge.composeapp.generated.resources.chat_input_menu_mention_title
 import uiforge.composeapp.generated.resources.chat_input_optimize_cd
 import uiforge.composeapp.generated.resources.chat_input_optimize_tip
+import uiforge.composeapp.generated.resources.chat_input_optimizing_status
+import uiforge.composeapp.generated.resources.chat_input_optimizing_tip
 import uiforge.composeapp.generated.resources.chat_input_plus_menu_tip
 import uiforge.composeapp.generated.resources.chat_input_plus_menu_title
 
@@ -165,18 +168,17 @@ fun CommonChatInputBar(
     var isDropHovering by remember { mutableStateOf(false) }
     var previewSnapshotAttachment by remember { mutableStateOf<CommonChatAttachment?>(null) }
     var isSnapshotMenuExpanded by remember { mutableStateOf(false) }
+    var isModelMenuExpanded by remember { mutableStateOf(false) }
+    var isPlusMenuExpanded by remember { mutableStateOf(false) }
+    var isOptimizingPrompt by remember { mutableStateOf(false) }
 
     // 回填外部重新编辑的文本
-    LaunchedEffect(inputTextOverride) {
-        if (!inputTextOverride.isNullOrBlank()) {
+    LaunchedEffect(inputTextOverride, isOptimizingPrompt) {
+        if (!inputTextOverride.isNullOrBlank() && !isOptimizingPrompt) {
             inputText = inputTextOverride
             onInputTextConsumed()
         }
     }
-
-    var isModelMenuExpanded by remember { mutableStateOf(false) }
-    var isPlusMenuExpanded by remember { mutableStateOf(false) }
-    var isOptimizingPrompt by remember { mutableStateOf(false) }
 
     // 剪贴板图片挂载方法
     fun pasteImageFromClipboard() {
@@ -313,7 +315,7 @@ fun CommonChatInputBar(
         }
     }
 
-    val canSend = (inputText.isNotBlank() || attachments.isNotEmpty()) && !isGenerating
+    val canSend = (inputText.isNotBlank() || attachments.isNotEmpty()) && !isGenerating && !isOptimizingPrompt
 
     fun performSend() {
         if (!canSend) return
@@ -487,6 +489,7 @@ fun CommonChatInputBar(
                     onDeleteItem = onDeleteMentionItem,
                     hoverPreviewConfig = hoverPreviewConfig,
                     onItemSelected = { selected ->
+                        if (isOptimizingPrompt) return@MentionDropdownPanel
                         val docPayload = selected.payload as? MentionPayload.DocPayload
                         if (docPayload != null) {
                             scope.launch {
@@ -532,7 +535,8 @@ fun CommonChatInputBar(
                 Surface(
                     modifier = Modifier
                         .padding(bottom = 6.dp)
-                        .clickable {
+                        .alpha(if (isOptimizingPrompt) 0.5f else 1f)
+                        .clickable(enabled = !isOptimizingPrompt) {
                             onCaptureCanvasSnapshotRequested(CanvasSnapshotMode.OFFSCREEN_COMPOSITE) { newAttach ->
                                 attachments = attachments + newAttach
                             }
@@ -598,9 +602,36 @@ fun CommonChatInputBar(
                 }
             }
 
+            // 2.7 AI 文案优化执行状态提示胶囊
+            if (isOptimizingPrompt) {
+                Surface(
+                    modifier = Modifier.padding(bottom = 6.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(12.dp),
+                            strokeWidth = 1.5.dp,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            text = stringResource(Res.string.chat_input_optimizing_status),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            }
+
             // 3. 自适应多行文本输入框
             OutlinedTextField(
                 value = inputText,
+                enabled = !isOptimizingPrompt,
                 onValueChange = { newText ->
                     inputText = newText
                     if (mentionState != null) {
@@ -672,6 +703,11 @@ fun CommonChatInputBar(
                                 onStopGeneration()
                                 return@onPreviewKeyEvent true
                             }
+                            if (isOptimizingPrompt) {
+                                if (event.key == Key.Enter || (event.key == Key.V && (event.isCtrlPressed || event.isMetaPressed))) {
+                                    return@onPreviewKeyEvent true
+                                }
+                            }
                             if (event.key == Key.Enter && !event.isShiftPressed) {
                                 performSend()
                                 true
@@ -728,7 +764,8 @@ fun CommonChatInputBar(
                                 AppIconButton(
                                     imageVector = Icons.Default.Add,
                                     contentDescription = stringResource(Res.string.chat_input_plus_menu_tip),
-                                    onClick = { isPlusMenuExpanded = true },
+                                    enabled = !isOptimizingPrompt,
+                                    onClick = { if (!isOptimizingPrompt) isPlusMenuExpanded = true },
                                     tier = AppIconButtonTier.STANDARD,
                                     tooltip = stringResource(Res.string.chat_input_plus_menu_tip),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -775,7 +812,7 @@ fun CommonChatInputBar(
                                         attachments = attachments + newAttach
                                     }
                                 },
-                                enabled = !isCapturingCanvasSnapshot,
+                                enabled = !isCapturingCanvasSnapshot && !isOptimizingPrompt,
                                 modifier = Modifier.size(32.dp).tip("挂载当前画布多模态截图 (纯净整页合成)")
                             ) {
                                 if (isCapturingCanvasSnapshot) {
@@ -806,9 +843,9 @@ fun CommonChatInputBar(
                                         modifier = Modifier
                                             .size(16.dp)
                                             .clip(CircleShape)
-                                            .clickable { isSnapshotMenuExpanded = true }
+                                            .clickable(enabled = !isOptimizingPrompt) { isSnapshotMenuExpanded = true }
                                             .tip("切换快照模式"),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isOptimizingPrompt) 0.3f else 0.7f)
                                     )
                                 },
                                 menuContent = { dismiss ->
@@ -861,7 +898,8 @@ fun CommonChatInputBar(
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                                 modifier = Modifier
-                                    .clickable { isModelMenuExpanded = true }
+                                    .alpha(if (isOptimizingPrompt) 0.5f else 1f)
+                                    .clickable(enabled = !isOptimizingPrompt) { isModelMenuExpanded = true }
                                     .tip("选择 AI 模型 (当前: ${selectedModel.displayName})")
                             ) {
                                 if (isUltraNarrow) {
@@ -919,6 +957,7 @@ fun CommonChatInputBar(
                         onLevelSelected = onThinkingLevelSelected,
                         useShortLabel = true,
                         isIconOnly = isUltraNarrow,
+                        enabled = !isOptimizingPrompt,
                         offset = DpOffset(0.dp, (-8).dp)
                     )
 
@@ -926,7 +965,9 @@ fun CommonChatInputBar(
                     if (onOptimizePrompt != null) {
                         if (isOptimizingPrompt) {
                             Box(
-                                modifier = Modifier.size(32.dp),
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .tip(stringResource(Res.string.chat_input_optimizing_tip)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator(
@@ -946,6 +987,10 @@ fun CommonChatInputBar(
                                 onClick = {
                                     scope.launch {
                                         isOptimizingPrompt = true
+                                        isPlusMenuExpanded = false
+                                        isModelMenuExpanded = false
+                                        isSnapshotMenuExpanded = false
+                                        mentionState?.closeMenu()
                                         try {
                                             val optimized = onOptimizePrompt(inputText)
                                             if (!optimized.isNullOrBlank()) {

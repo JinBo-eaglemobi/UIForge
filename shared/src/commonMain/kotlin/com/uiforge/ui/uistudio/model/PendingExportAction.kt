@@ -16,7 +16,8 @@ sealed interface PendingExportAction {
     data class ActivateGameProject(
         val gameProjectName: String,
         val targetDir: String,
-        val exportConfig: UIExportConfig
+        val exportConfig: UIExportConfig,
+        val githubToken: String? = null
     ) : PendingExportAction
 
     data class BindExistingGameProject(

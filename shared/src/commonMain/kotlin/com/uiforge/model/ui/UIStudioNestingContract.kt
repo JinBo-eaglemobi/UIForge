@@ -69,7 +69,7 @@ object UIStudioNestingContract {
      * 判断图元类型是否属于"允许携带子节点的官方组件白名单"
      */
     fun allowsContractChildren(type: UIBlockType): Boolean = when (type) {
-        UIBlockType.BUTTON, UIBlockType.PROGRESS_BAR, UIBlockType.SLIDER,
+        UIBlockType.PROGRESS_BAR, UIBlockType.SLIDER,
         UIBlockType.SCROLL_BAR -> true
         else -> false
     }
@@ -84,7 +84,8 @@ object UIStudioNestingContract {
         @Suppress("UNUSED_PARAMETER") isListItemChild: Boolean = false
     ): Boolean =
         block.targetPageId.isNullOrBlank() &&
-            block.type == UIBlockType.COMPONENT && block.children.isNotEmpty()
+            (block.type == UIBlockType.COMPONENT || block.type == UIBlockType.BUTTON) &&
+            block.children.isNotEmpty()
 
     /**
      * 整页递归契约扫描。
@@ -114,12 +115,22 @@ object UIStudioNestingContract {
                         )
                         return // 聚合：不再向其子树递归报嵌套违规
                     }
+                    type == UIBlockType.BUTTON -> {
+                        violations.add(
+                            Violation(
+                                ViolationType.INLINE_PAGE_NESTED, page.id, block.id, currentPath,
+                                block.children.size,
+                                "BUTTON「$currentPath」不允许内嵌多图子节点（含 ${block.children.size} 个）。复合按钮请拆分为 extensionType = BUTTON 的独立自定义组件页面并通过 targetPageId 引用"
+                            )
+                        )
+                        return
+                    }
                     // S2：非白名单类型禁止 children（含 LIST 静态 children）
                     !allowsContractChildren(type) -> {
                         val msg = if (type == UIBlockType.LIST) {
                             "LIST「$currentPath」包含 ${block.children.size} 个静态 children 配置数据，已全部忽略（请改用 defaultItem + listItems 列表数据），不阻碍界面渲染"
                         } else {
-                            "类型为 ${type.name} 的图元「$currentPath」不允许内嵌子图元（仅 BUTTON/PROGRESS_BAR/SLIDER/SCROLL_BAR 契约子节点允许）"
+                            "类型为 ${type.name} 的图元「$currentPath」不允许内嵌子图元（仅 PROGRESS_BAR/SLIDER/SCROLL_BAR 契约子节点允许）"
                         }
                         violations.add(
                             Violation(
@@ -130,7 +141,7 @@ object UIStudioNestingContract {
                         )
                         return
                     }
-                    // S2：BUTTON/PB/SLIDER/SB 契约子节点必须全为叶子
+                    // S2：PB/SLIDER/SB 契约子节点必须全为叶子
                     block.children.any { it.children.isNotEmpty() } -> {
                         violations.add(
                             Violation(

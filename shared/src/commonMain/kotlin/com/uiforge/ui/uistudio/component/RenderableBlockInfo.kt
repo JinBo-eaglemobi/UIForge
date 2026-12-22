@@ -12,5 +12,6 @@ internal data class RenderableBlockInfo(
     val rootBlockId: String,
     val inheritedOpacity: Float = 1.0f,
     val isInheritedLocked: Boolean = false,
-    val isFromReferencePage: Boolean = false
+    val isFromReferencePage: Boolean = false,
+    val clipRect: SerialRect? = null
 )

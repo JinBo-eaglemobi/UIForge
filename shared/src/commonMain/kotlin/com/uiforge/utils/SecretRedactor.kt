@@ -9,7 +9,7 @@ package com.uiforge.utils
 object SecretRedactor {
     private const val REDACTED = "***REDACTED***"
 
-    private val PRECHECK_MARKERS = listOf("key=", "api_key", "apikey", "token=", "AIza", "Bearer ", "api-key")
+    private val PRECHECK_MARKERS = listOf("key=", "api_key", "apikey", "token=", "AIza", "Bearer ", "api-key", "ghp_", "github_pat_")
 
     private val URL_QUERY_SECRET = Regex("([?&](?:key|api_key|apikey|access_token|token)=)[^\\s&\"'<>\\\\]+", RegexOption.IGNORE_CASE)
     private val HEADER_SECRET = Regex(
@@ -18,6 +18,7 @@ object SecretRedactor {
     )
     private val BEARER_TOKEN = Regex("\\bBearer\\s+[A-Za-z0-9._\\-]{16,}")
     private val GOOGLE_API_KEY = Regex("\\bAIza[0-9A-Za-z_\\-]{20,60}")
+    private val GITHUB_TOKEN = Regex("\\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})")
 
     fun redact(input: String): String {
         if (input.isEmpty() || PRECHECK_MARKERS.none { input.contains(it, ignoreCase = true) }) return input
@@ -25,6 +26,7 @@ object SecretRedactor {
         output = HEADER_SECRET.replace(output) { "${it.groupValues[1]}$REDACTED" }
         output = BEARER_TOKEN.replace(output) { "Bearer $REDACTED" }
         output = GOOGLE_API_KEY.replace(output, REDACTED)
+        output = GITHUB_TOKEN.replace(output, REDACTED)
         return output
     }
 

@@ -86,7 +86,7 @@ internal object GameUiLayoutSerializer {
         if (!block.targetPageId.isNullOrBlank()) {
             val targetId = block.targetPageId
             val srcKey = if (targetId in bundledPageIds) targetId else "$layoutDir/$targetId.json"
-            put("type", "panel")
+            put("type", if (block.type == UIBlockType.BUTTON) "button" else "panel")
             put("id", block.id)
             put("name", block.id)
             put("src", srcKey)
@@ -96,6 +96,15 @@ internal object GameUiLayoutSerializer {
             put("height", h)
             if (alpha < 1.0f) put("alpha", alpha)
             injectCommonProperties(block)
+            if (block.type == UIBlockType.BUTTON) {
+                val props = block.properties as? BlockProperties.ButtonProperties ?: BlockProperties.ButtonProperties()
+                put("downEffect", props.downEffect)
+                put("downEffectValue", props.downEffectValue)
+                if (props.mode != "Common") put("mode", props.mode)
+                if (props.relatedController.isNotBlank()) put("relatedController", props.relatedController)
+                if (props.pageId.isNotBlank()) put("pageId", props.pageId)
+                if (props.text.isNotBlank()) put("text", props.text)
+            }
             return@buildJsonObject
         }
 
@@ -167,6 +176,8 @@ internal object GameUiLayoutSerializer {
                 put("verticalAlign", props.verticalAlign)
                 if (props.scrollType >= 0) {
                     put("scrollType", props.scrollType)
+                }
+                if (props.overflow > 0 || props.scrollType >= 0) {
                     put("overflow", props.overflow)
                 }
                 if (props.safeLineCount > 0) put("lineCount", props.safeLineCount)

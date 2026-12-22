@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -39,12 +40,17 @@ fun CommonThinkingLevelSelector(
     modifier: Modifier = Modifier,
     useShortLabel: Boolean = true,
     isIconOnly: Boolean = false,
+    enabled: Boolean = true,
     @Suppress("UNUSED_PARAMETER") offset: DpOffset = DpOffset(0.dp, (-8).dp)
 ) {
     if (!selectedModel.supportsThinking) return
 
     val spacing = LocalAppSpacing.current
     var isExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(enabled) {
+        if (!enabled) isExpanded = false
+    }
 
     val isNonDefault = currentLevel != ThinkingLevel.DEFAULT
     val containerColor = if (isNonDefault) {
@@ -78,7 +84,8 @@ fun CommonThinkingLevelSelector(
                 border = BorderStroke(1.dp, borderColor),
                 modifier = Modifier
                     .height(32.dp)
-                    .clickable { isExpanded = true }
+                    .alpha(if (enabled) 1f else 0.5f)
+                    .clickable(enabled = enabled) { isExpanded = true }
                     .tip(stringResource(Res.string.chat_thinking_level_tip, currentLevel.displayName))
             ) {
                 if (isIconOnly) {

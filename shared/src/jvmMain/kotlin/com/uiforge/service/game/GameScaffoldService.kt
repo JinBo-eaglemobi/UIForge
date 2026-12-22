@@ -221,6 +221,7 @@ object GameScaffoldService {
         canvasHeight: Int,
         resBasePath: String = "res/gameui/",
         subPageKeys: List<String> = emptyList(),
+        githubToken: String? = null,
         onProgress: (step: Int, total: Int, message: String) -> Unit = { _, _, _ -> },
         onLog: (String) -> Unit
     ): Result<ForgeGameProjectConfig> = withContext(Dispatchers.IO) {
@@ -279,9 +280,17 @@ object GameScaffoldService {
             } else {
                 listOf("pnpm", "install")
             }
+            val effectiveToken = githubToken?.trim()?.ifBlank { null }
+                ?: System.getenv("GITHUB_PACKAGES_TOKEN")?.trim()?.ifBlank { null }
+            val extraEnv = if (effectiveToken != null) {
+                mapOf("GITHUB_PACKAGES_TOKEN" to effectiveToken)
+            } else {
+                emptyMap()
+            }
             val (pnpmOk, pnpmMsg) = GameEnvironmentManager.runProcess(
                 workDir = gameRootDir,
                 command = pnpmInstallCmd,
+                extraEnv = extraEnv,
                 timeoutMinutes = 15,
                 onLog = onLog
             )

@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.CommandLogger
+import com.uiforge.utils.SecretRedactor
 import org.jetbrains.skiko.hostOs
 import java.io.File
 import java.nio.charset.Charset
@@ -135,6 +136,7 @@ object GameEnvironmentManager {
         workDir: File?,
         command: List<String>,
         timeoutMinutes: Long = 10,
+        extraEnv: Map<String, String> = emptyMap(),
         onLog: (String) -> Unit
     ): Pair<Boolean, String> = withContext(Dispatchers.IO) {
         val startMs = System.currentTimeMillis()
@@ -148,6 +150,7 @@ object GameEnvironmentManager {
                 environment()["LANG"] = "en_US.UTF-8"
                 environment()["LC_ALL"] = "en_US.UTF-8"
                 environment()["PYTHONIOENCODING"] = "utf-8"
+                extraEnv.forEach { (k, v) -> if (k.isNotBlank() && v.isNotBlank()) environment()[k] = v }
             }
             val process = pb.start()
             // 现代开发工具链（Node.js/npm/pnpm）默认均以 UTF-8 输出流，统一采用 UTF-8 解析杜绝 Unicode 符号与边框乱码
@@ -155,9 +158,9 @@ object GameEnvironmentManager {
             val fullOutput = StringBuilder()
             var line: String?
             while (reader.readLine().also { line = it } != null) {
-                val text = line!!
-                fullOutput.appendLine(text)
-                onLog(text)
+                val safeText = SecretRedactor.redact(line!!)
+                fullOutput.appendLine(safeText)
+                onLog(safeText)
             }
             val finished = process.waitFor(timeoutMinutes, TimeUnit.MINUTES)
             val exitCode = if (finished) process.exitValue() else -1
@@ -169,7 +172,7 @@ object GameEnvironmentManager {
                 workDir = workDir,
                 exitCode = exitCode,
                 durationMs = durationMs,
-                output = outputStr
+                output = SecretRedactor.redact(outputStr)
             )
             if (finished && exitCode == 0) {
                 Pair(true, outputStr)
@@ -178,7 +181,7 @@ object GameEnvironmentManager {
             }
         } catch (e: Exception) {
             val durationMs = System.currentTimeMillis() - startMs
-            val errorMsg = "Process exception: ${e.message}"
+            val errorMsg = SecretRedactor.redact("Process exception: ${e.message}")
             AppLogger.e(TAG, errorMsg, e)
             CommandLogger.logResult(
                 tag = TAG,
@@ -186,6 +189,7 @@ object GameEnvironmentManager {
                 workDir = workDir,
                 exitCode = -1,
                 durationMs = durationMs,
+                output = errorMsg,
                 error = e
             )
             onLog("❌ $errorMsg")
@@ -207,7 +211,7 @@ object GameEnvironmentManager {
                 command = command,
                 exitCode = exitCode,
                 durationMs = durationMs,
-                output = text
+                output = SecretRedactor.redact(text)
             )
             if (finished && exitCode == 0 && text.isNotEmpty()) text else null
         } catch (e: Exception) {

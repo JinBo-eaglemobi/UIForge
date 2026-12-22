@@ -55,6 +55,7 @@ fun ActivationProjectSection(
     inspection: GameProjectInspection?,
     onPickDirectory: () -> Unit,
     onCopyFullPath: (String, String) -> Unit,
+    showInspectionCard: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
@@ -224,7 +225,7 @@ fun ActivationProjectSection(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(spacing.small)
         ) {
-            if (inspection != null && inspection.kind != GameProjectKind.ALREADY_ACTIVATED) {
+            if (showInspectionCard && inspection != null && inspection.kind != GameProjectKind.ALREADY_ACTIVATED) {
                 val cardColor: Color
                 val borderColor: Color
                 val iconVector: ImageVector

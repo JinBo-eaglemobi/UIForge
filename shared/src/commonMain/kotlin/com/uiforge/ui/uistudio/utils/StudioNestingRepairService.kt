@@ -1,6 +1,7 @@
 package com.uiforge.ui.uistudio.utils
 
 import com.uiforge.model.ui.UIBlockType
+import com.uiforge.model.ui.UIPageExtensionType
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioNestingContract
 import com.uiforge.model.ui.UIStudioPage
@@ -115,6 +116,8 @@ object StudioNestingRepairService {
                 val newPageId = derivePageId(p.block.id, existingIds)
                 existingIds.add(newPageId)
 
+                val isButton = p.block.type == UIBlockType.BUTTON
+
                 // 1. 新页面：尺寸 = 组件当前外包矩形宽高（向上取整保视觉完整），blocks = 原 children
                 val w = ceil(p.block.bounds.width).coerceAtLeast(10f)
                 val h = ceil(p.block.bounds.height).coerceAtLeast(10f)
@@ -122,7 +125,8 @@ object StudioNestingRepairService {
                     id = newPageId,
                     width = w,
                     height = h,
-                    blocks = p.block.children.bindParents()
+                    blocks = p.block.children.bindParents(),
+                    extensionType = if (isButton) UIPageExtensionType.BUTTON else UIPageExtensionType.PANEL
                 )
                 pages.add(newPage)
                 createdIds.add(newPageId)
@@ -133,7 +137,7 @@ object StudioNestingRepairService {
                     val hostPage = pages[pageIndex]
                     val updatedBlocks = replaceBlockById(hostPage.blocks, p.block.id) { old ->
                         old.copy(
-                            type = UIBlockType.COMPONENT,
+                            type = if (isButton) UIBlockType.BUTTON else UIBlockType.COMPONENT,
                             targetPageId = newPageId,
                             children = emptyList(),
                             assetHash = null,
@@ -145,7 +149,11 @@ object StudioNestingRepairService {
 
                 val pathDesc = "${p.pageId} > ${p.block.id}"
                 repairedPaths.add(pathDesc)
-                summaryLines.add("组件「${p.block.id}」→ 拆分为独立页面 [$newPageId] (${w.toInt()}×${h.toInt()}) 并转为引用实例")
+                if (isButton) {
+                    summaryLines.add("按钮「${p.block.id}」→ 拆分为独立按钮扩展页 [$newPageId] (${w.toInt()}×${h.toInt()}) 并转为引用实例")
+                } else {
+                    summaryLines.add("组件「${p.block.id}」→ 拆分为独立页面 [$newPageId] (${w.toInt()}×${h.toInt()}) 并转为引用实例")
+                }
             }
         }
 

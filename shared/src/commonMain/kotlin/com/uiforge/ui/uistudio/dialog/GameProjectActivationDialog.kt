@@ -204,6 +204,7 @@ fun GameProjectActivationDialog(
                             inputParentPath = inputParentPath, onParentPathChange = { inputParentPath = it },
                             finalProjectDirectory = finalProjectDirectory, isPathValid = isPathValid,
                             pathErrorMsg = pathErrorMsg, isActivating = isActivating, inspection = inspection,
+                            showInspectionCard = false,
                             onPickDirectory = dirPicker, onCopyFullPath = { text, toast -> copyToClipboard(text, toast) }
                         )
 
@@ -212,7 +213,8 @@ fun GameProjectActivationDialog(
                             pages = currentProject?.studioPages.orEmpty(),
                             folders = currentProject?.studioViewFolders.orEmpty(),
                             selectedMainPageId = mainPageId,
-                            onMainPageChange = { mainPageId = it }
+                            onMainPageChange = { mainPageId = it },
+                            inspection = inspection
                         )
 
                         // 板块三：运行预览 URL 参数配置与缓存

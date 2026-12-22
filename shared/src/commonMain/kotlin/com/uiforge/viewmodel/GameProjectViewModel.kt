@@ -732,13 +732,16 @@ class GameProjectViewModel(
                 category = BackgroundTaskCategory.GAME_PROJECT
             )
             try {
-                val error = pnpmService.installDependencies(dir) { line ->
-                    // 安装日志写入独立列表（依赖面板内实时展示），并限长裁剪
-                    installLogs = (installLogs + line).takeLast(MAX_INSTALL_LOG_LINES)
-                    if (line.isNotBlank()) {
-                        BackgroundTaskManager.updateTask("gp_pnpm_install", detail = line.trim())
+                val error = pnpmService.installDependencies(
+                    projectDir = dir,
+                    onLog = { line ->
+                        // 安装日志写入独立列表（依赖面板内实时展示），并限长裁剪
+                        installLogs = (installLogs + line).takeLast(MAX_INSTALL_LOG_LINES)
+                        if (line.isNotBlank()) {
+                            BackgroundTaskManager.updateTask("gp_pnpm_install", detail = line.trim())
+                        }
                     }
-                }
+                )
                 if (error == null) {
                     installLogs = (installLogs + "—— 依赖安装完成 ——").takeLast(MAX_INSTALL_LOG_LINES)
                     Toast.show("依赖安装完成", ToastType.INFO)

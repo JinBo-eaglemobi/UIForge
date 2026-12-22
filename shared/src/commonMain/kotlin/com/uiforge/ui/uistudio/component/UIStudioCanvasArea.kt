@@ -18,9 +18,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -859,6 +861,19 @@ fun UIStudioCanvasArea(
                                     key(currentView.id, info.rootBlockId, info.block.id, index) {
                                         val isDirectScopeBlock = !info.isFromReferencePage && info.block.id == info.rootBlockId
                                         val isBlockSelected = isDirectScopeBlock && info.block.id == state.selectedBlockId
+                                        val clip = info.clipRect
+                                        val clipModifier = if (clip != null) {
+                                            Modifier.drawWithContent {
+                                                clipRect(
+                                                    left = clip.left.dp.toPx(),
+                                                    top = clip.top.dp.toPx(),
+                                                    right = clip.right.dp.toPx(),
+                                                    bottom = clip.bottom.dp.toPx()
+                                                ) {
+                                                    this@drawWithContent.drawContent()
+                                                }
+                                            }
+                                        } else Modifier
                                         UIStudioBlockItem(
                                             block = info.block,
                                             absBounds = info.absBounds,
@@ -870,7 +885,7 @@ fun UIStudioCanvasArea(
                                             scale = state.scale,
                                             assetPathResolver = assetPathResolver,
                                             assetUpdatedAtResolver = assetUpdatedAtResolver,
-                                            modifier = Modifier.zIndex(if (bringSelectedBlockToFront && isBlockSelected) 1000f else (index + 1).toFloat()),
+                                            modifier = clipModifier.zIndex(if (bringSelectedBlockToFront && isBlockSelected) 1000f else (index + 1).toFloat()),
                                             onClick = {
                                                 if (activeContainer == null) {
                                                     // 主视图模式层级门禁：严禁绕过父容器直接选中子组件，点击必须选中所属顶层根父容器
@@ -1077,7 +1092,8 @@ private fun collectRenderableBlocks(
     parentOpacity: Float = 1.0f,
     currentRootBlockId: String? = null,
     visitedPageIds: Set<String> = emptySet(),
-    isReferenceScope: Boolean = false
+    isReferenceScope: Boolean = false,
+    parentClipRect: SerialRect? = null
 ): List<RenderableBlockInfo> {
     val result = mutableListOf<RenderableBlockInfo>()
     for (b in blocks) {
@@ -1101,13 +1117,16 @@ private fun collectRenderableBlocks(
                 rootBlockId = effectiveRootId,
                 inheritedOpacity = parentOpacity,
                 isInheritedLocked = currentLocked,
-                isFromReferencePage = isReferenceScope
+                isFromReferencePage = isReferenceScope,
+                clipRect = parentClipRect
             )
         )
 
         val targetId = b.targetPageId
         val listProps = b.properties as? BlockProperties.ListProperties
         if (b.type == UIBlockType.LIST) {
+            val shouldClip = listProps != null && (listProps.overflow == 1 || listProps.overflow == 2 || listProps.scrollType >= 0)
+            val childClip = if (shouldClip) intersectRect(parentClipRect, absRect) else parentClipRect
             if (listProps != null && listProps.listItems.isNotEmpty()) {
                 val placements = com.uiforge.service.canvas.ListPreviewExpander.computePlacements(
                     listBlock = b,
@@ -1134,7 +1153,8 @@ private fun collectRenderableBlocks(
                             parentOpacity = currentCumulativeOpacity,
                             currentRootBlockId = effectiveRootId,
                             visitedPageIds = visitedPageIds + placement.page.id,
-                            isReferenceScope = true
+                            isReferenceScope = true,
+                            parentClipRect = childClip
                         )
                     )
                 }
@@ -1153,7 +1173,8 @@ private fun collectRenderableBlocks(
                         parentOpacity = currentCumulativeOpacity,
                         currentRootBlockId = effectiveRootId,
                         visitedPageIds = visitedPageIds + targetId,
-                        isReferenceScope = true
+                        isReferenceScope = true,
+                        parentClipRect = parentClipRect
                     )
                 )
             }
@@ -1169,10 +1190,20 @@ private fun collectRenderableBlocks(
                     parentOpacity = currentCumulativeOpacity,
                     currentRootBlockId = effectiveRootId,
                     visitedPageIds = visitedPageIds,
-                    isReferenceScope = isReferenceScope
+                    isReferenceScope = isReferenceScope,
+                    parentClipRect = parentClipRect
                 )
             )
         }
     }
     return result
+}
+
+private fun intersectRect(a: SerialRect?, b: SerialRect): SerialRect {
+    if (a == null) return b
+    val left = maxOf(a.left, b.left)
+    val top = maxOf(a.top, b.top)
+    val right = minOf(a.right, b.right).coerceAtLeast(left)
+    val bottom = minOf(a.bottom, b.bottom).coerceAtLeast(top)
+    return SerialRect(left, top, right, bottom)
 }

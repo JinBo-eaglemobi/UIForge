@@ -48,6 +48,7 @@ class JvmGameScaffoldBridge : GameScaffoldBridge {
         canvasHeight: Int,
         resBasePath: String,
         subPageKeys: List<String>,
+        githubToken: String?,
         onProgress: (step: Int, total: Int, message: String) -> Unit,
         onLog: (String) -> Unit
     ): Result<ForgeGameProjectConfig> =
@@ -58,6 +59,7 @@ class JvmGameScaffoldBridge : GameScaffoldBridge {
             canvasHeight = canvasHeight,
             resBasePath = resBasePath,
             subPageKeys = subPageKeys,
+            githubToken = githubToken,
             onProgress = onProgress,
             onLog = onLog
         )

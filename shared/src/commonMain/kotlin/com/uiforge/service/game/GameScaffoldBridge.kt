@@ -43,6 +43,7 @@ interface GameScaffoldBridge {
         canvasHeight: Int,
         resBasePath: String = "res/gameui/",
         subPageKeys: List<String> = emptyList(),
+        githubToken: String? = null,
         onProgress: (step: Int, total: Int, message: String) -> Unit = { _, _, _ -> },
         onLog: (String) -> Unit = {}
     ): Result<ForgeGameProjectConfig>

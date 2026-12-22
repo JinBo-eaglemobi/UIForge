@@ -22,9 +22,14 @@ interface PnpmDependencyService {
      * 执行 pnpm 安装（install 遵循 package.json 版本声明，workspace 感知）。
      * @param projectDir 项目本地根目录
      * @param onLog 实时日志回调
+     * @param githubToken 可选的 GitHub 访问令牌
      * @return 成功返回 null；失败返回错误描述
      */
-    suspend fun installDependencies(projectDir: String, onLog: (String) -> Unit): String?
+    suspend fun installDependencies(
+        projectDir: String,
+        onLog: (String) -> Unit,
+        githubToken: String? = null,
+    ): String?
 }
 
 /**

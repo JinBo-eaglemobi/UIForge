@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -13,7 +14,6 @@ import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,12 +25,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.uiforge.data.repository.TemplateRepository
+import com.uiforge.extend.onEnterConfirm
 import com.uiforge.ui.component.AppButton
 import com.uiforge.ui.component.AppButtonTier
 import com.uiforge.ui.component.AppButtonVariant
@@ -128,8 +128,8 @@ fun UIStudioViewsNewMenu(
         menuContent = { dismiss ->
             AppMenuItemRow(
                 title = stringResource(Res.string.view_menu_new_blank),
-                icon = Icons.Default.NoteAdd,
-                modifier = Modifier.onPointerEvent(PointerEventType.Enter) {
+                icon = Icons.AutoMirrored.Filled.NoteAdd,
+                modifier = Modifier.onEnterConfirm {
                     showTemplateSubMenu = false
                 },
                 onClick = {
@@ -141,7 +141,7 @@ fun UIStudioViewsNewMenu(
             AppMenuItemRow(
                 title = stringResource(Res.string.view_menu_new_folder),
                 icon = Icons.Default.CreateNewFolder,
-                modifier = Modifier.onPointerEvent(PointerEventType.Enter) {
+                modifier = Modifier.onEnterConfirm {
                     showTemplateSubMenu = false
                 },
                 onClick = {
@@ -155,7 +155,7 @@ fun UIStudioViewsNewMenu(
             Box(
                 modifier = Modifier
                     .onSizeChanged { templateRowWidthPx = it.width }
-                    .onPointerEvent(PointerEventType.Enter) {
+                    .onEnterConfirm {
                         showTemplateSubMenu = true
                     }
             ) {
@@ -210,7 +210,7 @@ fun UIStudioViewsNewMenu(
             AppMenuItemRow(
                 title = stringResource(Res.string.uistudio_import_sheet_slices),
                 icon = Icons.Default.GridOn,
-                modifier = Modifier.onPointerEvent(PointerEventType.Enter) {
+                modifier = Modifier.onEnterConfirm {
                     showTemplateSubMenu = false
                 },
                 onClick = {
@@ -222,7 +222,7 @@ fun UIStudioViewsNewMenu(
             AppMenuItemRow(
                 title = stringResource(Res.string.uistudio_import_files_mixed),
                 icon = Icons.Default.FileUpload,
-                modifier = Modifier.onPointerEvent(PointerEventType.Enter) {
+                modifier = Modifier.onEnterConfirm {
                     showTemplateSubMenu = false
                 },
                 onClick = {
@@ -234,7 +234,7 @@ fun UIStudioViewsNewMenu(
             AppMenuItemRow(
                 title = stringResource(Res.string.uistudio_import_folder),
                 icon = Icons.Default.FolderOpen,
-                modifier = Modifier.onPointerEvent(PointerEventType.Enter) {
+                modifier = Modifier.onEnterConfirm {
                     showTemplateSubMenu = false
                 },
                 onClick = {

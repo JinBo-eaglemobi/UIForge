@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -173,13 +174,15 @@ fun CommonUserBubble(
                             )
                         }
                         CompositionLocalProvider(LocalTextSelectionColors provides userBubbleSelectionColors) {
-                            Text(
-                                text = userText,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    color = Color(0xFFF1F5F9),
-                                    lineHeight = 22.sp
+                            SelectionContainer {
+                                Text(
+                                    text = userText,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        color = Color(0xFFF1F5F9),
+                                        lineHeight = 22.sp
+                                    )
                                 )
-                            )
+                            }
                         }
 
                         // 关联附件图片展示 (单图或多图网格)

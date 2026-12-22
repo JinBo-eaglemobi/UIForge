@@ -1194,6 +1194,8 @@
     <string name="chat_input_menu_attach_subtitle">上传本地图片、设计稿或参考文档</string>
     <string name="chat_input_optimize_tip">AI 优化当前输入文案</string>
     <string name="chat_input_optimize_cd">优化输入文案</string>
+    <string name="chat_input_optimizing_tip">正在使用 AI 优化输入文案，请稍候...</string>
+    <string name="chat_input_optimizing_status">正在优化输入文案，输入框与部分操作已暂时锁定</string>
 
     <!-- UI Studio Inspector 通用与图片属性 -->
     <string name="visible_checkbox">可见性</string>
@@ -1451,4 +1453,9 @@
     <string name="onboarding_rerun_button">重新运行首次启动引导</string>
     <string name="onboarding_rerun_desc">再次打开首次启动初始化向导，重新检查偏好、工作区与 AI 环境配置。</string>
     <string name="onboarding_ai_key_env_placeholder">•••••••• (已读取环境变量)</string>
+
+    <!-- AI 对话时间线折叠 -->
+    <string name="chat_timeline_steps_collapsed">已完成 %1$d 个中间步骤（%2$d 工具 / %3$d 思考）</string>
+    <string name="chat_timeline_steps_expand">展开</string>
+    <string name="chat_timeline_steps_collapse">收起中间步骤</string>
 </resources>

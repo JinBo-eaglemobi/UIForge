@@ -140,7 +140,8 @@ class GameExportDelegate(
                     repo = repo,
                     gameProjectName = action.gameProjectName,
                     targetDir = action.targetDir,
-                    exportConfig = action.exportConfig
+                    exportConfig = action.exportConfig,
+                    githubToken = action.githubToken
                 )
                 is PendingExportAction.BindExistingGameProject -> executeBindExistingGameProject(
                     repo = repo,
@@ -430,7 +431,8 @@ class GameExportDelegate(
         repo: TemplateRepository,
         gameProjectName: String,
         targetDir: String,
-        exportConfig: UIExportConfig = state.project?.exportConfig ?: UIExportConfig()
+        exportConfig: UIExportConfig = state.project?.exportConfig ?: UIExportConfig(),
+        githubToken: String? = null
     ) {
         if (state.project == null || state.isGameActivating) return
         if (state.hasUnsavedChanges) {
@@ -438,13 +440,14 @@ class GameExportDelegate(
                 pendingExportAction = PendingExportAction.ActivateGameProject(
                     gameProjectName = gameProjectName,
                     targetDir = targetDir,
-                    exportConfig = exportConfig
+                    exportConfig = exportConfig,
+                    githubToken = githubToken
                 )
             )
             return
         }
         scope.launch {
-            executeActivateGameProject(repo, gameProjectName, targetDir, exportConfig)
+            executeActivateGameProject(repo, gameProjectName, targetDir, exportConfig, githubToken)
         }
     }
 
@@ -452,7 +455,8 @@ class GameExportDelegate(
         repo: TemplateRepository,
         gameProjectName: String,
         targetDir: String,
-        exportConfig: UIExportConfig
+        exportConfig: UIExportConfig,
+        githubToken: String? = null
     ) {
         val proj = state.project ?: return
         if (state.isGameActivating) return
@@ -502,6 +506,7 @@ class GameExportDelegate(
                 canvasHeight = currentH,
                 resBasePath = resBasePath,
                 subPageKeys = subPageKeys,
+                githubToken = githubToken,
                 onProgress = { step, total, message ->
                     state = state.copy(
                         gameActivationStep = step,
