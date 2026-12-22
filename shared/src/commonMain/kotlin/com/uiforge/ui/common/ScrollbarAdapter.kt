@@ -1,9 +1,20 @@
 package com.uiforge.ui.common
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.delay
 
 /**
  * 跨平台纵向统一滚动条适配器组件（针对普通 [ScrollState] 滚动容器）。
@@ -80,3 +91,30 @@ expect fun VerticalScrollbarAdapter(
     scrollState: LazyListState,
     edgeNav: ScrollEdgeNavConfig? = null
 )
+
+/**
+ * 计算自动隐藏滚动条的透明度：仅在滚动中、鼠标悬停或拖拽滚动条时显示，停止交互 1 秒后淡出隐藏。
+ */
+@Composable
+internal fun rememberAutoHideScrollbarAlpha(
+    isScrollInProgress: Boolean,
+    interactionSource: MutableInteractionSource
+): Float {
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isDragged by interactionSource.collectIsDraggedAsState()
+    var isVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isScrollInProgress, isHovered, isDragged) {
+        if (isScrollInProgress || isHovered || isDragged) {
+            isVisible = true
+        } else {
+            delay(1000L)
+            isVisible = false
+        }
+    }
+
+    return animateFloatAsState(
+        targetValue = if (isVisible) 1f else 0f,
+        animationSpec = tween(durationMillis = 250)
+    ).value
+}

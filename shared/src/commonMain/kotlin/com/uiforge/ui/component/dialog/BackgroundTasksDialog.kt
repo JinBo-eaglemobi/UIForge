@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,8 +13,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
@@ -82,7 +84,7 @@ fun BackgroundTasksDialog(
     }
     val completedCount = tasks.size - runningCount
     val spacing = LocalAppSpacing.current
-    val scrollState = rememberScrollState()
+    val listState = rememberLazyListState()
 
     AppDraggableDialog(
         onDismissRequest = onDismissRequest,
@@ -157,14 +159,13 @@ fun BackgroundTasksDialog(
                             .weight(1f, fill = false)
                             .heightIn(max = 420.dp)
                     ) {
-                        Column(
+                        LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .verticalScroll(scrollState)
-                                .padding(16.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            tasks.forEach { item ->
+                            items(tasks, key = { it.id }) { item ->
                                 val isRunning = item.status == BackgroundTaskStatus.RUNNING
                                 val statusColor = when (item.status) {
                                     BackgroundTaskStatus.RUNNING -> MaterialTheme.colorScheme.primary
@@ -311,7 +312,7 @@ fun BackgroundTasksDialog(
                         }
 
                         VerticalScrollbarAdapter(
-                            scrollState = scrollState,
+                            scrollState = listState,
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
                                 .fillMaxHeight()

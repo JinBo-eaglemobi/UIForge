@@ -6,33 +6,35 @@ import java.net.JarURLConnection
 
 /**
  * JVM 平台内置 UI 模板资源加载器：
- * 直接扫描 classpath 下 `templates/builtin_ui/{packageKey}/pages/` 与 `assets/`（兼容开发目录与打包 JAR）。
+ * 直接扫描 classpath 下 `composeResources/uiforge.composeapp.generated.resources/files/templates/builtin_ui/{packageKey}/pages/` 与 `assets/`（兼容开发目录与打包 JAR）。
  */
 actual object BuiltInTemplateResourceLoader {
 
     private const val TAG = "BuiltInTemplateResourceLoader"
+    private const val BUILTIN_UI_PREFIX = "composeResources/uiforge.composeapp.generated.resources/files/templates/builtin_ui"
 
     actual fun loadPageJsons(packageKey: String): Map<String, String> {
-        val dirPath = "templates/builtin_ui/$packageKey/pages"
-        val entries = scanResourceDirectory(dirPath) { name ->
+        val dirPath = "$BUILTIN_UI_PREFIX/$packageKey/pages"
+        val entries = scanResourceDirectory(dirPath, recursive = true) { name ->
             name.endsWith(".json", ignoreCase = true)
         }
-        return entries.mapKeys { (fileName, _) ->
-            fileName.removeSuffix(".json")
+        return entries.mapKeys { (relPath, _) ->
+            relPath.removeSuffix(".json")
         }.mapValues { (_, bytes) ->
             bytes.toString(Charsets.UTF_8)
         }
     }
 
     actual fun loadAssetBytes(packageKey: String): Map<String, ByteArray> {
-        val dirPath = "templates/builtin_ui/$packageKey/assets"
-        return scanResourceDirectory(dirPath) { name ->
+        val dirPath = "$BUILTIN_UI_PREFIX/$packageKey/assets"
+        return scanResourceDirectory(dirPath, recursive = false) { name ->
             !name.startsWith(".")
         }
     }
 
     private fun scanResourceDirectory(
         dirPath: String,
+        recursive: Boolean,
         filter: (String) -> Boolean
     ): Map<String, ByteArray> {
         val result = linkedMapOf<String, ByteArray>()
@@ -45,11 +47,20 @@ actual object BuiltInTemplateResourceLoader {
                     "file" -> {
                         val dir = File(url.toURI())
                         if (dir.isDirectory) {
-                            dir.listFiles()
-                                ?.filter { it.isFile && filter(it.name) }
-                                ?.sortedBy { it.name }
-                                ?.forEach { file ->
-                                    result.putIfAbsent(file.name, file.readBytes())
+                            val fileSeq = if (recursive) {
+                                dir.walkTopDown().filter { it.isFile }
+                            } else {
+                                dir.listFiles()?.asSequence()?.filter { it.isFile } ?: emptySequence()
+                            }
+                            fileSeq
+                                .map { file ->
+                                    val rel = file.relativeTo(dir).path.replace('\\', '/')
+                                    rel to file
+                                }
+                                .filter { (_, file) -> filter(file.name) }
+                                .sortedBy { (rel, _) -> rel }
+                                .forEach { (rel, file) ->
+                                    result.putIfAbsent(rel, file.readBytes())
                                 }
                         }
                     }
@@ -59,16 +70,17 @@ actual object BuiltInTemplateResourceLoader {
                         val prefix = if (dirPath.endsWith("/")) dirPath else "$dirPath/"
                         jar.entries().asSequence()
                             .filter { entry ->
-                                !entry.isDirectory &&
-                                    entry.name.startsWith(prefix) &&
-                                    !entry.name.removePrefix(prefix).contains("/")
+                                if (entry.isDirectory || !entry.name.startsWith(prefix)) return@filter false
+                                val rel = entry.name.removePrefix(prefix)
+                                if (recursive) rel.isNotBlank() else !rel.contains("/")
                             }
                             .sortedBy { it.name }
                             .forEach { entry ->
-                                val fileName = entry.name.removePrefix(prefix)
-                                if (filter(fileName) && !result.containsKey(fileName)) {
+                                val rel = entry.name.removePrefix(prefix)
+                                val fileName = rel.substringAfterLast('/')
+                                if (filter(fileName) && !result.containsKey(rel)) {
                                     jar.getInputStream(entry).use { input ->
-                                        result[fileName] = input.readBytes()
+                                        result[rel] = input.readBytes()
                                     }
                                 }
                             }

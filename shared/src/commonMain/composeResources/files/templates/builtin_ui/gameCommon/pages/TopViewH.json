@@ -1,0 +1,101 @@
+{
+  "id": "TopViewH",
+  "width": 1280.0,
+  "height": 76.0,
+  "blocks": [
+    {
+      "id": "n0_d04s",
+      "bounds": {
+        "left": 16.0,
+        "top": 14.0,
+        "right": 66.0,
+        "bottom": 64.0
+      },
+      "isVisible": false,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "back",
+      "type": "COMPONENT",
+      "targetPageId": "common/按钮/普通变暗"
+    },
+    {
+      "id": "n1_d04s",
+      "bounds": {
+        "left": 44.0,
+        "top": 13.0,
+        "right": 318.0,
+        "bottom": 63.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "icon",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n3_d04s",
+      "bounds": {
+        "left": 100.0,
+        "top": 23.0,
+        "right": 261.0,
+        "bottom": 52.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "00000.000",
+        "textColor": "#ffffff",
+        "textSize": 20,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "height",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n4_d04s",
+      "bounds": {
+        "left": 278.0,
+        "top": 25.0,
+        "right": 304.0,
+        "bottom": 51.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "deposit",
+      "type": "COMPONENT",
+      "targetPageId": "common/按钮/普通变暗"
+    },
+    {
+      "id": "n7_n3p9",
+      "bounds": {
+        "left": 1172.0,
+        "top": 4.0,
+        "right": 1172.0,
+        "bottom": 4.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "menu",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/TopMenu"
+    }
+  ],
+  "extensionType": "LABEL"
+}

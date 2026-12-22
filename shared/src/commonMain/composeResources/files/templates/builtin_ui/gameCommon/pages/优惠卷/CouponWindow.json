@@ -1,0 +1,290 @@
+{
+  "id": "优惠卷/CouponWindow",
+  "width": 644.0,
+  "height": 810.0,
+  "blocks": [
+    {
+      "id": "n0_d9hj",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 644.0,
+        "bottom": 809.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "assetHash": "18b097f2ca37fcd5",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "NINE_PATCH",
+        "ninePatchConfig": {
+          "left": 249,
+          "top": 32,
+          "right": 374,
+          "bottom": 63
+        }
+      }
+    },
+    {
+      "id": "n15_p9ps",
+      "bounds": {
+        "left": 1.0,
+        "top": 604.0,
+        "right": 1.0,
+        "bottom": 604.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n15",
+      "type": "IMAGE",
+      "assetHash": "cd3bd673d0a48b78",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n1_d9hj",
+      "bounds": {
+        "left": 552.0,
+        "top": -62.0,
+        "right": 607.0,
+        "bottom": -7.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "COMPONENT",
+      "targetPageId": "common/按钮/普通变暗"
+    },
+    {
+      "id": "n3_d9hj",
+      "bounds": {
+        "left": 65.0,
+        "top": 189.0,
+        "right": 579.0,
+        "bottom": 630.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n3",
+      "type": "LIST",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
+        "layout": "column",
+        "lineGap": 20,
+        "colGap": 0,
+        "defaultItem": "gameCommon/优惠卷/ActivityItem"
+      }
+    },
+    {
+      "id": "n16_p9ps",
+      "bounds": {
+        "left": 1.0,
+        "top": 631.0,
+        "right": 1.0,
+        "bottom": 631.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n16",
+      "type": "IMAGE",
+      "assetHash": "662f793c272af419",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n4_d9hj",
+      "bounds": {
+        "left": 81.0,
+        "top": 701.0,
+        "right": 81.0,
+        "bottom": 701.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n4",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/优惠卷/GetMoreGiftBtn"
+    },
+    {
+      "id": "n6_tai1",
+      "bounds": {
+        "left": 187.0,
+        "top": 460.0,
+        "right": 440.0,
+        "bottom": 489.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n6",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Currently no available Gifts.",
+        "textColor": "#4d4d4d",
+        "textSize": 20,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 10,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n11_lbso",
+      "bounds": {
+        "left": 230.0,
+        "top": 149.0,
+        "right": 230.0,
+        "bottom": 149.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n11",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/优惠卷/HelpGiftBtn"
+    },
+    {
+      "id": "n12_7u6y",
+      "bounds": {
+        "left": 59.0,
+        "top": 19.0,
+        "right": 585.0,
+        "bottom": 132.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n12",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Choose Gifts to  decrease your stake",
+        "textColor": "#FFFFFF",
+        "textSize": 44,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "height",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n13_7u6y",
+      "bounds": {
+        "left": 229.0,
+        "top": 242.0,
+        "right": 229.0,
+        "bottom": 242.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n13",
+      "type": "IMAGE",
+      "assetHash": "ddbc1f7378463e74",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n9_pmdm",
+      "bounds": {
+        "left": 57.0,
+        "top": 650.0,
+        "right": 451.0,
+        "bottom": 684.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n9",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Choose Gifts to decrease your stake",
+        "textColor": "#ffffff",
+        "textSize": 24,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n10_pmdm",
+      "bounds": {
+        "left": 474.0,
+        "top": 650.0,
+        "right": 588.0,
+        "bottom": 684.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n10",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "5000 KES",
+        "textColor": "#ffffff",
+        "textSize": 24,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n14_rm4f",
+      "bounds": {
+        "left": 57.0,
+        "top": 650.0,
+        "right": 589.0,
+        "bottom": 684.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n14",
+      "type": "GROUP"
+    }
+  ],
+  "extensionType": "PANEL"
+}

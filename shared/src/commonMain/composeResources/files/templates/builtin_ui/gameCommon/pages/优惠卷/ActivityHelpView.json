@@ -1,0 +1,65 @@
+{
+  "id": "优惠卷/ActivityHelpView",
+  "width": 1280.0,
+  "height": 720.0,
+  "blocks": [
+    {
+      "id": "n2_hthv",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 1280.0,
+        "bottom": 720.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 0.7,
+      "name": "n2",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#ff000000",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n0_hthv",
+      "bounds": {
+        "left": 161.0,
+        "top": 34.0,
+        "right": 1118.0,
+        "bottom": 586.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "LIST",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
+        "layout": "row",
+        "lineGap": 0,
+        "colGap": 0,
+        "defaultItem": "gameCommon/优惠卷/ActivityHelpItem"
+      }
+    },
+    {
+      "id": "n1_hthv",
+      "bounds": {
+        "left": 436.0,
+        "top": 620.0,
+        "right": 843.0,
+        "bottom": 699.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "COMPONENT",
+      "targetPageId": "common/按钮/普通变暗"
+    }
+  ],
+  "extensionType": "PANEL"
+}

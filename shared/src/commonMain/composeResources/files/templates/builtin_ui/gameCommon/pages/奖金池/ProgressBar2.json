@@ -1,0 +1,78 @@
+{
+  "id": "奖金池/ProgressBar2",
+  "width": 514.0,
+  "height": 30.0,
+  "blocks": [
+    {
+      "id": "n3_qaa3",
+      "bounds": {
+        "left": -1.0,
+        "top": 0.0,
+        "right": 515.0,
+        "bottom": 30.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n3",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#ff860b19",
+        "lineSize": 0,
+        "lineColor": "#fffbda70",
+        "cornerRadius": 15
+      }
+    },
+    {
+      "id": "n1_df8h",
+      "bounds": {
+        "left": 0.0,
+        "top": 1.0,
+        "right": 0.0,
+        "bottom": 1.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "bar",
+      "type": "IMAGE",
+      "assetHash": "0e12838a6f83b233",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n2_df8h",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 516.0,
+        "bottom": 31.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "100/100",
+        "textColor": "#ffffff",
+        "textSize": 24,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "CENTER",
+        "strokeColor": "#950808",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    }
+  ],
+  "extensionType": "PROGRESS_BAR"
+}

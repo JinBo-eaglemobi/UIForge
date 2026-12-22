@@ -1,0 +1,63 @@
+{
+  "id": "奖金池/Button1",
+  "width": 178.0,
+  "height": 40.0,
+  "blocks": [
+    {
+      "id": "n0_df8h",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "assetHash": "3cfd72f4679a3012",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "NINE_PATCH",
+        "ninePatchConfig": {
+          "left": 12,
+          "top": 12,
+          "right": 36,
+          "bottom": 36
+        }
+      }
+    },
+    {
+      "id": "n3_df8h",
+      "bounds": {
+        "left": 0.0,
+        "top": -2.0,
+        "right": 178.0,
+        "bottom": 38.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "MY BONUS",
+        "textColor": "#ffffff",
+        "textSize": 20,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "CENTER",
+        "strokeColor": "#a61015",
+        "strokeWidth": 2.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    }
+  ],
+  "extensionType": "BUTTON"
+}

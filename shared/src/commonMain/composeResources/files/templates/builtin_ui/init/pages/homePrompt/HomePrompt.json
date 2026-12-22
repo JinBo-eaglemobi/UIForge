@@ -1,0 +1,144 @@
+{
+  "id": "homePrompt/HomePrompt",
+  "width": 550.0,
+  "height": 300.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 550.0,
+        "bottom": 300.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#FFFFFF",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n4",
+      "bounds": {
+        "left": 11.0,
+        "top": 221.0,
+        "right": 531.0,
+        "bottom": 222.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#CCCCCC",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n21",
+      "bounds": {
+        "left": 268.0,
+        "top": 222.0,
+        "right": 270.0,
+        "bottom": 299.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#CCCCCC",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "message",
+      "bounds": {
+        "left": 37.0,
+        "top": 22.0,
+        "right": 513.0,
+        "bottom": 204.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "",
+        "textColor": "#000000",
+        "textSize": 25,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "CENTER",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n15",
+      "bounds": {
+        "left": 142.0,
+        "top": 229.0,
+        "right": 377.0,
+        "bottom": 294.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "BUTTON",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties",
+        "text": "OK",
+        "mode": "Common"
+      },
+      "targetPageId": "homePrompt/Component3"
+    },
+    {
+      "id": "n16",
+      "bounds": {
+        "left": 22.0,
+        "top": 229.0,
+        "right": 257.0,
+        "bottom": 294.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "BUTTON",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties",
+        "text": "Cancel",
+        "mode": "Common"
+      },
+      "targetPageId": "homePrompt/Component3"
+    }
+  ],
+  "controllers": [
+    {
+      "name": "c1",
+      "pages": [
+        "0,公用提示框",
+        "4,两个选择的按钮提示"
+      ],
+      "selectedIndex": 0
+    }
+  ]
+}

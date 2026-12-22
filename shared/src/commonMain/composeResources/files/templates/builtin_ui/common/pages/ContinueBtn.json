@@ -1,0 +1,54 @@
+{
+  "id": "ContinueBtn",
+  "width": 443.0,
+  "height": 60.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 443.0,
+        "bottom": 60.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "cbef71f9bc55426d",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "title",
+      "bounds": {
+        "left": 173.0,
+        "top": 13.0,
+        "right": 269.0,
+        "bottom": 47.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Confirm",
+        "textColor": "#FFFFFF",
+        "textSize": 24,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 4,
+        "autoSize": "both",
+        "singleLine": true
+      }
+    }
+  ]
+}

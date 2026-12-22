@@ -1,0 +1,26 @@
+{
+  "id": "ClearDrag",
+  "width": 146.0,
+  "height": 67.0,
+  "blocks": [
+    {
+      "id": "n2_p3us",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 146.0,
+        "bottom": 67.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "BUTTON"
+}

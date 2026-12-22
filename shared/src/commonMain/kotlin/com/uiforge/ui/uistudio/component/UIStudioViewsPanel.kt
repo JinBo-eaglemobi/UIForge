@@ -535,11 +535,7 @@ fun UIStudioViewsPanel(
                                     icon = Icons.Default.Refresh,
                                     onClick = {
                                         onDismiss()
-                                        val proj = state.project
-                                        if (proj != null) {
-                                            viewModel.saveProject(templateRepo)
-                                            Toast.show("已刷新视图列表", ToastType.SUCCESS)
-                                        }
+                                        viewModel.pageManager.refreshViewsFromDisk(templateRepo)
                                     }
                                 )
                             }
@@ -799,7 +795,8 @@ fun UIStudioViewsPanel(
                                         UIStudioAssetTreeLeafItem(
                                             item = node.item,
                                             isSelected = state.selectedAssetHashes.contains(node.item.hash),
-                                            indentPadding = spacing.extraLarge * node.depth,
+                                            indentPadding = 0.dp,
+                                            contentIndentPadding = spacing.medium * node.depth + spacing.iconCompactSize + spacing.extraSmall + spacing.extraSmall,
                                             viewModel = viewModel,
                                             templateRepo = templateRepo,
                                             allVisibleHashes = allVisibleAssetHashes,

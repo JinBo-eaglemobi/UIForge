@@ -1,0 +1,67 @@
+{
+  "id": "引导/GuideView",
+  "width": 720.0,
+  "height": 1280.0,
+  "blocks": [
+    {
+      "id": "n2",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 720.0,
+        "bottom": 1280.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#000000",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 720.0,
+        "bottom": 1280.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "LIST",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
+        "listLayout": "SingleRow",
+        "lineGap": 0,
+        "columnGap": 0,
+        "defaultItem": "ui://gbpkjnxns7oz8v"
+      }
+    },
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 0.0,
+        "top": 1121.0,
+        "right": 720.0,
+        "bottom": 1141.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "type": "LIST",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
+        "listLayout": "SingleRow",
+        "lineGap": 0,
+        "columnGap": 10,
+        "defaultItem": "ui://gbpkjnxnkof88s"
+      }
+    }
+  ]
+}

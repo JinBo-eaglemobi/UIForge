@@ -1,0 +1,95 @@
+{
+  "id": "GlobalModalWaiting",
+  "width": 600.0,
+  "height": 200.0,
+  "blocks": [
+    {
+      "id": "n5",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 600.0,
+        "bottom": 200.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 0.3,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#000000",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n1",
+      "bounds": {
+        "left": -1.0,
+        "top": -1.0,
+        "right": 599.0,
+        "bottom": 199.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 0.5,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#000000",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n2",
+      "bounds": {
+        "left": 267.0,
+        "top": 37.0,
+        "right": 867.0,
+        "bottom": 237.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "LOADER",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "fill": "scale",
+        "align": "center",
+        "verticalAlign": "middle"
+      }
+    },
+    {
+      "id": "n3",
+      "bounds": {
+        "left": -1.0,
+        "top": 134.0,
+        "right": 599.0,
+        "bottom": 168.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Loading...",
+        "textColor": "#FFFFFF",
+        "textSize": 30,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 4,
+        "autoSize": "height",
+        "singleLine": true
+      }
+    }
+  ]
+}

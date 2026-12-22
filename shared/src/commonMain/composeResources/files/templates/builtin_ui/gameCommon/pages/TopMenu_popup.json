@@ -1,0 +1,47 @@
+{
+  "id": "TopMenu_popup",
+  "width": 70.0,
+  "height": 225.0,
+  "blocks": [
+    {
+      "id": "n0_fwxx",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 70.0,
+        "bottom": 225.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "bg",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n1_fwxx",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 70.0,
+        "bottom": 225.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "list",
+      "type": "LIST",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
+        "layout": "column",
+        "lineGap": 0,
+        "colGap": 0,
+        "defaultItem": "gameCommon/TopMenu_item"
+      }
+    }
+  ],
+  "extensionType": "PANEL"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "LineItem",
+  "width": 18.0,
+  "height": 18.0,
+  "blocks": [
+    {
+      "id": "n0_tq0v",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 18.0,
+        "bottom": 18.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 0.5,
+      "name": "n0",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#FFFFFF",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    }
+  ],
+  "extensionType": "PANEL"
+}

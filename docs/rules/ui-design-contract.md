@@ -39,6 +39,7 @@ globs: ["shared/**/*.kt", "shared/**/values*/strings.xml", "desktopApp/**/*.kt",
 
 - **UI Studio 弹窗单宿主铁律**：UI Studio 内所有业务弹窗与浮动配置器 100% 集中挂载于 `UIStudioDialogHost.kt`（状态收口至 `UIStudioState`），严禁在属性面板或树节点卡片中局部挂载 `if (showDialog) ...`（详见 `docs/08_design_system_and_ui_components.md`）。
 - **禁止裸调原生控件**：严禁裸用原生 `Button`/`OutlinedButton`（统一用 `AppButton`）、`IconButton`（统一用 `AppIconButton`）、`DropdownMenu` 或 `Popup + Surface`（纯下拉用 `AppDropdownSelect<T>`，自定义触发器用 `AppDropdownMenu`，浮层内核用 `AppMenu`）、手写气泡（统一用 `Toast.show`）或裸滚动容器（统一接入 `VerticalScrollbarAdapter` / `HorizontalScrollbarAdapter`）。
+- **滚动列表优先使用 `LazyColumn`（虚拟化）**：凡项数可变或可能增长的滚动列表（如会话列表、通信抓包列表、后台任务、冲突列表、批量选择列表、长日志/历史消息等），一律优先使用 `LazyColumn` + `items(..., key = ...)` + `VerticalScrollbarAdapter(LazyListState)`，避免 `Column + verticalScroll` 一次性全量组合导致性能卡顿或超高节点交互失灵；仅固定项表单、属性面板或需跨段落连续划选的整篇文档/代码块容器保留 `verticalScroll`。
 - **交互与操作安全红线**：PC 端可交互按钮必挂 `Modifier.tip(...)`（文案取自 `stringResource`）；剪贴板写入使用 `rememberClipboardAction()` / `Modifier.copyOnClick(...)`；破坏性/覆写操作通过 `AppConfirmDialog` + `executeConfirmedAction` 即时清理并持久化；含 2 个及以上可折叠卡片的界面顶部需提供 `UnfoldLess` / `UnfoldMore` 一键折叠按钮。
 - **界面尺寸与位置百分比缓存红线**：所有窗口、边栏、弹窗、分栏的持久化缓存必须使用相对屏幕可用区或父容器的归一化百分比（`0f..1f`），严禁持久化写死 dp/px；读取到缺失、越界或旧版非百分比缓存时直接抛弃并回退默认百分比（详见 `docs/08_design_system_and_ui_components.md` 第 11 节）。
 - **五大核心可缩放弹窗与独立窗体默认基线比例**：

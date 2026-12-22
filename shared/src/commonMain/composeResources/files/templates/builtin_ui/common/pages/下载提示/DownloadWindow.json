@@ -1,0 +1,140 @@
+{
+  "id": "下载提示/DownloadWindow",
+  "width": 682.0,
+  "height": 526.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 682.0,
+        "bottom": 526.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "0796c4c486cd18e4",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 624.0,
+        "top": -64.0,
+        "right": 682.0,
+        "bottom": -6.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "BUTTON",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties",
+        "text": "",
+        "mode": "Common"
+      },
+      "targetPageId": "按钮/普通变暗"
+    },
+    {
+      "id": "n2",
+      "bounds": {
+        "left": 259.0,
+        "top": 34.0,
+        "right": 423.0,
+        "bottom": 66.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Download App",
+        "textColor": "#FFFFFF",
+        "textSize": 25,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "both",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n3",
+      "bounds": {
+        "left": 15.0,
+        "top": 103.0,
+        "right": 668.0,
+        "bottom": 346.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "You rock! Would you like to experience our free app for faster gaming?\n                            ",
+        "textColor": "#FFFFFF",
+        "textSize": 25,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "CENTER",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n4",
+      "bounds": {
+        "left": 48.0,
+        "top": 407.0,
+        "right": 334.0,
+        "bottom": 484.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "BUTTON",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties",
+        "text": "",
+        "mode": "Common"
+      },
+      "targetPageId": "按钮/普通变暗"
+    },
+    {
+      "id": "n5",
+      "bounds": {
+        "left": 389.0,
+        "top": 407.0,
+        "right": 628.0,
+        "bottom": 484.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "BUTTON",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties",
+        "text": "",
+        "mode": "Common"
+      },
+      "targetPageId": "按钮/普通变暗"
+    }
+  ]
+}

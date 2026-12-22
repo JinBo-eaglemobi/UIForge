@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -187,10 +188,31 @@ fun UIStudioViewsNewMenu(
                     tier = AppMenuTier.COMPACT
                 ) {
                     AppMenuSectionHeader(title = stringResource(Res.string.view_menu_template_section))
+                    val remainingPkgCount = remember(showTemplateSubMenu, viewModel.state.project?.studioPages?.size) {
+                        viewModel.pageManager.getRemainingBuiltInPackageCount()
+                    }
+                    AppMenuItemRow(
+                        title = if (remainingPkgCount > 0) {
+                            stringResource(Res.string.view_template_add_all_remaining, remainingPkgCount)
+                        } else {
+                            stringResource(Res.string.view_template_all_added)
+                        },
+                        icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                        isEnabled = remainingPkgCount > 0,
+                        onClick = {
+                            if (remainingPkgCount > 0) {
+                                dismiss()
+                                showTemplateSubMenu = false
+                                viewModel.pageManager.addAllRemainingBuiltInTemplatePackages(templateRepo)
+                            }
+                        }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = spacing.extraSmall))
                     BuiltInViewPackageType.entries.forEach { pkg ->
                         val pkgLabel = when (pkg) {
                             BuiltInViewPackageType.INIT_LAYOUT -> stringResource(Res.string.view_template_init_name)
                             BuiltInViewPackageType.COMMON_LAYOUT -> stringResource(Res.string.view_template_common_name)
+                            BuiltInViewPackageType.GAME_COMMON_LAYOUT -> stringResource(Res.string.view_template_game_common_name)
                         }
                         AppMenuItemRow(
                             title = pkgLabel,

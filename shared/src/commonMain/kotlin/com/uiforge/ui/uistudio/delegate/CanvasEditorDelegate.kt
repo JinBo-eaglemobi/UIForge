@@ -577,14 +577,20 @@ class CanvasEditorDelegate(
     fun startRenameView(view: UIStudioPage) { state = state.copy(renamingView = view) }
     fun cancelRenameView() { state = state.copy(renamingView = null) }
     fun commitRenameView(viewId: String, newName: String, repo: TemplateRepository = TemplateRepository()) {
-        val newId = newName.trim()
+        val rawInput = newName.trim().replace('\\', '/').trim('/')
+        val parentDir = if (viewId.contains('/')) viewId.substringBeforeLast('/') else ""
+        val newId = if (rawInput.isBlank()) "" else if (rawInput.contains('/') || parentDir.isEmpty()) {
+            rawInput
+        } else {
+            "$parentDir/$rawInput"
+        }
         if (newId.isBlank() || newId == viewId) {
             state = state.copy(renamingView = null)
             return
         }
         val proj = state.project ?: return
         if (proj.studioPages.any { it.id.equals(newId, ignoreCase = true) }) {
-            Toast.show("视图名称 \"$newId\" 已存在", ToastType.ERROR)
+            Toast.show("视图名称 \"${newId.substringAfterLast('/')}\" 在当前目录已存在", ToastType.ERROR)
             return
         }
         fun updateTargetPageIdRecursively(blocks: List<UIStudioBlock>): List<UIStudioBlock> =
@@ -612,7 +618,7 @@ class CanvasEditorDelegate(
             repo.deleteStudioPage(updatedProject.projectId, viewId)
             repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
         }
-        Toast.show("视图已重命名为: $newId", ToastType.SUCCESS)
+        Toast.show("视图已重命名为: ${newId.substringAfterLast('/')}", ToastType.SUCCESS)
     }
 
     fun updateBlockBounds(

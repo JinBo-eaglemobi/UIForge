@@ -1,0 +1,44 @@
+{
+  "id": "TopMenu",
+  "width": 70.0,
+  "height": 70.0,
+  "blocks": [
+    {
+      "id": "n0_fwxx",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 70.0,
+        "bottom": 70.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "bg",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n1_fwxx",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 70.0,
+        "bottom": 70.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "icon",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "COMBO_BOX"
+}

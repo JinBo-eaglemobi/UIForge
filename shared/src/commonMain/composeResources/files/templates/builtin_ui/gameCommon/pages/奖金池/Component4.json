@@ -1,0 +1,76 @@
+{
+  "id": "奖金池/Component4",
+  "width": 226.0,
+  "height": 220.0,
+  "blocks": [
+    {
+      "id": "n4_m1ri",
+      "bounds": {
+        "left": 13.0,
+        "top": 110.0,
+        "right": 213.0,
+        "bottom": 212.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n4",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "8888",
+        "textColor": "#FFFFFF",
+        "textSize": 15,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "CENTER",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "shrink",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n2_m1ri",
+      "bounds": {
+        "left": 14.0,
+        "top": 64.0,
+        "right": 14.0,
+        "bottom": 64.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "n2",
+      "type": "IMAGE",
+      "assetHash": "11b2da7b5892eaa4",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n3_m1ri",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n3",
+      "type": "IMAGE",
+      "assetHash": "61b4324c0883b963",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "PANEL"
+}

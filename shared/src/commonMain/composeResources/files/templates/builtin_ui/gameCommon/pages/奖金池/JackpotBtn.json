@@ -1,0 +1,110 @@
+{
+  "id": "奖金池/JackpotBtn",
+  "width": 121.0,
+  "height": 102.0,
+  "blocks": [
+    {
+      "id": "n0_df8h",
+      "bounds": {
+        "left": 18.0,
+        "top": 0.0,
+        "right": 18.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "assetHash": "2b5d0caa83023561",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n8_oqi2",
+      "bounds": {
+        "left": 76.0,
+        "top": 3.0,
+        "right": 76.0,
+        "bottom": 3.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n8",
+      "type": "IMAGE",
+      "assetHash": "e13465cb16effcd7",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n9_oqi2",
+      "bounds": {
+        "left": 75.0,
+        "top": 9.0,
+        "right": 107.0,
+        "bottom": 28.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "n9",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "5",
+        "textColor": "#ffffff",
+        "textSize": 14,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "CENTER",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n11_o65m",
+      "bounds": {
+        "left": 32.0,
+        "top": 54.0,
+        "right": 32.0,
+        "bottom": 54.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n11",
+      "type": "IMAGE",
+      "assetHash": "e9debd09cae0ca62",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n6_df8h",
+      "bounds": {
+        "left": 0.0,
+        "top": 66.0,
+        "right": 0.0,
+        "bottom": 66.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n6",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/奖金池/ProgressBar1"
+    }
+  ],
+  "extensionType": "BUTTON"
+}

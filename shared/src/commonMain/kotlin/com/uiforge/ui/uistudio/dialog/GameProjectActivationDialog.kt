@@ -34,6 +34,7 @@ import com.uiforge.ui.uistudio.dialog.component.ActivationLogConsole
 import com.uiforge.ui.uistudio.dialog.component.ActivationProjectSection
 import com.uiforge.ui.uistudio.dialog.component.AtlasExportConfigSection
 import com.uiforge.ui.uistudio.dialog.component.ExportFormatCard
+import com.uiforge.ui.uistudio.dialog.component.GithubTokenConfigSection
 import com.uiforge.ui.uistudio.dialog.component.MainPageConfigSection
 import com.uiforge.ui.uistudio.dialog.component.PreviewParamsConfigSection
 import com.uiforge.utils.rememberFilePicker
@@ -93,6 +94,12 @@ fun GameProjectActivationDialog(
     var mainPageId by remember { mutableStateOf(existingExportConfig.mainPageId) }
     var previewParams by remember { mutableStateOf(existingExportConfig.previewParams) }
     var isConsoleFullscreen by remember { mutableStateOf(false) }
+    var githubToken by remember(state.isGameActivationDialogVisible) { mutableStateOf("") }
+    var isGithubTokenConfigured by remember(state.isGameActivationDialogVisible) { mutableStateOf(false) }
+    var showGithubTokenError by remember(state.isGameActivationDialogVisible) { mutableStateOf(false) }
+    LaunchedEffect(state.isGameActivationDialogVisible) {
+        isGithubTokenConfigured = viewModel.scaffoldBridge.isGithubPackagesTokenConfigured()
+    }
     val copyToClipboard = rememberClipboardAction()
 
     val finalProjectDirectory = remember(inputParentPath, inputProjectName) {
@@ -129,6 +136,10 @@ fun GameProjectActivationDialog(
             inputProjectName = detected
         }
     }
+
+    val isCompleteProjectTop = inspection?.kind == GameProjectKind.COMPLETE_PROJECT
+    val isAlreadyActivatedTop = inspection?.kind == GameProjectKind.ALREADY_ACTIVATED
+    val isGithubTokenRequired = !isAlreadyActivatedTop && !isCompleteProjectTop
 
     val isActivating = state.isGameActivating
     val canConfirm = isPathValid && inputProjectName.isNotBlank() && !isActivating
@@ -216,6 +227,20 @@ fun GameProjectActivationDialog(
                             onMainPageChange = { mainPageId = it },
                             inspection = inspection
                         )
+
+                        if (isGithubTokenRequired) {
+                            GithubTokenConfigSection(
+                                token = githubToken,
+                                onTokenChange = {
+                                    githubToken = it
+                                    if (it.isNotBlank()) showGithubTokenError = false
+                                },
+                                isRequired = !isGithubTokenConfigured,
+                                isConfigured = isGithubTokenConfigured,
+                                showError = showGithubTokenError && githubToken.isBlank() && !isGithubTokenConfigured,
+                                enabled = !isActivating
+                            )
+                        }
 
                         // 板块三：运行预览 URL 参数配置与缓存
                         PreviewParamsConfigSection(
@@ -386,7 +411,24 @@ fun GameProjectActivationDialog(
                         when {
                             isAlreadyActivated -> viewModel.gameExport.exportAndPreviewGame(finalProjectDirectory, updatedExportConfig, templateRepo)
                             isCompleteProject -> viewModel.gameExport.bindExistingGameProject(templateRepo, inputProjectName.trim(), finalProjectDirectory, updatedExportConfig)
-                            else -> viewModel.gameExport.activateGameProject(templateRepo, inputProjectName.trim(), finalProjectDirectory, updatedExportConfig)
+                            else -> {
+                                val trimmedToken = githubToken.trim()
+                                if (trimmedToken.isEmpty() && !isGithubTokenConfigured) {
+                                    showGithubTokenError = true
+                                } else {
+                                    if (trimmedToken.isNotEmpty()) {
+                                        viewModel.scaffoldBridge.saveGithubPackagesToken(trimmedToken)
+                                        isGithubTokenConfigured = true
+                                    }
+                                    viewModel.gameExport.activateGameProject(
+                                        templateRepo,
+                                        inputProjectName.trim(),
+                                        finalProjectDirectory,
+                                        updatedExportConfig,
+                                        githubToken = trimmedToken.ifEmpty { null }
+                                    )
+                                }
+                            }
                         }
                     },
                     text = confirmText,

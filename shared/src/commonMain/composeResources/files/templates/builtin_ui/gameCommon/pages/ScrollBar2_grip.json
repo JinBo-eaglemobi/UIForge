@@ -1,0 +1,33 @@
+{
+  "id": "ScrollBar2_grip",
+  "width": 16.0,
+  "height": 48.0,
+  "blocks": [
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 16.0,
+        "bottom": 48.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "IMAGE",
+      "assetHash": "f3a8e833fb117cfd",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "NINE_PATCH",
+        "ninePatchConfig": {
+          "left": 6,
+          "top": 12,
+          "right": 18,
+          "bottom": 36
+        }
+      }
+    }
+  ],
+  "extensionType": "BUTTON"
+}

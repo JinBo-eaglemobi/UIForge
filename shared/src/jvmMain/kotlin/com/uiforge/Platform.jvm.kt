@@ -108,8 +108,30 @@ class JVMPlatform : Platform {
             // 1. 获取当前程序路径 destPath
             val destPath = when {
                 hostOs.isWindows -> {
-                    val candidate = File(System.getProperty("compose.application.resources.dir") ?: ".").parentFile
-                        ?.let { File(it, "UIForge.exe") }
+                    val jpackageAppPath = System.getProperty("jpackage.app-path")
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { File(it) }
+                        ?.takeIf { it.exists() }
+                    val processCmdPath = ProcessHandle.current().info().command()
+                        .orElse(null)
+                        ?.takeIf {
+                            it.endsWith(".exe", ignoreCase = true) &&
+                                !it.endsWith("java.exe", ignoreCase = true) &&
+                                !it.endsWith("javaw.exe", ignoreCase = true)
+                        }
+                        ?.let { File(it) }
+                        ?.takeIf { it.exists() }
+                    val resDir = System.getProperty("compose.application.resources.dir")
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { File(it) }
+                    val candidateFromRes = resDir?.parentFile?.parentFile?.let { File(it, "UIForge.exe") }
+                        ?.takeIf { it.exists() }
+                        ?: resDir?.parentFile?.let { File(it, "UIForge.exe") }
+                            ?.takeIf { it.exists() }
+                        ?: resDir?.parentFile?.parentFile?.let { File(it, "UIForge.exe") }
+                    val candidate = jpackageAppPath
+                        ?: processCmdPath
+                        ?: candidateFromRes
                         ?: File(JVMPlatform::class.java.protectionDomain.codeSource.location.toURI().path)
                     candidate.absolutePath
                 }

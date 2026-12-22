@@ -12,6 +12,7 @@ actual fun VerticalScrollbarAdapter(
     edgeNav: ScrollEdgeNavConfig?
 ) {
     // Android 端不显示桌面样式的滚动条
+
 }
 
 @Composable

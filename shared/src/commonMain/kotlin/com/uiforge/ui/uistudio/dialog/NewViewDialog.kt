@@ -53,12 +53,13 @@ fun NewViewDialog(
     defaultWidth: Float,
     defaultHeight: Float,
     existingViewIds: List<String> = emptyList(),
+    initialName: String = "",
     onDismiss: () -> Unit,
     onConfirm: (name: String, width: Float, height: Float) -> Unit
 ) {
     val spacing = LocalAppSpacing.current
 
-    var viewName by remember { mutableStateOf("") }
+    var viewName by remember(initialName) { mutableStateOf(initialName) }
     var widthText by remember(defaultWidth) { mutableStateOf(defaultWidth.toInt().toString()) }
     var heightText by remember(defaultHeight) { mutableStateOf(defaultHeight.toInt().toString()) }
 

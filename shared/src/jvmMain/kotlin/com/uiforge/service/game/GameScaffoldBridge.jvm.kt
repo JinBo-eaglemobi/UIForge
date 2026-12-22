@@ -187,6 +187,62 @@ class JvmGameScaffoldBridge : GameScaffoldBridge {
             targetFile.readText()
         }
     }
+
+    override fun isGithubPackagesTokenConfigured(): Boolean {
+        val npmrcFile = File(System.getProperty("user.home"), ".npmrc")
+        if (npmrcFile.isFile) {
+            val hasAuth = runCatching {
+                npmrcFile.readLines(Charsets.UTF_8).any { line ->
+                    val trimmed = line.trim()
+                    trimmed.startsWith("//npm.pkg.github.com/:_authToken=") &&
+                        trimmed.substringAfter("=").isNotBlank() &&
+                        !trimmed.contains("\${")
+                }
+            }.getOrDefault(false)
+            if (hasAuth) return true
+        }
+        return !System.getenv("GITHUB_PACKAGES_TOKEN").isNullOrBlank()
+    }
+
+    override fun saveGithubPackagesToken(token: String): Result<Unit> = runCatching {
+        val cleanToken = token.trim()
+        require(cleanToken.isNotEmpty()) { "Token 不能为空" }
+        val npmrcFile = File(System.getProperty("user.home"), ".npmrc")
+        val existingLines = if (npmrcFile.isFile) {
+            npmrcFile.readLines(Charsets.UTF_8)
+        } else {
+            emptyList()
+        }
+        val registryKeyPrefix = "@boge-mvp:registry="
+        val newRegistryLine = "${registryKeyPrefix}https://npm.pkg.github.com"
+        val authKeyPrefix = "//npm.pkg.github.com/:_authToken="
+        val newAuthLine = "$authKeyPrefix$cleanToken"
+        var replacedRegistry = false
+        var replacedAuth = false
+        val updatedLines = existingLines.map { line ->
+            val trimmed = line.trim()
+            when {
+                trimmed.startsWith(registryKeyPrefix) -> {
+                    replacedRegistry = true
+                    newRegistryLine
+                }
+                trimmed.startsWith(authKeyPrefix) -> {
+                    replacedAuth = true
+                    newAuthLine
+                }
+                else -> line
+            }
+        }.toMutableList()
+        if (!replacedRegistry) {
+            updatedLines.add(newRegistryLine)
+        }
+        if (!replacedAuth) {
+            updatedLines.add(newAuthLine)
+        }
+        npmrcFile.parentFile?.mkdirs()
+        npmrcFile.writeText(updatedLines.joinToString("\n") + "\n", Charsets.UTF_8)
+    }
 }
 
 actual fun createGameScaffoldBridge(): GameScaffoldBridge = JvmGameScaffoldBridge()
+

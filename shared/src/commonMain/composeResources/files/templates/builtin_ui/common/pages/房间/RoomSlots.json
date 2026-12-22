@@ -1,0 +1,69 @@
+{
+  "id": "房间/RoomSlots",
+  "width": 492.0,
+  "height": 300.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 492.0,
+        "bottom": 300.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "da822e57e4688d63",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "NINE_PATCH",
+        "ninePatchConfig": {
+          "left": 28,
+          "top": 17,
+          "right": 48,
+          "bottom": 26
+        }
+      }
+    },
+    {
+      "id": "n10",
+      "bounds": {
+        "left": 26.0,
+        "top": 37.0,
+        "right": 466.0,
+        "bottom": 140.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "BUTTON",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties",
+        "text": "Bet = Ksh 1",
+        "mode": "Common"
+      },
+      "targetPageId": "房间/SlotsItem"
+    },
+    {
+      "id": "n12",
+      "bounds": {
+        "left": 26.0,
+        "top": 161.0,
+        "right": 466.0,
+        "bottom": 264.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "BUTTON",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties",
+        "text": "Bet = Ksh 10",
+        "mode": "Common"
+      },
+      "targetPageId": "房间/SlotsItem"
+    }
+  ]
+}

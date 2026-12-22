@@ -1,0 +1,56 @@
+{
+  "id": "Notice",
+  "width": 315.0,
+  "height": 50.0,
+  "blocks": [
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 315.0,
+        "bottom": 50.0
+      },
+      "isVisible": false,
+      "isLocked": true,
+      "opacity": 0.7,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#000000",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 12.0,
+        "right": 10.0,
+        "bottom": 37.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "",
+        "textColor": "#FFFFFF",
+        "textSize": 21,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "both",
+        "singleLine": true
+      }
+    }
+  ]
+}

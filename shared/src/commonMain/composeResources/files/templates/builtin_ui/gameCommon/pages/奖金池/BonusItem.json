@@ -1,0 +1,116 @@
+{
+  "id": "奖金池/BonusItem",
+  "width": 541.0,
+  "height": 82.0,
+  "blocks": [
+    {
+      "id": "n0_df8h",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 541.0,
+        "bottom": 82.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "assetHash": "19abf1437c77c9d3",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "NINE_PATCH",
+        "ninePatchConfig": {
+          "left": 13,
+          "top": 31,
+          "right": 28,
+          "bottom": 45
+        }
+      }
+    },
+    {
+      "id": "n1_df8h",
+      "bounds": {
+        "left": 18.0,
+        "top": 10.0,
+        "right": 18.0,
+        "bottom": 10.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "IMAGE",
+      "assetHash": "0c350b14c23cd664",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n2_df8h",
+      "bounds": {
+        "left": 102.0,
+        "top": 11.0,
+        "right": 102.0,
+        "bottom": 11.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n2",
+      "type": "IMAGE",
+      "assetHash": "43f64b0a5bd663b0",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n3_df8h",
+      "bounds": {
+        "left": 102.0,
+        "top": 46.0,
+        "right": 269.0,
+        "bottom": 71.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Expires : 16/10/2020",
+        "textColor": "#680406",
+        "textSize": 18,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "CENTER",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n4_df8h",
+      "bounds": {
+        "left": 415.0,
+        "top": 21.0,
+        "right": 415.0,
+        "bottom": 21.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n4",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/奖金池/BounsBtn"
+    }
+  ],
+  "extensionType": "LABEL"
+}

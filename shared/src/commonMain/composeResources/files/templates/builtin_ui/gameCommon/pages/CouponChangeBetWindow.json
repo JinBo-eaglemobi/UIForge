@@ -1,0 +1,119 @@
+{
+  "id": "CouponChangeBetWindow",
+  "width": 600.0,
+  "height": 450.0,
+  "blocks": [
+    {
+      "id": "n0_rm4f",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 600.0,
+        "bottom": 450.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#FFFFFF",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 40
+      }
+    },
+    {
+      "id": "n1_rm4f",
+      "bounds": {
+        "left": 194.0,
+        "top": 33.0,
+        "right": 401.0,
+        "bottom": 74.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "titleText",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Change Stake",
+        "textColor": "#FFFFFF",
+        "textSize": 30,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n2_rm4f",
+      "bounds": {
+        "left": 23.0,
+        "top": 117.0,
+        "right": 577.0,
+        "bottom": 274.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "content",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "The currently selected Gifts require a bet amount of at least {0}. Do you want to modify the Bet value to {1} to change the bet amount to {2}?",
+        "textColor": "#FFFFFF",
+        "textSize": 30,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "height",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n3_rm4f",
+      "bounds": {
+        "left": 23.0,
+        "top": 316.0,
+        "right": 23.0,
+        "bottom": 316.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "cancel",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/CancelBtn"
+    },
+    {
+      "id": "n4_rm4f",
+      "bounds": {
+        "left": 325.0,
+        "top": 316.0,
+        "right": 577.0,
+        "bottom": 400.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "continue",
+      "type": "COMPONENT",
+      "targetPageId": "common/按钮/普通变暗"
+    }
+  ],
+  "extensionType": "PANEL"
+}

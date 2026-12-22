@@ -1,0 +1,48 @@
+{
+  "id": "WaitResult",
+  "width": 666.0,
+  "height": 1177.0,
+  "blocks": [
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 666.0,
+        "bottom": 1177.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 0.4,
+      "name": "n1",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#ff000000",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 270.0,
+        "top": 525.0,
+        "right": 270.0,
+        "bottom": 525.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "assetHash": "aa0461ad9474ce28",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "PANEL"
+}

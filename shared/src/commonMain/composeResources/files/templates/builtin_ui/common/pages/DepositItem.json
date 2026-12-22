@@ -1,0 +1,82 @@
+{
+  "id": "DepositItem",
+  "width": 210.0,
+  "height": 70.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 210.0,
+        "bottom": 70.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "5c614835fcfebde7",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "n7",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 210.0,
+        "bottom": 70.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "03d6176c7ee0ad6d",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "title",
+      "bounds": {
+        "left": 77.0,
+        "top": 14.0,
+        "right": 132.0,
+        "bottom": 56.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "+48",
+        "textColor": "#FFFFFF",
+        "textSize": 30,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "both",
+        "singleLine": true
+      }
+    }
+  ],
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "0,up",
+        "1,down"
+      ],
+      "selectedIndex": 0
+    }
+  ]
+}

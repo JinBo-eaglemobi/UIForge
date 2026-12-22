@@ -61,6 +61,7 @@ fun UIStudioDialogHost(
             defaultWidth = state.canvasWidth,
             defaultHeight = state.canvasHeight,
             existingViewIds = state.project?.studioPages?.map { it.id } ?: emptyList(),
+            initialName = state.newViewDialogInitialName,
             onDismiss = { viewModel.pageManager.closeNewViewDialog() },
             onConfirm = { name, w, h ->
                 viewModel.pageManager.createView(name, w, h, templateRepository)

@@ -503,8 +503,8 @@ object GameScaffoldService {
     private fun openTemplateStream(relativePath: String): InputStream {
         val cleanRel = relativePath.trimStart('/')
         val diskCandidates = listOf(
-            File("shared/src/commonMain/resources/templates/game_scaffold/$cleanRel"),
-            File("../shared/src/commonMain/resources/templates/game_scaffold/$cleanRel")
+            File("shared/src/commonMain/composeResources/files/templates/game_scaffold/$cleanRel"),
+            File("../shared/src/commonMain/composeResources/files/templates/game_scaffold/$cleanRel")
         )
         for (candidate in diskCandidates) {
             if (candidate.isFile && candidate.canRead()) {
@@ -512,7 +512,7 @@ object GameScaffoldService {
             }
         }
 
-        val resourcePath = "/templates/game_scaffold/$cleanRel"
+        val resourcePath = "/composeResources/uiforge.composeapp.generated.resources/files/templates/game_scaffold/$cleanRel"
         val url = GameScaffoldService::class.java.getResource(resourcePath)
             ?: error("脚手架模板资源缺失: $resourcePath")
         val conn = url.openConnection()
@@ -521,14 +521,14 @@ object GameScaffoldService {
     }
 
     /**
-     * 实时读取 resources/templates/game_scaffold/ 目录下的模板文件
+     * 实时读取 composeResources/files/templates/game_scaffold/ 目录下的模板文件
      */
     private fun loadTemplate(relativePath: String): String {
         return openTemplateStream(relativePath).bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
 
     /**
-     * 实时拷贝 resources/templates/game_scaffold/ 目录下的二进制/库资源
+     * 实时拷贝 composeResources/files/templates/game_scaffold/ 目录下的二进制/库资源
      */
     private fun copyTemplateBinary(relativePath: String, targetFile: File) {
         targetFile.parentFile?.mkdirs()
@@ -540,12 +540,12 @@ object GameScaffoldService {
     }
 
     /**
-     * 实时枚举 resources/templates/game_scaffold/ 目录下的所有模板相对路径（优先读取磁盘源码目录，零缓存；打包态自动回退 JAR/Classpath 枚举）
+     * 实时枚举 composeResources/files/templates/game_scaffold/ 目录下的所有模板相对路径（优先读取磁盘源码目录，零缓存；打包态自动回退 JAR/Classpath 枚举）
      */
     private fun listScaffoldTemplateEntries(): List<String> {
         val diskRoots = listOf(
-            File("shared/src/commonMain/resources/templates/game_scaffold"),
-            File("../shared/src/commonMain/resources/templates/game_scaffold")
+            File("shared/src/commonMain/composeResources/files/templates/game_scaffold"),
+            File("../shared/src/commonMain/composeResources/files/templates/game_scaffold")
         )
         for (root in diskRoots) {
             if (root.isDirectory) {
@@ -557,7 +557,7 @@ object GameScaffoldService {
             }
         }
 
-        val prefix = "templates/game_scaffold/"
+        val prefix = "composeResources/uiforge.composeapp.generated.resources/files/templates/game_scaffold/"
         val dirUrl = GameScaffoldService::class.java.getResource("/$prefix")
             ?: error("脚手架模板根目录缺失: /$prefix")
         return when (dirUrl.protocol) {

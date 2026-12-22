@@ -1,0 +1,26 @@
+{
+  "id": "SymbolBtn",
+  "width": 33.0,
+  "height": 60.0,
+  "blocks": [
+    {
+      "id": "n0_fjen",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 33.0,
+        "bottom": 60.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "icon",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "BUTTON"
+}

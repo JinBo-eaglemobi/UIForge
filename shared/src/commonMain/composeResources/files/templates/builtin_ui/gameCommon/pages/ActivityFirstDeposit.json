@@ -1,0 +1,59 @@
+{
+  "id": "ActivityFirstDeposit",
+  "width": 105.0,
+  "height": 26.0,
+  "blocks": [
+    {
+      "id": "n0_pn9m",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 105.0,
+        "bottom": 26.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#fffc05b4",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 10
+      }
+    },
+    {
+      "id": "n1_pn9m",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 105.0,
+        "bottom": 26.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "First Deposit",
+        "textColor": "#ffffff",
+        "textSize": 16,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "CENTER",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    }
+  ],
+  "extensionType": "PANEL"
+}

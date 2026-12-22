@@ -1,0 +1,59 @@
+{
+  "id": "优惠卷/GetMoreGiftBtn",
+  "width": 480.0,
+  "height": 88.0,
+  "blocks": [
+    {
+      "id": "n0_7u6y",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 480.0,
+        "bottom": 88.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#FFFFFF",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 44
+      }
+    },
+    {
+      "id": "n1_7u6y",
+      "bounds": {
+        "left": 89.0,
+        "top": 19.0,
+        "right": 391.0,
+        "bottom": 68.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "GET MORE GIFTS",
+        "textColor": "#f90684",
+        "textSize": 36,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    }
+  ],
+  "extensionType": "BUTTON"
+}

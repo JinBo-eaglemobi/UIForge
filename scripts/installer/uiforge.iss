@@ -10,7 +10,17 @@ AppId={{8F6A4C2E-3B7D-4E91-A5C0-7D2E9B1F4A88}}
 AppName=UIForge
 AppVersion={#AppVersion}
 AppPublisher=UIForge Team
+; 启用原生 64 位安装模式，使 {autopf} 解析为 C:\Program Files（兼容 Inno Setup 6.0~6.4+）
+#if VER >= EncodeVer(6, 3, 0)
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+#else
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
+#endif
 DefaultDirName={autopf}\UIForge
+DisableDirPage=no
+UsePreviousAppDir=yes
 DefaultGroupName=UIForge
 PrivilegesRequired=admin
 OutputDir=..\..\desktopApp\build\compose\binaries\main\inno
@@ -19,8 +29,10 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
+CloseApplicationsFilter=*.exe,*.dll
 RestartApplications=no
 UninstallDisplayIcon={app}\UIForge.exe
+SetupIconFile=..\..\desktopApp\src\main\resources\app_icon.ico
 ShowLanguageDialog=auto
 
 [Languages]
@@ -55,13 +67,39 @@ Filename: "schtasks.exe"; Parameters: "/Create /TN ""UIForge_AutoStart"" /TR ""\
 [UninstallRun]
 Filename: "schtasks.exe"; Parameters: "/Delete /TN ""UIForge_AutoStart"" /F"; Flags: runhidden; RunOnceId: "RemoveAutoStartTask"
 
+[UninstallDelete]
+Type: dirifempty; Name: "{app}"
+
 [Code]
+const
+  LegacyUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F6A4C2E-3B7D-4E91-A5C0-7D2E9B1F4A88}_is1';
+
+procedure CleanupLegacyX86Installation();
+var
+  UninstallExe: String;
+  ResultCode: Integer;
+begin
+  if RegQueryStringValue(HKLM32, LegacyUninstallKey, 'UninstallString', UninstallExe) then
+  begin
+    UninstallExe := RemoveQuotes(Trim(UninstallExe));
+    if (UninstallExe <> '') and FileExists(UninstallExe) then
+    begin
+      Exec(UninstallExe, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    end;
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ConfigDir: String;
   VmOptionsFile: String;
   Lines: TArrayOfString;
 begin
+  if CurStep = ssInstall then
+  begin
+    CleanupLegacyX86Installation();
+  end;
+
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('initvmoptions') then
   begin
     ConfigDir := ExpandConstant('{%USERPROFILE}\.uiforge');

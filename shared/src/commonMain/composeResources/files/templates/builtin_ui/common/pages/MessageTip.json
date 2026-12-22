@@ -1,0 +1,60 @@
+{
+  "id": "MessageTip",
+  "width": 720.0,
+  "height": 55.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 720.0,
+        "bottom": 55.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "6769805243493cf7",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "NINE_PATCH",
+        "ninePatchConfig": {
+          "left": 150,
+          "top": 14,
+          "right": 300,
+          "bottom": 28
+        }
+      }
+    },
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 31.0,
+        "top": 13.0,
+        "right": 689.0,
+        "bottom": 42.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "",
+        "textColor": "#FFFFFF",
+        "textSize": 25,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 4,
+        "autoSize": "height",
+        "singleLine": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,230 @@
+{
+  "id": "优惠卷/ActivityItem",
+  "width": 514.0,
+  "height": 118.0,
+  "blocks": [
+    {
+      "id": "n0_d9hj",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "assetHash": "25b92b83ec853552",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n11_7u6y",
+      "bounds": {
+        "left": 464.0,
+        "top": 0.0,
+        "right": 464.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n11",
+      "type": "IMAGE",
+      "assetHash": "cf52088fbb63471d",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n1_d9hj",
+      "bounds": {
+        "left": 37.0,
+        "top": 47.0,
+        "right": 103.0,
+        "bottom": 121.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "10",
+        "textColor": "#f90684",
+        "textSize": 56,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n4_eh32",
+      "bounds": {
+        "left": 53.0,
+        "top": 17.0,
+        "right": 94.0,
+        "bottom": 43.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n4",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "KSH",
+        "textColor": "#f90684",
+        "textSize": 18,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n8_jifi",
+      "bounds": {
+        "left": 170.0,
+        "top": 20.0,
+        "right": 424.0,
+        "bottom": 51.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n8",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "On Stakes of {num=500} or More",
+        "textColor": "#FFFFFF",
+        "textSize": 22,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n9_pmdm",
+      "bounds": {
+        "left": 170.0,
+        "top": 84.0,
+        "right": 376.0,
+        "bottom": 110.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "expires",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Expires on 08/29 09:28:13",
+        "textColor": "#4d4d4d",
+        "textSize": 18,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n10_7u6y",
+      "bounds": {
+        "left": 439.0,
+        "top": 39.0,
+        "right": 479.0,
+        "bottom": 79.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n10",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n12_7u6y",
+      "bounds": {
+        "left": 497.0,
+        "top": 16.0,
+        "right": 535.0,
+        "bottom": 45.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "count",
+      "rotation": 45.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "x{num=10}",
+        "textColor": "#ffffff",
+        "textSize": 20,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n13_pn9m",
+      "bounds": {
+        "left": 170.0,
+        "top": 55.0,
+        "right": 275.0,
+        "bottom": 81.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n13",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/ActivityFirstDeposit"
+    }
+  ],
+  "extensionType": "BUTTON"
+}

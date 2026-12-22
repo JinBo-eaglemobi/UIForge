@@ -5,6 +5,7 @@
 xcuserdata
 !src/**/build/
 !**/src/**/resources/**/build/
+!**/src/**/composeResources/**/build/
 .idea
 .DS_Store
 captures

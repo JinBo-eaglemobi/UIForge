@@ -92,6 +92,17 @@ interface GameScaffoldBridge {
      * 读取外部导出工程 `src` 目录下指定相对路径的源码文本（用于只读预览）
      */
     fun readExportSrcFile(gameRootDirPath: String, relativePath: String): String? = null
+
+    /**
+     * 检查当前环境（用户级 ~/.npmrc 或系统环境变量）是否已配置 GitHub Packages Token。
+     */
+    fun isGithubPackagesTokenConfigured(): Boolean = false
+
+    /**
+     * 将 GitHub Packages Token 写入用户级 ~/.npmrc（保留其余现有配置行）。
+     */
+    fun saveGithubPackagesToken(token: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException("当前平台暂不支持写入 ~/.npmrc"))
 }
 
 expect fun createGameScaffoldBridge(): GameScaffoldBridge

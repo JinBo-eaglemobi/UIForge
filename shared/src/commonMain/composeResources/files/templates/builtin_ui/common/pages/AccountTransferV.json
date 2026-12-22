@@ -1,0 +1,216 @@
+{
+  "id": "AccountTransferV",
+  "width": 503.0,
+  "height": 469.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 503.0,
+        "bottom": 469.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "4519d87cad05f5cb",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "n3",
+      "bounds": {
+        "left": 30.0,
+        "top": 59.0,
+        "right": 158.0,
+        "bottom": 85.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 0.8,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Deposit Amount",
+        "textColor": "#FFFFFF",
+        "textSize": 18,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "both",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n7",
+      "bounds": {
+        "left": 30.0,
+        "top": 285.0,
+        "right": 473.0,
+        "bottom": 345.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "ee66b305fb84ff38",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "transferInput",
+      "bounds": {
+        "left": 76.0,
+        "top": 295.0,
+        "right": 426.0,
+        "bottom": 337.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "INPUT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.InputProperties",
+        "hintText": "Enter amount",
+        "textColor": "#FC01B5",
+        "textSize": 30,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "singleLine": true
+      }
+    },
+    {
+      "id": "depositList",
+      "bounds": {
+        "left": 30.0,
+        "top": 98.0,
+        "right": 473.0,
+        "bottom": 262.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "LIST",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
+        "listLayout": "Pagination",
+        "lineGap": 23,
+        "columnGap": 23,
+        "defaultItem": "ui://gbpkjnxncd7waj"
+      }
+    },
+    {
+      "id": "topUpBtn",
+      "bounds": {
+        "left": 30.0,
+        "top": 368.0,
+        "right": 533.0,
+        "bottom": 837.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "BUTTON",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties",
+        "text": "Top Up Now",
+        "mode": "Common"
+      },
+      "targetPageId": "ContinueBtn"
+    },
+    {
+      "id": "n39",
+      "bounds": {
+        "left": 425.0,
+        "top": 296.0,
+        "right": 468.0,
+        "bottom": 339.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "BUTTON",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties",
+        "text": "",
+        "mode": "Common"
+      },
+      "targetPageId": "按钮/普通变暗Padding14"
+    },
+    {
+      "id": "closeBtn",
+      "bounds": {
+        "left": 455.0,
+        "top": 9.0,
+        "right": 485.0,
+        "bottom": 39.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "BUTTON",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties",
+        "text": "",
+        "mode": "Common"
+      },
+      "targetPageId": "按钮/普通变暗Padding14"
+    },
+    {
+      "id": "n41",
+      "bounds": {
+        "left": 190.0,
+        "top": 7.0,
+        "right": 353.0,
+        "bottom": 41.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Online Deposit",
+        "textColor": "#FFFFFF",
+        "textSize": 24,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 4,
+        "autoSize": "both",
+        "singleLine": false
+      }
+    }
+  ],
+  "controllers": [
+    {
+      "name": "c1",
+      "pages": [
+        "0",
+        "1",
+        "2",
+        "3"
+      ],
+      "selectedIndex": 0
+    }
+  ]
+}

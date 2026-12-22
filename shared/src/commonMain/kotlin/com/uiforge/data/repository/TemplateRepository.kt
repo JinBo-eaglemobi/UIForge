@@ -187,25 +187,25 @@ class TemplateRepository(
         AppLogger.i("TemplateRepository", "💾 开始保存工程配置: $templateName")
 
         val pagesDir = "$PROJECTS_DIR/$sanitizedName/pages"
-        val validFileNames = projectState.studioPages.map { "${it.id}.json" }.toSet()
-        // 1. 仅将内存中已加载的平级页面写入 pages/{page.id}.json；已释放内存的页面跳过覆盖磁盘
+        val validRelPaths = projectState.studioPages.map { "${it.id.replace('\\', '/').trim('/')}.json" }.toSet()
+        // 1. 仅将内存中已加载的页面写入 pages/{page.id}.json（自动创建父目录）；已释放内存的页面跳过覆盖磁盘
         projectState.studioPages.forEach { page ->
             if (page.id in unloadedPageIds) return@forEach
             try {
                 val pageJson = looseJson.encodeToString(page)
-                fileStorage.saveToFileAtomic("$pagesDir/${page.id}.json", pageJson)
+                fileStorage.saveToFileAtomic("$pagesDir/${page.id.replace('\\', '/').trim('/')}.json", pageJson)
             } catch (e: Exception) {
                 AppLogger.e("TemplateRepository", "❌ 保存独立页面失败: ${page.id}", e)
             }
         }
-        // 自动清理 pages/ 目录下已被重命名或移除的残留旧页面文件
+        // 递归清理 pages/ 目录下已被重命名、移动或移除的残留旧页面文件
         try {
             if (fileStorage.exists(pagesDir)) {
-                fileStorage.listFiles(pagesDir)
-                    .filter { it.endsWith(".json") && it !in validFileNames }
-                    .forEach { staleFile ->
-                        deleteLocalFile(fileStorage.getFilePath("$pagesDir/$staleFile"))
-                        AppLogger.i("TemplateRepository", "🧹 已自动清理旧页面文件: $staleFile")
+                listPageJsonFilesRecursive(pagesDir)
+                    .filter { it !in validRelPaths }
+                    .forEach { staleRelPath ->
+                        deleteLocalFile(fileStorage.getFilePath("$pagesDir/$staleRelPath"))
+                        AppLogger.i("TemplateRepository", "🧹 已自动清理旧页面文件: $staleRelPath")
                     }
             }
         } catch (e: Exception) {
@@ -290,6 +290,164 @@ class TemplateRepository(
     }
 
     /**
+     * 根据文件夹 ID 与文件夹清单，解析其相对于 `pages/` 的真实物理子目录路径（统一 `/` 分隔，无首尾斜杠）。
+     */
+    fun resolveFolderRelPath(folderId: String?, allFolders: List<UIViewFolder>): String {
+        if (folderId.isNullOrBlank()) return ""
+        val byId = allFolders.associateBy { it.id }
+        val segments = mutableListOf<String>()
+        val visited = mutableSetOf<String>()
+        var current = byId[folderId]
+        while (current != null && visited.add(current.id)) {
+            val seg = current.name.replace('\\', '/').trim('/')
+            if (seg.isNotBlank()) segments.add(seg)
+            current = current.parentId?.let { byId[it] }
+        }
+        return segments.asReversed().joinToString("/")
+    }
+
+    /**
+     * 递归扫描 `pages/` 目录下所有 `.json` 页面文件，返回相对 `pages/` 的路径列表（统一 `/` 分隔）。
+     */
+    private suspend fun listPageJsonFilesRecursive(pagesDir: String, subRel: String = ""): List<String> {
+        val currentDir = if (subRel.isEmpty()) pagesDir else "$pagesDir/$subRel"
+        val results = mutableListOf<String>()
+        try {
+            fileStorage.listFiles(currentDir)
+                .filter { it.endsWith(".json", ignoreCase = true) }
+                .forEach { fileName ->
+                    results.add(if (subRel.isEmpty()) fileName else "$subRel/$fileName")
+                }
+            fileStorage.listDirectories(currentDir)
+                .filter { !it.startsWith(".") }
+                .forEach { dirName ->
+                    val nextSub = if (subRel.isEmpty()) dirName else "$subRel/$dirName"
+                    results.addAll(listPageJsonFilesRecursive(pagesDir, nextSub))
+                }
+        } catch (e: Exception) {
+            AppLogger.w("TemplateRepository", "⚠️ 递归扫描页面目录失败: $currentDir: ${e.message}")
+        }
+        return results
+    }
+
+    /**
+     * 递归扫描 `pages/` 目录下所有子文件夹，返回相对 `pages/` 的目录路径列表（统一 `/` 分隔）。
+     */
+    private suspend fun listPageDirectoriesRecursive(pagesDir: String, subRel: String = ""): List<String> {
+        val currentDir = if (subRel.isEmpty()) pagesDir else "$pagesDir/$subRel"
+        val results = mutableListOf<String>()
+        try {
+            fileStorage.listDirectories(currentDir)
+                .filter { !it.startsWith(".") }
+                .forEach { dirName ->
+                    val nextSub = if (subRel.isEmpty()) dirName else "$subRel/$dirName"
+                    results.add(nextSub)
+                    results.addAll(listPageDirectoriesRecursive(pagesDir, nextSub))
+                }
+        } catch (e: Exception) {
+            AppLogger.w("TemplateRepository", "⚠️ 递归扫描子目录失败: $currentDir: ${e.message}")
+        }
+        return results
+    }
+
+    /**
+     * 确保相对路径对应的层级 [UIViewFolder] 均存在于 [folders] 中，返回叶子文件夹 ID（根目录返回 null）。
+     */
+    private fun ensureFoldersForRelPath(relDir: String, folders: MutableList<UIViewFolder>): String? {
+        val clean = relDir.replace('\\', '/').trim('/')
+        if (clean.isBlank()) return null
+        val segments = clean.split('/').filter { it.isNotBlank() }
+        var parentId: String? = null
+        var pathSoFar = ""
+        for (segment in segments) {
+            pathSoFar = if (pathSoFar.isEmpty()) segment else "$pathSoFar/$segment"
+            val existing = folders.firstOrNull {
+                it.parentId == parentId && it.name.equals(segment, ignoreCase = true)
+            }
+            if (existing != null) {
+                parentId = existing.id
+            } else {
+                val created = UIViewFolder(
+                    id = "vf_disk_${pathSoFar.replace('/', '_')}",
+                    name = segment,
+                    parentId = parentId
+                )
+                folders.add(created)
+                parentId = created.id
+            }
+        }
+        return parentId
+    }
+
+    /**
+     * 物理移动/重命名页面 JSON 文件：原子写入新路径，并删除旧路径文件。
+     */
+    suspend fun moveStudioPageFile(
+        templateName: String,
+        oldPageId: String,
+        newPageId: String,
+        updatedPage: UIStudioPage
+    ) {
+        val sanitizedName = sanitizeName(templateName)
+        val newCleanId = newPageId.replace('\\', '/').trim('/')
+        val oldCleanId = oldPageId.replace('\\', '/').trim('/')
+        val pageJson = looseJson.encodeToString(updatedPage.copy(id = newCleanId))
+        fileStorage.saveToFileAtomic("$PROJECTS_DIR/$sanitizedName/pages/$newCleanId.json", pageJson)
+        if (!oldCleanId.equals(newCleanId, ignoreCase = true)) {
+            deleteStudioPage(templateName, oldCleanId)
+        }
+    }
+
+    /**
+     * 递归扫描磁盘 `pages/` 目录，完全以真实磁盘目录与文件作为唯一事实源，
+     * 返回 `(diskFolders, diskPages)`（彻底抛弃旧版内存虚拟文件夹兼容）。
+     */
+    suspend fun scanViewsFromDisk(
+        templateName: String
+    ): Pair<List<UIViewFolder>, List<UIStudioPage>> {
+        val sanitizedName = sanitizeName(templateName)
+        val pagesDir = "$PROJECTS_DIR/$sanitizedName/pages"
+        val diskFolders = mutableListOf<UIViewFolder>()
+        if (!fileStorage.exists(pagesDir)) {
+            return diskFolders to emptyList()
+        }
+        // 收录所有真实物理子目录（含空目录）
+        listPageDirectoriesRecursive(pagesDir).sorted().forEach { relDir ->
+            ensureFoldersForRelPath(relDir, diskFolders)
+        }
+        val jsonRelPaths = listPageJsonFilesRecursive(pagesDir).sorted()
+        val scannedPages = mutableListOf<UIStudioPage>()
+        for (relPath in jsonRelPaths) {
+            try {
+                val content = fileStorage.readFromFile("$pagesDir/$relPath") ?: continue
+                if (content.isBlank()) continue
+                val cleanBom = content.trim().removePrefix("\uFEFF")
+                val normalized = if (cleanBom.contains("org.gemini.ui.forge")) {
+                    cleanBom.replace("org.gemini.ui.forge", "com.uiforge")
+                } else cleanBom
+                val rawPage = looseJson.decodeFromString<UIStudioPage>(normalized)
+                val diskPageId = relPath.removeSuffix(".json").replace('\\', '/').trim('/')
+                val relDir = if (diskPageId.contains('/')) diskPageId.substringBeforeLast('/') else ""
+                val resolvedFolderId = if (relDir.isNotEmpty()) {
+                    ensureFoldersForRelPath(relDir, diskFolders)
+                } else {
+                    null
+                }
+                scannedPages.add(
+                    rawPage.copy(
+                        id = diskPageId,
+                        folderId = resolvedFolderId,
+                        blocks = rawPage.blocks.bindParents()
+                    )
+                )
+            } catch (e: Exception) {
+                AppLogger.e("TemplateRepository", "❌ 扫描页面文件失败: $relPath", e)
+            }
+        }
+        return diskFolders to scannedPages
+    }
+
+    /**
      * 单独保存指定页面到 pages/{page.id}.json（极速单页面原子落盘，无需重写主清单和其他页面）。
      * 原封不动保存内存数据，零篡改、零干预，彻底保留已有历史数据。
      */
@@ -366,14 +524,15 @@ class TemplateRepository(
 
         if (includeBuiltInPackages) {
             for (pkgType in BuiltInViewPackageType.entries) {
-                val folder = UIViewFolder(
+                val rootFolder = UIViewFolder(
                     id = "vf_builtin_${pkgType.packageKey}_${getCurrentTimeMillis()}",
                     name = pkgType.packageKey,
                     parentId = null
                 )
-                folders.add(folder)
-                val builtInPages = BuiltInViewTemplates.createPages(pkgType, folder.id)
-                for (bp in builtInPages) {
+                folders.add(rootFolder)
+                val bundle = BuiltInViewTemplates.createBundle(pkgType, rootFolder)
+                folders.addAll(bundle.folders)
+                for (bp in bundle.pages) {
                     if (existingIdsLower.add(bp.id.lowercase())) {
                         pages.add(bp)
                     }
@@ -438,34 +597,47 @@ class TemplateRepository(
     private suspend fun assembleStudioPages(sanitizedName: String, projectState: ProjectState): ProjectState {
         val pagesDir = "$PROJECTS_DIR/$sanitizedName/pages"
         val pageFiles = try {
-            if (fileStorage.exists(pagesDir)) fileStorage.listFiles(pagesDir).filter { it.endsWith(".json") } else emptyList()
+            if (fileStorage.exists(pagesDir)) listPageJsonFilesRecursive(pagesDir) else emptyList()
         } catch (e: Exception) {
             emptyList()
         }
 
         if (pageFiles.isNotEmpty()) {
-            val loadedPagesMap = mutableMapOf<String, UIStudioPage>()
-            for (fileName in pageFiles) {
+            val diskFolders = mutableListOf<UIViewFolder>()
+            if (fileStorage.exists(pagesDir)) {
+                listPageDirectoriesRecursive(pagesDir).sorted().forEach { relDir ->
+                    ensureFoldersForRelPath(relDir, diskFolders)
+                }
+            }
+            val loadedPagesMap = linkedMapOf<String, UIStudioPage>()
+            for (relPath in pageFiles) {
                 try {
-                    val content = fileStorage.readFromFile("$pagesDir/$fileName")
+                    val content = fileStorage.readFromFile("$pagesDir/$relPath")
                     if (!content.isNullOrBlank()) {
                         val cleanBom = content.trim().removePrefix("\uFEFF")
                         val normalized = if (cleanBom.contains("org.gemini.ui.forge")) {
                             cleanBom.replace("org.gemini.ui.forge", "com.uiforge")
                         } else cleanBom
                         val page = looseJson.decodeFromString<UIStudioPage>(normalized)
-                        loadedPagesMap[page.id] = page
+                        val diskPageId = relPath.removeSuffix(".json").replace('\\', '/').trim('/')
+                        val relDir = if (diskPageId.contains('/')) diskPageId.substringBeforeLast('/') else ""
+                        val resolvedFolderId = if (relDir.isNotEmpty()) {
+                            ensureFoldersForRelPath(relDir, diskFolders)
+                        } else {
+                            null
+                        }
+                        loadedPagesMap[diskPageId] = page.copy(id = diskPageId, folderId = resolvedFolderId)
                     }
                 } catch (e: Exception) {
-                    AppLogger.e("TemplateRepository", "❌ 读取独立页面失败: $fileName", e)
+                    AppLogger.e("TemplateRepository", "❌ 读取独立页面失败: $relPath", e)
                 }
             }
 
-            // 优先按照主清单的顺序重组，并补齐目录中存在但清单遗漏的页面
+            // 仅按主清单排序重组真实存在于磁盘的页面，丢弃磁盘已删除的幽灵条目
             val assembledPages = mutableListOf<UIStudioPage>()
             val visitedIds = mutableSetOf<String>()
             for (summary in projectState.studioPages) {
-                val fullPage = loadedPagesMap[summary.id] ?: summary
+                val fullPage = loadedPagesMap[summary.id] ?: continue
                 assembledPages.add(fullPage)
                 visitedIds.add(summary.id)
             }
@@ -474,7 +646,10 @@ class TemplateRepository(
                     assembledPages.add(page)
                 }
             }
-            return projectState.copy(studioPages = assembledPages.map { it.copy(blocks = it.blocks.bindParents()) })
+            return projectState.copy(
+                studioViewFolders = diskFolders,
+                studioPages = assembledPages.map { it.copy(blocks = it.blocks.bindParents()) }
+            )
         } else if (projectState.studioPages.isNotEmpty()) {
             // 老工程自愈升级：老 template.json 中已带有完整 blocks，自动无感拆分写入 pages/ 目录（原封不动保存，不篡改数据）
             AppLogger.i("TemplateRepository", "🔄 检测到存量工程，正在自动拆分为独立页面存储: $sanitizedName")
@@ -509,12 +684,12 @@ class TemplateRepository(
         if (normalizedContent.contains("\"pageIndex\"")) {
             try {
                 val config = looseJson.decodeFromString<UIStudioProjectConfig>(normalizedContent)
-                val assembledPages = assembleStudioPagesFromConfig(sanitizedName, config)
+                val (healedFolders, assembledPages) = assembleStudioPagesFromConfig(sanitizedName, config)
                 val resolvedProjectDir = projectDirOverride ?: config.projectDir ?: GlobalAppEnv.resolveProjectDir(sanitizedName)
                 val runtimeState = ProjectState(
                     projectId = config.projectId,
                     studioPages = assembledPages,
-                    studioViewFolders = config.viewFolders,
+                    studioViewFolders = healedFolders,
                     createdAt = config.createdAt,
                     updatedAt = config.updatedAt,
                     gameProjectPath = config.gameProjectPath,
@@ -540,51 +715,63 @@ class TemplateRepository(
     }
 
     /**
-     * 从 UIStudioProjectConfig 的页面索引清单中读取 pages/ 目录下的独立页面 JSON 组装完整 studioPages
+     * 从 UIStudioProjectConfig 的页面索引清单中递归读取 pages/ 目录下的独立页面 JSON，
+     * 并自动自愈补全与真实物理子目录对应的 [UIViewFolder] 层级树。
      */
-    private suspend fun assembleStudioPagesFromConfig(sanitizedName: String, config: UIStudioProjectConfig): List<UIStudioPage> {
+    private suspend fun assembleStudioPagesFromConfig(
+        sanitizedName: String,
+        config: UIStudioProjectConfig
+    ): Pair<List<UIViewFolder>, List<UIStudioPage>> {
         val pagesDir = "$PROJECTS_DIR/$sanitizedName/pages"
-        val loadedPagesMap = mutableMapOf<String, UIStudioPage>()
+        val diskFolders = mutableListOf<UIViewFolder>()
+        val loadedPagesMap = linkedMapOf<String, UIStudioPage>()
+
+        if (fileStorage.exists(pagesDir)) {
+            listPageDirectoriesRecursive(pagesDir).sorted().forEach { relDir ->
+                ensureFoldersForRelPath(relDir, diskFolders)
+            }
+        }
 
         val pageFiles = try {
-            if (fileStorage.exists(pagesDir)) fileStorage.listFiles(pagesDir).filter { it.endsWith(".json") } else emptyList()
+            if (fileStorage.exists(pagesDir)) listPageJsonFilesRecursive(pagesDir) else emptyList()
         } catch (e: Exception) {
             emptyList()
         }
 
-        for (fileName in pageFiles) {
+        for (relPath in pageFiles) {
             try {
-                val content = fileStorage.readFromFile("$pagesDir/$fileName")
+                val content = fileStorage.readFromFile("$pagesDir/$relPath")
                 if (!content.isNullOrBlank()) {
                     val cleanBom = content.trim().removePrefix("\uFEFF")
                     val normalized = if (cleanBom.contains("org.gemini.ui.forge")) {
                         cleanBom.replace("org.gemini.ui.forge", "com.uiforge")
                     } else cleanBom
                     val page = looseJson.decodeFromString<UIStudioPage>(normalized)
-                    loadedPagesMap[page.id] = page
+                    val diskPageId = relPath.removeSuffix(".json").replace('\\', '/').trim('/')
+                    val relDir = if (diskPageId.contains('/')) diskPageId.substringBeforeLast('/') else ""
+                    val resolvedFolderId = if (relDir.isNotEmpty()) {
+                        ensureFoldersForRelPath(relDir, diskFolders)
+                    } else {
+                        null
+                    }
+                    loadedPagesMap[diskPageId] = page.copy(id = diskPageId, folderId = resolvedFolderId)
                 }
             } catch (e: Exception) {
-                AppLogger.e("TemplateRepository", "❌ 读取独立页面失败: $fileName", e)
+                AppLogger.e("TemplateRepository", "❌ 读取独立页面失败: $relPath", e)
             }
         }
 
         val result = mutableListOf<UIStudioPage>()
         val visitedIds = mutableSetOf<String>()
 
-        // 按照配置中的 pageIndex 顺序加载
+        // 仅按 pageIndex 排序加载真实存在于磁盘的页面，彻底抛弃幽灵条目与旧版虚拟文件夹
         for (indexItem in config.pageIndex) {
-            val fullPage = loadedPagesMap[indexItem.id]
-            if (fullPage != null) {
-                result.add(fullPage)
-                visitedIds.add(indexItem.id)
-            } else {
-                val fallback = UIStudioPage(id = indexItem.id)
-                result.add(fallback)
-                visitedIds.add(indexItem.id)
-            }
+            val fullPage = loadedPagesMap[indexItem.id] ?: continue
+            result.add(fullPage)
+            visitedIds.add(indexItem.id)
         }
 
-        // 自动收录 pages/ 目录下存在但清单未记录的孤儿页面文件（磁盘物理双向同步与自愈）
+        // 自动收录 pages/ 目录下存在但清单未记录的页面文件（磁盘为唯一真源）
         for ((id, page) in loadedPagesMap) {
             if (!visitedIds.contains(id)) {
                 result.add(page)
@@ -595,7 +782,7 @@ class TemplateRepository(
             result.add(UIStudioPage(id = "MainPage"))
         }
 
-        return result.map { it.copy(blocks = it.blocks.bindParents()) }
+        return diskFolders to result.map { it.copy(blocks = it.blocks.bindParents()) }
     }
 
     /**

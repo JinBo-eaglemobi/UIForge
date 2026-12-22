@@ -211,6 +211,7 @@ fun main(args: Array<String>) {
                 showExitConfirmDialog = true
             },
             title = "UI Forge v${ProjectConfig.VERSION}",
+            icon = painterResource(Res.drawable.app_icon),
             state = windowState,
             undecorated = true
         ) {
@@ -220,8 +221,12 @@ fun main(args: Array<String>) {
 
             // 安全加载任务栏图标 (避免 Compose painterResource 空列表致命崩溃)
             try {
-                val iconStream = Thread.currentThread().contextClassLoader.getResourceAsStream("drawable/app_icon.png")
-                    ?: this::class.java.classLoader.getResourceAsStream("drawable/app_icon.png")
+                fun getStream(path: String) =
+                    Thread.currentThread().contextClassLoader?.getResourceAsStream(path)
+                        ?: this::class.java.classLoader.getResourceAsStream(path)
+
+                val iconStream = getStream("composeResources/uiforge.composeapp.generated.resources/drawable/app_icon.png")
+                    ?: getStream("drawable/app_icon.png")
                 if (iconStream != null) {
                     window.iconImage = javax.imageio.ImageIO.read(iconStream)
                 }

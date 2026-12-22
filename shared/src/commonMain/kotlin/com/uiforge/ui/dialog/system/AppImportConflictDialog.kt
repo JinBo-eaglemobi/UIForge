@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -13,9 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -96,7 +98,7 @@ fun AppImportConflictDialog(
                 )
 
                 // 3. 冲突文件滚动列表
-                val conflictScrollState = rememberScrollState()
+                val conflictListState = rememberLazyListState()
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -107,14 +109,17 @@ fun AppImportConflictDialog(
                             shape = RoundedCornerShape(8.dp)
                         )
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(spacing.small)
-                            .padding(end = spacing.small)
-                            .verticalScroll(conflictScrollState)
+                    LazyColumn(
+                        state = conflictListState,
+                        contentPadding = PaddingValues(
+                            start = spacing.small,
+                            top = spacing.small,
+                            bottom = spacing.small,
+                            end = spacing.medium
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        conflictNames.forEach { name ->
+                        itemsIndexed(conflictNames, key = { idx, name -> "${idx}_$name" }) { _, name ->
                             Text(
                                 text = name,
                                 style = MaterialTheme.typography.bodySmall,
@@ -128,7 +133,7 @@ fun AppImportConflictDialog(
                     }
 
                     VerticalScrollbarAdapter(
-                        scrollState = conflictScrollState,
+                        scrollState = conflictListState,
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .fillMaxHeight()

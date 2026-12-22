@@ -28,7 +28,8 @@ val appVersion = (project.findProperty("versionName")?.toString()?.trim()
         segments.take(3).joinToString(".")
     } else cleanVersion
     val regex = Regex("""^\d+(\.\d+){1,2}$""")
-    if (regex.matches(finalVer)) finalVer else "1.0.0"
+    val major = finalVer.substringBefore('.').toIntOrNull() ?: 0
+    if (regex.matches(finalVer) && major >= 1) finalVer else "1.0.0"
 }
 
 dependencies {
@@ -75,6 +76,13 @@ compose.desktop {
                 shortcut = true
                 menu = true
                 upgradeUuid = "8F6A4C2E-3B7D-4E91-A5C0-7D2E9B1F4A88"
+                iconFile.set(project.file("src/main/resources/app_icon.ico"))
+            }
+            macOS {
+                iconFile.set(project.file("src/main/resources/app_icon.icns"))
+            }
+            linux {
+                iconFile.set(rootProject.file("shared/src/commonMain/composeResources/drawable/app_icon.png"))
             }
         }
     }

@@ -1,0 +1,84 @@
+{
+  "id": "AccountTransferTip",
+  "width": 243.0,
+  "height": 28.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 243.0,
+        "bottom": 28.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#14AEFF",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 14
+      }
+    },
+    {
+      "id": "n2",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 243.0,
+        "bottom": 28.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "42b2f21cd4637b78",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "title",
+      "bounds": {
+        "left": 102.0,
+        "top": 0.0,
+        "right": 140.0,
+        "bottom": 29.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "456",
+        "textColor": "#FFFFFF",
+        "textSize": 20,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 4,
+        "autoSize": "both",
+        "singleLine": true
+      }
+    }
+  ],
+  "controllers": [
+    {
+      "name": "c1",
+      "pages": [
+        "0",
+        "1"
+      ],
+      "selectedIndex": 1
+    }
+  ]
+}

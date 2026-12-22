@@ -1,0 +1,88 @@
+{
+  "id": "ClearDeposit",
+  "width": 94.0,
+  "height": 41.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 94.0,
+        "bottom": 41.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#FFFFFF",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 20
+      }
+    },
+    {
+      "id": "n2",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 94.0,
+        "bottom": 41.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#FFFFFF",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 20
+      }
+    },
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 16.0,
+        "top": 6.0,
+        "right": 78.0,
+        "bottom": 37.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Clear",
+        "textColor": "#E505FF",
+        "textSize": 24,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "CENTER",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 4,
+        "autoSize": "both",
+        "singleLine": true
+      }
+    }
+  ],
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "0,up",
+        "1,down",
+        "2,disabled",
+        "3,selectedDisabled"
+      ],
+      "selectedIndex": 0
+    }
+  ]
+}

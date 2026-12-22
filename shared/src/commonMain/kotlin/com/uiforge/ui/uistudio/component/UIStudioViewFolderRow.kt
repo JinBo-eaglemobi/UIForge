@@ -75,9 +75,7 @@ fun UIStudioViewFolderRow(
 
     Box(modifier = modifier.fillMaxWidth()) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = spacing.extraLarge * depth)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Surface(
                 shape = RoundedCornerShape(spacing.small),
@@ -108,7 +106,7 @@ fun UIStudioViewFolderRow(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = spacing.small, vertical = spacing.extraSmall),
+                        .padding(start = spacing.small + spacing.medium * depth, end = spacing.small, top = spacing.extraSmall, bottom = spacing.extraSmall),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
                 ) {

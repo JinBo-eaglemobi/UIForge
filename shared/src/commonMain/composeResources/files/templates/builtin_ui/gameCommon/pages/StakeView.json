@@ -1,0 +1,116 @@
+{
+  "id": "StakeView",
+  "width": 150.0,
+  "height": 66.0,
+  "blocks": [
+    {
+      "id": "n0_fjen",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 150.0,
+        "bottom": 66.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "bg",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n1_fjen",
+      "bounds": {
+        "left": 54.0,
+        "top": 6.0,
+        "right": 96.0,
+        "bottom": 32.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "label",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Title",
+        "textColor": "#ffffff",
+        "textSize": 18,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n3_fjen",
+      "bounds": {
+        "left": 66.0,
+        "top": 29.0,
+        "right": 83.0,
+        "bottom": 60.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "0",
+        "textColor": "#ffffff",
+        "textSize": 22,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n5_fjen",
+      "bounds": {
+        "left": 6.0,
+        "top": 3.0,
+        "right": 6.0,
+        "bottom": 3.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "leftBtn",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/SymbolBtn"
+    },
+    {
+      "id": "n4_fjen",
+      "bounds": {
+        "left": 111.0,
+        "top": 3.0,
+        "right": 111.0,
+        "bottom": 3.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "rightBtn",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/SymbolBtn"
+    }
+  ],
+  "extensionType": "LABEL"
+}

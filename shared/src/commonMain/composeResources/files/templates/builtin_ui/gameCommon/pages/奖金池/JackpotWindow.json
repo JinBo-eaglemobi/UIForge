@@ -1,0 +1,168 @@
+{
+  "id": "奖金池/JackpotWindow",
+  "width": 694.0,
+  "height": 677.0,
+  "blocks": [
+    {
+      "id": "n0_df8h",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "assetHash": "4d2f644ac1351611",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n2_df8h",
+      "bounds": {
+        "left": 90.0,
+        "top": 163.0,
+        "right": 90.0,
+        "bottom": 163.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n2",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/奖金池/ProgressBar2"
+    },
+    {
+      "id": "n14_sx2z",
+      "bounds": {
+        "left": 176.0,
+        "top": 236.0,
+        "right": 530.0,
+        "bottom": 276.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n14",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#ff870c13",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 19
+      }
+    },
+    {
+      "id": "n13_qaa3",
+      "bounds": {
+        "left": 87.0,
+        "top": 83.0,
+        "right": 606.0,
+        "bottom": 122.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n13",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "GOLD FRUIT BONUS",
+        "textColor": "#ffffff",
+        "textSize": 30,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "#ff1f1f",
+        "strokeWidth": 2.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "shrink",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n3_df8h",
+      "bounds": {
+        "left": 621.0,
+        "top": 128.0,
+        "right": 678.0,
+        "bottom": 189.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n3",
+      "type": "COMPONENT",
+      "targetPageId": "common/按钮/普通变暗"
+    },
+    {
+      "id": "n4_df8h",
+      "bounds": {
+        "left": 175.0,
+        "top": 239.0,
+        "right": 175.0,
+        "bottom": 239.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n4",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/奖金池/Button1"
+    },
+    {
+      "id": "n6_df8h",
+      "bounds": {
+        "left": 350.0,
+        "top": 239.0,
+        "right": 350.0,
+        "bottom": 239.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n6",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/奖金池/Button2"
+    },
+    {
+      "id": "n8_df8h",
+      "bounds": {
+        "left": 71.0,
+        "top": 293.0,
+        "right": 71.0,
+        "bottom": 293.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n8",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/奖金池/BonusView"
+    },
+    {
+      "id": "n11_df8h",
+      "bounds": {
+        "left": 88.0,
+        "top": 303.0,
+        "right": 88.0,
+        "bottom": 303.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "n11",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/奖金池/RuleView"
+    }
+  ],
+  "extensionType": "PANEL"
+}

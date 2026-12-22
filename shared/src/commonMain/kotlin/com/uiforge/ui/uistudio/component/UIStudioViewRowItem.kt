@@ -112,25 +112,8 @@ fun UIStudioViewRowItem(
     val isBeingDragged = state.draggedPageId == page.id || page.id in state.draggedPageIds
 
     Box(modifier = modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = if (depth > 0) spacing.extraLarge * depth - spacing.small else 0.dp)
-        ) {
-            if (depth > 0) {
-                // 文件夹子视图左侧树形层级引导线（垂直居中对齐父级文件夹展开箭头）
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(spacing.iconStandardSize)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-                )
-                Spacer(modifier = Modifier.width(spacing.small))
-            }
-
-            Box(modifier = Modifier.weight(1f)) {
-                Surface(
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Surface(
                     shape = AppShapes.small,
                     color = when {
                         isBeingDragged -> MaterialTheme.colorScheme.selectedBackground.copy(alpha = 0.5f)
@@ -232,7 +215,7 @@ fun UIStudioViewRowItem(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = spacing.small, vertical = spacing.extraSmall),
+                            .padding(start = spacing.small + spacing.medium * depth, end = spacing.small, top = spacing.extraSmall, bottom = spacing.extraSmall),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -241,6 +224,7 @@ fun UIStudioViewRowItem(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
                         ) {
+                            Spacer(modifier = Modifier.width(spacing.iconCompactSize))
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ViewQuilt,
                                 contentDescription = null,
@@ -248,7 +232,7 @@ fun UIStudioViewRowItem(
                                 modifier = Modifier.size(spacing.inspectorInlineIconSize)
                             )
                             Text(
-                                text = page.id,
+                                text = page.displayName,
                                 style = dynamicTitleStyle,
                                 fontWeight = when {
                                     isActiveView -> FontWeight.Bold
@@ -440,4 +424,3 @@ fun UIStudioViewRowItem(
             }
         }
     }
-}

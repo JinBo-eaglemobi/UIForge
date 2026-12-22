@@ -1,0 +1,39 @@
+{
+  "id": "按钮/复选等比",
+  "width": 50.0,
+  "height": 30.0,
+  "blocks": [
+    {
+      "id": "icon",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 50.0,
+        "bottom": 30.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "LOADER",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "url": "",
+        "fill": "scale",
+        "align": "center",
+        "verticalAlign": "middle"
+      }
+    }
+  ],
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "0,up",
+        "1,down",
+        "10,disabled",
+        "11,selectedDisabled"
+      ],
+      "selectedIndex": 0
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "HelpContent",
+  "width": 450.0,
+  "height": 660.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": -1.0,
+        "top": 0.0,
+        "right": 433.0,
+        "bottom": 660.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "PANEL"
+}

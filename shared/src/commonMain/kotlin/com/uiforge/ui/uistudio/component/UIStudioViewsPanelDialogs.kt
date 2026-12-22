@@ -67,7 +67,7 @@ fun UIStudioViewsPanelDialogs(
     state.renamingView?.let { page ->
         UIStudioRenameDialog(
             title = stringResource(Res.string.view_rename_title),
-            initialName = page.id,
+            initialName = page.displayName,
             onConfirm = { newName ->
                 viewModel.canvasEditor.commitRenameView(page.id, newName, templateRepo)
                 viewModel.viewport.saveWorkspaceLayout()

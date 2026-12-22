@@ -1,0 +1,74 @@
+{
+  "id": "AutoSpin-H",
+  "width": 77.0,
+  "height": 77.0,
+  "blocks": [
+    {
+      "id": "n0_pjxj",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 77.0,
+        "bottom": 77.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "bg",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n1_pjxj",
+      "bounds": {
+        "left": 28.0,
+        "top": 17.0,
+        "right": 49.0,
+        "bottom": 59.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "5",
+        "textColor": "#ffffff",
+        "textSize": 30,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 2,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n2_ogkg",
+      "bounds": {
+        "left": 21.0,
+        "top": 21.0,
+        "right": 56.0,
+        "bottom": 55.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "icon",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "BUTTON"
+}

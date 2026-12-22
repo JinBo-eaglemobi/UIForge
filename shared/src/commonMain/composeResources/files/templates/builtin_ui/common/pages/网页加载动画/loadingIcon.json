@@ -1,0 +1,25 @@
+{
+  "id": "网页加载动画/loadingIcon",
+  "width": 72.0,
+  "height": 72.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 72.0,
+        "bottom": 72.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "b5be921875f1044a",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    }
+  ]
+}

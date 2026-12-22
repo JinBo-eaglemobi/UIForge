@@ -1,0 +1,88 @@
+{
+  "id": "AutoSpinsItem",
+  "width": 99.0,
+  "height": 50.0,
+  "blocks": [
+    {
+      "id": "n0_xfaz",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 99.0,
+        "bottom": 50.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "icon",
+      "type": "IMAGE",
+      "assetHash": "ec106b03424b3450",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "NINE_PATCH",
+        "ninePatchConfig": {
+          "left": 24,
+          "top": 12,
+          "right": 72,
+          "bottom": 36
+        }
+      }
+    },
+    {
+      "id": "n2_xfaz",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n2",
+      "type": "IMAGE",
+      "assetHash": "e1c22b6f990fbfbb",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "NINE_PATCH",
+        "ninePatchConfig": {
+          "left": 24,
+          "top": 12,
+          "right": 72,
+          "bottom": 36
+        }
+      }
+    },
+    {
+      "id": "n1_xfaz",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 99.0,
+        "bottom": 50.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "10",
+        "textColor": "#fc01b5",
+        "textSize": 24,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "CENTER",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    }
+  ],
+  "extensionType": "BUTTON"
+}

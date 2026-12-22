@@ -1,0 +1,27 @@
+{
+  "id": "homePrompt/ImageWindow",
+  "width": 700.0,
+  "height": 970.0,
+  "blocks": [
+    {
+      "id": "icon",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 700.0,
+        "bottom": 970.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "type": "LOADER",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "url": "",
+        "fill": "scale",
+        "align": "center",
+        "verticalAlign": "middle"
+      }
+    }
+  ]
+}

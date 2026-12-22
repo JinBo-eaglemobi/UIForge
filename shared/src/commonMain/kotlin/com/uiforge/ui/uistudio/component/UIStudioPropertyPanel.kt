@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -704,20 +705,37 @@ fun UIStudioPropertyPanel(
                             )
                         }
 
-                        // 若该组件引用了平级视图页面，提供一键直达编辑入口
-                        val boundPage = remember(selectedBlock.id, selectedBlock.targetPageId, state.project?.studioPages) {
-                            state.project?.studioPages?.find { it.id == selectedBlock.targetPageId }
+                        // 若该组件引用了平级视图页面，提供一键直达或缺失补齐入口
+                        val refPageId = selectedBlock.targetPageId?.takeIf { it.isNotBlank() }
+                        val boundPage = remember(selectedBlock.id, refPageId, state.project?.studioPages) {
+                            refPageId?.let { id -> state.project?.studioPages?.find { it.id == id } }
                         }
-                        if (boundPage != null) {
+                        if (refPageId != null) {
                             Spacer(modifier = Modifier.height(spacing.extraSmall))
-                            OutlinedButton(
-                                onClick = { viewModel.pageManager.openViewTab(boundPage.id) },
-                                shape = AppShapes.medium,
-                                modifier = Modifier.fillMaxWidth().tip("打开该组件引用的独立视图进行精细排版")
-                            ) {
-                                Icon(Icons.Default.Layers, contentDescription = "Open Bound Page", modifier = Modifier.size(spacing.iconCompactSize))
-                                Spacer(modifier = Modifier.width(spacing.extraSmall))
-                                Text("进入引用视图 (${boundPage.id})", style = dynamicBodyStyle)
+                            if (boundPage != null) {
+                                OutlinedButton(
+                                    onClick = { viewModel.pageManager.openViewTab(boundPage.id) },
+                                    shape = AppShapes.medium,
+                                    modifier = Modifier.fillMaxWidth().tip("打开该组件引用的独立视图进行精细排版")
+                                ) {
+                                    Icon(Icons.Default.Layers, contentDescription = "Open Bound Page", modifier = Modifier.size(spacing.iconCompactSize))
+                                    Spacer(modifier = Modifier.width(spacing.extraSmall))
+                                    Text("进入引用视图 (${boundPage.id})", style = dynamicBodyStyle)
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { viewModel.pageManager.openNewViewDialog(initialName = refPageId) },
+                                    shape = AppShapes.medium,
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                                    modifier = Modifier.fillMaxWidth().tip("引用的视图不存在，点击打开新建视图窗口补齐该缺失页面")
+                                ) {
+                                    Icon(Icons.Default.Warning, contentDescription = "Missing Bound Page", modifier = Modifier.size(spacing.iconCompactSize))
+                                    Spacer(modifier = Modifier.width(spacing.extraSmall))
+                                    Text("缺失引用视图 ($refPageId)", style = dynamicBodyStyle)
+                                }
                             }
                         }
 

@@ -1,0 +1,104 @@
+{
+  "id": "ActivityButton",
+  "width": 300.0,
+  "height": 38.0,
+  "blocks": [
+    {
+      "id": "n1_d04s",
+      "bounds": {
+        "left": 37.0,
+        "top": 6.0,
+        "right": 75.0,
+        "bottom": 32.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Gift ",
+        "textColor": "#ffffff",
+        "textSize": 18,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n3_d04s",
+      "bounds": {
+        "left": 75.0,
+        "top": 5.0,
+        "right": 263.0,
+        "bottom": 34.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "[color=#FFffff]10Ksh[/color]",
+        "textColor": "#ffffff",
+        "textSize": 20,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "RIGHT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": true,
+        "leading": 0,
+        "autoSize": "height",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n6_r2rp",
+      "bounds": {
+        "left": 268.0,
+        "top": 4.0,
+        "right": 297.0,
+        "bottom": 33.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n6",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n7_r2rp",
+      "bounds": {
+        "left": 6.0,
+        "top": 10.0,
+        "right": 33.0,
+        "bottom": 28.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n7",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "BUTTON"
+}

@@ -9,7 +9,9 @@ import kotlinx.serialization.json.JsonObject
  * 包含多个散落 UIStudioBlock 的单张视图环境（例如主游戏界面或 Bonus 奖励界面）。
  * 本模型专注于纯净视图排版与层级装配，不持有整景参考图字段。
  *
- * @property id 页面的唯一标识符（与视图名称及 pages/{id}.json 文件名 1:1 绑定）
+ * @property id 页面的全局唯一逻辑路径键（相对 `pages/` 目录，不含 `.json` 后缀；
+ *              根目录页面如 `"MainPage"`，子目录页面如 `"gameCommon/奖金池/Button1"`，
+ *              与物理文件 `pages/{id}.json` 1:1 绑定）
  * @property width 页面逻辑宽度
  * @property height 页面逻辑高度
  * @property canvasBackgroundColor 页面画布背景色（可空，null 时使用主题默认）
@@ -28,4 +30,10 @@ data class UIStudioPage(
     val transitions: List<JsonObject> = emptyList(),
     val folderId: String? = null,
     val extensionType: UIPageExtensionType = UIPageExtensionType.PANEL
-)
+) {
+    /**
+     * 视图展示名称（去除父目录路径前缀，仅保留叶子名称）。
+     */
+    val displayName: String
+        get() = id.substringAfterLast('/')
+}

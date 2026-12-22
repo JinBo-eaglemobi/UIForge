@@ -1,0 +1,50 @@
+{
+  "id": "表情/FaceWindow",
+  "width": 600.0,
+  "height": 300.0,
+  "blocks": [
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 600.0,
+        "bottom": 300.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#cc000000",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 30.0,
+        "top": 41.0,
+        "right": 566.0,
+        "bottom": 258.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "LIST",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
+        "layout": "flow_hz",
+        "lineGap": 40,
+        "colGap": 42,
+        "defaultItem": "gameCommon/表情/FaceItem"
+      }
+    }
+  ],
+  "extensionType": "PANEL"
+}

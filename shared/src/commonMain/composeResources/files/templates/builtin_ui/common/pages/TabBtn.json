@@ -1,0 +1,108 @@
+{
+  "id": "TabBtn",
+  "width": 325.0,
+  "height": 82.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 325.0,
+        "bottom": 82.0
+      },
+      "isVisible": false,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#FFFFFF",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "title",
+      "bounds": {
+        "left": 143.0,
+        "top": 19.0,
+        "right": 181.0,
+        "bottom": 61.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "48",
+        "textColor": "#2A2B40",
+        "textSize": 30,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 4,
+        "autoSize": "both",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n3",
+      "bounds": {
+        "left": 0.0,
+        "top": 80.0,
+        "right": 325.0,
+        "bottom": 82.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 0.6,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#CDCDCD",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 127.0,
+        "top": 76.0,
+        "right": 197.0,
+        "bottom": 82.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#172333",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 3
+      }
+    }
+  ],
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "0,up",
+        "1,down",
+        "2,disabled",
+        "3,selectedDisabled"
+      ],
+      "selectedIndex": 0
+    }
+  ]
+}

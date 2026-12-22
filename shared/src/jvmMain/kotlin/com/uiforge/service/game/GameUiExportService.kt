@@ -130,7 +130,7 @@ object GameUiExportService {
             }
             val pagesDir = File(projectDir, "pages")
             if (pagesDir.isDirectory) {
-                pagesDir.listFiles()?.forEach { f ->
+                pagesDir.walkTopDown().forEach { f ->
                     if (f.isFile && f.name.endsWith(".json")) {
                         diskProjectMaxTime = maxOf(diskProjectMaxTime, f.lastModified())
                     }

@@ -1,0 +1,55 @@
+{
+  "id": "WindowModalWaiting",
+  "width": 400.0,
+  "height": 400.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 164.0,
+        "top": 144.0,
+        "right": 564.0,
+        "bottom": 544.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "LOADER",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "fill": "scale",
+        "align": "center",
+        "verticalAlign": "middle"
+      }
+    },
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 137.0,
+        "top": 232.0,
+        "right": 263.0,
+        "bottom": 256.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Loading ...",
+        "textColor": "#FFFFFF",
+        "textSize": 20,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 4,
+        "autoSize": "both",
+        "singleLine": true
+      }
+    }
+  ]
+}

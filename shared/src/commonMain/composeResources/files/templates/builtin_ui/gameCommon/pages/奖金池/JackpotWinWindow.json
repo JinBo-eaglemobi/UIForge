@@ -1,0 +1,42 @@
+{
+  "id": "奖金池/JackpotWinWindow",
+  "width": 364.0,
+  "height": 342.0,
+  "blocks": [
+    {
+      "id": "n0_9vty",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "assetHash": "d97dbdf92f7d17c1",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n2_m1ri",
+      "bounds": {
+        "left": 62.0,
+        "top": 69.0,
+        "right": 62.0,
+        "bottom": 69.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 0.0,
+      "name": "n2",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/奖金池/Component4"
+    }
+  ],
+  "extensionType": "PANEL"
+}

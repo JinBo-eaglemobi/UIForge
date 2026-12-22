@@ -1,0 +1,86 @@
+{
+  "id": "LoadingWindow",
+  "width": 720.0,
+  "height": 1280.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 720.0,
+        "bottom": 1280.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "type": "LOADER",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "url": "",
+        "fill": "scalefree",
+        "align": "center",
+        "verticalAlign": "middle"
+      }
+    },
+    {
+      "id": "n9",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 720.0,
+        "bottom": 1280.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#000000",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 0.0,
+        "top": 620.0,
+        "right": 720.0,
+        "bottom": 659.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Loading...",
+        "textColor": "#FFFFFF",
+        "textSize": 30,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "height",
+        "singleLine": false
+      }
+    }
+  ],
+  "controllers": [
+    {
+      "name": "c1",
+      "pages": [
+        "0,正常加载",
+        "1,过度显示"
+      ],
+      "selectedIndex": 1
+    }
+  ]
+}

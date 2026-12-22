@@ -737,6 +737,9 @@
     <string name="view_menu_template_section">可编辑内置系统包</string>
     <string name="view_template_init_name">init (初始化与提示)</string>
     <string name="view_template_common_name">common (公共等待与公告)</string>
+    <string name="view_template_game_common_name">gameCommon (通用游戏界面与弹窗)</string>
+    <string name="view_template_add_all_remaining">添加全部剩余模板 (%1$d)</string>
+    <string name="view_template_all_added">内置模板已全部添加</string>
     <string name="view_drop_root_hint">拖放此处移至根目录（独立导出单页）</string>
     <string name="view_btn_new">新建</string>
     <string name="view_btn_new_tip">新建视图、文件夹或添加内置模板</string>
@@ -1454,8 +1457,13 @@
     <string name="onboarding_rerun_desc">再次打开首次启动初始化向导，重新检查偏好、工作区与 AI 环境配置。</string>
     <string name="onboarding_ai_key_env_placeholder">•••••••• (已读取环境变量)</string>
 
-    <!-- AI 对话时间线折叠 -->
-    <string name="chat_timeline_steps_collapsed">已完成 %1$d 个中间步骤（%2$d 工具 / %3$d 思考）</string>
-    <string name="chat_timeline_steps_expand">展开</string>
-    <string name="chat_timeline_steps_collapse">收起中间步骤</string>
+    <!-- GitHub Packages 鉴权 Token -->
+    <string name="github_token_section_title">GitHub Packages 鉴权 Token</string>
+    <string name="github_token_section_desc">下载 game-lib 私有依赖需要具备 read:packages 权限的 GitHub Classic PAT，将写入用户级 ~/.npmrc（不写入项目目录，全机终端通用）。</string>
+    <string name="github_token_status_configured">已配置</string>
+    <string name="github_token_status_missing">未配置</string>
+    <string name="github_token_placeholder_configured">已配置，留空保持不变，或输入新 Token 覆盖</string>
+    <string name="github_token_placeholder">ghp_... 或 github_pat_...</string>
+    <string name="github_token_toggle_visibility_cd">切换 Token 显示状态</string>
+    <string name="github_token_required_error">初始化依赖前必须配置 GitHub Packages Token，否则无法下载 game-lib。</string>
 </resources>

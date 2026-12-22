@@ -1,0 +1,82 @@
+{
+  "id": "AntiAddictionTips",
+  "width": 600.0,
+  "height": 115.0,
+  "blocks": [
+    {
+      "id": "n0_owj9",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 600.0,
+        "bottom": 115.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "assetHash": "e76c6257484e3acf",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "NINE_PATCH",
+        "ninePatchConfig": {
+          "left": 79,
+          "top": 56,
+          "right": 117,
+          "bottom": 57
+        }
+      }
+    },
+    {
+      "id": "n1_owj9",
+      "bounds": {
+        "left": 65.0,
+        "top": 29.0,
+        "right": 535.0,
+        "bottom": 85.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "To ensure a healthy lifestyle, please manage \nyourgaming time wisely",
+        "textColor": "#0d0d0d",
+        "textSize": 20,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "height",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n2_owj9",
+      "bounds": {
+        "left": 544.0,
+        "top": 32.0,
+        "right": 544.0,
+        "bottom": 32.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n2",
+      "type": "IMAGE",
+      "assetHash": "90ecb019e1b514c4",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "LABEL"
+}

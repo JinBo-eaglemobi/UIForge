@@ -112,6 +112,7 @@ fun UIStudioAssetTreeLeafItem(
     allVisibleHashes: List<String> = emptyList(),
     onDragHover: (Offset) -> Unit = {},
     onDragEnd: () -> Unit = {},
+    contentIndentPadding: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
@@ -237,7 +238,7 @@ fun UIStudioAssetTreeLeafItem(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    .padding(start = 4.dp + contentIndentPadding, end = 4.dp, top = 4.dp, bottom = 4.dp)
                     .semantics {
                         onClick {
                             viewModel.assetLibrary.selectAsset(item.hash)

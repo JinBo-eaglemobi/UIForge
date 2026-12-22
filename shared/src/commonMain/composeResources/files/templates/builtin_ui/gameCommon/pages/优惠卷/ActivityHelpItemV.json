@@ -1,0 +1,44 @@
+{
+  "id": "优惠卷/ActivityHelpItemV",
+  "width": 705.0,
+  "height": 1070.0,
+  "blocks": [
+    {
+      "id": "n0_hthv",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 705.0,
+        "bottom": 1070.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "icon",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n1_hthv",
+      "bounds": {
+        "left": 301.0,
+        "top": 485.0,
+        "right": 401.0,
+        "bottom": 585.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "LABEL"
+}

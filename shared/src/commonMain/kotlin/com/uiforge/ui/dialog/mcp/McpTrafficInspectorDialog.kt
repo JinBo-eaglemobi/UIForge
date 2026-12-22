@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -362,52 +360,52 @@ fun McpTrafficInspectorDialog(
                                 )
                             }
                         } else {
-                            val clientScrollState = rememberScrollState()
+                            val clientListState = rememberLazyListState()
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
                             ) {
-                                Column(
+                                LazyColumn(
+                                    state = clientListState,
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(end = 8.dp)
-                                        .verticalScroll(clientScrollState),
+                                        .padding(end = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                nodes.forEach { node ->
-                                    val isSelected = selectedNodeId == node.id
-                                    val nodeLogCount = remember(logs, node.id) {
-                                        logs.count { it.sessionId == node.id }
-                                    }
+                                    items(nodes, key = { it.id }) { node ->
+                                        val isSelected = selectedNodeId == node.id
+                                        val nodeLogCount = remember(logs, node.id) {
+                                            logs.count { it.sessionId == node.id }
+                                        }
 
-                                    Surface(
-                                        shape = AppShapes.small,
-                                        color = when {
-                                            isSelected -> MaterialTheme.colorScheme.selectedBackground
-                                            !node.isActive -> MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
-                                            else -> MaterialTheme.colorScheme.surface
-                                        },
-                                        border = BorderStroke(
-                                            width = if (isSelected) 1.5.dp else 1.dp,
+                                        Surface(
+                                            shape = AppShapes.small,
                                             color = when {
-                                                isSelected -> MaterialTheme.colorScheme.selectedBorder
-                                                !node.isActive -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                                                else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                            }
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(AppShapes.small)
-                                            .clickable {
-                                                selectedNodeId = if (isSelected) null else node.id
-                                            }
-                                            .tip(if (isSelected) "正在查看此客户端 (点击取消筛选)" else "点击单独查看此客户端的交互报文")
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                                isSelected -> MaterialTheme.colorScheme.selectedBackground
+                                                !node.isActive -> MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+                                                else -> MaterialTheme.colorScheme.surface
+                                            },
+                                            border = BorderStroke(
+                                                width = if (isSelected) 1.5.dp else 1.dp,
+                                                color = when {
+                                                    isSelected -> MaterialTheme.colorScheme.selectedBorder
+                                                    !node.isActive -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                                                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                                }
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(AppShapes.small)
+                                                .clickable {
+                                                    selectedNodeId = if (isSelected) null else node.id
+                                                }
+                                                .tip(if (isSelected) "正在查看此客户端 (点击取消筛选)" else "点击单独查看此客户端的交互报文")
                                         ) {
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
                                             // 第 1 行：在线/离线指示灯 + 客户端名称 + 状态徽章/断开按钮
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
@@ -519,7 +517,7 @@ fun McpTrafficInspectorDialog(
                                 }
                                 }
                                 VerticalScrollbarAdapter(
-                                    scrollState = clientScrollState,
+                                    scrollState = clientListState,
                                     modifier = Modifier
                                         .align(Alignment.CenterEnd)
                                         .fillMaxHeight()

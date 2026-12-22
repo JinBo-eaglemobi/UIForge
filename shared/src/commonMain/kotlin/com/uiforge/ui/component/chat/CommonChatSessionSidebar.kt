@@ -15,9 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.uiforge.model.chat.VisualChatSession
+import com.uiforge.ui.common.VerticalScrollbarAdapter
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.chat.CommonConfirmModalOverlay
 import com.uiforge.ui.component.tip
@@ -150,24 +152,32 @@ fun CommonChatSessionSidebar(
                     )
                 }
             } else {
-                Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    filteredSessions.forEach { session ->
-                        CommonChatSessionItem(
-                            session = session,
-                            isSelected = session.id == currentSessionId,
-                            onSelect = { onSessionSelected(session.id) },
-                            onDeleteRequest = {
-                                if (onDeleteRequest != null) {
-                                    onDeleteRequest(session)
-                                } else {
-                                    sessionToDelete = session
+                val listState = rememberLazyListState()
+                Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        items(filteredSessions, key = { it.id }) { session ->
+                            CommonChatSessionItem(
+                                session = session,
+                                isSelected = session.id == currentSessionId,
+                                onSelect = { onSessionSelected(session.id) },
+                                onDeleteRequest = {
+                                    if (onDeleteRequest != null) {
+                                        onDeleteRequest(session)
+                                    } else {
+                                        sessionToDelete = session
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
+                    VerticalScrollbarAdapter(
+                        scrollState = listState,
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                    )
                 }
             }
         }

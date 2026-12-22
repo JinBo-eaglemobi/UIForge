@@ -477,19 +477,48 @@ class PageManagerDelegate(
      */
     fun createView(name: String, width: Float, height: Float, repo: TemplateRepository) {
         val proj = state.project ?: return
-        val viewId = name.trim().ifBlank { "View_${proj.studioPages.size + 1}" }
+        val normalizedId = name.trim().replace('\\', '/').trim('/')
+        val viewId = normalizedId.ifBlank { "View_${proj.studioPages.size + 1}" }
         if (proj.studioPages.any { it.id.equals(viewId, ignoreCase = true) }) {
-            Toast.show("视图名称 \"$viewId\" 已存在（跨文件夹不可重名）", ToastType.ERROR)
+            Toast.show("视图名称 \"$viewId\" 已存在", ToastType.ERROR)
             return
         }
+        val mergedFolders = proj.studioViewFolders.toMutableList()
+        val relDir = if (viewId.contains('/')) viewId.substringBeforeLast('/') else ""
+        val resolvedFolderId = if (relDir.isNotEmpty()) {
+            var parentId: String? = null
+            var pathSoFar = ""
+            for (seg in relDir.split('/').filter { it.isNotBlank() }) {
+                pathSoFar = if (pathSoFar.isEmpty()) seg else "$pathSoFar/$seg"
+                val existing = mergedFolders.firstOrNull {
+                    it.parentId == parentId && it.name.equals(seg, ignoreCase = true)
+                }
+                if (existing != null) {
+                    parentId = existing.id
+                } else {
+                    val created = UIViewFolder(
+                        id = "vf_disk_${pathSoFar.replace('/', '_')}",
+                        name = seg,
+                        parentId = parentId
+                    )
+                    mergedFolders.add(created)
+                    parentId = created.id
+                }
+            }
+            parentId
+        } else null
         val newPage = UIStudioPage(
             id = viewId,
             width = width,
             height = height,
+            folderId = resolvedFolderId,
             blocks = emptyList()
         )
         val updatedPages = proj.studioPages + newPage
-        val updatedProject = proj.copy(studioPages = updatedPages)
+        val updatedProject = proj.copy(
+            studioViewFolders = mergedFolders,
+            studioPages = updatedPages
+        )
         val updatedOpen = state.openViewIds + newPage.id
         state = state.copy(
             project = updatedProject,
@@ -499,6 +528,7 @@ class PageManagerDelegate(
             canvasHeight = height,
             selectedBlockId = null,
             isNewViewDialogVisible = false,
+            newViewDialogInitialName = "",
             leftBottomTab = UIStudioLeftBottomTab.HIERARCHY,
             toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY)
         )
@@ -791,22 +821,95 @@ class PageManagerDelegate(
     }
 
     /**
-     * 在本地文件资源管理器中打开视图工程对应的 `pages/` 目录。
+     * 在本地文件资源管理器中打开指定视图文件夹对应的真实物理目录 `pages/{folderRelPath}`。
      */
     fun revealViewFolderInExplorer(folderId: String) {
         val proj = state.project ?: return
         val repo = TemplateRepository()
-        val dirRelPath = repo.getStudioPagesDirRelPath(proj.projectId)
-        val dirFile = TemplateFile(dirRelPath)
-        val projectDirFile = TemplateFile(dirRelPath.substringBeforeLast("/"))
+        val baseDirRelPath = repo.getStudioPagesDirRelPath(proj.projectId)
+        val subRelPath = repo.resolveFolderRelPath(folderId.ifBlank { null }, proj.studioViewFolders)
+        val targetRelPath = if (subRelPath.isNotEmpty()) "$baseDirRelPath/$subRelPath" else baseDirRelPath
+        val targetDirFile = TemplateFile(targetRelPath)
+        val baseDirFile = TemplateFile(baseDirRelPath)
+        val projectDirFile = TemplateFile(baseDirRelPath.substringBeforeLast("/"))
         scope.launch {
-            if (dirFile.exists()) {
-                getPlatform().openInFileExplorer(dirFile.getAbsolutePath())
+            if (targetDirFile.exists()) {
+                getPlatform().openInFileExplorer(targetDirFile.getAbsolutePath())
+            } else if (baseDirFile.exists()) {
+                getPlatform().openInFileExplorer(baseDirFile.getAbsolutePath())
             } else if (projectDirFile.exists()) {
                 getPlatform().openInFileExplorer(projectDirFile.getAbsolutePath())
             } else {
                 Toast.show("页面目录尚未生成", ToastType.INFO)
             }
+        }
+    }
+
+    /**
+     * 刷新视图列表：递归扫描磁盘 `pages/` 目录与真实子文件夹结构，双向对齐内存与磁盘。
+     * - 自动收录磁盘中新增的 `.json` 页面与子目录；
+     * - 自动剔除磁盘中已删除且无未保存脏标记的页面；
+     * - 保留内存中尚未落盘的脏页面。
+     */
+    fun refreshViewsFromDisk(repo: TemplateRepository = TemplateRepository()) {
+        val proj = state.project ?: return
+        scope.launch {
+            val (diskFolders, diskPages) = repo.scanViewsFromDisk(proj.projectId)
+            val diskPageMap = diskPages.associateBy { it.id }
+            val existingIds = proj.studioPages.map { it.id }.toSet()
+            val dirtyIds = state.dirtyPageIds
+
+            val mergedPages = mutableListOf<UIStudioPage>()
+            val visitedIds = mutableSetOf<String>()
+            var removedCount = 0
+            var addedCount = 0
+
+            for (memPage in proj.studioPages) {
+                val diskPage = diskPageMap[memPage.id]
+                when {
+                    memPage.id in dirtyIds -> {
+                        mergedPages.add(memPage)
+                        visitedIds.add(memPage.id)
+                    }
+                    diskPage != null -> {
+                        mergedPages.add(diskPage)
+                        visitedIds.add(memPage.id)
+                    }
+                    else -> {
+                        removedCount++
+                    }
+                }
+            }
+            for (diskPage in diskPages) {
+                if (visitedIds.add(diskPage.id)) {
+                    mergedPages.add(diskPage)
+                    if (diskPage.id !in existingIds) {
+                        addedCount++
+                    }
+                }
+            }
+
+            val updatedProject = proj.copy(
+                studioViewFolders = diskFolders,
+                studioPages = mergedPages
+            )
+            val validIds = mergedPages.map { it.id }.toSet()
+            val updatedOpen = state.openViewIds.filter { it in validIds }
+            val nextCurrent = if (state.currentViewId != null && state.currentViewId in validIds) {
+                state.currentViewId
+            } else {
+                updatedOpen.firstOrNull() ?: mergedPages.firstOrNull()?.id
+            }
+            state = state.copy(
+                project = updatedProject,
+                openViewIds = updatedOpen,
+                currentViewId = nextCurrent,
+                selectedViewIds = state.selectedViewIds.filter { it in validIds }.toSet()
+            )
+            Toast.show(
+                "已同步视图目录（新增 $addedCount，移除 $removedCount，共 ${mergedPages.size} 个视图）",
+                ToastType.SUCCESS
+            )
         }
     }
 
@@ -836,17 +939,23 @@ class PageManagerDelegate(
     }
 
     /**
-     * 打开新建视图弹窗。
+     * 打开新建视图弹窗，可指定预填视图名称或相对路径（如补齐缺失引用视图）。
      */
-    fun openNewViewDialog() {
-        state = state.copy(isNewViewDialogVisible = true)
+    fun openNewViewDialog(initialName: String = "") {
+        state = state.copy(
+            isNewViewDialogVisible = true,
+            newViewDialogInitialName = initialName
+        )
     }
 
     /**
      * 关闭新建视图弹窗。
      */
     fun closeNewViewDialog() {
-        state = state.copy(isNewViewDialogVisible = false)
+        state = state.copy(
+            isNewViewDialogVisible = false,
+            newViewDialogInitialName = ""
+        )
     }
 
     /**
@@ -919,7 +1028,7 @@ class PageManagerDelegate(
 
     fun commitRenameViewFolder(folderId: String, newName: String, repo: TemplateRepository) {
         val proj = state.project ?: return
-        val trimmed = newName.trim()
+        val trimmed = newName.trim().replace('\\', '/').trim('/')
         val target = proj.studioViewFolders.find { it.id == folderId } ?: return
         if (trimmed.isBlank() || trimmed == target.name) {
             state = state.copy(renamingViewFolder = null)
@@ -929,13 +1038,62 @@ class PageManagerDelegate(
             Toast.show("同级目录下已存在文件夹 \"$trimmed\"", ToastType.ERROR)
             return
         }
+        val oldPrefix = repo.resolveFolderRelPath(folderId, proj.studioViewFolders)
         val updatedFolders = proj.studioViewFolders.map { if (it.id == folderId) it.copy(name = trimmed) else it }
-        val updatedProject = proj.copy(studioViewFolders = updatedFolders)
+        val newPrefix = repo.resolveFolderRelPath(folderId, updatedFolders)
+        val affectedFolderIds = collectDescendantFolderIds(folderId, updatedFolders)
+
+        val renameMap = mutableMapOf<String, String>()
+        val pagesWithNewIds = proj.studioPages.map { page ->
+            val inFolder = page.folderId != null && page.folderId in affectedFolderIds
+            val newId = if (inFolder && oldPrefix.isNotEmpty() && newPrefix.isNotEmpty()) {
+                when {
+                    page.id.startsWith("$oldPrefix/") -> "$newPrefix/${page.id.removePrefix("$oldPrefix/")}"
+                    !page.id.contains('/') -> "$newPrefix/${page.id}"
+                    else -> page.id
+                }
+            } else {
+                page.id
+            }
+            if (newId != page.id) {
+                renameMap[page.id] = newId
+            }
+            page.copy(id = newId)
+        }
+
+        fun rewriteTargets(blocks: List<UIStudioBlock>): List<UIStudioBlock> =
+            blocks.map { b ->
+                val mappedTarget = b.targetPageId?.let { renameMap[it] ?: it }
+                val mappedChildren = if (b.children.isNotEmpty()) rewriteTargets(b.children) else b.children
+                b.copy(targetPageId = mappedTarget, children = mappedChildren)
+            }
+
+        val updatedPages = if (renameMap.isNotEmpty()) {
+            pagesWithNewIds.map { p -> p.copy(blocks = rewriteTargets(p.blocks).bindParents()) }
+        } else {
+            pagesWithNewIds
+        }
+        val updatedProject = proj.copy(
+            studioViewFolders = updatedFolders,
+            studioPages = updatedPages
+        )
         state = state.copy(
             project = updatedProject,
+            openViewIds = state.openViewIds.map { renameMap[it] ?: it },
+            currentViewId = state.currentViewId?.let { renameMap[it] ?: it },
+            selectedViewIds = state.selectedViewIds.map { renameMap[it] ?: it }.toSet(),
+            lastSelectedViewId = state.lastSelectedViewId?.let { renameMap[it] ?: it },
+            dirtyPageIds = state.dirtyPageIds.map { renameMap[it] ?: it }.toSet(),
+            unloadedPageIds = state.unloadedPageIds.map { renameMap[it] ?: it }.toSet(),
             renamingViewFolder = null
         )
         scope.launch {
+            for ((oldId, newId) in renameMap) {
+                val movedPage = updatedPages.find { it.id == newId } ?: continue
+                if (newId !in state.unloadedPageIds) {
+                    repo.moveStudioPageFile(updatedProject.projectId, oldId, newId, movedPage)
+                }
+            }
             repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
         }
         Toast.show("已重命名文件夹为: $trimmed", ToastType.SUCCESS)
@@ -1039,36 +1197,14 @@ class PageManagerDelegate(
     }
 
     /**
-     * 移动视图至指定逻辑文件夹（targetFolderId 为 null 表示移回根目录）。
+     * 移动视图至指定物理文件夹（targetFolderId 为 null 表示移回根目录），同步更新 `page.id` 与磁盘路径。
      */
     fun moveViewToFolder(viewId: String, targetFolderId: String?, repo: TemplateRepository) {
-        val proj = state.project ?: return
-        val targetPage = proj.studioPages.find { it.id == viewId } ?: return
-        if (targetPage.folderId == targetFolderId) return
-        val updatedPages = proj.studioPages.map {
-            if (it.id == viewId) it.copy(folderId = targetFolderId) else it
-        }
-        val updatedProject = proj.copy(studioPages = updatedPages)
-        val updatedExpanded = if (targetFolderId != null) state.expandedViewFolderIds + targetFolderId else state.expandedViewFolderIds
-        val expandedChanged = updatedExpanded != state.expandedViewFolderIds
-        state = state.copy(
-            project = updatedProject,
-            expandedViewFolderIds = updatedExpanded,
-            hoveredViewFolderId = null
-        )
-        if (expandedChanged) {
-            viewport.saveWorkspaceLayout()
-        }
-        scope.launch {
-            repo.saveStudioPage(updatedProject.projectId, targetPage.copy(folderId = targetFolderId))
-            repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
-        }
-        val folderName = targetFolderId?.let { id -> updatedProject.studioViewFolders.find { it.id == id }?.name } ?: "根目录"
-        Toast.show("已将「$viewId」移动至 $folderName", ToastType.SUCCESS)
+        moveViewsToFolder(setOf(viewId), targetFolderId, repo)
     }
 
     /**
-     * 批量移动多个视图至指定逻辑文件夹（targetFolderId 为 null 表示移回根目录）。
+     * 批量移动多个视图至指定物理文件夹（targetFolderId 为 null 表示移回根目录），同步更新 `page.id` 与磁盘路径。
      */
     fun moveViewsToFolder(viewIds: Set<String>, targetFolderId: String?, repo: TemplateRepository) {
         val proj = state.project ?: return
@@ -1080,13 +1216,48 @@ class PageManagerDelegate(
             }
             return
         }
-        val moveIdSet = pagesToMove.map { it.id }.toSet()
-        val modifiedPages = mutableListOf<UIStudioPage>()
-        val updatedPages = proj.studioPages.map { page ->
-            if (page.id in moveIdSet) {
-                page.copy(folderId = targetFolderId).also { modifiedPages.add(it) }
+        val targetRelDir = repo.resolveFolderRelPath(targetFolderId, proj.studioViewFolders)
+        val existingIdsLower = proj.studioPages
+            .filterNot { it.id in pagesToMove.map { p -> p.id }.toSet() }
+            .map { it.id.lowercase() }
+            .toMutableSet()
+        val renameMap = mutableMapOf<String, String>()
+        val skippedNames = mutableListOf<String>()
+        for (page in pagesToMove) {
+            val baseName = page.displayName
+            val candidateId = if (targetRelDir.isNotEmpty()) "$targetRelDir/$baseName" else baseName
+            if (candidateId.lowercase() in existingIdsLower) {
+                skippedNames.add(baseName)
             } else {
-                page
+                existingIdsLower.add(candidateId.lowercase())
+                renameMap[page.id] = candidateId
+            }
+        }
+        if (renameMap.isEmpty()) {
+            if (state.hoveredViewFolderId != null) {
+                state = state.copy(hoveredViewFolderId = null)
+            }
+            Toast.show("目标目录已存在同名视图: ${skippedNames.joinToString("、")}", ToastType.ERROR)
+            return
+        }
+
+        fun rewriteTargets(blocks: List<UIStudioBlock>): List<UIStudioBlock> =
+            blocks.map { b ->
+                val mappedTarget = b.targetPageId?.let { renameMap[it] ?: it }
+                val mappedChildren = if (b.children.isNotEmpty()) rewriteTargets(b.children) else b.children
+                b.copy(targetPageId = mappedTarget, children = mappedChildren)
+            }
+
+        val movedPairs = mutableListOf<Pair<String, UIStudioPage>>()
+        val updatedPages = proj.studioPages.map { page ->
+            val newId = renameMap[page.id]
+            val rewrittenBlocks = rewriteTargets(page.blocks).bindParents()
+            if (newId != null) {
+                page.copy(id = newId, folderId = targetFolderId, blocks = rewrittenBlocks).also {
+                    movedPairs.add(page.id to it)
+                }
+            } else {
+                page.copy(blocks = rewrittenBlocks)
             }
         }
         val updatedProject = proj.copy(studioPages = updatedPages)
@@ -1098,6 +1269,12 @@ class PageManagerDelegate(
         val expandedChanged = updatedExpanded != state.expandedViewFolderIds
         state = state.copy(
             project = updatedProject,
+            openViewIds = state.openViewIds.map { renameMap[it] ?: it },
+            currentViewId = state.currentViewId?.let { renameMap[it] ?: it },
+            selectedViewIds = state.selectedViewIds.map { renameMap[it] ?: it }.toSet(),
+            lastSelectedViewId = state.lastSelectedViewId?.let { renameMap[it] ?: it },
+            dirtyPageIds = state.dirtyPageIds.map { renameMap[it] ?: it }.toSet(),
+            unloadedPageIds = state.unloadedPageIds.map { renameMap[it] ?: it }.toSet(),
             expandedViewFolderIds = updatedExpanded,
             hoveredViewFolderId = null
         )
@@ -1105,21 +1282,21 @@ class PageManagerDelegate(
             viewport.saveWorkspaceLayout()
         }
         scope.launch {
-            for (page in modifiedPages) {
-                repo.saveStudioPage(updatedProject.projectId, page)
+            for ((oldId, movedPage) in movedPairs) {
+                repo.moveStudioPageFile(updatedProject.projectId, oldId, movedPage.id, movedPage)
             }
             repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
         }
         val folderName = targetFolderId?.let { id ->
             updatedProject.studioViewFolders.find { it.id == id }?.name
         } ?: "根目录"
-        Toast.show("已将 ${modifiedPages.size} 个视图移动至 $folderName", ToastType.SUCCESS)
+        Toast.show("已将 ${movedPairs.size} 个视图移动至 $folderName", ToastType.SUCCESS)
     }
 
     /**
-     * 导入内置可编辑视图模板包（init / common）：
-     * - 自动创建或复用对应顶级逻辑文件夹（导出时强制合包为 {packageKey}.json）；
-     * - 全局查重，已存在的同名视图自动跳过不覆盖；
+     * 导入内置可编辑视图模板包（init / common / gameCommon）：
+     * - 自动创建或复用对应顶级目录及全部子目录（与磁盘 `pages/{packageKey}/...` 1:1 映射）；
+     * - 以完整逻辑路径 `page.id` 查重，跨包/跨子目录同名组件天然共存；
      * - 同步通过 StudioAssetManagerService 单一事实源导入模板引用的切片资源。
      */
     fun addBuiltInTemplatePackage(type: BuiltInViewPackageType, repo: TemplateRepository) {
@@ -1132,8 +1309,28 @@ class PageManagerDelegate(
             name = type.packageKey,
             parentId = null
         )
-        val updatedFolders = if (existingRootFolder == null) proj.studioViewFolders + targetFolder else proj.studioViewFolders
-        val candidatePages = BuiltInViewTemplates.createPages(type, targetFolder.id)
+        val bundle = BuiltInViewTemplates.createBundle(type, targetFolder)
+        val mergedFolders = proj.studioViewFolders.toMutableList()
+        if (existingRootFolder == null) {
+            mergedFolders.add(targetFolder)
+        }
+        val folderIdRemap = mutableMapOf<String, String>()
+        for (subFolder in bundle.folders) {
+            val mappedParentId = subFolder.parentId?.let { folderIdRemap[it] ?: it }
+            val existingSub = mergedFolders.firstOrNull {
+                it.parentId == mappedParentId && it.name.equals(subFolder.name, ignoreCase = true)
+            }
+            if (existingSub != null) {
+                folderIdRemap[subFolder.id] = existingSub.id
+            } else {
+                val created = subFolder.copy(parentId = mappedParentId)
+                mergedFolders.add(created)
+                folderIdRemap[subFolder.id] = created.id
+            }
+        }
+        val candidatePages = bundle.pages.map { page ->
+            page.copy(folderId = page.folderId?.let { folderIdRemap[it] ?: it })
+        }
 
         val existingIdsLower = proj.studioPages.map { it.id.lowercase() }.toMutableSet()
         val addedPages = mutableListOf<UIStudioPage>()
@@ -1156,7 +1353,7 @@ class PageManagerDelegate(
         val updatedPages = proj.studioPages + addedPages
         val updatedProject = proj.copy(
             studioPages = updatedPages,
-            studioViewFolders = updatedFolders
+            studioViewFolders = mergedFolders
         )
         val firstNew = addedPages.first()
         state = state.copy(
@@ -1219,6 +1416,156 @@ class PageManagerDelegate(
         viewport.saveWorkspaceLayout()
         val skipTip = if (skippedIds.isNotEmpty()) "（跳过重名: ${skippedIds.joinToString()}）" else ""
         Toast.show("已添加内置模板「${type.packageKey}」共 ${addedPages.size} 个可编辑视图$skipTip", ToastType.SUCCESS)
+    }
+
+    /**
+     * 获取尚未完全添加进当前项目的内置模板包数量
+     */
+    fun getRemainingBuiltInPackageCount(): Int {
+        val proj = state.project ?: return 0
+        val existingIdsLower = proj.studioPages.map { it.id.lowercase() }.toSet()
+        val dummyRoot = UIViewFolder(id = "dummy", name = "dummy", parentId = null)
+        return BuiltInViewPackageType.entries.count { type ->
+            BuiltInViewTemplates.createBundle(type, dummyRoot).pages.any { it.id.lowercase() !in existingIdsLower }
+        }
+    }
+
+    /**
+     * 一键添加全部尚未导入的内置模板包及其全部切片素材
+     */
+    fun addAllRemainingBuiltInTemplatePackages(repo: TemplateRepository) {
+        val proj = state.project ?: return
+        val mergedFolders = proj.studioViewFolders.toMutableList()
+        val existingIdsLower = proj.studioPages.map { it.id.lowercase() }.toMutableSet()
+        val addedPages = mutableListOf<UIStudioPage>()
+        val importedPackages = mutableListOf<Pair<BuiltInViewPackageType, Int>>()
+        val expandedRootIds = mutableListOf<String>()
+
+        for (type in BuiltInViewPackageType.entries) {
+            val existingRootFolder = mergedFolders.find {
+                it.parentId == null && it.name.equals(type.packageKey, ignoreCase = true)
+            }
+            val targetFolder = existingRootFolder ?: UIViewFolder(
+                id = "vf_builtin_${type.packageKey}_${getCurrentTimeMillis()}",
+                name = type.packageKey,
+                parentId = null
+            )
+            if (existingRootFolder == null) {
+                mergedFolders.add(targetFolder)
+            }
+            val bundle = BuiltInViewTemplates.createBundle(type, targetFolder)
+            val folderIdRemap = mutableMapOf<String, String>()
+            for (subFolder in bundle.folders) {
+                val mappedParentId = subFolder.parentId?.let { folderIdRemap[it] ?: it }
+                val existingSub = mergedFolders.firstOrNull {
+                    it.parentId == mappedParentId && it.name.equals(subFolder.name, ignoreCase = true)
+                }
+                if (existingSub != null) {
+                    folderIdRemap[subFolder.id] = existingSub.id
+                } else {
+                    val created = subFolder.copy(parentId = mappedParentId)
+                    mergedFolders.add(created)
+                    folderIdRemap[subFolder.id] = created.id
+                }
+            }
+            val candidatePages = bundle.pages.map { page ->
+                page.copy(folderId = page.folderId?.let { folderIdRemap[it] ?: it })
+            }
+            var pkgAddedCount = 0
+            for (page in candidatePages) {
+                val idLower = page.id.lowercase()
+                if (!existingIdsLower.contains(idLower)) {
+                    existingIdsLower.add(idLower)
+                    addedPages.add(page)
+                    pkgAddedCount++
+                }
+            }
+            if (pkgAddedCount > 0) {
+                importedPackages.add(type to pkgAddedCount)
+                expandedRootIds.add(targetFolder.id)
+            }
+        }
+
+        if (addedPages.isEmpty()) {
+            Toast.show("内置模板已全部添加", ToastType.INFO)
+            return
+        }
+
+        val updatedPages = proj.studioPages + addedPages
+        val updatedProject = proj.copy(
+            studioPages = updatedPages,
+            studioViewFolders = mergedFolders
+        )
+        val firstNew = addedPages.first()
+        state = state.copy(
+            project = updatedProject,
+            expandedViewFolderIds = state.expandedViewFolderIds + expandedRootIds,
+            openViewIds = if (state.openViewIds.contains(firstNew.id)) state.openViewIds else state.openViewIds + firstNew.id,
+            currentViewId = firstNew.id,
+            canvasWidth = firstNew.width,
+            canvasHeight = firstNew.height,
+            selectedBlockId = null,
+            leftBottomTab = UIStudioLeftBottomTab.HIERARCHY,
+            toolWindowLayout = state.toolWindowLayout.withActivated(UIStudioToolWindow.HIERARCHY)
+        )
+
+        scope.launch {
+            BackgroundTaskManager.startTask(
+                id = "page_add_template",
+                title = "导入内置模板包",
+                detail = "正在写入 ${importedPackages.size} 个模板包及素材资源...",
+                category = BackgroundTaskCategory.SYSTEM,
+                progress = 0.05f
+            )
+            try {
+                repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
+                var processedPackages = 0
+                for ((pkgType, _) in importedPackages) {
+                    val assetBytesMap = BuiltInTemplateResourceLoader.loadAssetBytes(pkgType.packageKey)
+                    val totalAssets = assetBytesMap.size
+                    var assetIndex = 0
+                    for ((fileName, bytes) in assetBytesMap) {
+                        assetIndex++
+                        val pkgBaseProgress = 0.1f + 0.9f * (processedPackages.toFloat() / importedPackages.size.toFloat())
+                        val pkgProgress = if (totalAssets > 0) {
+                            pkgBaseProgress + (0.9f / importedPackages.size.toFloat()) * (assetIndex.toFloat() / totalAssets.toFloat())
+                        } else {
+                            pkgBaseProgress
+                        }
+                        BackgroundTaskManager.updateTask(
+                            id = "page_add_template",
+                            detail = "正在导入「${pkgType.packageKey}」素材 ($assetIndex/$totalAssets): $fileName",
+                            progress = pkgProgress.coerceIn(0f, 0.99f)
+                        )
+                        StudioAssetManagerService.saveImageToLibrary(
+                            projectName = updatedProject.projectId,
+                            imageBytes = bytes,
+                            fileName = fileName,
+                            folderPath = pkgType.packageKey,
+                            isTransparent = true,
+                            autoRemoveBg = false,
+                            conflictPolicy = NameConflictPolicy.OVERWRITE,
+                            storage = repo.fileStorage,
+                            syncActiveWorkspace = true,
+                            showToast = false
+                        )
+                    }
+                    processedPackages++
+                }
+                BackgroundTaskManager.completeTask(
+                    "page_add_template",
+                    "已导入 ${importedPackages.size} 个模板包（共 ${addedPages.size} 个视图）"
+                )
+            } catch (e: CancellationException) {
+                BackgroundTaskManager.cancelTask("page_add_template", "已取消")
+                throw e
+            } catch (e: Exception) {
+                BackgroundTaskManager.failTask("page_add_template", e.message ?: "导入内置模板包失败")
+                throw e
+            }
+        }
+        viewport.saveWorkspaceLayout()
+        Toast.show("已添加 ${importedPackages.size} 个模板包，共 ${addedPages.size} 个可编辑视图", ToastType.SUCCESS)
     }
 
     /**

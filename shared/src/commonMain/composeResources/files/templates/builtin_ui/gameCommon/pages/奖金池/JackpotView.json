@@ -1,0 +1,23 @@
+{
+  "id": "奖金池/JackpotView",
+  "width": 121.0,
+  "height": 102.0,
+  "blocks": [
+    {
+      "id": "n0_oqi2",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/奖金池/JackpotBtn"
+    }
+  ],
+  "extensionType": "PANEL"
+}

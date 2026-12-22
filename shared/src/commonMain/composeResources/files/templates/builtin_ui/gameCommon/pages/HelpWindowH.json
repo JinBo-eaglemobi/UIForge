@@ -1,0 +1,38 @@
+{
+  "id": "HelpWindowH",
+  "width": 1067.0,
+  "height": 600.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/Component3"
+    },
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 911.0,
+        "top": 15.0,
+        "right": 1052.0,
+        "bottom": 171.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "COMPONENT",
+      "targetPageId": "common/按钮/普通变暗"
+    }
+  ],
+  "extensionType": "PANEL"
+}

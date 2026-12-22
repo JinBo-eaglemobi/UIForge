@@ -1,0 +1,194 @@
+{
+  "id": "BonusWinWindow",
+  "width": 720.0,
+  "height": 468.0,
+  "blocks": [
+    {
+      "id": "n0",
+      "bounds": {
+        "left": 114.0,
+        "top": 55.0,
+        "right": 360.0,
+        "bottom": 311.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "e7287ef91c1f90a2",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "n2",
+      "bounds": {
+        "left": 148.0,
+        "top": 112.0,
+        "right": 332.0,
+        "bottom": 272.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "d97e9782e7cead48",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "n4",
+      "bounds": {
+        "left": 159.0,
+        "top": 111.0,
+        "right": 326.0,
+        "bottom": 270.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "33bfc20e78dae477",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "n3",
+      "bounds": {
+        "left": 198.0,
+        "top": 288.0,
+        "right": 283.0,
+        "bottom": 331.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "101",
+        "textColor": "#000000",
+        "textSize": 20,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 4,
+        "autoSize": "both",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n5",
+      "bounds": {
+        "left": 354.0,
+        "top": 61.0,
+        "right": 599.0,
+        "bottom": 306.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "8a6689a2d13f3a6b",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "n6",
+      "bounds": {
+        "left": 437.0,
+        "top": 291.0,
+        "right": 522.0,
+        "bottom": 334.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "101",
+        "textColor": "#000000",
+        "textSize": 20,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 4,
+        "autoSize": "both",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n7",
+      "bounds": {
+        "left": 380.0,
+        "top": 82.0,
+        "right": 575.0,
+        "bottom": 288.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "IMAGE",
+      "assetHash": "f6b9709807e06389",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "STRETCH"
+      }
+    },
+    {
+      "id": "n8",
+      "bounds": {
+        "left": 453.0,
+        "top": 171.0,
+        "right": 504.0,
+        "bottom": 198.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "120P",
+        "textColor": "#6F1634",
+        "textSize": 20,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "both",
+        "singleLine": true
+      }
+    }
+  ],
+  "controllers": [
+    {
+      "name": "c1",
+      "pages": [
+        "0,金币",
+        "1,能量加金币"
+      ],
+      "selectedIndex": 1
+    }
+  ]
+}

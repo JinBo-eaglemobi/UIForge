@@ -1,0 +1,59 @@
+{
+  "id": "LineTypeItemH",
+  "width": 147.0,
+  "height": 64.0,
+  "blocks": [
+    {
+      "id": "n0_tq0v",
+      "bounds": {
+        "left": 35.0,
+        "top": 0.0,
+        "right": 147.0,
+        "bottom": 64.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "LIST",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
+        "layout": "pagination",
+        "lineGap": 5,
+        "colGap": 5,
+        "defaultItem": "gameCommon/LineItem"
+      }
+    },
+    {
+      "id": "n1_tq0v",
+      "bounds": {
+        "left": 0.0,
+        "top": 16.0,
+        "right": 19.0,
+        "bottom": 49.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "title",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "5",
+        "textColor": "#ffffff",
+        "textSize": 24,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "CENTER",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": false
+      }
+    }
+  ],
+  "extensionType": "LABEL"
+}

@@ -1,0 +1,59 @@
+{
+  "id": "奖金池/BonusView",
+  "width": 541.0,
+  "height": 300.0,
+  "blocks": [
+    {
+      "id": "n0_df8h",
+      "bounds": {
+        "left": 39.0,
+        "top": 113.0,
+        "right": 499.0,
+        "bottom": 187.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "You need to bet ksh [color=#fff112]100[/color] more to win [color=#fff112]1[/color] more bonus",
+        "textColor": "#ffffff",
+        "textSize": 30,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": true,
+        "leading": 0,
+        "autoSize": "height",
+        "singleLine": false
+      }
+    },
+    {
+      "id": "n1_df8h",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 541.0,
+        "bottom": 300.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "LIST",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
+        "layout": "column",
+        "lineGap": 8,
+        "colGap": 0,
+        "defaultItem": "gameCommon/奖金池/BonusItem"
+      }
+    }
+  ],
+  "extensionType": "PANEL"
+}

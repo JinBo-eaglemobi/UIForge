@@ -1,0 +1,108 @@
+{
+  "id": "AutoSpinSetupWindow",
+  "width": 503.0,
+  "height": 340.0,
+  "blocks": [
+    {
+      "id": "n0_xfaz",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "assetHash": "78588da733e8372c",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n1_xfaz",
+      "bounds": {
+        "left": 176.0,
+        "top": 7.0,
+        "right": 326.0,
+        "bottom": 41.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "AUTO SPINS",
+        "textColor": "#ffffff",
+        "textSize": 24,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n2_xfaz",
+      "bounds": {
+        "left": 22.0,
+        "top": 83.0,
+        "right": 474.0,
+        "bottom": 219.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "list",
+      "type": "LIST",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
+        "layout": "flow_hz",
+        "lineGap": 28,
+        "colGap": 18,
+        "defaultItem": "gameCommon/AutoSpinsItem"
+      }
+    },
+    {
+      "id": "n3_xfaz",
+      "bounds": {
+        "left": 55.0,
+        "top": 273.0,
+        "right": 215.0,
+        "bottom": 323.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "cancel",
+      "type": "COMPONENT",
+      "targetPageId": "common/按钮/普通变暗"
+    },
+    {
+      "id": "n4_xfaz",
+      "bounds": {
+        "left": 286.0,
+        "top": 273.0,
+        "right": 446.0,
+        "bottom": 323.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "ok",
+      "type": "COMPONENT",
+      "targetPageId": "common/按钮/普通变暗"
+    }
+  ],
+  "extensionType": "PANEL"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "CardDeck",
+  "width": 160.0,
+  "height": 247.0,
+  "blocks": [
+    {
+      "id": "n0_jqpc",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 160.0,
+        "bottom": 247.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "PANEL"
+}

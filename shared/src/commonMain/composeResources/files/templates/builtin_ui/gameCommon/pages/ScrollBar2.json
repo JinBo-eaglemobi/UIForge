@@ -1,0 +1,69 @@
+{
+  "id": "ScrollBar2",
+  "width": 16.0,
+  "height": 200.0,
+  "blocks": [
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 5.0,
+        "top": 0.0,
+        "right": 10.0,
+        "bottom": 200.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "IMAGE",
+      "assetHash": "1c50a9eb3ae011be",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "NINE_PATCH",
+        "ninePatchConfig": {
+          "left": 0,
+          "top": 14,
+          "right": 2,
+          "bottom": 42
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "bounds": {
+        "left": 5.0,
+        "top": 0.0,
+        "right": 10.0,
+        "bottom": 200.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "bar",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
+        "fillColor": "#FFFFFF",
+        "lineSize": 0,
+        "lineColor": "",
+        "cornerRadius": 0
+      }
+    },
+    {
+      "id": "n3",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 0.0,
+        "bottom": 0.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "grip",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/ScrollBar2_grip"
+    }
+  ],
+  "extensionType": "SCROLL_BAR"
+}

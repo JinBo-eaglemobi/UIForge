@@ -122,6 +122,7 @@ data class UIStudioState(
     val renamingBlockId: String? = null,
     val viewSearchQuery: String = "",
     val isNewViewDialogVisible: Boolean = false,
+    val newViewDialogInitialName: String = "",
     val isAiChatDialogVisible: Boolean = false,
     val leftPanelWidth: Dp = 280.dp,
     val rightPanelWidth: Dp = 320.dp,

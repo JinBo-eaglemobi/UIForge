@@ -1,0 +1,63 @@
+{
+  "id": "HelpWindow",
+  "width": 650.0,
+  "height": 900.0,
+  "blocks": [
+    {
+      "id": "n3_nrcy",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 650.0,
+        "bottom": 900.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "n3",
+      "type": "IMAGE",
+      "assetHash": "2038fb3835dd6ee2",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "NINE_PATCH",
+        "ninePatchConfig": {
+          "left": 11,
+          "top": 11,
+          "right": 20,
+          "bottom": 21
+        }
+      }
+    },
+    {
+      "id": "n2",
+      "bounds": {
+        "left": 15.0,
+        "top": 69.0,
+        "right": 635.0,
+        "bottom": 882.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n0",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/HelpContent"
+    },
+    {
+      "id": "n1",
+      "bounds": {
+        "left": 590.0,
+        "top": 20.0,
+        "right": 625.0,
+        "bottom": 55.0
+      },
+      "isVisible": true,
+      "isLocked": true,
+      "opacity": 1.0,
+      "name": "n1",
+      "type": "COMPONENT",
+      "targetPageId": "common/按钮/普通变暗"
+    }
+  ],
+  "extensionType": "PANEL"
+}

@@ -1,0 +1,36 @@
+{
+  "id": "Chat",
+  "width": 470.0,
+  "height": 190.0,
+  "blocks": [
+    {
+      "id": "chatContent",
+      "bounds": {
+        "left": 0.0,
+        "top": 0.0,
+        "right": 445.0,
+        "bottom": 24.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "",
+        "textColor": "#FFFFFF",
+        "textSize": 20,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 4,
+        "autoSize": "height",
+        "singleLine": false
+      }
+    }
+  ]
+}

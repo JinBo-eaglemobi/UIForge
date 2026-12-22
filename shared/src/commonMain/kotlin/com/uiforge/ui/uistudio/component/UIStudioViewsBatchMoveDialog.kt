@@ -12,8 +12,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.Icon
@@ -62,7 +63,7 @@ fun UIStudioViewsBatchMoveDialog(
 ) {
     val spacing = LocalAppSpacing.current
     val flattenedFolders = remember(folders) { flattenFoldersInTreeOrder(folders) }
-    val scrollState = rememberScrollState()
+    val listState = rememberLazyListState()
 
     AppDraggableAlertDialog(
         onDismissRequest = onDismiss,
@@ -92,45 +93,47 @@ fun UIStudioViewsBatchMoveDialog(
                         .fillMaxWidth()
                         .heightIn(max = spacing.codeBlockShortMaxHeight)
                 ) {
-                    Column(
+                    LazyColumn(
+                        state = listState,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .verticalScroll(scrollState)
-                            .padding(end = if (scrollState.maxValue > 0) spacing.formRowSpacing else 0.dp),
+                            .padding(end = if (listState.canScrollForward || listState.canScrollBackward) spacing.formRowSpacing else 0.dp),
                         verticalArrangement = Arrangement.spacedBy(spacing.inspectorRowSpacing)
                     ) {
                         // 根目录选项
-                        Surface(
-                            shape = AppShapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelectFolder(null) }
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.formRowSpacing)
+                        item(key = "__root__") {
+                            Surface(
+                                shape = AppShapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelectFolder(null) }
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Folder,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(spacing.iconStandardSize),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.width(spacing.small))
-                                Text(
-                                    text = stringResource(Res.string.uistudio_views_root_folder),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.formRowSpacing)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Folder,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(spacing.iconStandardSize),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(modifier = Modifier.width(spacing.small))
+                                    Text(
+                                        text = stringResource(Res.string.uistudio_views_root_folder),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                         }
 
                         // 按树形层级缩进展示全部文件夹选项
-                        flattenedFolders.forEach { (folder, depth) ->
+                        items(flattenedFolders, key = { it.first.id }) { (folder, depth) ->
                             Surface(
                                 shape = AppShapes.medium,
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
@@ -167,9 +170,9 @@ fun UIStudioViewsBatchMoveDialog(
                         }
                     }
 
-                    if (scrollState.maxValue > 0) {
+                    if (listState.canScrollForward || listState.canScrollBackward) {
                         VerticalScrollbarAdapter(
-                            scrollState = scrollState,
+                            scrollState = listState,
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
                                 .fillMaxHeight()

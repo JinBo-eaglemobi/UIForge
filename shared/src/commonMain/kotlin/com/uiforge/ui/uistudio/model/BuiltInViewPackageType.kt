@@ -10,5 +10,6 @@ enum class BuiltInViewPackageType(
     val packageKey: String
 ) {
     INIT_LAYOUT(packageKey = "init"),
-    COMMON_LAYOUT(packageKey = "common")
+    COMMON_LAYOUT(packageKey = "common"),
+    GAME_COMMON_LAYOUT(packageKey = "gameCommon")
 }

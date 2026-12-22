@@ -737,6 +737,9 @@
     <string name="view_menu_template_section">Editable System Packages</string>
     <string name="view_template_init_name">init (Init &amp; Prompts)</string>
     <string name="view_template_common_name">common (Waiting &amp; Notice)</string>
+    <string name="view_template_game_common_name">gameCommon (Game HUD &amp; Popups)</string>
+    <string name="view_template_add_all_remaining">Add All Remaining (%1$d)</string>
+    <string name="view_template_all_added">All Built-in Templates Added</string>
     <string name="view_drop_root_hint">Drop here to move to root (export as standalone JSON)</string>
     <string name="view_btn_new">New</string>
     <string name="view_btn_new_tip">Create view, folder, or add built-in template</string>
@@ -1454,8 +1457,13 @@
     <string name="onboarding_rerun_desc">Launch the first-time initialization wizard again to review preferences, workspace, and AI setup.</string>
     <string name="onboarding_ai_key_env_placeholder">•••••••• (Using env key)</string>
 
-    <!-- AI Chat Timeline Collapse -->
-    <string name="chat_timeline_steps_collapsed">Completed %1$d intermediate steps (%2$d tools / %3$d thoughts)</string>
-    <string name="chat_timeline_steps_expand">Expand</string>
-    <string name="chat_timeline_steps_collapse">Collapse intermediate steps</string>
+    <!-- GitHub Packages Auth Token -->
+    <string name="github_token_section_title">GitHub Packages Auth Token</string>
+    <string name="github_token_section_desc">Downloading game-lib requires a GitHub Classic PAT with read:packages scope, saved to user-level ~/.npmrc (never inside the project directory).</string>
+    <string name="github_token_status_configured">Configured</string>
+    <string name="github_token_status_missing">Not configured</string>
+    <string name="github_token_placeholder_configured">Configured — leave blank to keep, or enter a new Token to overwrite</string>
+    <string name="github_token_placeholder">ghp_... or github_pat_...</string>
+    <string name="github_token_toggle_visibility_cd">Toggle Token visibility</string>
+    <string name="github_token_required_error">A GitHub Packages Token is required before initializing dependencies to download game-lib.</string>
 </resources>

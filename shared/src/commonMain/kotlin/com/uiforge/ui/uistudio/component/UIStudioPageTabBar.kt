@@ -266,7 +266,7 @@ fun UIStudioPageTabBar(
                                         modifier = Modifier.size(spacing.inspectorInlineIconSize)
                                     )
                                     Text(
-                                        text = viewId,
+                                        text = page?.displayName ?: viewId.substringAfterLast('/'),
                                         style = dynamicTabStyle.copy(
                                             fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                                             textDecoration = if (isDeleted) TextDecoration.LineThrough else TextDecoration.None
@@ -465,7 +465,7 @@ fun UIStudioPageTabBar(
                                     val isDirty = state.dirtyPageIds.contains(viewId) && !isDeleted
 
                                     AppMenuItemRow(
-                                        title = viewId,
+                                        title = page?.displayName ?: viewId.substringAfterLast('/'),
                                         icon = if (isDeleted) Icons.Default.ErrorOutline else Icons.AutoMirrored.Filled.ViewQuilt,
                                         iconTint = if (isDeleted) MaterialTheme.colorScheme.error else null,
                                         textColor = if (isDeleted) MaterialTheme.colorScheme.error else null,

@@ -1,17 +1,18 @@
 package com.uiforge.ui.component.chat
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.uiforge.model.chat.ChatTimelineStep
 import com.uiforge.model.chat.ChatTimelineStepType
 import com.uiforge.model.chat.VisualChatMessage
 import com.uiforge.ui.common.VerticalScrollbarAdapter
@@ -26,22 +27,19 @@ import com.uiforge.ui.component.chat.scroll.ChatScrollToBottomButton
 import com.uiforge.ui.component.chat.scroll.ChatTimeDivider
 import com.uiforge.ui.component.markdown.AppMarkdown
 import com.uiforge.ui.theme.LocalAppSpacing
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
-import uiforge.composeapp.generated.resources.Res
-import uiforge.composeapp.generated.resources.chat_timeline_steps_collapse
-import uiforge.composeapp.generated.resources.chat_timeline_steps_collapsed
-import uiforge.composeapp.generated.resources.chat_timeline_steps_expand
 
-private const val TIMELINE_COLLAPSE_THRESHOLD = 10
-private const val TIMELINE_KEEP_TAIL_STEPS = 4
+private const val HISTORY_INITIAL_CHUNK_SIZE = 16
+private const val HISTORY_LOAD_MORE_CHUNK_SIZE = 16
+private const val HISTORY_LOAD_MORE_MIN_DELAY_MS = 350L
 
 /**
  * 全场景通用 AI 对话消息气泡流组件 (一文件一 Composable)
  *
  * 核心特性：
  * 1. 【步骤级虚拟化容器】：采用 [LazyColumn]，实现按消息与长思维链步骤级的虚拟化渲染，彻底根除深层嵌套海量布局导致的性能卡顿；
- * 2. 【超长中间步骤默认折叠】：超过阈值自动收起历史中间步骤，展示精简摘要，保持视口高度轻盈可读；
+ * 2. 【反向分段加载历史数据】：默认仅加载末尾一批消息/步骤，向上滑动到顶自动前置加载上一批并保持视口不跳动，直到加载至最开头；
  * 3. 【官方原生垂直滚动条】：接入 Compose 官方原生 [VerticalScrollbarAdapter](LazyListState)，滑块长度恒定稳定，拖拽极致丝滑；
  * 4. 【会话滚动位置记忆】：依托 [ChatScrollMemoryManager] 记录离开位置，退出去再进入无缝恢复，初次进入默认吸底看最新消息；
  * 5. 【悬浮直达底部胶囊】：向上翻阅历史时优雅浮现，新消息/打字中带未读红点，点击平滑直达最新；
@@ -79,8 +77,6 @@ fun CommonChatMessageList(
     val spacing = LocalAppSpacing.current
     val lazyListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-
-    val expandedStepGroups = remember(sessionId) { mutableStateMapOf<String, Boolean>() }
 
     // 标记当前 session 是否已有主动的用户滚动介入与是否已完成初次历史位置恢复
     var isUserInteracted by remember(sessionId) { mutableStateOf(false) }
@@ -122,6 +118,80 @@ fun CommonChatMessageList(
     val compressedCount = messages.count { it.isCompressed }
     val effectiveMessages = remember(messages) {
         if (messages.any { it.isCompressed }) messages.filter { !it.isCompressed } else messages
+    }
+
+    // 将 effectiveMessages 展平为虚拟化显示单元列表 (msgIndex, unitType, stepIndex)
+    // unitType: 0 - 时间分割线, 1 - 用户气泡或无 steps 模型气泡, 2 - 模型气泡单 step, 3 - 模型气泡 body
+    val allUnits = remember(effectiveMessages) {
+        val list = mutableListOf<Triple<Int, Int, Int>>()
+        effectiveMessages.forEachIndexed { msgIdx, msg ->
+            val prevMsg = if (msgIdx > 0) effectiveMessages[msgIdx - 1] else null
+            val showTimeDivider = prevMsg == null || (msg.timestamp - prevMsg.timestamp > 300_000L)
+            if (showTimeDivider && msg.timestamp > 0L) {
+                list.add(Triple(msgIdx, 0, -1))
+            }
+            if (msg.role == "user" || msg.timelineSteps.isEmpty()) {
+                list.add(Triple(msgIdx, 1, -1))
+            } else {
+                msg.timelineSteps.indices.forEach { stepIdx ->
+                    list.add(Triple(msgIdx, 2, stepIdx))
+                }
+                list.add(Triple(msgIdx, 3, -1))
+            }
+        }
+        list
+    }
+
+    // 反向分段加载历史数据状态机（按 sessionId 隔离）
+    var visibleUnitCount by remember(sessionId) { mutableStateOf(HISTORY_INITIAL_CHUNK_SIZE) }
+    var isLoadingMoreHistory by remember(sessionId) { mutableStateOf(false) }
+    val totalUnits = allUnits.size
+    val effectiveStart = (totalUnits - visibleUnitCount).coerceAtLeast(0)
+    val hasMoreHistory = effectiveStart > 0
+    val visibleUnits = remember(allUnits, effectiveStart) {
+        if (effectiveStart > 0) allUnits.subList(effectiveStart, totalUnits) else allUnits
+    }
+
+    fun loadMoreHistoryChunk() {
+        if (!hasMoreHistory || isLoadingMoreHistory) return
+        isLoadingMoreHistory = true
+        val prevStart = effectiveStart
+        val prevFirstIndex = lazyListState.firstVisibleItemIndex
+        val prevOffset = lazyListState.firstVisibleItemScrollOffset
+        val nextVisibleCount = (visibleUnitCount + HISTORY_LOAD_MORE_CHUNK_SIZE).coerceAtMost(totalUnits)
+        val newStart = (totalUnits - nextVisibleCount).coerceAtLeast(0)
+        val prepended = prevStart - newStart
+        val indicatorDelta = if (newStart > 0) 0 else -1
+        if (prepended <= 0) {
+            isLoadingMoreHistory = false
+            return
+        }
+        scope.launch {
+            try {
+                // 保证至少展示短暂加载动画，避免瞬间切换让用户误以为未触发加载
+                delay(HISTORY_LOAD_MORE_MIN_DELAY_MS)
+                visibleUnitCount = nextVisibleCount
+                withFrameNanos { }
+                val targetIdx = (prevFirstIndex + prepended + indicatorDelta).coerceAtLeast(0)
+                lazyListState.scrollToItem(targetIdx, prevOffset)
+            } finally {
+                isLoadingMoreHistory = false
+            }
+        }
+    }
+
+    // 向上滑动到顶自动前置加载上一批并保持视口不跳动
+    val currentHasMoreHistory by rememberUpdatedState(hasMoreHistory)
+    val currentIsLoadingMore by rememberUpdatedState(isLoadingMoreHistory)
+    LaunchedEffect(sessionId, hasRestoredScrollPosition) {
+        if (!hasRestoredScrollPosition) return@LaunchedEffect
+        snapshotFlow {
+            lazyListState.firstVisibleItemIndex to lazyListState.isScrollInProgress
+        }.collect { (firstIdx, _) ->
+            if (firstIdx <= 1 && currentHasMoreHistory && !currentIsLoadingMore) {
+                loadMoreHistoryChunk()
+            }
+        }
     }
 
     // 会话进入或布局测量完成时的滚动位置记忆恢复：绝不无脑把页面拽到最极限底端
@@ -230,53 +300,33 @@ fun CommonChatMessageList(
         }
     }
 
-    // 预计算每条消息对应的首个 LazyColumn item index，支持精确定向跳转
-    val messageItemIndexMap = remember(
-        effectiveMessages,
-        expandedStepGroups.toMap(),
-        compressedCount,
-        designMemoryContext
-    ) {
-        val map = mutableMapOf<String, Int>()
-        var currentIndex = 0
-        if (compressedCount > 0 || !designMemoryContext.isNullOrBlank()) {
-            currentIndex++
-        }
-        effectiveMessages.forEachIndexed { index, msg ->
-            val prevMsg = if (index > 0) effectiveMessages[index - 1] else null
-            val showTimeDivider = prevMsg == null || (msg.timestamp - prevMsg.timestamp > 300_000L)
-            if (showTimeDivider && msg.timestamp > 0L) {
-                currentIndex++
-            }
-            map[msg.id] = currentIndex
-            if (msg.role == "user" || msg.timelineSteps.isEmpty()) {
-                currentIndex++
-            } else {
-                val isCollapsible = msg.timelineSteps.size > TIMELINE_COLLAPSE_THRESHOLD
-                val isGroupExpanded = expandedStepGroups[msg.id] == true
-                if (isCollapsible && !isGroupExpanded) {
-                    currentIndex++ // summary
-                    val hiddenCount = msg.timelineSteps.size - TIMELINE_KEEP_TAIL_STEPS
-                    val visibleCount = msg.timelineSteps.size - hiddenCount
-                    currentIndex += visibleCount
-                } else {
-                    if (isCollapsible) {
-                        currentIndex++ // toggle
-                    }
-                    currentIndex += msg.timelineSteps.size
-                }
-                currentIndex++ // body
-            }
-        }
-        map
-    }
-
     // 定向跳转至指定消息位置（来自 AI 生图资产管理等外部导航）
-    val targetIndex = targetScrollMessageId?.let { messageItemIndexMap[it] }
-    LaunchedEffect(targetScrollMessageId, targetIndex) {
-        if (targetScrollMessageId != null && targetIndex != null) {
+    LaunchedEffect(targetScrollMessageId) {
+        val targetId = targetScrollMessageId ?: return@LaunchedEffect
+        // 找到该消息的首个单元全局下标
+        val globalIdx = allUnits.indexOfFirst { unit ->
+            val msg = effectiveMessages.getOrNull(unit.first)
+            msg?.id == targetId
+        }
+        if (globalIdx >= 0) {
+            // 若该单元尚未处于可见视口窗口，自动扩容以包含该单元
+            if (globalIdx < effectiveStart) {
+                visibleUnitCount = (totalUnits - globalIdx).coerceAtLeast(visibleUnitCount)
+                withFrameNanos { }
+            }
+            // 重新计算可见列表中的目标项 index
+            val currentEffectiveStart = (totalUnits - visibleUnitCount).coerceAtLeast(0)
+            val visibleUnitIndex = (globalIdx - currentEffectiveStart).coerceAtLeast(0)
+            val headerDelta = if (currentEffectiveStart > 0) {
+                1 // history_load_more_indicator
+            } else if (compressedCount > 0 || !designMemoryContext.isNullOrBlank()) {
+                1 // compressed_history_card
+            } else {
+                0
+            }
+            val targetItemIndex = visibleUnitIndex + headerDelta
             shouldStickToBottom = false
-            lazyListState.animateScrollToItem(targetIndex)
+            lazyListState.animateScrollToItem(targetItemIndex)
             onTargetScrollConsumed()
         }
     }
@@ -311,12 +361,44 @@ fun CommonChatMessageList(
                             contentPadding = PaddingValues(vertical = spacing.medium),
                             verticalArrangement = Arrangement.spacedBy(spacing.medium)
                         ) {
-                            val estimatedTokensSaved = messages.filter { it.isCompressed }.sumOf {
-                                it.prompt.length + it.textZh.length + it.textEn.length
-                            } / 2
-
-                            // 若存在长对话结晶或设计记忆摘要，在列表最顶部以折叠卡片形式渲染
-                            if (compressedCount > 0 || !designMemoryContext.isNullOrBlank()) {
+                            // 1. 历史加载指示器 / 结晶与摘要卡片
+                            if (hasMoreHistory) {
+                                item(key = "history_load_more_indicator") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(enabled = !isLoadingMoreHistory) {
+                                                loadMoreHistoryChunk()
+                                            }
+                                            .padding(vertical = spacing.small),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (isLoadingMoreHistory) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(14.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Spacer(Modifier.width(spacing.small))
+                                            Text(
+                                                text = "正在加载更早记录...",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "加载更早记录 (剩余 ${effectiveStart} 条)",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            } else if (compressedCount > 0 || !designMemoryContext.isNullOrBlank()) {
+                                val estimatedTokensSaved = messages.filter { it.isCompressed }.sumOf {
+                                    it.prompt.length + it.textZh.length + it.textEn.length
+                                } / 2
                                 item(key = "compressed_history_card") {
                                     CompressedHistoryCard(
                                         compressedCount = compressedCount,
@@ -327,175 +409,103 @@ fun CommonChatMessageList(
                                 }
                             }
 
-                            effectiveMessages.forEachIndexed { index, msg ->
-                                // 智能时间分组标签 (相隔超 5 分钟自动插入居中标签)
-                                val prevMsg = if (index > 0) effectiveMessages[index - 1] else null
-                                val showTimeDivider = prevMsg == null || (msg.timestamp - prevMsg.timestamp > 300_000L)
-                                if (showTimeDivider && msg.timestamp > 0L) {
-                                    item(key = "time_divider_${msg.id}_${msg.timestamp}") {
-                                        ChatTimeDivider(timestamp = msg.timestamp)
-                                    }
-                                }
-
-                                if (msg.role == "user") {
-                                    item(key = msg.id) {
-                                        CommonUserBubble(
-                                            message = msg,
-                                            maxBubbleWidth = maxBubbleWidth,
-                                            onImageClick = onImageClick,
-                                            onMentionClick = onMentionClick,
-                                            onEditRequested = onEditRequested,
-                                            onRegenerateRequested = onRegenerateRequested,
-                                            onDeleteRequested = onDeleteRequested
-                                        )
-                                    }
-                                } else if (msg.timelineSteps.isEmpty()) {
-                                    // 兼容历史旧会话 JSON：直接走原版 CommonModelBubble
-                                    val isCurrentModelGenerating = isGenerating && (index == effectiveMessages.lastIndex)
-                                    item(key = msg.id) {
-                                        CommonModelBubble(
-                                            message = msg,
-                                            maxBubbleWidth = maxBubbleWidth,
-                                            isGenerating = isCurrentModelGenerating,
-                                            streamingText = if (isCurrentModelGenerating) streamingText else "",
-                                            onImageClick = onImageClick,
-                                            onVariantIndexChanged = { newIdx ->
-                                                onVariantIndexChanged?.invoke(msg, newIdx)
-                                            },
-                                            onRegenerateRequested = onRegenerateRequested,
-                                            onDeleteRequested = onDeleteRequested,
-                                            onOpenViewRequested = onOpenViewRequested,
-                                            onContinueExecution = onContinueExecution,
-                                            imageActions = imageActions,
-                                            messageActions = messageActions
-                                        )
-                                    }
-                                } else {
-                                    val isCurrentModelGenerating = isGenerating && (index == effectiveMessages.lastIndex)
-                                    val modelText = msg.effectiveText
-                                    val effectiveDisplayText = if (modelText.isNotBlank()) modelText else if (isCurrentModelGenerating) streamingText else ""
-
-                                    val isCollapsible = msg.timelineSteps.size > TIMELINE_COLLAPSE_THRESHOLD
-                                    val isGroupExpanded = expandedStepGroups[msg.id] == true
-
-                                    val visibleSteps: List<ChatTimelineStep>
-                                    val startIndex: Int
-
-                                    if (isCollapsible && !isGroupExpanded) {
-                                        val hiddenCount = msg.timelineSteps.size - TIMELINE_KEEP_TAIL_STEPS
-                                        val hiddenSteps = msg.timelineSteps.subList(0, hiddenCount)
-                                        val toolCount = hiddenSteps.count { it.type == ChatTimelineStepType.TOOL_CALL }
-                                        val thinkCount = hiddenSteps.count { it.type == ChatTimelineStepType.THINKING }
-
-                                        item(key = "${msg.id}_collapsed_summary") {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth().padding(start = 40.dp),
-                                                horizontalArrangement = Arrangement.Start
-                                            ) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                                                    modifier = Modifier.widthIn(max = maxBubbleWidth)
-                                                ) {
+                            // 2. 虚拟化可见单元流渲染
+                            visibleUnits.forEach { unit ->
+                                val (msgIdx, unitType, stepIdx) = unit
+                                val msg = effectiveMessages.getOrNull(msgIdx)
+                                if (msg != null) {
+                                    when (unitType) {
+                                        0 -> {
+                                            // 时间分割线
+                                            item(key = "time_divider_${msg.id}_${msg.timestamp}") {
+                                                ChatTimeDivider(timestamp = msg.timestamp)
+                                            }
+                                        }
+                                        1 -> {
+                                            // 用户气泡或无 steps 模型气泡
+                                            if (msg.role == "user") {
+                                                item(key = msg.id) {
+                                                    CommonUserBubble(
+                                                        message = msg,
+                                                        maxBubbleWidth = maxBubbleWidth,
+                                                        onImageClick = onImageClick,
+                                                        onMentionClick = onMentionClick,
+                                                        onEditRequested = onEditRequested,
+                                                        onRegenerateRequested = onRegenerateRequested,
+                                                        onDeleteRequested = onDeleteRequested
+                                                    )
+                                                }
+                                            } else {
+                                                val isCurrentModelGenerating = isGenerating && (msgIdx == effectiveMessages.lastIndex)
+                                                item(key = msg.id) {
+                                                    CommonModelBubble(
+                                                        message = msg,
+                                                        maxBubbleWidth = maxBubbleWidth,
+                                                        isGenerating = isCurrentModelGenerating,
+                                                        streamingText = if (isCurrentModelGenerating) streamingText else "",
+                                                        onImageClick = onImageClick,
+                                                        onVariantIndexChanged = { newIdx ->
+                                                            onVariantIndexChanged?.invoke(msg, newIdx)
+                                                        },
+                                                        onRegenerateRequested = onRegenerateRequested,
+                                                        onDeleteRequested = onDeleteRequested,
+                                                        onOpenViewRequested = onOpenViewRequested,
+                                                        onContinueExecution = onContinueExecution,
+                                                        imageActions = imageActions,
+                                                        messageActions = messageActions
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        2 -> {
+                                            // 模型气泡的单个 timeline step
+                                            val step = msg.timelineSteps.getOrNull(stepIdx)
+                                            if (step != null) {
+                                                val isCurrentModelGenerating = isGenerating && (msgIdx == effectiveMessages.lastIndex)
+                                                val modelText = msg.effectiveText
+                                                val effectiveDisplayText = if (modelText.isNotBlank()) modelText else if (isCurrentModelGenerating) streamingText else ""
+                                                item(key = "${msg.id}_step_${stepIdx}_${step.id}") {
                                                     Row(
-                                                        modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.SpaceBetween
+                                                        modifier = Modifier.fillMaxWidth().padding(start = 40.dp),
+                                                        horizontalArrangement = Arrangement.Start
                                                     ) {
-                                                        Text(
-                                                            text = stringResource(
-                                                                Res.string.chat_timeline_steps_collapsed,
-                                                                hiddenCount,
-                                                                toolCount,
-                                                                thinkCount
-                                                            ),
-                                                            style = MaterialTheme.typography.bodySmall,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                        Spacer(Modifier.width(spacing.small))
-                                                        TextButton(
-                                                            onClick = { expandedStepGroups[msg.id] = true },
-                                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                                                        ) {
-                                                            Text(
-                                                                text = stringResource(Res.string.chat_timeline_steps_expand),
-                                                                style = MaterialTheme.typography.labelMedium,
-                                                                color = MaterialTheme.colorScheme.primary
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        startIndex = hiddenCount
-                                        visibleSteps = msg.timelineSteps.subList(hiddenCount, msg.timelineSteps.size)
-                                    } else {
-                                        if (isCollapsible) {
-                                            item(key = "${msg.id}_collapse_toggle") {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth().padding(start = 40.dp),
-                                                    horizontalArrangement = Arrangement.Start
-                                                ) {
-                                                    TextButton(
-                                                        onClick = { expandedStepGroups[msg.id] = false },
-                                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = stringResource(Res.string.chat_timeline_steps_collapse),
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = MaterialTheme.colorScheme.primary
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        startIndex = 0
-                                        visibleSteps = msg.timelineSteps
-                                    }
-
-                                    visibleSteps.forEachIndexed { relativeIndex, step ->
-                                        val stepIndex = startIndex + relativeIndex
-                                        item(key = "${msg.id}_step_${stepIndex}_${step.id}") {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth().padding(start = 40.dp),
-                                                horizontalArrangement = Arrangement.Start
-                                            ) {
-                                                Box(modifier = Modifier.widthIn(max = maxBubbleWidth)) {
-                                                    when (step.type) {
-                                                        ChatTimelineStepType.THINKING -> {
-                                                            val stepThought = step.thought.orEmpty()
-                                                            val stepThinking = isCurrentModelGenerating && !step.isThinkingComplete && !msg.isError
-                                                            if (stepThought.isNotBlank() || stepThinking) {
-                                                                ThinkingProcessCard(
-                                                                    thought = stepThought,
-                                                                    isThinking = stepThinking,
-                                                                    durationMs = step.durationMs,
-                                                                    cardKey = "${msg.id}_${step.id}"
-                                                                )
-                                                            }
-                                                        }
-                                                        ChatTimelineStepType.TOOL_CALL -> {
-                                                            val matchedRecord = step.toolCallIndex?.let { msg.toolCalls.getOrNull(it) }
-                                                                ?: step.toolCallId?.let { targetId ->
-                                                                    msg.toolCalls.firstOrNull {
-                                                                        (it.callId != null && it.callId == targetId) ||
-                                                                            (it.id.isNotBlank() && it.id == targetId)
+                                                        Box(modifier = Modifier.widthIn(max = maxBubbleWidth)) {
+                                                            when (step.type) {
+                                                                ChatTimelineStepType.THINKING -> {
+                                                                    val stepThought = step.thought.orEmpty()
+                                                                    val stepThinking = isCurrentModelGenerating && !step.isThinkingComplete && !msg.isError
+                                                                    if (stepThought.isNotBlank() || stepThinking) {
+                                                                     ThinkingProcessCard(
+                                                                            thought = stepThought,
+                                                                            isThinking = stepThinking,
+                                                                            durationMs = step.durationMs,
+                                                                            cardKey = "${msg.id}_${step.id}"
+                                                                        )
                                                                     }
                                                                 }
-                                                            if (matchedRecord != null) {
-                                                                ToolExecutionStatusCard(
-                                                                    record = matchedRecord,
-                                                                    onImageClick = onImageClick,
-                                                                    imageActions = imageActions
-                                                                )
-                                                            }
-                                                        }
-                                                        ChatTimelineStepType.TEXT -> {
-                                                            val stepText = step.text?.takeIf { it.isNotBlank() }
-                                                            if (stepText != null && stepText != effectiveDisplayText) {
-                                                                SelectionContainer {
-                                                                    AppMarkdown(content = stepText)
+                                                                ChatTimelineStepType.TOOL_CALL -> {
+                                                                    val matchedRecord = step.toolCallIndex?.let { msg.toolCalls.getOrNull(it) }
+                                                                        ?: step.toolCallId?.let { targetId ->
+                                                                            msg.toolCalls.firstOrNull {
+                                                                                (it.callId != null && it.callId == targetId) ||
+                                                                                    (it.id.isNotBlank() && it.id == targetId)
+                                                                            }
+                                                                        }
+                                                                    if (matchedRecord != null) {
+                                                                        ToolExecutionStatusCard(
+                                                                            record = matchedRecord,
+                                                                            onImageClick = onImageClick,
+                                                                            imageActions = imageActions
+                                                                        )
+                                                                    }
+                                                                }
+                                                                ChatTimelineStepType.TEXT -> {
+                                                                    val stepText = step.text?.takeIf { it.isNotBlank() }
+                                                                    if (stepText != null && stepText != effectiveDisplayText) {
+                                                                        SelectionContainer {
+                                                                            AppMarkdown(content = stepText)
+                                                                        }
+                                                                    }
                                                                 }
                                                             }
                                                         }
@@ -503,32 +513,34 @@ fun CommonChatMessageList(
                                                 }
                                             }
                                         }
-                                    }
-
-                                    // 正文/尾部 body 项：复用 CommonModelBubble 完整能力
-                                    item(key = "${msg.id}_body") {
-                                        val bodyMessage = msg.copy(
-                                            timelineSteps = emptyList(),
-                                            toolCalls = emptyList(),
-                                            thought = null,
-                                            interactionId = msg.interactionId ?: if (msg.toolCalls.isNotEmpty()) "recoverable_${msg.id}" else null
-                                        )
-                                        CommonModelBubble(
-                                            message = bodyMessage,
-                                            maxBubbleWidth = maxBubbleWidth,
-                                            isGenerating = isCurrentModelGenerating,
-                                            streamingText = if (isCurrentModelGenerating) streamingText else "",
-                                            onImageClick = onImageClick,
-                                            onVariantIndexChanged = { newIdx ->
-                                                onVariantIndexChanged?.invoke(msg, newIdx)
-                                            },
-                                            onRegenerateRequested = onRegenerateRequested,
-                                            onDeleteRequested = onDeleteRequested,
-                                            onOpenViewRequested = onOpenViewRequested,
-                                            onContinueExecution = onContinueExecution,
-                                            imageActions = imageActions,
-                                            messageActions = messageActions
-                                        )
+                                        3 -> {
+                                            // 模型气泡的 body 项
+                                            val isCurrentModelGenerating = isGenerating && (msgIdx == effectiveMessages.lastIndex)
+                                            item(key = "${msg.id}_body") {
+                                                val bodyMessage = msg.copy(
+                                                    timelineSteps = emptyList(),
+                                                    toolCalls = emptyList(),
+                                                    thought = null,
+                                                    interactionId = msg.interactionId ?: if (msg.toolCalls.isNotEmpty()) "recoverable_${msg.id}" else null
+                                                )
+                                                CommonModelBubble(
+                                                    message = bodyMessage,
+                                                    maxBubbleWidth = maxBubbleWidth,
+                                                    isGenerating = isCurrentModelGenerating,
+                                                    streamingText = if (isCurrentModelGenerating) streamingText else "",
+                                                    onImageClick = onImageClick,
+                                                    onVariantIndexChanged = { newIdx ->
+                                                        onVariantIndexChanged?.invoke(msg, newIdx)
+                                                    },
+                                                    onRegenerateRequested = onRegenerateRequested,
+                                                    onDeleteRequested = onDeleteRequested,
+                                                    onOpenViewRequested = onOpenViewRequested,
+                                                    onContinueExecution = onContinueExecution,
+                                                    imageActions = imageActions,
+                                                    messageActions = messageActions
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

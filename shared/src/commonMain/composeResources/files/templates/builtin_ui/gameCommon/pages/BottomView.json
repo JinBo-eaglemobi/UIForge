@@ -1,0 +1,249 @@
+{
+  "id": "BottomView",
+  "width": 720.0,
+  "height": 170.0,
+  "blocks": [
+    {
+      "id": "n0_d04s",
+      "bounds": {
+        "left": 518.0,
+        "top": 15.0,
+        "right": 704.0,
+        "bottom": 97.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "spin",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n1_d04s",
+      "bounds": {
+        "left": 521.0,
+        "top": 110.0,
+        "right": 701.0,
+        "bottom": 155.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "autoSpin",
+      "type": "COMPONENT",
+      "targetPageId": "common/按钮/复选"
+    },
+    {
+      "id": "n2_d04s",
+      "bounds": {
+        "left": 16.0,
+        "top": 15.0,
+        "right": 16.0,
+        "bottom": 15.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "lineStake",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/StakeView"
+    },
+    {
+      "id": "n3_d04s",
+      "bounds": {
+        "left": 16.0,
+        "top": 89.0,
+        "right": 16.0,
+        "bottom": 89.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "betStake",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/StakeView"
+    },
+    {
+      "id": "n4_bro4",
+      "bounds": {
+        "left": 194.0,
+        "top": 15.0,
+        "right": 494.0,
+        "bottom": 155.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "infoBg",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n6_bro4",
+      "bounds": {
+        "left": 197.0,
+        "top": 73.0,
+        "right": 249.0,
+        "bottom": 99.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "stakeTitle",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "Stake",
+        "textColor": "#ffffff",
+        "textSize": 18,
+        "isBold": false,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n7_bro4",
+      "bounds": {
+        "left": 197.0,
+        "top": 26.0,
+        "right": 239.0,
+        "bottom": 53.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "winIcon",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n8_bro4",
+      "bounds": {
+        "left": 474.0,
+        "top": 73.0,
+        "right": 489.0,
+        "bottom": 99.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "stake",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "0",
+        "textColor": "#ffffff",
+        "textSize": 18,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n9_bro4",
+      "bounds": {
+        "left": 473.0,
+        "top": 24.0,
+        "right": 490.0,
+        "bottom": 55.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "win",
+      "type": "TEXT",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.TextProperties",
+        "text": "0",
+        "textColor": "#ffffff",
+        "textSize": 22,
+        "isBold": true,
+        "isItalic": false,
+        "horizontalAlign": "LEFT",
+        "verticalAlign": "TOP",
+        "strokeColor": "",
+        "strokeWidth": 0.0,
+        "isUbb": false,
+        "leading": 0,
+        "autoSize": "none",
+        "singleLine": true
+      }
+    },
+    {
+      "id": "n10_bro4",
+      "bounds": {
+        "left": 194.0,
+        "top": 108.0,
+        "right": 194.0,
+        "bottom": 108.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "coupons",
+      "type": "COMPONENT",
+      "targetPageId": "gameCommon/ActivityButton"
+    },
+    {
+      "id": "n11_l77o",
+      "bounds": {
+        "left": 670.0,
+        "top": -39.0,
+        "right": 720.0,
+        "bottom": -9.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "turbo",
+      "type": "IMAGE",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    },
+    {
+      "id": "n12_l77o",
+      "bounds": {
+        "left": 561.0,
+        "top": -102.0,
+        "right": 561.0,
+        "bottom": -102.0
+      },
+      "isVisible": true,
+      "isLocked": false,
+      "opacity": 1.0,
+      "name": "n12",
+      "type": "IMAGE",
+      "assetHash": "c16e71381680512d",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
+        "resizeMode": "SCALE_TO_FIT"
+      }
+    }
+  ],
+  "extensionType": "PANEL"
+}

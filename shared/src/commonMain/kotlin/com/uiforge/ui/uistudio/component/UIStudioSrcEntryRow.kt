@@ -44,9 +44,7 @@ fun UIStudioSrcEntryRow(
         entry.name.endsWith(".json", ignoreCase = true)
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = spacing.extraLarge * depth)
+        modifier = modifier.fillMaxWidth()
     ) {
         Surface(
             shape = RoundedCornerShape(spacing.small),
@@ -63,7 +61,7 @@ fun UIStudioSrcEntryRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = spacing.small, vertical = spacing.extraSmall),
+                    .padding(start = spacing.small + spacing.medium * depth, end = spacing.small, top = spacing.extraSmall, bottom = spacing.extraSmall),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
             ) {
