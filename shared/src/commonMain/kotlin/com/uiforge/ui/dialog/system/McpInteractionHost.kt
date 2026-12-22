@@ -120,6 +120,7 @@ fun McpInteractionHost(
     }
 
     pendingConfirmation?.let { req ->
+        var rememberChecked by remember(req.id) { mutableStateOf(false) }
         val lineCount = req.message.count { it == '\n' }
         val dialogWidth = when {
             "```" in req.message || req.message.length > 400 || lineCount >= 10 -> LocalAppSpacing.current.dialogLargeWidth
@@ -143,38 +144,64 @@ fun McpInteractionHost(
             },
             text = {
                 val scrollState = rememberScrollState()
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 520.dp)
-                ) {
-                    SelectionContainer {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .verticalScroll(scrollState)
-                                .padding(end = if (scrollState.maxValue > 0) 12.dp else 0.dp)
-                        ) {
-                            AppMarkdown(
-                                content = req.message,
-                                modifier = Modifier.fillMaxWidth()
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 520.dp)
+                    ) {
+                        SelectionContainer {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(scrollState)
+                                    .padding(end = if (scrollState.maxValue > 0) 12.dp else 0.dp)
+                            ) {
+                                AppMarkdown(
+                                    content = req.message,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        if (scrollState.maxValue > 0) {
+                            VerticalScrollbarAdapter(
+                                scrollState = scrollState,
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .fillMaxHeight()
                             )
                         }
                     }
-                    if (scrollState.maxValue > 0) {
-                        VerticalScrollbarAdapter(
-                            scrollState = scrollState,
-                            modifier = Modifier
-                                .align(Alignment.CenterEnd)
-                                .fillMaxHeight()
+                    if (!req.rememberOptionLabel.isNullOrBlank()) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(top = LocalAppSpacing.current.small),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { rememberChecked = !rememberChecked }
+                                .padding(top = LocalAppSpacing.current.extraSmall),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = rememberChecked,
+                                onCheckedChange = { rememberChecked = it }
+                            )
+                            Spacer(modifier = Modifier.width(LocalAppSpacing.current.extraSmall))
+                            Text(
+                                text = req.rememberOptionLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        coroutineScope.launch { bridge.completeConfirmation(req.id, true) }
+                        coroutineScope.launch { bridge.completeConfirmation(req.id, true, rememberChecked) }
                         pendingConfirmation = null
                     },
                     colors = if (req.isDestructive) {
@@ -189,7 +216,7 @@ fun McpInteractionHost(
             dismissButton = {
                 TextButton(
                     onClick = {
-                        coroutineScope.launch { bridge.completeConfirmation(req.id, false) }
+                        coroutineScope.launch { bridge.completeConfirmation(req.id, false, false) }
                         pendingConfirmation = null
                     }
                 ) {

@@ -29,7 +29,8 @@ sealed interface McpInteractionRequest {
         val confirmText: String,
         val dismissText: String,
         val isDestructive: Boolean,
-        val timeoutMs: Long
+        val timeoutMs: Long,
+        val rememberOptionLabel: String? = null
     ) : McpInteractionRequest
 
     /**
@@ -100,7 +101,8 @@ data class QuestionAnswer(
  */
 data class ConfirmationResult(
     val approved: Boolean,
-    val reason: String // "user_confirmed", "user_rejected", "timeout", "ui_unreachable"
+    val reason: String, // "user_confirmed", "user_rejected", "timeout", "ui_unreachable"
+    val rememberSelected: Boolean = false
 )
 
 /**
@@ -130,7 +132,7 @@ object McpInteractionBridge {
     val activeDecision: StateFlow<McpInteractionRequest?> = _activeDecision.asStateFlow()
 
     private val mapMutex = Mutex()
-    private val confirmationDeferreds = LinkedHashMap<Long, CompletableDeferred<Boolean>>()
+    private val confirmationDeferreds = LinkedHashMap<Long, CompletableDeferred<Pair<Boolean, Boolean>>>()
     private val choiceDeferreds = LinkedHashMap<Long, CompletableDeferred<Int?>>()
     private val questionDeferreds = LinkedHashMap<Long, CompletableDeferred<QuestionAnswer?>>()
 
@@ -158,14 +160,15 @@ object McpInteractionBridge {
         confirmText: String = "允许执行",
         dismissText: String = "拒绝",
         isDestructive: Boolean = false,
-        timeoutMs: Long = Long.MAX_VALUE
+        timeoutMs: Long = Long.MAX_VALUE,
+        rememberOptionLabel: String? = null
     ): ConfirmationResult {
         if (!isHostActive) {
             return ConfirmationResult(approved = false, reason = "ui_unreachable")
         }
 
         val reqId = getCurrentTimeMillis()
-        val deferred = CompletableDeferred<Boolean>()
+        val deferred = CompletableDeferred<Pair<Boolean, Boolean>>()
         mapMutex.withLock {
             confirmationDeferreds[reqId] = deferred
         }
@@ -177,7 +180,8 @@ object McpInteractionBridge {
             confirmText = confirmText,
             dismissText = dismissText,
             isDestructive = isDestructive,
-            timeoutMs = timeoutMs
+            timeoutMs = timeoutMs,
+            rememberOptionLabel = rememberOptionLabel
         )
 
         val emitted = _requests.tryEmit(request)
@@ -190,19 +194,19 @@ object McpInteractionBridge {
         _activeDecision.value = request
 
         return try {
-            val approved = if (timeoutMs <= 0L || timeoutMs == Long.MAX_VALUE) {
+            val decision = if (timeoutMs <= 0L || timeoutMs == Long.MAX_VALUE) {
                 deferred.await()
             } else {
                 withTimeoutOrNull(timeoutMs) {
                     deferred.await()
                 }
             }
-            if (approved == null) {
-                ConfirmationResult(approved = false, reason = "timeout")
-            } else if (approved) {
-                ConfirmationResult(approved = true, reason = "user_confirmed")
+            if (decision == null) {
+                ConfirmationResult(approved = false, reason = "timeout", rememberSelected = false)
+            } else if (decision.first) {
+                ConfirmationResult(approved = true, reason = "user_confirmed", rememberSelected = decision.second)
             } else {
-                ConfirmationResult(approved = false, reason = "user_rejected")
+                ConfirmationResult(approved = false, reason = "user_rejected", rememberSelected = false)
             }
         } finally {
             val removed = mapMutex.withLock {
@@ -303,11 +307,11 @@ object McpInteractionBridge {
     /**
      * 前台 UI 宿主提交确认结果
      */
-    suspend fun completeConfirmation(requestId: Long, approved: Boolean): Boolean {
+    suspend fun completeConfirmation(requestId: Long, approved: Boolean, rememberSelected: Boolean = false): Boolean {
         val deferred = mapMutex.withLock {
             confirmationDeferreds.remove(requestId)
         } ?: return false
-        val completed = deferred.complete(approved)
+        val completed = deferred.complete(approved to (approved && rememberSelected))
         if (_activeDecision.value?.id == requestId) {
             _activeDecision.value = null
         }

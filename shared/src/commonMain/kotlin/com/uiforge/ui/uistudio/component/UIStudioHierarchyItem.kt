@@ -217,7 +217,7 @@ fun UIStudioHierarchyItem(
                         Icon(
                             imageVector = block.type.getIcon(),
                             contentDescription = null,
-                            tint = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline.copy(alpha = contentAlpha),
+                            tint = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
                             modifier = Modifier.size(16.dp)
                         )
 
@@ -245,7 +245,7 @@ fun UIStudioHierarchyItem(
                             Icon(
                                 imageVector = if (block.isLocked) Icons.Default.Lock else Icons.Default.LockOpen,
                                 contentDescription = "锁定",
-                                tint = if (block.isLocked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                                tint = if (block.isLocked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                                 modifier = Modifier.size(13.dp)
                             )
                         }
@@ -260,7 +260,7 @@ fun UIStudioHierarchyItem(
                             Icon(
                                 imageVector = if (block.isVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                                 contentDescription = "可见性",
-                                tint = if (block.isVisible) MaterialTheme.colorScheme.outline.copy(alpha = 0.6f) else MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                                tint = if (block.isVisible) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f) else MaterialTheme.colorScheme.error.copy(alpha = 0.85f),
                                 modifier = Modifier.size(13.dp)
                             )
                         }

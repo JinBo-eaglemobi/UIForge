@@ -39,7 +39,8 @@ object AppConfigStore {
         "PROMPT_LANGUAGE_PREF",
         "IMAGE_GEN_COUNT",
         "AI_AGENT_MAX_TOOL_ROUNDS",
-        "ALLOW_AI_SCRIPT_AUTO_EXECUTION"
+        "ALLOW_AI_SCRIPT_AUTO_EXECUTION",
+        "ALLOW_AI_IMAGE_GEN_AUTO_EXECUTION"
     )
 
     private val projectConfigMutex = Mutex()

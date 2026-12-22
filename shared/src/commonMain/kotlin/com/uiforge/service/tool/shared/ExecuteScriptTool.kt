@@ -1,5 +1,6 @@
 package com.uiforge.service.tool.shared
 
+import com.uiforge.manager.AppConfigStore
 import com.uiforge.manager.ConfigManager
 import com.uiforge.service.ScriptExecutionRequest
 import com.uiforge.service.createScriptExecutionService
@@ -95,7 +96,7 @@ class ExecuteScriptTool(
 
         // 检查 AI 配置中是否已开启“免确认自动执行脚本”
         val autoAllowed = runCatching {
-            configManager.loadKey("ALLOW_AI_SCRIPT_AUTO_EXECUTION")?.toBooleanStrictOrNull() ?: false
+            AppConfigStore.loadEffectiveKey("ALLOW_AI_SCRIPT_AUTO_EXECUTION", configManager = configManager)?.toBooleanStrictOrNull() ?: false
         }.getOrDefault(false)
 
         if (!autoAllowed) {
@@ -115,13 +116,19 @@ class ExecuteScriptTool(
             }
             val confirmResult = McpInteractionBridge.requestConfirmation(
                 title = "AI 请求执行本地脚本 ($language)",
-                message = "AI 准备在工作目录 `$workDirDesc` 下运行本地脚本。\n\n$previewSection\n\n> 可在 **设置 → AI 配置** 中开启「允许 AI 免确认执行本地脚本」",
+                message = "AI 准备在工作目录 `$workDirDesc` 下运行本地脚本。\n\n$previewSection\n\n> 可在 **设置 → AI → 工具门禁** 中开启「允许 AI 免确认执行本地脚本」",
                 confirmText = "允许执行",
                 dismissText = "拒绝",
-                isDestructive = true
+                isDestructive = true,
+                rememberOptionLabel = "以后允许 AI 免确认执行本地脚本（可在 设置 → AI → 工具门禁 中关闭）"
             )
             if (!confirmResult.approved) {
                 return ToolResult.error("User denied script execution permission. Do not retry execute_script without user consent; use built-in tools or ask the user.")
+            }
+            if (confirmResult.rememberSelected) {
+                runCatching {
+                    AppConfigStore.saveEffectiveKey("ALLOW_AI_SCRIPT_AUTO_EXECUTION", "true", configManager = configManager)
+                }
             }
         }
 

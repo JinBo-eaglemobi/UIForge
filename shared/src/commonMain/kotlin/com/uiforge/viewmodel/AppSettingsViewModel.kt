@@ -176,6 +176,22 @@ class AppSettingsViewModel(
     }
 
     /**
+     * 保存是否允许 AI 免确认调用生图（默认 false）
+     */
+    fun saveAllowAiImageGenAutoExecution(allowed: Boolean) {
+        viewModelScope.launch {
+            AppConfigStore.saveEffectiveKey("ALLOW_AI_IMAGE_GEN_AUTO_EXECUTION", allowed.toString(), configManager = configManager)
+        }
+    }
+
+    /**
+     * 获取是否允许 AI 免确认调用生图（默认 false）
+     */
+    suspend fun getAllowAiImageGenAutoExecution(): Boolean {
+        return AppConfigStore.loadEffectiveKey("ALLOW_AI_IMAGE_GEN_AUTO_EXECUTION", configManager = configManager)?.toBooleanStrictOrNull() ?: false
+    }
+
+    /**
      * 保存 AI 会话请求失败最大自动重试次数（默认 10，不限制上限，必须是非负数）
      */
     fun saveAiMaxRetryCount(count: Int) {

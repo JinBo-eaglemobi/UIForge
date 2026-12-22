@@ -537,7 +537,7 @@
     <string name="ui_studio_dialog_dock_to_sidebar_tip">收纳至右侧边栏</string>
     <string name="ui_studio_tool_views">视图</string>
     <string name="ui_studio_tool_assets">素材库</string>
-    <string name="ui_studio_tool_hierarchy">图层树</string>
+    <string name="ui_studio_tool_hierarchy">图层</string>
     <string name="ui_studio_tool_preview">预览</string>
     <string name="ui_studio_tool_property">属性</string>
     <string name="ui_studio_tool_ai_chat">AI 助手</string>
@@ -1127,6 +1127,11 @@
     <!-- AI 脚本执行授权 -->
     <string name="settings_allow_ai_script_auto_exec_title">允许 AI 免确认执行本地脚本</string>
     <string name="settings_allow_ai_script_auto_exec_desc">开启后，AI 调用 execute_script 工具将直接运行本地 Python / Node.js / Shell 脚本，不再每次弹出确认框（默认关闭）。</string>
+    <!-- AI 工具门禁授权 -->
+    <string name="settings_tool_gate_group_title">工具门禁</string>
+    <string name="settings_tool_gate_group_desc">控制 AI 调用高开销或高风险工具时是否需要弹窗确认（默认全部需要确认）</string>
+    <string name="settings_allow_ai_image_gen_auto_exec_title">允许 AI 免确认调用生图</string>
+    <string name="settings_allow_ai_image_gen_auto_exec_desc">开启后，AI 在非显式生图意图下调用 generate_image 也将直接执行，不再弹出确认框（默认关闭）。</string>
 
     <!-- 列表属性与列表数据编辑器 -->
     <string name="list_prop_render_order">渲染顺序</string>

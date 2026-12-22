@@ -537,7 +537,7 @@
     <string name="ui_studio_dialog_dock_to_sidebar_tip">Dock to right sidebar</string>
     <string name="ui_studio_tool_views">Views</string>
     <string name="ui_studio_tool_assets">Assets</string>
-    <string name="ui_studio_tool_hierarchy">Hierarchy</string>
+    <string name="ui_studio_tool_hierarchy">Layers</string>
     <string name="ui_studio_tool_preview">Preview</string>
     <string name="ui_studio_tool_property">Properties</string>
     <string name="ui_studio_tool_ai_chat">AI Assistant</string>
@@ -1127,6 +1127,11 @@
     <!-- AI Script Execution Authorization -->
     <string name="settings_allow_ai_script_auto_exec_title">Allow AI to Run Scripts Without Prompt</string>
     <string name="settings_allow_ai_script_auto_exec_desc">When enabled, the AI execute_script tool runs local Python, Node.js, or Shell scripts directly without asking for confirmation each time (default off).</string>
+    <!-- AI Tool Approval Gates -->
+    <string name="settings_tool_gate_group_title">Tool Approval Gates</string>
+    <string name="settings_tool_gate_group_desc">Control whether AI tool calls require a confirmation prompt (all require approval by default)</string>
+    <string name="settings_allow_ai_image_gen_auto_exec_title">Allow AI to Generate Images Without Prompt</string>
+    <string name="settings_allow_ai_image_gen_auto_exec_desc">When enabled, the AI generate_image tool runs directly without asking for confirmation even without explicit image intent (default off).</string>
 
     <!-- List Properties & List Data Editor -->
     <string name="list_prop_render_order">Render Order</string>

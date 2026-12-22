@@ -428,7 +428,13 @@ fun AISettings(
                     )
                 }
             }
+        }
 
+        // ── 4. 工具门禁分组 ──
+        SettingSectionCard(
+            title = stringResource(Res.string.settings_tool_gate_group_title),
+            subtitle = stringResource(Res.string.settings_tool_gate_group_desc)
+        ) {
             // AI 脚本自动执行授权开关
             var allowScriptAutoExec by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
@@ -449,6 +455,32 @@ fun AISettings(
                         onCheckedChange = { checked ->
                             allowScriptAutoExec = checked
                             settingsViewModel.saveAllowAiScriptAutoExecution(checked)
+                        },
+                        colors = MaterialTheme.colorScheme.appSwitchColors()
+                    )
+                }
+            }
+
+            // AI 生图免确认授权开关
+            var allowImageGenAutoExec by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                allowImageGenAutoExec = settingsViewModel.getAllowAiImageGenAutoExecution()
+            }
+
+            SettingItemRow(
+                title = stringResource(Res.string.settings_allow_ai_image_gen_auto_exec_title),
+                subtitle = stringResource(Res.string.settings_allow_ai_image_gen_auto_exec_desc)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Switch(
+                        checked = allowImageGenAutoExec,
+                        onCheckedChange = { checked ->
+                            allowImageGenAutoExec = checked
+                            settingsViewModel.saveAllowAiImageGenAutoExecution(checked)
                         },
                         colors = MaterialTheme.colorScheme.appSwitchColors()
                     )

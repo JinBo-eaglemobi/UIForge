@@ -325,10 +325,11 @@ class AiAgentDelegate(
             if (name == "generate_image" && !currentTurnImageGenAuthorized) {
                 val confirmResult = McpInteractionBridge.requestConfirmation(
                     title = "AI 请求调用生图模型",
-                    message = "当前对话未检测到明确的生图指令，但 AI 准备调用 generate_image 生成新图片。\n\n是否允许执行本次生图？（若仅需对附带图片进行切片或优化，请点击拒绝）",
+                    message = "当前对话未检测到明确的生图指令，但 AI 准备调用 generate_image 生成新图片。\n\n是否允许执行本次生图？（若仅需对附带图片进行切片或优化，请点击拒绝）\n\n> 可在 **设置 → AI → 工具门禁** 中开启「允许 AI 免确认调用生图」",
                     confirmText = "允许生图",
                     dismissText = "拒绝",
-                    isDestructive = false
+                    isDestructive = false,
+                    rememberOptionLabel = "以后允许 AI 免确认调用生图（可在 设置 → AI → 工具门禁 中关闭）"
                 )
                 if (!confirmResult.approved) {
                     val deniedRecord = toolDispatcher.buildToolCallRecord(
@@ -341,6 +342,16 @@ class AiAgentDelegate(
                     )
                     records.add(deniedRecord)
                     continue
+                }
+                if (confirmResult.rememberSelected) {
+                    runCatching {
+                        AppConfigStore.saveEffectiveKey(
+                            "ALLOW_AI_IMAGE_GEN_AUTO_EXECUTION",
+                            "true",
+                            state.project?.projectId,
+                            configManager
+                        )
+                    }
                 }
                 currentTurnImageGenAuthorized = true
             }
@@ -968,7 +979,12 @@ class AiAgentDelegate(
                 val resolvedModel = AiModelRegistry.resolveOrFallback(selectedModel, fallbackRole = AiModelRole.CHAT)
                 val requestModel = resolveChatRequestModel(resolvedModel, userText)
                 val isImageGenTurn = ImageGenIntentDetector.isImageSpecialized(requestModel)
-                currentTurnImageGenAuthorized = isImageGenTurn || ImageGenIntentDetector.isImageGenIntent(userText)
+                val allowImageGenAuto = AppConfigStore.loadEffectiveKey(
+                    "ALLOW_AI_IMAGE_GEN_AUTO_EXECUTION",
+                    state.project?.projectId,
+                    configManager
+                )?.toBooleanStrictOrNull() ?: false
+                currentTurnImageGenAuthorized = allowImageGenAuto || isImageGenTurn || ImageGenIntentDetector.isImageGenIntent(userText)
 
                 val attachedPathsHint = if (persistedLocalImagePaths.isNotEmpty()) {
                     "\n\n<attached_local_images>\n${persistedLocalImagePaths.joinToString("\n") { "  <image path=\"$it\"/>" }}\n</attached_local_images>"
@@ -2380,7 +2396,12 @@ class AiAgentDelegate(
                 )
 
                 val toolConfigs = UiStudioSkillManager.buildToolConfigs(triggeredSkills, enableGoogleSearch = true)
-                currentTurnImageGenAuthorized = isImageGenTurn || ImageGenIntentDetector.isImageGenIntent(userMsg.prompt)
+                val allowImageGenAuto = AppConfigStore.loadEffectiveKey(
+                    "ALLOW_AI_IMAGE_GEN_AUTO_EXECUTION",
+                    state.project?.projectId,
+                    configManager
+                )?.toBooleanStrictOrNull() ?: false
+                currentTurnImageGenAuthorized = allowImageGenAuto || isImageGenTurn || ImageGenIntentDetector.isImageGenIntent(userMsg.prompt)
 
                 val chatRequest = GeminiChatRequest(
                     apiKey = effectiveApiKey,

@@ -4,9 +4,26 @@ on:
   release:
     types: [published]
   workflow_call:
+    inputs:
+      platform:
+        description: '触发本次通知的平台名称（windows / macos / android）'
+        required: false
+        type: string
+        default: ''
+      source_run_id:
+        description: '调用方 release.yml 的 run_id（用于等待合并与去重）'
+        required: false
+        type: string
+        default: ''
+      wait_seconds:
+        description: '等待其他进行中平台的最大缓冲秒数'
+        required: false
+        type: number
+        default: 90
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   notify:
@@ -14,22 +31,81 @@ jobs:
     # 如果只想在“正式版”发布时通知，保留下面这行；如果测试版(Pre-release)也要推，删掉即可
     if: ${{ github.event_name == 'workflow_call' || github.event.release.prerelease == false }}
     steps:
+      - name: 读取已通知资产状态（仅 workflow_call）
+        if: ${{ github.event_name == 'workflow_call' && inputs.source_run_id != '' }}
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: notified-release-assets-${{ inputs.source_run_id }}
+          path: .notify-state
+
       - name: Send Cards v2 message to Google Chat
+        id: send_notify
         env:
           WEBHOOK_URL: ${{ secrets.GOOGLE_CHAT_WEBHOOK }}
           GITHUB_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           REPO_NAME: ${{ github.repository }}
           TAG_NAME: ${{ github.event.release.tag_name }}
           RELEASE_URL: ${{ github.event.release.html_url }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          TRIGGER_PLATFORM: ${{ inputs.platform }}
+          WAIT_SECONDS: ${{ inputs.wait_seconds }}
         run: |
           if [ -z "$WEBHOOK_URL" ]; then
             echo "GOOGLE_CHAT_WEBHOOK 未配置，跳过 Google Chat 通知。"
+            echo "has_update=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
           if [ -z "$TAG_NAME" ]; then
             TAG_NAME="$REF_NAME"
+          fi
+
+          # 手动发布 (release: [published]) 防重：若当前 tag 正由 release.yml 处理或已成功，则交给 release.yml 统一通知
+          if [ "$EVENT_NAME" = "release" ]; then
+            ENCODED_BRANCH=$(printf '%s' "$TAG_NAME" | jq -sRr '@uri')
+            RUNS_JSON=$(curl -sS \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${REPO_NAME}/actions/workflows/release.yml/runs?branch=${ENCODED_BRANCH}&per_page=5" || echo '{}')
+            ACTIVE_OR_SUCCESS=$(printf '%s' "$RUNS_JSON" | jq -r '
+              [.workflow_runs[]? | select(.status == "queued" or .status == "in_progress" or .conclusion == "success")] | length
+            ')
+            if [ "${ACTIVE_OR_SUCCESS:-0}" -gt 0 ]; then
+              echo "检测到 tag ${TAG_NAME} 存在进行中或已成功的 release.yml 任务，跳过 release:published 重复通知。"
+              echo "has_update=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
+          # workflow_call 模式：若同 run 中仍有其他平台在构建，先短暂缓冲等待以尝试合并通知
+          if [ "$EVENT_NAME" = "workflow_call" ] && [ -n "$SOURCE_RUN_ID" ]; then
+            MAX_WAIT="${WAIT_SECONDS:-90}"
+            ELAPSED=0
+            POLL_INTERVAL=10
+            while [ "$ELAPSED" -lt "$MAX_WAIT" ]; do
+              JOBS_JSON=$(curl -sS \
+                -H "Authorization: Bearer $GITHUB_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${REPO_NAME}/actions/runs/${SOURCE_RUN_ID}/jobs?per_page=50" || echo '{}')
+              RUNNING_BUILDS=$(printf '%s' "$JOBS_JSON" | jq -r '
+                [.jobs[]? | select((.name | startswith("build-")) and (.status == "queued" or .status == "in_progress"))] | length
+              ')
+              if [ "${RUNNING_BUILDS:-0}" -eq 0 ]; then
+                echo "同次 run 的所有构建任务均已结束，无需继续等待。"
+                break
+              fi
+              REMAIN=$((MAX_WAIT - ELAPSED))
+              SLEEP_FOR=$POLL_INTERVAL
+              if [ "$REMAIN" -lt "$SLEEP_FOR" ]; then
+                SLEEP_FOR=$REMAIN
+              fi
+              echo "仍有 ${RUNNING_BUILDS} 个平台构建中，等待 ${SLEEP_FOR}s 后重试（已等待 ${ELAPSED}/${MAX_WAIT}s）..."
+              sleep "$SLEEP_FOR"
+              ELAPSED=$((ELAPSED + SLEEP_FOR))
+            done
           fi
 
           ENCODED_TAG=$(printf '%s' "$TAG_NAME" | jq -sRr '@uri')
@@ -41,6 +117,7 @@ jobs:
           IS_PRERELEASE=$(printf '%s' "$RELEASE_JSON" | jq -r '.prerelease // false')
           if [ "$IS_PRERELEASE" = "true" ]; then
             echo "Release $TAG_NAME 为预发布版本 (prerelease)，跳过通知。"
+            echo "has_update=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -54,11 +131,54 @@ jobs:
             RELEASE_URL="https://github.com/${REPO_NAME}/releases/tag/${ENCODED_TAG}"
           fi
 
+          # 读取历史已通知资产列表（仅 workflow_call 去重）
+          mkdir -p .notify-state
+          STATE_FILE=".notify-state/notified-assets.json"
+          if [ -f "$STATE_FILE" ]; then
+            NOTIFIED_JSON=$(cat "$STATE_FILE")
+          else
+            NOTIFIED_JSON='[]'
+          fi
+
+          ALL_ASSET_NAMES=$(printf '%s' "$RELEASE_JSON" | jq -c '[(.assets // [])[].name]')
+
+          if [ "$EVENT_NAME" = "workflow_call" ] && [ -n "$SOURCE_RUN_ID" ]; then
+            NEW_ASSETS_JSON=$(printf '%s' "$RELEASE_JSON" | jq -c --argjson notified "$NOTIFIED_JSON" '
+              [(.assets // [])[] | select(.name as $n | ($notified | index($n)) == null)]
+            ')
+            NEW_COUNT=$(printf '%s' "$NEW_ASSETS_JSON" | jq 'length')
+            if [ "${NEW_COUNT:-0}" -eq 0 ]; then
+              echo "所有 Release 资产均已在前序通知中发送过，跳过重复通知。"
+              echo "has_update=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            NEW_ASSETS_JSON=$(printf '%s' "$RELEASE_JSON" | jq -c '(.assets // [])')
+          fi
+
           APP_NAME="${REPO_NAME##*/}"
           RELEASES_URL="https://github.com/${REPO_NAME}/releases"
 
-          DOWNLOAD_WIDGETS=$(printf '%s' "$RELEASE_JSON" | jq -c '
-            (.assets // []) as $assets |
+          # 计算当前通知涉及的平台摘要（用于卡片正文说明）
+          PLATFORM_SUMMARY=$(printf '%s' "$NEW_ASSETS_JSON" | jq -r '
+            [
+              (if any(.[]; (.name | test("Windows|\\.msi$|\\.exe$"; "i"))) then "Windows" else empty end),
+              (if any(.[]; (.name | test("macOS|\\.dmg$"; "i"))) then "macOS" else empty end),
+              (if any(.[]; (.name | test("\\.apk$"; "i"))) then "Android" else empty end)
+            ] | join(" / ")
+          ')
+          if [ -z "$PLATFORM_SUMMARY" ] && [ -n "$TRIGGER_PLATFORM" ]; then
+            PLATFORM_SUMMARY="$TRIGGER_PLATFORM"
+          fi
+
+          if [ -n "$PLATFORM_SUMMARY" ]; then
+            HEADER_TEXT="<users/all> 🎉 ${APP_NAME} ${TAG_NAME}（${PLATFORM_SUMMARY}）已发布，请大家及时关注！"
+          else
+            HEADER_TEXT="<users/all> 🎉 ${APP_NAME} ${TAG_NAME} 已发布，请大家及时关注！"
+          fi
+
+          DOWNLOAD_WIDGETS=$(printf '%s' "$NEW_ASSETS_JSON" | jq -c '
+            . as $assets |
             [ $assets[:10][] | {
               decoratedText: {
                 text: .name,
@@ -85,13 +205,12 @@ jobs:
           ')
 
           PAYLOAD=$(jq -n \
-            --arg app_name "$APP_NAME" \
-            --arg tag "$TAG_NAME" \
+            --arg text "$HEADER_TEXT" \
             --arg url "$RELEASE_URL" \
             --arg releases_url "$RELEASES_URL" \
             --argjson download_widgets "$DOWNLOAD_WIDGETS" \
             '{
-              text: ("<users/all> 🎉 " + $app_name + " " + $tag + " 已发布，请大家及时关注！"),
+              text: $text,
               cardsV2: [
                 {
                   cardId: "github-release-card",
@@ -141,3 +260,17 @@ jobs:
           curl -sS --fail-with-body -X POST -H "Content-Type: application/json; charset=UTF-8" \
             -d "$PAYLOAD" \
             "$WEBHOOK_URL"
+
+          # 通知成功后，合并并保存已通知资产清单
+          jq -n --argjson old "$NOTIFIED_JSON" --argjson cur "$ALL_ASSET_NAMES" \
+            '($old + $cur) | unique' > "$STATE_FILE"
+          echo "has_update=true" >> "$GITHUB_OUTPUT"
+
+      - name: 保存已通知资产状态（仅 workflow_call）
+        if: ${{ github.event_name == 'workflow_call' && inputs.source_run_id != '' && steps.send_notify.outputs.has_update == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: notified-release-assets-${{ inputs.source_run_id }}
+          path: .notify-state/notified-assets.json
+          overwrite: true
+          retention-days: 1
