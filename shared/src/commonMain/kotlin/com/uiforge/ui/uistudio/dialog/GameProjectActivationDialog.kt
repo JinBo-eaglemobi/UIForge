@@ -16,18 +16,26 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.extend.rememberClipboardAction
+import com.uiforge.model.cert.CertTrustStatus
+import com.uiforge.model.cert.CertTrustTarget
+import com.uiforge.model.cert.LocalSslCertStatus
 import com.uiforge.model.export.AtlasMetadataFormat
 import com.uiforge.model.export.UIExportConfig
 import com.uiforge.model.export.UIExportFormat
 import com.uiforge.model.gameproject.GameProjectKind
+import com.uiforge.service.cert.LocalSslCertBridge
+import com.uiforge.service.cert.createLocalSslCertBridge
 import com.uiforge.ui.component.AppButton
 import com.uiforge.ui.component.AppButtonTier
 import com.uiforge.ui.component.AppButtonVariant
 import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
+import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.dialog.AppDraggableAlertDialog
+import com.uiforge.ui.dialog.system.AppConfirmDialog
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.uistudio.UIStudioViewModel
 import com.uiforge.ui.uistudio.dialog.component.ActivationLogConsole
@@ -36,8 +44,11 @@ import com.uiforge.ui.uistudio.dialog.component.AtlasExportConfigSection
 import com.uiforge.ui.uistudio.dialog.component.ExportFormatCard
 import com.uiforge.ui.uistudio.dialog.component.GithubTokenConfigSection
 import com.uiforge.ui.uistudio.dialog.component.MainPageConfigSection
+import com.uiforge.ui.uistudio.dialog.component.PreviewHttpsConfigSection
 import com.uiforge.ui.uistudio.dialog.component.PreviewParamsConfigSection
+import com.uiforge.utils.Toast
 import com.uiforge.utils.rememberFilePicker
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.*
 
@@ -93,12 +104,46 @@ fun GameProjectActivationDialog(
     var atlasSingleMetadata by remember { mutableStateOf(existingExportConfig.atlasSingleMetadata) }
     var mainPageId by remember { mutableStateOf(existingExportConfig.mainPageId) }
     var previewParams by remember { mutableStateOf(existingExportConfig.previewParams) }
+    var useHttps by remember { mutableStateOf(existingExportConfig.useHttps) }
+    var isCertDialogVisible by remember { mutableStateOf(false) }
+    var certStatus by remember { mutableStateOf<LocalSslCertStatus?>(null) }
+    val certBridge = remember { createLocalSslCertBridge() }
+    val coroutineScope = rememberCoroutineScope()
+    var isCertInstallConfirmVisible by remember { mutableStateOf(false) }
+    var isCertInstalling by remember { mutableStateOf(false) }
+    var certInstallStep by remember { mutableStateOf(0) }
+    var certInstallMessage by remember { mutableStateOf("") }
+    var pendingCertInstallError by remember { mutableStateOf<String?>(null) }
+
+    val certUnsupportedMsg = stringResource(Res.string.ssl_cert_unsupported_msg)
+    val certStepProbeMsg = stringResource(Res.string.https_auto_install_step_probe)
+    val certStepGenerateMsg = stringResource(Res.string.https_auto_install_step_generate)
+    val certStepPublishMsg = stringResource(Res.string.https_auto_install_step_publish)
+    val certInstallSuccessToast = stringResource(Res.string.https_auto_install_success_toast)
+
+    if (pendingCertInstallError != null) {
+        val errMsg = stringResource(Res.string.https_auto_install_failed_toast, pendingCertInstallError.orEmpty())
+        LaunchedEffect(pendingCertInstallError) {
+            Toast.show(errMsg, ToastType.ERROR)
+            pendingCertInstallError = null
+        }
+    }
+
+    fun isCertReadyAndTrusted(status: LocalSslCertStatus): Boolean =
+        status.hasRootCa && status.hasLeafCert && (
+            status.trustResults.find { it.target == CertTrustTarget.WINDOWS_CURRENT_USER }?.status == CertTrustStatus.TRUSTED ||
+            status.trustResults.any { it.status == CertTrustStatus.TRUSTED }
+        )
+
     var isConsoleFullscreen by remember { mutableStateOf(false) }
     var githubToken by remember(state.isGameActivationDialogVisible) { mutableStateOf("") }
     var isGithubTokenConfigured by remember(state.isGameActivationDialogVisible) { mutableStateOf(false) }
     var showGithubTokenError by remember(state.isGameActivationDialogVisible) { mutableStateOf(false) }
     LaunchedEffect(state.isGameActivationDialogVisible) {
         isGithubTokenConfigured = viewModel.scaffoldBridge.isGithubPackagesTokenConfigured()
+        try {
+            certStatus = certBridge.probeStatus()
+        } catch (_: Throwable) {}
     }
     val copyToClipboard = rememberClipboardAction()
 
@@ -172,12 +217,21 @@ fun GameProjectActivationDialog(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                AppIconButton(
-                    imageVector = if (isConsoleFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                    onClick = { isConsoleFullscreen = !isConsoleFullscreen },
-                    tier = AppIconButtonTier.STANDARD,
-                    tooltip = stringResource(if (isConsoleFullscreen) Res.string.game_activation_console_exit_fullscreen else Res.string.game_activation_console_fullscreen)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
+                    AppIconButton(
+                        imageVector = if (isConsoleFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                        onClick = { isConsoleFullscreen = !isConsoleFullscreen },
+                        tier = AppIconButtonTier.STANDARD,
+                        tooltip = stringResource(if (isConsoleFullscreen) Res.string.game_activation_console_exit_fullscreen else Res.string.game_activation_console_fullscreen)
+                    )
+                    AppIconButton(
+                        imageVector = Icons.Default.Close,
+                        onClick = { if (!isActivating) viewModel.gameExport.dismissGameActivationDialog() },
+                        enabled = !isActivating,
+                        tier = AppIconButtonTier.STANDARD,
+                        tooltip = stringResource(Res.string.game_activation_btn_cancel)
+                    )
+                }
             }
         },
         text = {
@@ -186,10 +240,11 @@ fun GameProjectActivationDialog(
                 verticalArrangement = Arrangement.spacedBy(spacing.medium)
             ) {
                 if (!isConsoleFullscreen) {
+                    val fixedContentHeight = (spacing.viewportHeight * 0.80f).coerceIn(480.dp, (spacing.viewportHeight * 0.85f).coerceAtLeast(480.dp))
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = spacing.dialogContentMaxHeight)
+                            .height(fixedContentHeight)
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(spacing.medium)
                     ) {
@@ -246,6 +301,37 @@ fun GameProjectActivationDialog(
                         PreviewParamsConfigSection(
                             params = previewParams,
                             onParamsChange = { previewParams = it }
+                        )
+
+                        // 板块三点一：HTTPS 协议与本地证书配置
+                        PreviewHttpsConfigSection(
+                            useHttps = useHttps,
+                            onUseHttpsChange = { enabled ->
+                                if (!enabled) {
+                                    useHttps = false
+                                } else {
+                                    useHttps = true
+                                    coroutineScope.launch {
+                                        val probed = try {
+                                            certBridge.probeStatus()
+                                        } catch (_: Throwable) {
+                                            null
+                                        }
+                                        if (probed == null || !probed.isSupported) {
+                                            useHttps = false
+                                            Toast.show(certUnsupportedMsg, ToastType.ERROR)
+                                        } else if (isCertReadyAndTrusted(probed)) {
+                                            useHttps = true
+                                            certStatus = probed
+                                        } else {
+                                            certStatus = probed
+                                            isCertInstallConfirmVisible = true
+                                        }
+                                    }
+                                }
+                            },
+                            certStatus = certStatus,
+                            onOpenCertDialog = { isCertDialogVisible = true }
                         )
 
                         // 板块四：纯代码 UIFactory 资源导出格式定制
@@ -371,7 +457,8 @@ fun GameProjectActivationDialog(
                 atlasMetadataFormat = atlasMetadataFormat,
                 atlasSingleMetadata = atlasSingleMetadata,
                 mainPageId = mainPageId,
-                previewParams = previewParams
+                previewParams = previewParams,
+                useHttps = useHttps
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
@@ -442,23 +529,154 @@ fun GameProjectActivationDialog(
             }
         },
         dismissButton = {
-            if (!isActivating) {
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.small), verticalAlignment = Alignment.CenterVertically) {
-                    if (!currentProject?.gameProjectPath.isNullOrBlank()) {
-                        AppButton(
-                            onClick = { viewModel.gameExport.clearGameProjectPath(templateRepo) },
-                            text = stringResource(Res.string.game_activation_btn_clear_config),
-                            tier = AppButtonTier.STANDARD,
-                            variant = AppButtonVariant.DESTRUCTIVE_OUTLINED,
-                            tooltip = stringResource(Res.string.game_activation_btn_clear_config_tip)
+            if (!isActivating && !currentProject?.gameProjectPath.isNullOrBlank()) {
+                AppButton(
+                    onClick = { viewModel.gameExport.clearGameProjectPath(templateRepo) },
+                    text = stringResource(Res.string.game_activation_btn_clear_config),
+                    tier = AppButtonTier.STANDARD,
+                    variant = AppButtonVariant.DESTRUCTIVE_OUTLINED,
+                    tooltip = stringResource(Res.string.game_activation_btn_clear_config_tip)
+                )
+            }
+        }
+    )
+
+    if (isCertDialogVisible) {
+        LocalSslCertDialog(
+            onDismiss = { isCertDialogVisible = false },
+            onStatusChanged = { certStatus = it }
+        )
+    }
+
+    if (isCertInstallConfirmVisible) {
+        AppConfirmDialog(
+            title = stringResource(Res.string.https_auto_install_confirm_title),
+            message = stringResource(Res.string.https_auto_install_confirm_msg),
+            confirmText = stringResource(Res.string.https_auto_install_confirm_btn),
+            isDestructive = false,
+            onConfirm = {
+                isCertInstallConfirmVisible = false
+                isCertInstalling = true
+                coroutineScope.launch {
+                    try {
+                        certInstallStep = 1
+                        certInstallMessage = certStepProbeMsg
+                        certBridge.probeStatus()
+
+                        certInstallStep = 2
+                        certInstallMessage = certStepGenerateMsg
+                        val generated = certBridge.ensureCertificates(
+                            sanEntries = LocalSslCertBridge.DEFAULT_SAN_ENTRIES,
+                            rotateRootCa = false
+                        ).getOrThrow()
+                        certStatus = generated
+
+                        certInstallStep = 3
+                        certInstallMessage = certStepPublishMsg
+                        val targets = generated.trustResults
+                            .filter { it.status != CertTrustStatus.UNSUPPORTED }
+                            .map { it.target }
+                            .toSet()
+                            .ifEmpty { setOf(CertTrustTarget.WINDOWS_CURRENT_USER) }
+                        certBridge.publishTrust(targets).getOrThrow()
+                        val finalStatus = certBridge.probeStatus()
+                        certStatus = finalStatus
+
+                        useHttps = true
+                        Toast.show(certInstallSuccessToast, ToastType.SUCCESS)
+                    } catch (e: Throwable) {
+                        useHttps = false
+                        pendingCertInstallError = e.message ?: "unknown"
+                    } finally {
+                        isCertInstalling = false
+                    }
+                }
+            },
+            onDismiss = {
+                isCertInstallConfirmVisible = false
+                useHttps = false
+            }
+        )
+    }
+
+    if (isCertInstalling) {
+        CertInstallProgressDialog(
+            step = certInstallStep,
+            totalSteps = 3,
+            message = certInstallMessage
+        )
+    }
+}
+
+/**
+ * 本地 SSL 证书自动安装与发布进度弹窗
+ */
+@Composable
+private fun CertInstallProgressDialog(
+    step: Int,
+    totalSteps: Int,
+    message: String,
+    modifier: Modifier = Modifier
+) {
+    val spacing = LocalAppSpacing.current
+    AppDraggableAlertDialog(
+        onDismissRequest = {},
+        confirmButton = {},
+        modifier = modifier.width(spacing.dialogMediumWidth),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        ),
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.small)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Security,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(spacing.large)
+                )
+                Text(
+                    text = stringResource(Res.string.https_auto_install_progress_title),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = spacing.small),
+                verticalArrangement = Arrangement.spacedBy(spacing.medium)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.medium)
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        strokeWidth = 3.dp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.https_auto_install_progress_step, step, totalSteps),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    AppButton(
-                        onClick = { viewModel.gameExport.dismissGameActivationDialog() },
-                        text = stringResource(Res.string.game_activation_btn_cancel),
-                        tier = AppButtonTier.STANDARD,
-                        variant = AppButtonVariant.GHOST
-                    )
                 }
             }
         }

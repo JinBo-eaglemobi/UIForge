@@ -4,7 +4,7 @@
   "height": 46.0,
   "blocks": [
     {
-      "id": "n0_qaa3",
+      "id": "n0",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -23,7 +23,7 @@
       }
     },
     {
-      "id": "n3_qaa3",
+      "id": "title",
       "bounds": {
         "left": 0.0,
         "top": 5.0,

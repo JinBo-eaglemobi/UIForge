@@ -322,6 +322,17 @@ fun UIStudioViewsPanel(
         val source = if (state.viewSearchQuery.isNotBlank()) searchNodes else viewTreeNodes
         source.filterIsInstance<ViewTreeNode.PageNode>().map { it.page.id }
     }
+    val visibleViewTreeKeys = remember(viewTreeNodes, searchNodes, state.viewSearchQuery) {
+        val source = if (state.viewSearchQuery.isNotBlank()) searchNodes else viewTreeNodes
+        source.mapNotNull { node ->
+            when (node) {
+                is ViewTreeNode.FolderNode -> "folder:${node.folder.id}"
+                is ViewTreeNode.PageNode -> "page:${node.page.id}"
+                else -> null
+            }
+        }
+    }
+    val totalSelectedCount = state.selectedViewIds.size + state.selectedViewFolderIds.size
     val focusCoordinator = LocalAppFocusCoordinator.current
     val scope = rememberCoroutineScope()
 
@@ -337,45 +348,48 @@ fun UIStudioViewsPanel(
                     state.deletingView == null &&
                     state.deletingViewIds.isEmpty() &&
                     state.deletingViewFolder == null &&
+                    state.deletingViewFolderIds.isEmpty() &&
                     !state.isAiChatDialogVisible
                 if (isSafeForViewShortcuts) {
                     val hasModifier = keyEvent.isCtrlPressed || keyEvent.isMetaPressed || keyEvent.isShiftPressed || keyEvent.isAltPressed
                     when (keyEvent.key) {
                         Key.Escape -> {
-                            if (!hasModifier && state.selectedViewIds.isNotEmpty()) {
+                            if (!hasModifier && totalSelectedCount > 0) {
                                 viewModel.pageManager.clearViewSelection()
                                 true
                             } else false
                         }
                         Key.A -> {
                             if ((keyEvent.isCtrlPressed || keyEvent.isMetaPressed) && !keyEvent.isShiftPressed && !keyEvent.isAltPressed) {
-                                viewModel.pageManager.selectAllViews(visibleViewIds)
+                                viewModel.pageManager.selectAllViewTreeItems(visibleViewTreeKeys)
                                 true
                             } else false
                         }
                         Key.F2 -> {
                             if (!hasModifier) {
-                                val targetId = state.selectedViewIds.singleOrNull() ?: state.currentViewId
-                                val currentPage = allPages.find { it.id == targetId }
-                                if (currentPage != null) {
-                                    viewModel.canvasEditor.startRenameView(currentPage)
-                                    true
-                                } else false
+                                if (totalSelectedCount == 1 && state.selectedViewFolderIds.size == 1) {
+                                    val targetFolderId = state.selectedViewFolderIds.single()
+                                    val folder = allFolders.find { it.id == targetFolderId }
+                                    if (folder != null) {
+                                        viewModel.pageManager.startRenameViewFolder(folder)
+                                        true
+                                    } else false
+                                } else {
+                                    val targetId = state.selectedViewIds.singleOrNull() ?: state.currentViewId
+                                    val currentPage = allPages.find { it.id == targetId }
+                                    if (currentPage != null) {
+                                        viewModel.canvasEditor.startRenameView(currentPage)
+                                        true
+                                    } else false
+                                }
                             } else false
                         }
                         Key.Delete -> {
                             if (!hasModifier) {
                                 val isViewsRootActive = state.expandedViewFolderIds.contains(SYSTEM_VIEWS_FOLDER_ID)
-                                if (isViewsRootActive && state.selectedViewIds.size > 1) {
-                                    viewModel.pageManager.requestDeleteViews(state.selectedViewIds)
+                                if (isViewsRootActive && totalSelectedCount > 0) {
+                                    viewModel.pageManager.requestDeleteViewSelection(state.selectedViewIds, state.selectedViewFolderIds)
                                     true
-                                } else if (isViewsRootActive && state.selectedViewIds.size == 1) {
-                                    val targetId = state.selectedViewIds.single()
-                                    val currentPage = allPages.find { it.id == targetId }
-                                    if (currentPage != null) {
-                                        viewModel.pageManager.requestDeleteView(currentPage)
-                                        true
-                                    } else false
                                 } else false
                             } else false
                         }
@@ -392,14 +406,14 @@ fun UIStudioViewsPanel(
                 .padding(spacing.small),
             verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)
         ) {
-            if (state.selectedViewIds.size > 1) {
+            if (totalSelectedCount > 1) {
                 UIStudioViewsBatchBar(
-                    selectedCount = state.selectedViewIds.size,
+                    selectedCount = totalSelectedCount,
                     onOpenTabs = { viewModel.pageManager.openViewTabs(state.selectedViewIds) },
                     onMoveToFolder = { showBatchMoveDialog = true },
-                    onSelectAll = { viewModel.pageManager.selectAllViews(visibleViewIds) },
+                    onSelectAll = { viewModel.pageManager.selectAllViewTreeItems(visibleViewTreeKeys) },
                     onClearSelection = { viewModel.pageManager.clearViewSelection() },
-                    onDeleteSelected = { viewModel.pageManager.requestDeleteViews(state.selectedViewIds) }
+                    onDeleteSelected = { viewModel.pageManager.requestDeleteViewSelection(state.selectedViewIds, state.selectedViewFolderIds) }
                 )
             } else {
                 Row(
@@ -866,6 +880,25 @@ fun UIStudioViewsPanel(
                                             itemCount = node.count,
                                             isExpanded = state.expandedViewFolderIds.contains(node.folder.id),
                                             isDragHovered = state.hoveredViewFolderId == node.folder.id,
+                                            isSelected = node.folder.id in state.selectedViewFolderIds,
+                                            onSelect = { isCtrlOrCmd, isShift ->
+                                                viewModel.gameExport.clearSrcFileSelection()
+                                                viewModel.pageManager.selectViewFolderWithModifiers(
+                                                    folderId = node.folder.id,
+                                                    isCtrlOrCmd = isCtrlOrCmd,
+                                                    isShift = isShift,
+                                                    visibleTreeKeys = visibleViewTreeKeys
+                                                )
+                                            },
+                                            onPrepareContextMenu = {
+                                                viewModel.pageManager.ensureViewFolderSelectedForContextMenu(node.folder.id)
+                                            },
+                                            isBatchContext = totalSelectedCount > 1 && node.folder.id in state.selectedViewFolderIds,
+                                            selectedCount = totalSelectedCount,
+                                            onBatchMoveToFolder = { showBatchMoveDialog = true },
+                                            onSelectAll = { viewModel.pageManager.selectAllViewTreeItems(visibleViewTreeKeys) },
+                                            onClearSelection = { viewModel.pageManager.clearViewSelection() },
+                                            onBatchDelete = { viewModel.pageManager.requestDeleteViewSelection(state.selectedViewIds, state.selectedViewFolderIds) },
                                             onToggleExpand = { viewModel.pageManager.toggleViewFolderExpand(node.folder.id) },
                                             onNewSubFolder = { viewModel.pageManager.openNewViewFolderDialog(node.folder.id) },
                                             onRename = { viewModel.pageManager.startRenameViewFolder(node.folder) },
@@ -878,28 +911,29 @@ fun UIStudioViewsPanel(
                                         UIStudioViewRowItem(
                                             page = node.page,
                                             isSelected = node.page.id in state.selectedViewIds ||
-                                                (state.selectedViewIds.isEmpty() && node.page.id == state.currentViewId),
+                                                (totalSelectedCount == 0 && node.page.id == state.currentViewId),
                                             canDelete = true,
                                             viewModel = viewModel,
                                             templateRepo = templateRepo,
                                             depth = node.depth,
+                                            selectedCount = totalSelectedCount,
+                                            isBatchContext = totalSelectedCount > 1 && node.page.id in state.selectedViewIds,
                                             onSelect = { isCtrlOrCmd, isShift ->
                                                 viewModel.gameExport.clearSrcFileSelection()
                                                 viewModel.pageManager.selectViewWithModifiers(
                                                     viewId = node.page.id,
                                                     isCtrlOrCmd = isCtrlOrCmd,
                                                     isShift = isShift,
-                                                    visibleViewIds = visibleViewIds
+                                                    visibleTreeKeys = visibleViewTreeKeys
                                                 )
-                                                viewModel.viewport.ensureLeftPreviewVisible()
                                             },
                                             onPrepareContextMenu = {
                                                 viewModel.pageManager.ensureViewSelectedForContextMenu(node.page.id)
                                             },
                                             onBatchMoveToFolder = { showBatchMoveDialog = true },
-                                            onSelectAll = { viewModel.pageManager.selectAllViews(visibleViewIds) },
+                                            onSelectAll = { viewModel.pageManager.selectAllViewTreeItems(visibleViewTreeKeys) },
                                             onClearSelection = { viewModel.pageManager.clearViewSelection() },
-                                            onBatchDelete = { viewModel.pageManager.requestDeleteViews(state.selectedViewIds) },
+                                            onBatchDelete = { viewModel.pageManager.requestDeleteViewSelection(state.selectedViewIds, state.selectedViewFolderIds) },
                                             isActiveView = node.page.id == state.currentViewId
                                         )
                                     }
@@ -1062,13 +1096,29 @@ fun UIStudioViewsPanel(
         }
     }
 
-    if (showBatchMoveDialog && state.selectedViewIds.isNotEmpty()) {
+    if (showBatchMoveDialog && totalSelectedCount > 0) {
+        val disabledFolderIds = remember(state.selectedViewFolderIds, allFolders) {
+            val result = mutableSetOf<String>()
+            fun collectDescendants(folderId: String) {
+                if (result.add(folderId)) {
+                    allFolders.filter { it.parentId == folderId }.forEach { collectDescendants(it.id) }
+                }
+            }
+            state.selectedViewFolderIds.forEach { collectDescendants(it) }
+            result
+        }
         UIStudioViewsBatchMoveDialog(
-            selectedCount = state.selectedViewIds.size,
+            selectedCount = totalSelectedCount,
             folders = allFolders,
+            disabledFolderIds = disabledFolderIds,
             onSelectFolder = { targetFolderId ->
-                viewModel.pageManager.moveViewsToFolder(state.selectedViewIds, targetFolderId, templateRepo)
                 showBatchMoveDialog = false
+                viewModel.pageManager.moveViewsAndFoldersToFolder(
+                    state.selectedViewIds,
+                    state.selectedViewFolderIds,
+                    targetFolderId,
+                    templateRepo
+                )
             },
             onDismiss = { showBatchMoveDialog = false }
         )

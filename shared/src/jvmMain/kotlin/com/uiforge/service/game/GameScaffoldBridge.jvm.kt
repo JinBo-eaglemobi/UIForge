@@ -88,23 +88,20 @@ class JvmGameScaffoldBridge : GameScaffoldBridge {
             onLog = onLog
         )
 
-    override fun getPreviewUrl(gameRootDirPath: String): String? {
+    override fun getPreviewUrl(gameRootDirPath: String, useHttps: Boolean): String? {
         val rootDir = File(gameRootDirPath)
         val config = GameScaffoldService.readForgeGameConfig(rootDir)
         val runDirName = config?.runDir ?: "build"
         val entryHtmlName = config?.entryHtml ?: "index.html"
-        val htmlFile = File(rootDir, "$runDirName/$entryHtmlName")
+        val runDir = File(rootDir, runDirName)
+        val htmlFile = File(runDir, entryHtmlName)
         if (!htmlFile.exists()) return null
 
-        val absPath = htmlFile.absolutePath.replace("\\", "/")
-        val driveMatch = Regex("^([a-zA-Z]):/(.*)$").find(absPath)
-        return if (driveMatch != null) {
-            val drive = driveMatch.groupValues[1].uppercase()
-            val rest = driveMatch.groupValues[2]
-            "http://localhost:1234/$drive/$rest"
-        } else {
-            "http://localhost:1234/${absPath.trimStart('/')}"
-        }
+        return LocalPreviewServer.ensureStartedAndGetUrl(
+            htmlFile = htmlFile,
+            rootDir = runDir,
+            useHttps = useHttps
+        )
     }
 
     override suspend fun exportCurrentPageToGame(

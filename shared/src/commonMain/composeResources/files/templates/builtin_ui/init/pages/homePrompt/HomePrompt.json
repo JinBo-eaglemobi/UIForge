@@ -109,7 +109,7 @@
         "text": "OK",
         "mode": "Common"
       },
-      "targetPageId": "homePrompt/Component3"
+      "targetPageId": "init/homePrompt/Component3"
     },
     {
       "id": "n16",
@@ -128,7 +128,7 @@
         "text": "Cancel",
         "mode": "Common"
       },
-      "targetPageId": "homePrompt/Component3"
+      "targetPageId": "init/homePrompt/Component3"
     }
   ],
   "controllers": [

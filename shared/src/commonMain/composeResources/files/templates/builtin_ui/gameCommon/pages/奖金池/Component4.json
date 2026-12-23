@@ -4,7 +4,7 @@
   "height": 220.0,
   "blocks": [
     {
-      "id": "n4_m1ri",
+      "id": "n4",
       "bounds": {
         "left": 13.0,
         "top": 110.0,
@@ -34,7 +34,7 @@
       }
     },
     {
-      "id": "n2_m1ri",
+      "id": "n2",
       "bounds": {
         "left": 14.0,
         "top": 64.0,
@@ -53,7 +53,7 @@
       }
     },
     {
-      "id": "n3_m1ri",
+      "id": "n3",
       "bounds": {
         "left": 0.0,
         "top": 0.0,

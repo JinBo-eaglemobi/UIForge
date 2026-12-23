@@ -76,7 +76,7 @@ object ChatPayloadViewProjector {
             layoutArgsObj["elements"]?.jsonArray?.isNotEmpty() == true
         )
 
-        if (hasValidLayoutData && layoutArgsObj != null) {
+        if (hasValidLayoutData) {
             val viewNameMatch = layoutArgsObj["viewName"]?.jsonPrimitive?.contentOrNull
                 ?: layoutArgsObj["operations"]?.jsonArray?.firstOrNull()?.jsonObject?.get("viewName")?.jsonPrimitive?.contentOrNull
                 ?: Regex("""(?:\\?"|")viewName(?:\\?"|")\s*:\s*(?:\\?"|")([^"\\]+)""").find(rawPayload)?.groupValues?.get(1)

@@ -18,6 +18,7 @@ import com.uiforge.service.tool.ai.AiToolExecutionDispatcher
 import com.uiforge.utils.AppLogger
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 全局统一 Gemini 聊天与推理核心引擎 (GeminiChatEngine)
@@ -344,7 +345,7 @@ class GeminiChatEngine(
 
             // includeServerSideToolInvocations 单次自愈兜底 (仅限 GENERATE_CONTENT 分支)
             if (effectiveRequest.apiFlavor == ApiFlavor.GENERATE_CONTENT) {
-                val fullErrMsg = (lastResult.errorMessage ?: "") + " " + (lastResult.rawResponseJson ?: "")
+                val fullErrMsg = (lastResult.errorMessage ?: "") + " " + lastResult.rawResponseJson
                 val mentionsToolInvocations = fullErrMsg.contains("include_server_side_tool_invocations", ignoreCase = true) ||
                         fullErrMsg.contains("includeServerSideToolInvocations", ignoreCase = true)
                 if (mentionsToolInvocations) {
@@ -366,7 +367,7 @@ class GeminiChatEngine(
                 currentAttempt++
                 val delayMs = (currentAttempt * 1000L).coerceAtMost(5000L)
                 onStatusLog("⚡ [网络层重试] 检测到瞬时网络/服务异常 (${lastResult.errorMessage})，将在 ${(delayMs / 1000f).toInt()}s 后执行第 $currentAttempt/$maxRetries 次自动重试...")
-                delay(delayMs)
+                delay(delayMs.milliseconds)
             } else {
                 break
             }

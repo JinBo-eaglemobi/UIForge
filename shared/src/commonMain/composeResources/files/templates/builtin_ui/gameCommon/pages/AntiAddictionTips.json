@@ -4,7 +4,7 @@
   "height": 115.0,
   "blocks": [
     {
-      "id": "n0_owj9",
+      "id": "n0",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -29,7 +29,7 @@
       }
     },
     {
-      "id": "n1_owj9",
+      "id": "title",
       "bounds": {
         "left": 65.0,
         "top": 29.0,
@@ -59,7 +59,7 @@
       }
     },
     {
-      "id": "n2_owj9",
+      "id": "n2",
       "bounds": {
         "left": 544.0,
         "top": 32.0,

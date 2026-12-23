@@ -105,7 +105,7 @@ UIForge/
 
 ### 4.2 `shared` 平台源码集 (`jvmMain` / `androidMain` / `jsMain` / `iosMain` / `commonTest`)
 - **共性 `expect/actual` 桥接（四端均具备对应 `.jvm.kt` / `.android.kt` / `.js.kt` / `.ios.kt`）**：
-  `Platform`、`AppWindowHolder`、`PlatformLocale`、`accessibility/PlatformSemanticsBridge`、`data/TemplateFile`、`manager/ConfigManager`、`service/{EnvironmentCheckService, FrameDropStackSampler, SystemMetricsCollector}`、`service/game/GameScaffoldBridge`、`service/mcp/{McpController, McpClientConfigManager}`、`service/sandbox/UifbBinaryCodec`、`ui/theme/PlatformTheme`、`ui/uistudio/model/BuiltInTemplateResourceLoader`、`utils/{AppLogger, BlockingAwait, ConcurrentCollections, DeviceIdProvider, FileSystemExtend, FileUtils, ImageExtensions, LocalFileStorage, PlatformFileKitSupport, ResourceUtils}`。
+  `Platform`、`AppWindowHolder`、`PlatformLocale`、`accessibility/PlatformSemanticsBridge`、`data/TemplateFile`、`manager/ConfigManager`、`service/{EnvironmentCheckService, FrameDropStackSampler, SystemMetricsCollector}`、`service/cert/LocalSslCertBridge`、`service/game/GameScaffoldBridge`、`service/mcp/{McpController, McpClientConfigManager}`、`service/sandbox/UifbBinaryCodec`、`ui/theme/PlatformTheme`、`ui/uistudio/model/BuiltInTemplateResourceLoader`、`utils/{AppLogger, BlockingAwait, ConcurrentCollections, DeviceIdProvider, FileSystemExtend, FileUtils, ImageExtensions, LocalFileStorage, PlatformFileKitSupport, ResourceUtils}`。
 - **桌面端/移动端特有 `actual`**：
   - `extend/ClipboardExtend.{jvm,android}.kt`、`ui/component/chat/drop/FileDropTarget.{jvm,android}.kt`
   - `ui/common/{ScrollbarAdapter, HorizontalScrollbarAdapter}.{jvm,android,js}.kt`
@@ -113,7 +113,7 @@ UIForge/
   - `service/{GitService, NodeEnvService, PnpmDependencyService, ResourceTreeService, ScriptExecutionService}.{jvm,android,js}.kt`（`ScriptExecutionService` 含 `iosMain` 实现）
   - `iosMain` 入口：`MainViewController.kt`
 - **`jvmMain` 专属核心服务与工具（无其他端对应）**：
-  - **游戏导出与脚手架**：`service/game/GameUiLayoutSerializer.kt`（转译为 `tsCore.UIFactory` JSON）、`GameUiExportService.kt`（布局/切片/图集与清单导出）、`GameScaffoldService.kt`、`GameEnvironmentManager.kt`、`EffectiveExportDirs.kt`
+  - **游戏导出与脚手架**：`service/game/GameUiLayoutSerializer.kt`（转译为 `tsCore.UIFactory` JSON）、`GameUiExportService.kt`（布局/切片/图集与清单导出）、`GameScaffoldService.kt`、`GameEnvironmentManager.kt`、`EffectiveExportDirs.kt`、`LocalPreviewServer.kt`（内置 HTTP / HTTPS 双模预览服务，绑定 `127.0.0.1` 随机空闲端口）、`service/cert/LocalSslCertManager.kt`（本地 Root CA / 叶子证书签发与多环境信任库发布引擎）
   - **内置 MCP 服务**：`service/mcp/McpServerManager.kt`（Ktor CIO + MCP Kotlin SDK Streamable HTTP 服务端）
   - **JCEF 与运行环境**：`service/CefEnvironment.jvm.kt`、`utils/SystemElevationHelper.kt`、`PythonEnvResolver.kt`、`DownloadSourceSpeedTester.kt`
   - **SLF4J 与命令审计日志**：`utils/{AppLoggerWrapper, AppLoggerSlf4jProvider, AppLoggerFactory, CommandLogger}.kt` + `resources/META-INF/services/org.slf4j.spi.SLF4JServiceProvider`

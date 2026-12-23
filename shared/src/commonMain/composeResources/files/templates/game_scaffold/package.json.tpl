@@ -15,6 +15,6 @@
     "tslib": "^2.8.1"
   },
   "devDependencies": {
-    "game-lib": "npm:@boge-mvp/game-lib@^2.7.0"
+    "game-lib": "npm:@boge-mvp/game-lib@^2.7.2"
   }
 }

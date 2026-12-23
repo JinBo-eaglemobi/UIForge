@@ -4,7 +4,7 @@
   "height": 24.0,
   "blocks": [
     {
-      "id": "n0_df8h",
+      "id": "n0",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -23,7 +23,7 @@
       }
     },
     {
-      "id": "n1_df8h",
+      "id": "bar",
       "bounds": {
         "left": 3.0,
         "top": 2.0,
@@ -42,7 +42,7 @@
       }
     },
     {
-      "id": "n2_df8h",
+      "id": "title",
       "bounds": {
         "left": 3.0,
         "top": 2.0,

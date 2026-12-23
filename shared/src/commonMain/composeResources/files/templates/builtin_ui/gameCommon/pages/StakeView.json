@@ -4,7 +4,7 @@
   "height": 66.0,
   "blocks": [
     {
-      "id": "n0_fjen",
+      "id": "bg",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -22,7 +22,7 @@
       }
     },
     {
-      "id": "n1_fjen",
+      "id": "label",
       "bounds": {
         "left": 54.0,
         "top": 6.0,
@@ -52,7 +52,7 @@
       }
     },
     {
-      "id": "n3_fjen",
+      "id": "title",
       "bounds": {
         "left": 66.0,
         "top": 29.0,
@@ -82,7 +82,7 @@
       }
     },
     {
-      "id": "n5_fjen",
+      "id": "leftBtn",
       "bounds": {
         "left": 6.0,
         "top": 3.0,
@@ -97,7 +97,7 @@
       "targetPageId": "gameCommon/SymbolBtn"
     },
     {
-      "id": "n4_fjen",
+      "id": "rightBtn",
       "bounds": {
         "left": 111.0,
         "top": 3.0,

@@ -35,7 +35,7 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "COMPONENT",
-      "targetPageId": "HtmlPanel",
+      "targetPageId": "common/HtmlPanel",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
       }
@@ -86,7 +86,7 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "按钮/普通变暗Padding14"
+      "targetPageId": "common/按钮/普通变暗Padding14"
     },
     {
       "id": "n7",
@@ -100,7 +100,7 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "COMPONENT",
-      "targetPageId": "网页加载动画/loadingIcon",
+      "targetPageId": "common/网页加载动画/loadingIcon",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
       }

@@ -131,7 +131,7 @@
         "text": "Top Up Now",
         "mode": "Common"
       },
-      "targetPageId": "ContinueBtn-H"
+      "targetPageId": "common/ContinueBtn-H"
     },
     {
       "id": "n39",
@@ -150,7 +150,7 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "按钮/普通变暗Padding14"
+      "targetPageId": "common/按钮/普通变暗Padding14"
     },
     {
       "id": "closeBtn",
@@ -169,7 +169,7 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "按钮/普通变暗Padding14"
+      "targetPageId": "common/按钮/普通变暗Padding14"
     },
     {
       "id": "n41",

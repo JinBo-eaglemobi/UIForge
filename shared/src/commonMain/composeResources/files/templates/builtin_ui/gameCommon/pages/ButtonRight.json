@@ -4,7 +4,7 @@
   "height": 64.0,
   "blocks": [
     {
-      "id": "n4",
+      "id": "icon",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -22,7 +22,7 @@
       }
     },
     {
-      "id": "n5",
+      "id": "title",
       "bounds": {
         "left": 0.0,
         "top": 0.0,

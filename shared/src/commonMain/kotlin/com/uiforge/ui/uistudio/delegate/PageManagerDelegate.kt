@@ -654,47 +654,119 @@ class PageManagerDelegate(
     }
 
     /**
+     * 辅助解析树形区间内的文件夹 ID 集合与视图 ID 集合。
+     */
+    private fun resolveTreeRangeKeys(
+        targetKey: String,
+        visibleTreeKeys: List<String>
+    ): Pair<Set<String>, Set<String>> {
+        val anchor = state.lastSelectedViewTreeKey
+            ?: state.lastSelectedViewId?.let { "page:$it" }
+            ?: state.currentViewId?.let { "page:$it" }
+        val anchorIdx = if (anchor != null) visibleTreeKeys.indexOf(anchor) else -1
+        val targetIdx = visibleTreeKeys.indexOf(targetKey)
+        val rangeKeys = if (anchorIdx != -1 && targetIdx != -1) {
+            val minIdx = minOf(anchorIdx, targetIdx)
+            val maxIdx = maxOf(anchorIdx, targetIdx)
+            visibleTreeKeys.subList(minIdx, maxIdx + 1)
+        } else {
+            listOf(targetKey)
+        }
+        val folderSet = rangeKeys.filter { it.startsWith("folder:") }.map { it.removePrefix("folder:") }.toSet()
+        val pageSet = rangeKeys.filter { it.startsWith("page:") }.map { it.removePrefix("page:") }.toSet()
+        return folderSet to pageSet
+    }
+
+    /**
      * 支持修饰键的视图多选交互（单击单选、Ctrl/Cmd 追加反选、Shift 区间连选）。
      */
     fun selectViewWithModifiers(
         viewId: String,
         isCtrlOrCmd: Boolean,
         isShift: Boolean,
-        visibleViewIds: List<String>
+        visibleTreeKeys: List<String>
     ) {
+        val targetKey = "page:$viewId"
         if (!isCtrlOrCmd && !isShift) {
             state = state.copy(
                 selectedViewIds = setOf(viewId),
-                lastSelectedViewId = viewId
+                selectedViewFolderIds = emptySet(),
+                lastSelectedViewId = viewId,
+                lastSelectedViewTreeKey = targetKey
             )
-            selectView(viewId)
             return
         }
         if (isCtrlOrCmd && !isShift) {
-            val base = state.selectedViewIds.ifEmpty {
-                state.currentViewId?.let { setOf(it) } ?: emptySet()
-            }
+            val base = state.selectedViewIds
             val updated = if (viewId in base) base - viewId else base + viewId
             state = state.copy(
                 selectedViewIds = updated,
-                lastSelectedViewId = viewId
+                lastSelectedViewId = viewId,
+                lastSelectedViewTreeKey = targetKey
             )
             return
         }
-        val anchor = state.lastSelectedViewId ?: state.currentViewId
-        val anchorIdx = if (anchor != null) visibleViewIds.indexOf(anchor) else -1
-        val targetIdx = visibleViewIds.indexOf(viewId)
-        val rangeSet = if (anchorIdx != -1 && targetIdx != -1) {
-            val minIdx = minOf(anchorIdx, targetIdx)
-            val maxIdx = maxOf(anchorIdx, targetIdx)
-            visibleViewIds.subList(minIdx, maxIdx + 1).toSet()
-        } else {
-            setOf(viewId)
-        }
-        val updated = (if (isCtrlOrCmd) state.selectedViewIds else emptySet()) + rangeSet
+        val (rangeFolders, rangePages) = resolveTreeRangeKeys(targetKey, visibleTreeKeys)
+        val finalFolders = if (isCtrlOrCmd) state.selectedViewFolderIds + rangeFolders else rangeFolders
+        val finalPages = if (isCtrlOrCmd) state.selectedViewIds + rangePages else rangePages
         state = state.copy(
-            selectedViewIds = updated,
-            lastSelectedViewId = viewId
+            selectedViewIds = finalPages,
+            selectedViewFolderIds = finalFolders,
+            lastSelectedViewId = viewId,
+            lastSelectedViewTreeKey = targetKey
+        )
+    }
+
+    /**
+     * 支持修饰键的视图文件夹多选交互（单击单选、Ctrl/Cmd 追加反选、Shift 区间连选）。
+     */
+    fun selectViewFolderWithModifiers(
+        folderId: String,
+        isCtrlOrCmd: Boolean,
+        isShift: Boolean,
+        visibleTreeKeys: List<String>
+    ) {
+        val targetKey = "folder:$folderId"
+        if (!isCtrlOrCmd && !isShift) {
+            state = state.copy(
+                selectedViewIds = emptySet(),
+                selectedViewFolderIds = setOf(folderId),
+                lastSelectedViewTreeKey = targetKey
+            )
+            return
+        }
+        if (isCtrlOrCmd && !isShift) {
+            val base = state.selectedViewFolderIds
+            val updated = if (folderId in base) base - folderId else base + folderId
+            state = state.copy(
+                selectedViewFolderIds = updated,
+                lastSelectedViewTreeKey = targetKey
+            )
+            return
+        }
+        val (rangeFolders, rangePages) = resolveTreeRangeKeys(targetKey, visibleTreeKeys)
+        val finalFolders = if (isCtrlOrCmd) state.selectedViewFolderIds + rangeFolders else rangeFolders
+        val finalPages = if (isCtrlOrCmd) state.selectedViewIds + rangePages else rangePages
+        state = state.copy(
+            selectedViewIds = finalPages,
+            selectedViewFolderIds = finalFolders,
+            lastSelectedViewTreeKey = targetKey
+        )
+    }
+
+    /**
+     * 全选当前可见视图树中的所有项（包含视图与逻辑文件夹）。
+     */
+    fun selectAllViewTreeItems(visibleTreeKeys: List<String>) {
+        val folderIds = visibleTreeKeys.filter { it.startsWith("folder:") }.map { it.removePrefix("folder:") }.toSet()
+        val pageIds = visibleTreeKeys.filter { it.startsWith("page:") }.map { it.removePrefix("page:") }.toSet()
+        val lastKey = visibleTreeKeys.lastOrNull()
+        val lastPageId = if (lastKey?.startsWith("page:") == true) lastKey.removePrefix("page:") else state.lastSelectedViewId
+        state = state.copy(
+            selectedViewFolderIds = folderIds,
+            selectedViewIds = pageIds,
+            lastSelectedViewTreeKey = lastKey,
+            lastSelectedViewId = lastPageId
         )
     }
 
@@ -704,17 +776,20 @@ class PageManagerDelegate(
     fun selectAllViews(visibleViewIds: List<String>) {
         state = state.copy(
             selectedViewIds = visibleViewIds.toSet(),
-            lastSelectedViewId = visibleViewIds.lastOrNull()
+            lastSelectedViewId = visibleViewIds.lastOrNull(),
+            lastSelectedViewTreeKey = visibleViewIds.lastOrNull()?.let { "page:$it" }
         )
     }
 
     /**
-     * 清空视图多选集合与锚点记录。
+     * 清空视图与文件夹多选集合与锚点记录。
      */
     fun clearViewSelection() {
         state = state.copy(
             selectedViewIds = emptySet(),
-            lastSelectedViewId = null
+            selectedViewFolderIds = emptySet(),
+            lastSelectedViewId = null,
+            lastSelectedViewTreeKey = null
         )
     }
 
@@ -725,7 +800,22 @@ class PageManagerDelegate(
         if (viewId !in state.selectedViewIds) {
             state = state.copy(
                 selectedViewIds = setOf(viewId),
-                lastSelectedViewId = viewId
+                selectedViewFolderIds = emptySet(),
+                lastSelectedViewId = viewId,
+                lastSelectedViewTreeKey = "page:$viewId"
+            )
+        }
+    }
+
+    /**
+     * 右键唤起上下文菜单前确保目标文件夹处于选中集合中（若已在多选集合内则保留原有批量选中）。
+     */
+    fun ensureViewFolderSelectedForContextMenu(folderId: String) {
+        if (folderId !in state.selectedViewFolderIds) {
+            state = state.copy(
+                selectedViewIds = emptySet(),
+                selectedViewFolderIds = setOf(folderId),
+                lastSelectedViewTreeKey = "folder:$folderId"
             )
         }
     }
@@ -745,44 +835,72 @@ class PageManagerDelegate(
     }
 
     /**
+     * 批量请求删除选中的视图与文件夹（单选时走单项确认流，多选时走批量确认弹窗）。
+     */
+    fun requestDeleteViewSelection(viewIds: Set<String>, folderIds: Set<String>) {
+        val proj = state.project ?: return
+        val validViewIds = viewIds.filter { id -> proj.studioPages.any { it.id == id } }
+        val validFolderIds = folderIds.filter { id -> proj.studioViewFolders.any { it.id == id } }
+        if (validViewIds.isEmpty() && validFolderIds.isEmpty()) return
+        if (validViewIds.size == 1 && validFolderIds.isEmpty()) {
+            val page = proj.studioPages.find { it.id == validViewIds.first() } ?: return
+            requestDeleteView(page)
+        } else if (validViewIds.isEmpty() && validFolderIds.size == 1) {
+            val folder = proj.studioViewFolders.find { it.id == validFolderIds.first() } ?: return
+            requestDeleteViewFolder(folder)
+        } else {
+            state = state.copy(
+                deletingViewIds = validViewIds,
+                deletingViewFolderIds = validFolderIds
+            )
+        }
+    }
+
+    /**
      * 批量请求删除选中的视图（单选时走单视图确认流，多选时走批量确认弹窗）。
      */
     fun requestDeleteViews(viewIds: Set<String>) {
-        val proj = state.project ?: return
-        val existingIds = proj.studioPages.map { it.id }.toSet()
-        val validIds = viewIds.filter { it in existingIds }
-        if (validIds.isEmpty()) return
-        if (validIds.size <= 1) {
-            val page = proj.studioPages.find { it.id == validIds.first() } ?: return
-            requestDeleteView(page)
-        } else {
-            state = state.copy(deletingViewIds = validIds)
-        }
+        requestDeleteViewSelection(viewIds, emptySet())
     }
 
     /**
      * 取消批量删除视图确认弹窗。
      */
     fun cancelDeleteViews() {
-        state = state.copy(deletingViewIds = emptyList())
+        state = state.copy(
+            deletingViewIds = emptyList(),
+            deletingViewFolderIds = emptyList()
+        )
     }
 
     /**
-     * 确认批量删除所有待删除视图并原子清理标签页、多选集与持久化工程数据。
+     * 确认批量删除所有待删除视图与待删除文件夹，级联清理所有子文件夹与包含视图，并原子清理标签页与持久化工程数据。
      */
-    fun confirmDeleteViews(repo: TemplateRepository) {
+    fun confirmDeleteViewSelection(repo: TemplateRepository) {
         val proj = state.project ?: return
-        val targetIds = state.deletingViewIds.toSet()
-        if (targetIds.isEmpty()) return
+        val targetFolderIds = state.deletingViewFolderIds.toSet()
+        val targetDirectViewIds = state.deletingViewIds.toSet()
+        if (targetFolderIds.isEmpty() && targetDirectViewIds.isEmpty()) return
 
+        val allFolderIdsToDelete = mutableSetOf<String>()
+        for (fid in targetFolderIds) {
+            allFolderIdsToDelete.addAll(collectDescendantFolderIds(fid, proj.studioViewFolders))
+        }
+        val viewsInDeletedFolders = proj.studioPages
+            .filter { it.folderId != null && it.folderId in allFolderIdsToDelete }
+            .map { it.id }
+            .toSet()
+        val allViewIdsToDelete = targetDirectViewIds + viewsInDeletedFolders
+
+        val updatedFolders = proj.studioViewFolders.filterNot { it.id in allFolderIdsToDelete }
+        val updatedPages = proj.studioPages.filterNot { it.id in allViewIdsToDelete }
         val currentOpen = state.openViewIds
-        val updatedPages = proj.studioPages.filterNot { it.id in targetIds }
-        val updatedOpen = currentOpen.filterNot { it in targetIds }
-        val isCurrentDeleted = state.currentViewId != null && state.currentViewId in targetIds
+        val updatedOpen = currentOpen.filterNot { it in allViewIdsToDelete }
+        val isCurrentDeleted = state.currentViewId != null && state.currentViewId in allViewIdsToDelete
         val nextViewId = if (isCurrentDeleted) {
             if (updatedOpen.isNotEmpty()) {
                 val idx = currentOpen.indexOf(state.currentViewId)
-                val beforeCandidate = currentOpen.take(idx).lastOrNull { it !in targetIds }
+                val beforeCandidate = currentOpen.take(idx).lastOrNull { it !in allViewIdsToDelete }
                 beforeCandidate ?: updatedOpen.firstOrNull()
             } else {
                 null
@@ -791,23 +909,34 @@ class PageManagerDelegate(
             state.currentViewId
         }
         val nextPage = updatedPages.find { it.id == nextViewId }
-        val updatedProject = proj.copy(studioPages = updatedPages)
-        val remainingSelected = state.selectedViewIds - targetIds
+        val updatedProject = proj.copy(
+            studioViewFolders = updatedFolders,
+            studioPages = updatedPages
+        )
+        val remainingSelectedViews = state.selectedViewIds - allViewIdsToDelete
+        val remainingSelectedFolders = state.selectedViewFolderIds - allFolderIdsToDelete
 
         state = state.copy(
             project = updatedProject,
             openViewIds = updatedOpen,
             currentViewId = nextViewId,
-            selectedViewIds = remainingSelected,
-            lastSelectedViewId = if (state.lastSelectedViewId in targetIds) remainingSelected.lastOrNull() else state.lastSelectedViewId,
-            dirtyPageIds = state.dirtyPageIds - targetIds,
-            unloadedPageIds = state.unloadedPageIds - targetIds,
+            selectedViewIds = remainingSelectedViews,
+            selectedViewFolderIds = remainingSelectedFolders,
+            lastSelectedViewId = if (state.lastSelectedViewId in allViewIdsToDelete) remainingSelectedViews.lastOrNull() else state.lastSelectedViewId,
+            lastSelectedViewTreeKey = if (
+                state.lastSelectedViewTreeKey?.removePrefix("page:") in allViewIdsToDelete ||
+                state.lastSelectedViewTreeKey?.removePrefix("folder:") in allFolderIdsToDelete
+            ) null else state.lastSelectedViewTreeKey,
+            dirtyPageIds = state.dirtyPageIds - allViewIdsToDelete,
+            unloadedPageIds = state.unloadedPageIds - allViewIdsToDelete,
             openContainerTabs = if (isCurrentDeleted) emptyList() else state.openContainerTabs,
             activeContainerId = if (isCurrentDeleted) null else state.activeContainerId,
             canvasWidth = nextPage?.width ?: state.canvasWidth,
             canvasHeight = nextPage?.height ?: state.canvasHeight,
             selectedBlockId = null,
             deletingViewIds = emptyList(),
+            deletingViewFolderIds = emptyList(),
+            expandedViewFolderIds = state.expandedViewFolderIds - allFolderIdsToDelete,
             leftBottomTab = if (nextViewId != null) UIStudioLeftBottomTab.HIERARCHY else state.leftBottomTab
         )
         if (isCurrentDeleted && nextViewId != null) {
@@ -817,7 +946,20 @@ class PageManagerDelegate(
             repo.saveTemplate(updatedProject.projectId, updatedProject, unloadedPageIds = state.unloadedPageIds)
         }
         viewport.saveWorkspaceLayout()
-        Toast.show("已删除 ${targetIds.size} 个视图", ToastType.INFO)
+        val msg = buildString {
+            append("已删除 ")
+            if (allFolderIdsToDelete.isNotEmpty()) append("${allFolderIdsToDelete.size} 个文件夹")
+            if (allFolderIdsToDelete.isNotEmpty() && allViewIdsToDelete.isNotEmpty()) append("、")
+            if (allViewIdsToDelete.isNotEmpty()) append("${allViewIdsToDelete.size} 个视图")
+        }
+        Toast.show(msg, ToastType.INFO)
+    }
+
+    /**
+     * 确认批量删除所有待删除视图并原子清理标签页、多选集与持久化工程数据。
+     */
+    fun confirmDeleteViews(repo: TemplateRepository) {
+        confirmDeleteViewSelection(repo)
     }
 
     /**
@@ -1126,6 +1268,18 @@ class PageManagerDelegate(
     }
 
     /**
+     * 判断指定文件夹是否具有位于给定集合内的祖先文件夹。
+     */
+    private fun hasAncestorInSet(folderId: String?, set: Set<String>, allFolders: List<UIViewFolder>): Boolean {
+        var cur = folderId
+        while (cur != null) {
+            if (cur in set) return true
+            cur = allFolders.find { it.id == cur }?.parentId
+        }
+        return false
+    }
+
+    /**
      * 级联删除视图文件夹：一并删除该文件夹、所有子文件夹及内部包含的全部视图界面，并同步清理标签页与磁盘页面文件。
      */
     fun confirmDeleteViewFolder(repo: TemplateRepository) {
@@ -1200,44 +1354,144 @@ class PageManagerDelegate(
      * 移动视图至指定物理文件夹（targetFolderId 为 null 表示移回根目录），同步更新 `page.id` 与磁盘路径。
      */
     fun moveViewToFolder(viewId: String, targetFolderId: String?, repo: TemplateRepository) {
-        moveViewsToFolder(setOf(viewId), targetFolderId, repo)
+        moveViewsAndFoldersToFolder(setOf(viewId), emptySet(), targetFolderId, repo)
     }
 
     /**
      * 批量移动多个视图至指定物理文件夹（targetFolderId 为 null 表示移回根目录），同步更新 `page.id` 与磁盘路径。
      */
     fun moveViewsToFolder(viewIds: Set<String>, targetFolderId: String?, repo: TemplateRepository) {
+        moveViewsAndFoldersToFolder(viewIds, emptySet(), targetFolderId, repo)
+    }
+
+    /**
+     * 批量移动视图与文件夹至指定目标文件夹（targetFolderId 为 null 表示移回根目录），
+     * 包含防循环嵌套、同级顶层去重、子树视图路径更新、同名冲突检测、图元 targetPageId 级联重写及磁盘文件重命名。
+     */
+    fun moveViewsAndFoldersToFolder(
+        viewIds: Set<String>,
+        folderIds: Set<String>,
+        targetFolderId: String?,
+        repo: TemplateRepository
+    ) {
         val proj = state.project ?: return
-        if (viewIds.isEmpty()) return
-        val pagesToMove = proj.studioPages.filter { it.id in viewIds && it.folderId != targetFolderId }
-        if (pagesToMove.isEmpty()) {
+        if (viewIds.isEmpty() && folderIds.isEmpty()) return
+
+        // 1. 若 folderIds 非空，校验并排除 targetFolderId 自身或后代文件夹（防循环嵌套）
+        val (invalidFolderIds, validFolderIds) = if (targetFolderId != null) {
+            folderIds.partition { fid ->
+                targetFolderId in collectDescendantFolderIds(fid, proj.studioViewFolders)
+            }
+        } else {
+            emptyList<String>() to folderIds.toList()
+        }
+
+        val candidatePages = proj.studioPages.filter { it.id in viewIds }
+        if (folderIds.isNotEmpty() && invalidFolderIds.isNotEmpty() && validFolderIds.isEmpty() && candidatePages.isEmpty()) {
             if (state.hoveredViewFolderId != null) {
                 state = state.copy(hoveredViewFolderId = null)
             }
+            Toast.show("不能将文件夹移动到自身或其子文件夹中", ToastType.ERROR)
             return
         }
-        val targetRelDir = repo.resolveFolderRelPath(targetFolderId, proj.studioViewFolders)
-        val existingIdsLower = proj.studioPages
-            .filterNot { it.id in pagesToMove.map { p -> p.id }.toSet() }
-            .map { it.id.lowercase() }
-            .toMutableSet()
-        val renameMap = mutableMapOf<String, String>()
-        val skippedNames = mutableListOf<String>()
-        for (page in pagesToMove) {
+
+        // 2. 顶层选中的且 parentId != targetFolderId，排除其父文件夹也在待移动集合中的子文件夹以免重复移动
+        val validFolderIdSet = validFolderIds.toSet()
+        val topLevelFolderIdsToMove = validFolderIds.filter { fid ->
+            val folder = proj.studioViewFolders.find { it.id == fid }
+            folder != null && folder.parentId != targetFolderId && !hasAncestorInSet(folder.parentId, validFolderIdSet, proj.studioViewFolders)
+        }
+
+        val oldFolderPrefixes = topLevelFolderIdsToMove.associateWith { fid ->
+            repo.resolveFolderRelPath(fid, proj.studioViewFolders)
+        }
+        val updatedFolders = proj.studioViewFolders.map { f ->
+            if (f.id in topLevelFolderIdsToMove) f.copy(parentId = targetFolderId) else f
+        }
+        val newFolderPrefixes = topLevelFolderIdsToMove.associateWith { fid ->
+            repo.resolveFolderRelPath(fid, updatedFolders)
+        }
+
+        val allMovedDescendantFolderIds = topLevelFolderIdsToMove.flatMap { fid ->
+            collectDescendantFolderIds(fid, updatedFolders)
+        }.toSet()
+
+        // 3. 计算这些移动文件夹内的所有视图 + 显式选中且不在这些移动文件夹内的 viewIds 的新 folderId 与新 page.id
+        val pagesInMovedFolders = proj.studioPages.filter { it.folderId != null && it.folderId in allMovedDescendantFolderIds }
+        val explicitPagesToMove = proj.studioPages.filter {
+            it.id in viewIds &&
+            it.folderId !in allMovedDescendantFolderIds &&
+            it.folderId != targetFolderId
+        }
+
+        val targetRelDir = repo.resolveFolderRelPath(targetFolderId, updatedFolders)
+
+        val moveCandidates = mutableListOf<Triple<UIStudioPage, String, String?>>()
+
+        for (page in pagesInMovedFolders) {
+            val topFid = topLevelFolderIdsToMove.firstOrNull { tfid ->
+                page.folderId in collectDescendantFolderIds(tfid, updatedFolders)
+            }
+            val oldPrefix = topFid?.let { oldFolderPrefixes[it] }.orEmpty()
+            val newPrefix = topFid?.let { newFolderPrefixes[it] }.orEmpty()
+            val candidateId = if (oldPrefix.isNotEmpty() && newPrefix.isNotEmpty()) {
+                when {
+                    page.id.startsWith("$oldPrefix/") -> "$newPrefix/${page.id.removePrefix("$oldPrefix/")}"
+                    !page.id.contains('/') -> "$newPrefix/${page.id}"
+                    else -> page.id
+                }
+            } else if (newPrefix.isNotEmpty()) {
+                when {
+                    page.id.startsWith("$oldPrefix/") -> "$newPrefix/${page.id.removePrefix("$oldPrefix/")}"
+                    else -> "$newPrefix/${page.displayName}"
+                }
+            } else {
+                if (oldPrefix.isNotEmpty() && page.id.startsWith("$oldPrefix/")) {
+                    page.id.removePrefix("$oldPrefix/")
+                } else {
+                    page.displayName
+                }
+            }
+            moveCandidates.add(Triple(page, candidateId, page.folderId))
+        }
+
+        for (page in explicitPagesToMove) {
             val baseName = page.displayName
             val candidateId = if (targetRelDir.isNotEmpty()) "$targetRelDir/$baseName" else baseName
-            if (candidateId.lowercase() in existingIdsLower) {
-                skippedNames.add(baseName)
+            moveCandidates.add(Triple(page, candidateId, targetFolderId))
+        }
+
+        val movingPageIds = moveCandidates.map { it.first.id }.toSet()
+        val existingIdsLower = proj.studioPages
+            .filterNot { it.id in movingPageIds }
+            .map { it.id.lowercase() }
+            .toMutableSet()
+
+        val renameMap = mutableMapOf<String, String>()
+        val newPageFolderMap = mutableMapOf<String, String?>()
+        val skippedNames = mutableListOf<String>()
+
+        for ((page, candidateId, targetFid) in moveCandidates) {
+            if (candidateId != page.id && candidateId.lowercase() in existingIdsLower) {
+                skippedNames.add(page.displayName)
             } else {
-                existingIdsLower.add(candidateId.lowercase())
-                renameMap[page.id] = candidateId
+                if (candidateId != page.id) {
+                    existingIdsLower.add(candidateId.lowercase())
+                    renameMap[page.id] = candidateId
+                }
+                newPageFolderMap[page.id] = targetFid
             }
         }
-        if (renameMap.isEmpty()) {
+
+        if (topLevelFolderIdsToMove.isEmpty() && renameMap.isEmpty() && explicitPagesToMove.isEmpty()) {
             if (state.hoveredViewFolderId != null) {
                 state = state.copy(hoveredViewFolderId = null)
             }
-            Toast.show("目标目录已存在同名视图: ${skippedNames.joinToString("、")}", ToastType.ERROR)
+            if (skippedNames.isNotEmpty()) {
+                Toast.show("目标目录已存在同名视图: ${skippedNames.joinToString("、")}", ToastType.ERROR)
+            } else if (invalidFolderIds.isNotEmpty()) {
+                Toast.show("不能将文件夹移动到自身或其子文件夹中", ToastType.ERROR)
+            }
             return
         }
 
@@ -1251,28 +1505,42 @@ class PageManagerDelegate(
         val movedPairs = mutableListOf<Pair<String, UIStudioPage>>()
         val updatedPages = proj.studioPages.map { page ->
             val newId = renameMap[page.id]
-            val rewrittenBlocks = rewriteTargets(page.blocks).bindParents()
-            if (newId != null) {
-                page.copy(id = newId, folderId = targetFolderId, blocks = rewrittenBlocks).also {
-                    movedPairs.add(page.id to it)
+            val newFid = newPageFolderMap[page.id] ?: page.folderId
+            val rewrittenBlocks = if (renameMap.isNotEmpty()) rewriteTargets(page.blocks).bindParents() else page.blocks
+            if (newId != null || newFid != page.folderId) {
+                val finalId = newId ?: page.id
+                page.copy(id = finalId, folderId = newFid, blocks = rewrittenBlocks).also {
+                    if (newId != null && newId != page.id) {
+                        movedPairs.add(page.id to it)
+                    }
                 }
             } else {
                 page.copy(blocks = rewrittenBlocks)
             }
         }
-        val updatedProject = proj.copy(studioPages = updatedPages)
+        val updatedProject = proj.copy(studioViewFolders = updatedFolders, studioPages = updatedPages)
         val updatedExpanded = if (targetFolderId != null) {
             state.expandedViewFolderIds + targetFolderId
         } else {
             state.expandedViewFolderIds
         }
         val expandedChanged = updatedExpanded != state.expandedViewFolderIds
+
         state = state.copy(
             project = updatedProject,
             openViewIds = state.openViewIds.map { renameMap[it] ?: it },
             currentViewId = state.currentViewId?.let { renameMap[it] ?: it },
             selectedViewIds = state.selectedViewIds.map { renameMap[it] ?: it }.toSet(),
+            selectedViewFolderIds = state.selectedViewFolderIds,
             lastSelectedViewId = state.lastSelectedViewId?.let { renameMap[it] ?: it },
+            lastSelectedViewTreeKey = state.lastSelectedViewTreeKey?.let { key ->
+                if (key.startsWith("page:")) {
+                    val pid = key.removePrefix("page:")
+                    "page:${renameMap[pid] ?: pid}"
+                } else {
+                    key
+                }
+            },
             dirtyPageIds = state.dirtyPageIds.map { renameMap[it] ?: it }.toSet(),
             unloadedPageIds = state.unloadedPageIds.map { renameMap[it] ?: it }.toSet(),
             expandedViewFolderIds = updatedExpanded,
@@ -1290,7 +1558,18 @@ class PageManagerDelegate(
         val folderName = targetFolderId?.let { id ->
             updatedProject.studioViewFolders.find { it.id == id }?.name
         } ?: "根目录"
-        Toast.show("已将 ${movedPairs.size} 个视图移动至 $folderName", ToastType.SUCCESS)
+        val feedbackText = buildString {
+            append("已移动 ")
+            if (topLevelFolderIdsToMove.isNotEmpty()) append("${topLevelFolderIdsToMove.size} 个文件夹")
+            if (topLevelFolderIdsToMove.isNotEmpty() && (movedPairs.isNotEmpty() || explicitPagesToMove.isNotEmpty())) append("、")
+            val totalPageMoves = movedPairs.size + explicitPagesToMove.count { it.id in renameMap || it.folderId != targetFolderId }
+            if (totalPageMoves > 0) append("${totalPageMoves} 个视图")
+            append("至 $folderName")
+            if (skippedNames.isNotEmpty()) {
+                append("（同名跳过: ${skippedNames.joinToString("、")}）")
+            }
+        }
+        Toast.show(feedbackText, ToastType.SUCCESS)
     }
 
     /**

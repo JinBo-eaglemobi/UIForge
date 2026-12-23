@@ -4,7 +4,7 @@
   "height": 57.0,
   "blocks": [
     {
-      "id": "n0_bfae",
+      "id": "n0",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -29,7 +29,7 @@
       }
     },
     {
-      "id": "n5_k02e",
+      "id": "title",
       "bounds": {
         "left": 6.0,
         "top": 18.0,
@@ -59,7 +59,7 @@
       }
     },
     {
-      "id": "n8_bjac",
+      "id": "n8",
       "bounds": {
         "left": 174.0,
         "top": 17.0,
@@ -78,7 +78,7 @@
       }
     },
     {
-      "id": "n9_bjac",
+      "id": "n9",
       "bounds": {
         "left": 54.0,
         "top": 5.0,
@@ -108,7 +108,7 @@
       }
     },
     {
-      "id": "n10_bjac",
+      "id": "n10",
       "bounds": {
         "left": 30.0,
         "top": 26.0,

@@ -4,7 +4,7 @@
   "height": 570.0,
   "blocks": [
     {
-      "id": "n0_mxqa",
+      "id": "icon",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -22,7 +22,7 @@
       }
     },
     {
-      "id": "n1_mxqa",
+      "id": "n1",
       "bounds": {
         "left": 105.0,
         "top": 57.0,
@@ -40,7 +40,7 @@
       }
     },
     {
-      "id": "n2_mxqa",
+      "id": "title",
       "bounds": {
         "left": 0.0,
         "top": 145.0,
@@ -70,7 +70,7 @@
       }
     },
     {
-      "id": "n3_mxqa",
+      "id": "n3",
       "bounds": {
         "left": 245.0,
         "top": 387.0,

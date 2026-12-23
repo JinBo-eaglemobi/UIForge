@@ -4,7 +4,7 @@
   "height": 170.0,
   "blocks": [
     {
-      "id": "n0_d04s",
+      "id": "spin",
       "bounds": {
         "left": 518.0,
         "top": 15.0,
@@ -22,7 +22,7 @@
       }
     },
     {
-      "id": "n1_d04s",
+      "id": "autoSpin",
       "bounds": {
         "left": 521.0,
         "top": 110.0,
@@ -37,7 +37,7 @@
       "targetPageId": "common/按钮/复选"
     },
     {
-      "id": "n2_d04s",
+      "id": "lineStake",
       "bounds": {
         "left": 16.0,
         "top": 15.0,
@@ -52,7 +52,7 @@
       "targetPageId": "gameCommon/StakeView"
     },
     {
-      "id": "n3_d04s",
+      "id": "betStake",
       "bounds": {
         "left": 16.0,
         "top": 89.0,
@@ -67,7 +67,7 @@
       "targetPageId": "gameCommon/StakeView"
     },
     {
-      "id": "n4_bro4",
+      "id": "infoBg",
       "bounds": {
         "left": 194.0,
         "top": 15.0,
@@ -85,7 +85,7 @@
       }
     },
     {
-      "id": "n6_bro4",
+      "id": "stakeTitle",
       "bounds": {
         "left": 197.0,
         "top": 73.0,
@@ -115,7 +115,7 @@
       }
     },
     {
-      "id": "n7_bro4",
+      "id": "winIcon",
       "bounds": {
         "left": 197.0,
         "top": 26.0,
@@ -133,7 +133,7 @@
       }
     },
     {
-      "id": "n8_bro4",
+      "id": "stake",
       "bounds": {
         "left": 474.0,
         "top": 73.0,
@@ -163,7 +163,7 @@
       }
     },
     {
-      "id": "n9_bro4",
+      "id": "win",
       "bounds": {
         "left": 473.0,
         "top": 24.0,
@@ -193,7 +193,7 @@
       }
     },
     {
-      "id": "n10_bro4",
+      "id": "coupons",
       "bounds": {
         "left": 194.0,
         "top": 108.0,
@@ -208,7 +208,7 @@
       "targetPageId": "gameCommon/ActivityButton"
     },
     {
-      "id": "n11_l77o",
+      "id": "turbo",
       "bounds": {
         "left": 670.0,
         "top": -39.0,
@@ -226,7 +226,7 @@
       }
     },
     {
-      "id": "n12_l77o",
+      "id": "n12",
       "bounds": {
         "left": 561.0,
         "top": -102.0,

@@ -4,7 +4,7 @@
   "height": 340.0,
   "blocks": [
     {
-      "id": "n0_xfaz",
+      "id": "n0",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -23,7 +23,7 @@
       }
     },
     {
-      "id": "n1_xfaz",
+      "id": "n1",
       "bounds": {
         "left": 176.0,
         "top": 7.0,
@@ -53,7 +53,7 @@
       }
     },
     {
-      "id": "n2_xfaz",
+      "id": "list",
       "bounds": {
         "left": 22.0,
         "top": 83.0,
@@ -74,7 +74,7 @@
       }
     },
     {
-      "id": "n3_xfaz",
+      "id": "cancel",
       "bounds": {
         "left": 55.0,
         "top": 273.0,
@@ -89,7 +89,7 @@
       "targetPageId": "common/按钮/普通变暗"
     },
     {
-      "id": "n4_xfaz",
+      "id": "ok",
       "bounds": {
         "left": 286.0,
         "top": 273.0,

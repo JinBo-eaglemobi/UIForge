@@ -4,7 +4,7 @@
   "height": 50.0,
   "blocks": [
     {
-      "id": "n0_xfaz",
+      "id": "icon",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -29,7 +29,7 @@
       }
     },
     {
-      "id": "n2_xfaz",
+      "id": "n2",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -54,7 +54,7 @@
       }
     },
     {
-      "id": "n1_xfaz",
+      "id": "title",
       "bounds": {
         "left": 0.0,
         "top": 0.0,

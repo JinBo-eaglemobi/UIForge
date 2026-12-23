@@ -4,7 +4,7 @@
   "height": 70.0,
   "blocks": [
     {
-      "id": "n0_fwxx",
+      "id": "bg",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -22,7 +22,7 @@
       }
     },
     {
-      "id": "n1_fwxx",
+      "id": "icon",
       "bounds": {
         "left": 0.0,
         "top": 0.0,

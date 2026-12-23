@@ -352,16 +352,8 @@ fun UIStudioBlockItem(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(typeColor.copy(alpha = 0.08f))
-                                .border(1.dp, typeColor.copy(alpha = 0.45f), RoundedCornerShape(2.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = displayName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.85f),
-                                maxLines = 1
-                            )
-                        }
+                                .border(1.dp, typeColor.copy(alpha = 0.45f), RoundedCornerShape(2.dp))
+                        )
                     }
                 } else if (block.type == UIBlockType.INPUT) {
                     val inputProps = block.properties as? BlockProperties.InputProperties ?: BlockProperties.InputProperties()
@@ -381,13 +373,6 @@ fun UIStudioBlockItem(
                                 textProperties = inputProps,
                                 baseScale = 1f,
                                 alpha = 0.7f
-                            )
-                        } else {
-                            Text(
-                                text = displayName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.6f),
-                                maxLines = 1
                             )
                         }
                     }
@@ -543,16 +528,8 @@ fun UIStudioBlockItem(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(typeColor.copy(alpha = 0.08f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = displayName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.85f),
-                            maxLines = 1
-                        )
-                    }
+                            .background(typeColor.copy(alpha = 0.08f))
+                    )
                 }
             }
         }

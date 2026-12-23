@@ -54,7 +54,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
 
 ### 2. 页面视图管理系统 (ViewsPanel)
 - **「视图 → 资源 → 源码」常驻手风琴三根结构与永久系统栏**：
-  - 视图面板移除原顶部“视图界面”标题行，改为「搜索框 + `+` 新建图标按钮」单行，在其下方固定展示三个不可删除、不可重命名、且永不随内部列表滚动隐藏的常驻手风琴根栏（文案随系统语言自动切换：`uistudio_root_view_title` / `uistudio_root_res_title` / `uistudio_root_src_title`）；
+  - 视图面板移除原顶部“视图界面”标题行，改为「搜索框 + `+` 新建图标按钮」单行，在其下方固定展示三个不可删除、不可重命名、且永不随内部列表滚动隐藏的常驻手风琴根栏（文案随系统语言自动切换：`uistudio_root_view_title` / `uistudio_root_res_title` / `uistudio_root_src_title`，其中 `uistudio_root_view_title` 中文显示名称已由「视图」调整为「界面」，形成「界面 → 资源 → 源码」显示语义）；
   - 采用**单展开置顶排序与独立滚动进度持久化**：展开任意根栏时该根栏自动置顶并占据主列表区域（`weight(1f)`），其余折叠根栏按基础顺序（`视图 → 资源 → 源码`）停靠底部；`view` / `res` / `src` 各自持有独立的 `LazyListState`，切换根栏后保持各自滚动位置；
   - 三个根分区（`视图` / `资源` / `源码`）标题栏（含折叠态）及列表空白处均支持右键上下文菜单：统一提供公用项（新建文件夹、全部展开、全部折叠、在资源管理器中显示、刷新）与专属项（`视图`：新建空白页面；`资源`：导入切片图集、导入文件(支持多选)、导入文件夹，其中文件与文件夹导入统一调用项目官方 `FileKit` 原生系统对话框 `rememberMultiFilePicker` + `rememberFilePicker(isFolder = true)`）；
     1. **「视图 (`view`)」根栏 (`SYSTEM_VIEWS_FOLDER_ID`)**：默认展开，使用 `Layers` 功能图标；承载全部用户视图文件夹与视图页（`Delete` 键仅在视图根栏展开且显式选中视图页面时触发删页）；
@@ -64,7 +64,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
 - **多页面/多场景统一管理**：
   - 支持在一个工程中创建并管理多个独立的游戏视图（如 Main 主界面、Lobby 大厅、Settings 设置弹窗、Backpack 背包等）；
   - 支持视图新建、重命名、复制副本、右键「打开所在文件夹」（高亮定位至磁盘 `pages/{id}.json`）与物理删除（含二次确认保护）；
-  - 单击视图项快速在中间画布加载其图元树，双击可在顶部标签栏开启独立视口；打开页面时按需从本地磁盘重新加载，关闭页面时立即清空内存图元数据以释放占用并保证磁盘单一事实源。
+  - 单击视图项仅选中（支持与文件夹混合多选），**双击视图项**在顶部标签栏开启或激活独立视口并自动展开左侧预览面板（`openViewTab` + `ensureLeftPreviewVisible`）；打开页面时按需从本地磁盘重新加载，关闭页面时立即清空内存图元数据以释放占用并保证磁盘单一事实源。
 - **新建视图自定义尺寸与快捷预设配置 (NewViewDialog)**：
   - **主选项：自定义宽高纯整数输入框**：弹窗顶部核心区域提供「画布尺寸 (自定义输入)」的宽度 (W) 与高度 (H) 并列输入框，统一接入 `NumberOutlinedTextField`（整数模式），严密过滤小数点与浮点片段，仅允许纯整数输入；默认自动带入当前工程的全局基准分辨率，支持滚轮/拖拽平滑调值及 100~10000 范围限制校验；
   - **次级选项：快捷预设配置列表**：提供「横屏大屏 (1920×1080)」、「横屏标清 (1280×720)」、「竖屏高清 (1080×1920)」与「移动端小屏 (720×1280)」四组行业常用标准分辨率快捷配置（彻底移除同值冗余的「继承工程」选项）。点击任意预设卡片即可秒级填充至上方宽高输入框；当自定义数值与某预设精确匹配时（首项匹配原则），该预设卡片自动高亮选中并呈现紫色背景与勾选标记；一旦用户手动改写数值脱离预设，预设项自动脱钩取消高亮；
@@ -73,11 +73,12 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
   - 点击顶部「+ 新建」按钮弹出 `AppMenu` 分层菜单，支持：**新建空白页面**、**新建视图文件夹**、**添加内置模板**（二级菜单：`init` 初始化与提示包、`common` 公共等待与公告包），以及同步整合的**素材导入分组**（导入切片图集、导入文件(支持多选)、导入文件夹）；内置模板从项目内置缓存 `templates/builtin_ui/{init|common}/pages/*.json` 读取完整可编辑视图，并自动通过 `StudioAssetManagerService` 同步将关联切片入库；创建全新 UI Studio 工程（`TemplateRepository.createStudioProject`）时，默认自动注入 `init` 与 `common` 两个内置模板包及其切片资产；
   - 视图逻辑文件夹支持多级嵌套（统一采用 `spacing.extraLarge * depth` 层级缩进，视觉层次清晰）、展开/折叠（展开/折叠状态会实时持久化写入工程私有目录的 `workspace_layout.json` 中的 `expandedViewFolderIds` 字段，并在重新进入工程时自动过滤无效 ID 并无损恢复展开状态）、右键新建子文件夹/重命名/「打开所在文件夹」（`revealViewFolderInExplorer` 物理定位至工程 `pages/` 目录）/删除（级联一并删除文件夹内的所有子文件夹与视图界面，并允许删空全部视图），支持将单个或多个选中视图自由拖拽放入文件夹或拖回根目录；
   - **右键菜单鼠标跟随定位 (`CursorMenuAnchor`)**：视图行、视图文件夹行、页面标签页、素材库文件夹/切片项以及图层层级节点均支持捕获鼠标右键点击坐标（`contextMenuClickableAt` / `PointerEventPass.Initial` 二次按键）并挂载 `CursorMenuAnchor`，使 `AppMenu` 在光标点击处就近弹出；点击行尾 `MoreVert` 更多按钮时，菜单精准锚定在该按钮下方弹出（不再左对齐整行边缘）；
-  - **视图面板 PC 端多选交互与批量管理 (`UIStudioViewsBatchBar` & `UIStudioViewsBatchMoveDialog`)**：
-    - 支持常规单击（单选）、`Ctrl/Cmd + 单击`（追加/反选）、`Shift + 单击`（按当前可见视图顺序区间连续多选）、`Ctrl/Cmd + A` 全选与 `Esc` 取消选中（在视图面板冒泡 `.onKeyEvent` 与 `UIStudioScreen` 兜底双路监听下按 `Esc` 即可一键取消选中，并在 `isTextInputActive` 文本输入焦点下自动放行绝不拦截搜索框输入）；
-    - 多选态（`selectedViewIds.size > 1`）时直接在搜索框原槽位原位替换为微型批量操作栏（`UIStudioViewsBatchBar`，高度对齐 `spacing.searchFieldHeight` 与 `AppShapes.medium`，提供已选 N 项计数、批量打开标签页、批量移动至文件夹、全选、取消多选与批量删除），避免动态增行引发下方树列表抖动；支持多选视图一键拖拽放入目标文件夹或根目录（拖影气泡显示多选汇总数）；
-    - 已多选视图上右键保留多选集合并弹出批量操作菜单（批量打开标签页、批量移动至文件夹、批量删除、全选与取消多选），未选视图上右键自动切为单选常规菜单；
-  - 支持在视图栏选中单个或多个视图后直接按 `Delete` 键唤起单删/批量删除二次确认（与画布图元删除、素材库删除按当前活跃交互焦点区域 `UIStudioFocusArea` 精准分流，互不干扰）。
+  - **视图面板 PC 端混合多选交互与批量管理 (`UIStudioViewsBatchBar` & `UIStudioViewsBatchMoveDialog`)**：
+    - 文件夹与视图文件支持**统一树级混合多选**（状态字段 `selectedViewFolderIds` + `selectedViewIds` + 统一锚点 `lastSelectedViewTreeKey` `"folder:<id>"` / `"page:<id>"`）：单击文件夹仅选中（高亮 `selectedBackground`/`selectedBorder`），点击左侧折叠箭头或双击文件夹展开/折叠；单击视图文件仅选中（不打开页面），**双击视图文件**才打开页面标签页并展开预览面板；
+    - 支持 `Ctrl/Cmd + 单击`（跨文件/文件夹混合追加或反选）、`Shift + 单击`（按当前可见树节点顺序 `visibleViewTreeKeys` 混合区间连选）、`Ctrl/Cmd + A` 全选可见文件与文件夹、`F2` 重命名单个文件或文件夹、`Esc` 清空全部选中态（在 `isTextInputActive` 文本输入焦点下自动放行绝不拦截搜索框输入）；
+    - 混合多选态（`selectedViewIds.size + selectedViewFolderIds.size > 1`）时直接在搜索框原槽位原位替换为微型批量操作栏（`UIStudioViewsBatchBar`；纯选文件夹无视图时禁用「批量打开标签页」按钮），支持批量移动至文件夹（`UIStudioViewsBatchMoveDialog` 自动禁用已选文件夹及其后代以防循环嵌套）、全选、取消多选与统一级联批量删除（区分纯视图、纯文件夹与混合删除确认文案）；
+    - 在已选中的文件夹或视图文件上右键保留混合多选集合并弹出批量操作菜单，未选节点上右键自动切为该节点单选并弹出常规菜单；
+  - 支持在视图栏选中单个或多个文件/文件夹后直接按 `Delete` 键唤起单删/混合批量删除二次确认（与画布图元删除、素材库删除按当前活跃交互焦点区域 `UIStudioFocusArea` 精准分流，互不干扰）。
   - **存储平级与跨文件夹全局同名唯一约束**：所有视图在磁盘 `pages/{id}.json` 依然保持平级同目录存储，新建与重命名强制执行跨文件夹全局同名唯一拦截；
   - **导出合包语义绑定**：位于根目录的视图导出为独立单页 `{pageId}.json`；位于逻辑文件夹（含子文件夹）内的视图导出时强制按所属顶级根文件夹合并为单个 `{rootFolderName}.json`。
 
@@ -147,7 +148,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
     9. **`SPINE` (骨骼动画)**：配置动作名 `animationName`、皮肤名 `skinName`、循环播放与速度；
     10. **`SCROLL_BAR` (滚动条)**：配置固定滑块尺寸与微调箭头；
     11. **`COMPONENT` (容器组件)**：配置一维流式排版模型（vertical/horizontal/none）、流间距 `gap`、折行 `flexWrap`、交叉轴/主轴对齐约束、滚动与背景色；
-    12. **`IMAGE` (图片图元)**：配置独立缩放模式 `scaleMode`（`NONE` 无[默认] / `NINE_PATCH` 九宫格 / `TILED` 平铺）、九宫格切边拉伸数据（`ninePatchConfig` 四周固定边距，仅九宫格模式显示）、乘性染色 `color` 与亮度 `brightness`、镜像翻转 `flip`、进度填充（`fillMethod` / `fillOrigin` / `fillClockwise` / `fillAmount`），以及全组件通用的可见性 `visible`、混合模式 `blendMode`、颜色滤镜 `colorFilter` 与自定义数据 `data`（在「其它」分组采用独立标签行 + 3~6 行多行 `SelectAllOutlinedTextField` 垂直排布，支持回车换行与失焦确认）。
+    12. **`IMAGE` (图片图元)**：配置独立缩放模式 `scaleMode`（`NONE` 无[默认] / `NINE_PATCH` 九宫格 / `TILED` 平铺）、九宫格切边拉伸数据（`ninePatchConfig` 四周固定边距，仅九宫格模式显示）、乘性染色 `color` 与亮度 `brightness`、镜像翻转 `flip`、进度填充（`fillMethod` / `fillOrigin` / `fillClockwise` / `fillAmount`），以及全组件通用的可见性 `visible`、混合模式 `blendMode`、颜色滤镜 `colorFilter` 与自定义数据 `data`（在「其它」分组采用独立标签行 + 3~6 行多行 `SelectAllOutlinedTextField` 垂直排布，支持回车换行与失焦确认）；当图元绑定了 `assetHash` 时，紧邻「引用视图」按钮下方展示同款 `OutlinedButton` 图片引用入口——资源存在时显示 `引用图片 (<relativePath>)` 并点击调用 `revealAssetInExplorer` 弹出原始所在目录；资源缺失或填错时以红色警示样式显示 `缺失引用图片 (<assetHash>)` 并点击复制引用值（无 `assetHash` 时不展示占位）。
 - **组件类型无损切换缓存与画布差异化实时渲染 (`BlockPropertyConverter` & `unsavedTypeCache`)**：
   - **跨类型属性智能迁移**：在属性检查器切换组件类型时，自动通过 `BlockPropertyConverter` 尽量迁移同名或等价属性（如 `IMAGE` ➔ `LOADER` 自动从工程素材库解析当前切片文件名并写入 `LoaderProperties.url`、默认 `fill = "scalefree"`；`TEXT` ↔ `INPUT` ↔ `BUTTON` 迁移文本/字号/颜色/对齐；`PROGRESS_BAR` ↔ `SLIDER` 迁移 `value`/`max`；`COMPONENT` ↔ `LIST` 迁移 `gap`/`layout`/`overflow`），不支持的字段自动使用目标类型默认值；
   - **未保存前无损缓存**：在 `CanvasEditorDelegate` 维护会话级 `unsavedTypeCache`（按 `(pageId, blockId, UIBlockType)` 存储快照）。未保存前在任意类型间反复切换时，原始类型与原始数据（含 `assetHash`/`properties`/`text`/`targetPageId`/`children`）无损保留，切回原类型即刻 1:1 还原，且全程接入撤销重做快照栈；仅当工程通过 `saveProject` 成功持久化落盘或重新加载新工程（`loadProject`）时才清空缓存；

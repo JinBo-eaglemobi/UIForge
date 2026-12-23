@@ -30,6 +30,7 @@ import uiforge.composeapp.generated.resources.env_item_onnxruntime
 import uiforge.composeapp.generated.resources.env_item_pillow
 import uiforge.composeapp.generated.resources.env_item_python
 import uiforge.composeapp.generated.resources.env_item_rembg
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 全局唯一的运行环境集中缓存与验证中心。
@@ -163,7 +164,7 @@ object EnvironmentCacheManager {
             }
 
             // 错峰短暂让出资源，避免与 Python/Pip 检查重叠峰值
-            delay(300)
+            delay(300.milliseconds)
 
             // 2. 验证 Node / Git / Java / Gradle 工具链
             BackgroundTaskManager.updateTask(
@@ -241,7 +242,7 @@ object EnvironmentCacheManager {
 
             val candidatePython = newPythonItems?.map { it.toCachedItem() } ?: prev.pythonItems
             val pythonChanged = newPythonItems != null && candidatePython != prev.pythonItems
-            if (pythonChanged && newPythonItems != null) {
+            if (pythonChanged) {
                 val currentUi = _pythonStatus.value.items
                 val mergedUi = newPythonItems.map { item ->
                     val existing = currentUi.find { it.name == item.name }
@@ -261,13 +262,13 @@ object EnvironmentCacheManager {
 
             val candidatePip = newPipPackages ?: prev.pipPackages
             val pipChanged = newPipPackages != null && candidatePip != prev.pipPackages
-            if (pipChanged && newPipPackages != null) {
+            if (pipChanged) {
                 _pipPackages.value = newPipPackages
             }
 
             val candidateNode = newNodeStatus ?: prev.nodeEnvStatus
             val nodeChanged = newNodeStatus != null && candidateNode != prev.nodeEnvStatus
-            if (nodeChanged && newNodeStatus != null) {
+            if (nodeChanged) {
                 _nodeEnvStatus.value = newNodeStatus
             }
 

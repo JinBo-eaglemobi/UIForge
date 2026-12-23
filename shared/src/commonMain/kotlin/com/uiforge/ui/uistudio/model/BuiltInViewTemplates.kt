@@ -1,5 +1,6 @@
 package com.uiforge.ui.uistudio.model
 
+import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.model.ui.UIViewFolder
 import com.uiforge.utils.AppLogger
@@ -77,13 +78,43 @@ object BuiltInViewTemplates {
             return parentId
         }
 
+        val normalizedPageKeys = rawPages.keys
+            .map { it.replace('\\', '/').trim('/') }
+            .toSet()
+
+        fun remapTargetPageIds(blocks: List<UIStudioBlock>): List<UIStudioBlock> {
+            return blocks.map { block ->
+                val remappedTarget = block.targetPageId?.let { rawRef ->
+                    val normalizedRef = rawRef.replace('\\', '/').trim('/')
+                    val defaultPrefix = "${type.packageKey}/"
+                    when {
+                        normalizedRef in normalizedPageKeys -> "$rootPrefix/$normalizedRef"
+                        normalizedRef.startsWith(defaultPrefix) &&
+                            normalizedRef.removePrefix(defaultPrefix) in normalizedPageKeys ->
+                            "$rootPrefix/${normalizedRef.removePrefix(defaultPrefix)}"
+                        else -> rawRef
+                    }
+                }
+                val remappedChildren = if (block.children.isNotEmpty()) {
+                    remapTargetPageIds(block.children)
+                } else {
+                    block.children
+                }
+                if (remappedTarget == block.targetPageId && remappedChildren === block.children) {
+                    block
+                } else {
+                    block.copy(targetPageId = remappedTarget, children = remappedChildren)
+                }
+            }
+        }
+
         val decoded = rawPages.entries.mapNotNull { (relPageKey, jsonText) ->
             try {
                 val normalizedKey = relPageKey.replace('\\', '/').trim('/')
                 val relDir = if (normalizedKey.contains('/')) normalizedKey.substringBeforeLast('/') else ""
                 val leafFolderId = ensureSubFolder(relDir)
                 val page = looseJson.decodeFromString<UIStudioPage>(jsonText)
-                val fixedBlocks = page.blocks.bindParents()
+                val fixedBlocks = remapTargetPageIds(page.blocks.bindParents())
                 val canonicalId = "$rootPrefix/$normalizedKey"
                 page.copy(
                     id = canonicalId,

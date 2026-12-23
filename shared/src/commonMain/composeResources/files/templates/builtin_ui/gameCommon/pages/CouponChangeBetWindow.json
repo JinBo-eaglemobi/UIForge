@@ -4,7 +4,7 @@
   "height": 450.0,
   "blocks": [
     {
-      "id": "n0_rm4f",
+      "id": "n0",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -25,7 +25,7 @@
       }
     },
     {
-      "id": "n1_rm4f",
+      "id": "titleText",
       "bounds": {
         "left": 194.0,
         "top": 33.0,
@@ -55,7 +55,7 @@
       }
     },
     {
-      "id": "n2_rm4f",
+      "id": "content",
       "bounds": {
         "left": 23.0,
         "top": 117.0,
@@ -85,7 +85,7 @@
       }
     },
     {
-      "id": "n3_rm4f",
+      "id": "cancel",
       "bounds": {
         "left": 23.0,
         "top": 316.0,
@@ -100,7 +100,7 @@
       "targetPageId": "gameCommon/CancelBtn"
     },
     {
-      "id": "n4_rm4f",
+      "id": "continue",
       "bounds": {
         "left": 325.0,
         "top": 316.0,

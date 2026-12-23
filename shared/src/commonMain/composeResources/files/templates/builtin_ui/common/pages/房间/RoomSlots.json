@@ -44,7 +44,7 @@
         "text": "Bet = Ksh 1",
         "mode": "Common"
       },
-      "targetPageId": "房间/SlotsItem"
+      "targetPageId": "common/房间/SlotsItem"
     },
     {
       "id": "n12",
@@ -63,7 +63,7 @@
         "text": "Bet = Ksh 10",
         "mode": "Common"
       },
-      "targetPageId": "房间/SlotsItem"
+      "targetPageId": "common/房间/SlotsItem"
     }
   ]
 }

@@ -4,7 +4,7 @@
   "height": 96.0,
   "blocks": [
     {
-      "id": "n0_tq0v",
+      "id": "n0",
       "bounds": {
         "left": 0.0,
         "top": 32.0,
@@ -25,7 +25,7 @@
       }
     },
     {
-      "id": "n1_tq0v",
+      "id": "title",
       "bounds": {
         "left": 0.0,
         "top": 0.0,

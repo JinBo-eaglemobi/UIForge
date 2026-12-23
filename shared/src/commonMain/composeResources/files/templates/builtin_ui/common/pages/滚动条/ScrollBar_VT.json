@@ -33,7 +33,7 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "COMPONENT",
-      "targetPageId": "滚动条/ScrollUpButton",
+      "targetPageId": "common/滚动条/ScrollUpButton",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
       }
@@ -50,7 +50,7 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "COMPONENT",
-      "targetPageId": "滚动条/ScrollDownButton",
+      "targetPageId": "common/滚动条/ScrollDownButton",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
       }
@@ -87,7 +87,7 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "COMPONENT",
-      "targetPageId": "滚动条/GripButton_VT",
+      "targetPageId": "common/滚动条/GripButton_VT",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
       }

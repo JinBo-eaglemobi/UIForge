@@ -87,7 +87,7 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "按钮/普通变暗"
+      "targetPageId": "common/按钮/普通变暗"
     },
     {
       "id": "n4",
@@ -106,7 +106,7 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "按钮/普通变暗Padding14"
+      "targetPageId": "common/按钮/普通变暗Padding14"
     }
   ],
   "controllers": [

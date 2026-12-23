@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,7 @@ import uiforge.composeapp.generated.resources.uistudio_views_root_folder
 fun UIStudioViewsBatchMoveDialog(
     selectedCount: Int,
     folders: List<UIViewFolder>,
+    disabledFolderIds: Set<String> = emptySet(),
     onSelectFolder: (String?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -134,12 +136,14 @@ fun UIStudioViewsBatchMoveDialog(
 
                         // 按树形层级缩进展示全部文件夹选项
                         items(flattenedFolders, key = { it.first.id }) { (folder, depth) ->
+                            val isDisabled = folder.id in disabledFolderIds
                             Surface(
                                 shape = AppShapes.medium,
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onSelectFolder(folder.id) }
+                                    .alpha(if (isDisabled) 0.4f else 1f)
+                                    .clickable(enabled = !isDisabled) { onSelectFolder(folder.id) }
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,

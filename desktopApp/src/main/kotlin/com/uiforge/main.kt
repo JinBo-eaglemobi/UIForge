@@ -342,6 +342,8 @@ fun main(args: Array<String>) {
                                 showExitConfirmDialog = false
                                 // 关闭前先安全停止 MCP 服务
                                 com.uiforge.service.mcp.McpServerManager.stop()
+                                // 关闭前先安全停止内置 Web 预览服务
+                                com.uiforge.service.game.LocalPreviewServer.stop()
                                 // 关闭前保存当前是否全屏的状态
                                 runBlocking {
                                     val currentIsMaximized = isCustomMaximized || windowState.placement == WindowPlacement.Maximized

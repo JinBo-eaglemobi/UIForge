@@ -58,6 +58,7 @@ import uiforge.composeapp.generated.resources.uistudio_views_selected_count
 @Composable
 fun UIStudioViewsBatchBar(
     selectedCount: Int,
+    canOpenTabs: Boolean = true,
     onOpenTabs: () -> Unit,
     onMoveToFolder: () -> Unit,
     onSelectAll: () -> Unit,
@@ -116,6 +117,7 @@ fun UIStudioViewsBatchBar(
                 AppIconButton(
                     imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                     onClick = onOpenTabs,
+                    enabled = canOpenTabs,
                     tier = AppIconButtonTier.MICRO,
                     variant = AppIconButtonVariant.GHOST,
                     tooltip = stringResource(Res.string.uistudio_views_batch_open_tabs, selectedCount)

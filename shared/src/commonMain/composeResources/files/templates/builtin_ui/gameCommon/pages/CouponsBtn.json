@@ -4,7 +4,7 @@
   "height": 38.0,
   "blocks": [
     {
-      "id": "n1_d04s",
+      "id": "nTitle",
       "bounds": {
         "left": 24.0,
         "top": 3.0,
@@ -34,7 +34,7 @@
       }
     },
     {
-      "id": "n3_d04s",
+      "id": "title",
       "bounds": {
         "left": 58.0,
         "top": 6.0,
@@ -64,7 +64,7 @@
       }
     },
     {
-      "id": "n6_r2rp",
+      "id": "moreIcon",
       "bounds": {
         "left": 260.0,
         "top": 10.0,
@@ -82,7 +82,7 @@
       }
     },
     {
-      "id": "n7_r2rp",
+      "id": "giftIcon",
       "bounds": {
         "left": 0.0,
         "top": 9.0,

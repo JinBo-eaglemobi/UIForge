@@ -277,7 +277,7 @@ class GameExportDelegate(
                     return
                 }
 
-                val rawPreviewUrl = scaffoldBridge.getPreviewUrl(targetDir)
+                val rawPreviewUrl = scaffoldBridge.getPreviewUrl(targetDir, useHttps = exportConfig.useHttps)
                 val previewUrl = rawPreviewUrl?.let { exportConfig.buildPreviewUrl(it) }
                 if (!previewUrl.isNullOrBlank()) {
                     Toast.show("UI 资源已导出并同步最新源码，正在打开预览", ToastType.SUCCESS)
@@ -396,7 +396,7 @@ class GameExportDelegate(
             }
             val didCompile = compileResult.getOrDefault(false)
 
-            val rawPreviewUrl = scaffoldBridge.getPreviewUrl(gamePath)
+            val rawPreviewUrl = scaffoldBridge.getPreviewUrl(gamePath, useHttps = exportCfg.useHttps)
             val previewUrl = rawPreviewUrl?.let { exportCfg.buildPreviewUrl(it) }
             if (!previewUrl.isNullOrBlank()) {
                 val statusMsg = when {
@@ -563,7 +563,7 @@ class GameExportDelegate(
                     Toast.show("游戏项目初始化与构建成功！", ToastType.SUCCESS)
                     BackgroundTaskManager.completeTask("gp_activate", "游戏项目初始化与构建成功")
 
-                    val rawPreviewUrl = scaffoldBridge.getPreviewUrl(targetDir)
+                    val rawPreviewUrl = scaffoldBridge.getPreviewUrl(targetDir, useHttps = exportConfig.useHttps)
                     val previewUrl = rawPreviewUrl?.let { exportConfig.buildPreviewUrl(it) }
                     if (!previewUrl.isNullOrBlank()) {
                         getPlatform().openInBrowser(previewUrl)
@@ -706,7 +706,7 @@ class GameExportDelegate(
                     Toast.show("成功关联已有游戏工程并同步最新资源！", ToastType.SUCCESS)
                     BackgroundTaskManager.completeTask("gp_bind_existing", "成功关联已有游戏工程并同步资源")
 
-                    val rawPreviewUrl = scaffoldBridge.getPreviewUrl(targetDir)
+                    val rawPreviewUrl = scaffoldBridge.getPreviewUrl(targetDir, useHttps = exportConfig.useHttps)
                     val previewUrl = rawPreviewUrl?.let { exportConfig.buildPreviewUrl(it) }
                     if (!previewUrl.isNullOrBlank()) {
                         getPlatform().openInBrowser(previewUrl)

@@ -91,6 +91,8 @@ fun UIStudioViewRowItem(
     viewModel: UIStudioViewModel,
     templateRepo: TemplateRepository,
     depth: Int = 0,
+    selectedCount: Int = viewModel.state.selectedViewIds.size,
+    isBatchContext: Boolean = selectedCount > 1 && page.id in viewModel.state.selectedViewIds,
     onSelect: ((isCtrlOrCmd: Boolean, isShift: Boolean) -> Unit)? = null,
     onPrepareContextMenu: (() -> Unit)? = null,
     onBatchMoveToFolder: (() -> Unit)? = null,
@@ -162,6 +164,7 @@ fun UIStudioViewRowItem(
                             },
                             onDoubleClick = {
                                 viewModel.pageManager.openViewTab(page.id)
+                                viewModel.viewport.ensureLeftPreviewVisible()
                             },
                             onLongClick = {
                                 menuAnchorOffset = Offset.Zero
@@ -306,21 +309,22 @@ fun UIStudioViewRowItem(
                         tier = AppMenuTier.COMPACT,
                         offset = DpOffset(0.dp, 0.dp)
                     ) {
-                        val isBatchContext = state.selectedViewIds.size > 1 && page.id in state.selectedViewIds
                         if (isBatchContext) {
                             AppMenuSectionHeader(
-                                title = stringResource(Res.string.uistudio_views_selected_count, state.selectedViewIds.size)
+                                title = stringResource(Res.string.uistudio_views_selected_count, selectedCount)
                             )
+                            if (state.selectedViewIds.isNotEmpty()) {
+                                AppMenuItemRow(
+                                    title = stringResource(Res.string.uistudio_views_batch_open_tabs, state.selectedViewIds.size),
+                                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                                    onClick = {
+                                        showContextMenu = false
+                                        viewModel.pageManager.openViewTabs(state.selectedViewIds)
+                                    }
+                                )
+                            }
                             AppMenuItemRow(
-                                title = stringResource(Res.string.uistudio_views_batch_open_tabs, state.selectedViewIds.size),
-                                icon = Icons.AutoMirrored.Filled.OpenInNew,
-                                onClick = {
-                                    showContextMenu = false
-                                    viewModel.pageManager.openViewTabs(state.selectedViewIds)
-                                }
-                            )
-                            AppMenuItemRow(
-                                title = stringResource(Res.string.uistudio_views_batch_move_folder, state.selectedViewIds.size),
+                                title = stringResource(Res.string.uistudio_views_batch_move_folder, selectedCount),
                                 icon = Icons.AutoMirrored.Filled.DriveFileMove,
                                 onClick = {
                                     showContextMenu = false
@@ -348,7 +352,7 @@ fun UIStudioViewRowItem(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                             )
                             AppMenuItemRow(
-                                title = stringResource(Res.string.uistudio_views_batch_delete, state.selectedViewIds.size),
+                                title = stringResource(Res.string.uistudio_views_batch_delete, selectedCount),
                                 icon = Icons.Default.DeleteOutline,
                                 iconTint = MaterialTheme.colorScheme.error,
                                 textColor = MaterialTheme.colorScheme.error,

@@ -4,7 +4,7 @@
   "height": 76.0,
   "blocks": [
     {
-      "id": "n0_d04s",
+      "id": "back",
       "bounds": {
         "left": 16.0,
         "top": 14.0,
@@ -19,7 +19,7 @@
       "targetPageId": "common/按钮/普通变暗"
     },
     {
-      "id": "n1_d04s",
+      "id": "icon",
       "bounds": {
         "left": 44.0,
         "top": 13.0,
@@ -37,7 +37,7 @@
       }
     },
     {
-      "id": "n3_d04s",
+      "id": "title",
       "bounds": {
         "left": 100.0,
         "top": 23.0,
@@ -67,7 +67,7 @@
       }
     },
     {
-      "id": "n4_d04s",
+      "id": "deposit",
       "bounds": {
         "left": 278.0,
         "top": 25.0,
@@ -82,7 +82,7 @@
       "targetPageId": "common/按钮/普通变暗"
     },
     {
-      "id": "n7_n3p9",
+      "id": "menu",
       "bounds": {
         "left": 1172.0,
         "top": 4.0,

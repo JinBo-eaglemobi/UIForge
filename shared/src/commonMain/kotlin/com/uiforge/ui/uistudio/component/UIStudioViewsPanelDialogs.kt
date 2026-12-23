@@ -87,13 +87,26 @@ fun UIStudioViewsPanelDialogs(
         )
     }
 
-    if (state.deletingViewIds.isNotEmpty()) {
+    if (state.deletingViewIds.isNotEmpty() || state.deletingViewFolderIds.isNotEmpty()) {
+        val folderCount = state.deletingViewFolderIds.size
+        val viewCount = state.deletingViewIds.size
+        val totalCount = folderCount + viewCount
+        val title = when {
+            folderCount > 0 && viewCount > 0 -> stringResource(Res.string.uistudio_views_mixed_delete_title, totalCount)
+            folderCount > 0 -> stringResource(Res.string.uistudio_views_folders_delete_title, folderCount)
+            else -> stringResource(Res.string.uistudio_views_batch_delete_title, viewCount)
+        }
+        val message = when {
+            folderCount > 0 && viewCount > 0 -> stringResource(Res.string.uistudio_views_mixed_delete_desc, folderCount, viewCount)
+            folderCount > 0 -> stringResource(Res.string.uistudio_views_folders_delete_desc, folderCount)
+            else -> stringResource(Res.string.uistudio_views_batch_delete_desc, viewCount)
+        }
         AppConfirmDialog(
-            title = stringResource(Res.string.uistudio_views_batch_delete_title, state.deletingViewIds.size),
-            message = stringResource(Res.string.uistudio_views_batch_delete_desc, state.deletingViewIds.size),
+            title = title,
+            message = message,
             confirmText = stringResource(Res.string.action_delete),
             isDestructive = true,
-            onConfirm = { viewModel.pageManager.confirmDeleteViews(templateRepo) },
+            onConfirm = { viewModel.pageManager.confirmDeleteViewSelection(templateRepo) },
             onDismiss = { viewModel.pageManager.cancelDeleteViews() }
         )
     }

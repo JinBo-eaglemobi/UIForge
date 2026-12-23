@@ -38,7 +38,7 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "按钮/普通变暗"
+      "targetPageId": "common/按钮/普通变暗"
     },
     {
       "id": "n2",
@@ -115,7 +115,7 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "按钮/普通变暗"
+      "targetPageId": "common/按钮/普通变暗"
     },
     {
       "id": "n5",
@@ -134,7 +134,7 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "按钮/普通变暗"
+      "targetPageId": "common/按钮/普通变暗"
     }
   ]
 }

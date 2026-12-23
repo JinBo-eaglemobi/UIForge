@@ -4,7 +4,7 @@
   "height": 26.0,
   "blocks": [
     {
-      "id": "n0_pn9m",
+      "id": "n0",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -25,7 +25,7 @@
       }
     },
     {
-      "id": "n1_pn9m",
+      "id": "n1",
       "bounds": {
         "left": 0.0,
         "top": 0.0,

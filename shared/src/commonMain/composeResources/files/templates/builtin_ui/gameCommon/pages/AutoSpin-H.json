@@ -4,7 +4,7 @@
   "height": 77.0,
   "blocks": [
     {
-      "id": "n0_pjxj",
+      "id": "bg",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -22,7 +22,7 @@
       }
     },
     {
-      "id": "n1_pjxj",
+      "id": "title",
       "bounds": {
         "left": 28.0,
         "top": 17.0,
@@ -52,7 +52,7 @@
       }
     },
     {
-      "id": "n2_ogkg",
+      "id": "icon",
       "bounds": {
         "left": 21.0,
         "top": 21.0,

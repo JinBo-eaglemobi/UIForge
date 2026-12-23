@@ -4,7 +4,7 @@
   "height": 1070.0,
   "blocks": [
     {
-      "id": "n0_hthv",
+      "id": "icon",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -22,7 +22,7 @@
       }
     },
     {
-      "id": "n1_hthv",
+      "id": "n1",
       "bounds": {
         "left": 301.0,
         "top": 485.0,

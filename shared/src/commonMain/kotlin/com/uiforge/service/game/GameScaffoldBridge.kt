@@ -49,7 +49,7 @@ interface GameScaffoldBridge {
     ): Result<ForgeGameProjectConfig>
 
     /** 获取可用于在浏览器中运行 index.html 的本地服务 URL 地址 */
-    fun getPreviewUrl(gameRootDirPath: String): String?
+    fun getPreviewUrl(gameRootDirPath: String, useHttps: Boolean = false): String?
 
     /**
      * 检查导出目录中是否已存在当前格式对应的完整导出资源，且其时间比当前项目最后修改时间更新

@@ -4,7 +4,7 @@
   "height": 810.0,
   "blocks": [
     {
-      "id": "n0_d9hj",
+      "id": "n0",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -29,7 +29,7 @@
       }
     },
     {
-      "id": "n15_p9ps",
+      "id": "n15",
       "bounds": {
         "left": 1.0,
         "top": 604.0,
@@ -48,7 +48,7 @@
       }
     },
     {
-      "id": "n1_d9hj",
+      "id": "n1",
       "bounds": {
         "left": 552.0,
         "top": -62.0,
@@ -63,7 +63,7 @@
       "targetPageId": "common/按钮/普通变暗"
     },
     {
-      "id": "n3_d9hj",
+      "id": "n3",
       "bounds": {
         "left": 65.0,
         "top": 189.0,
@@ -84,7 +84,7 @@
       }
     },
     {
-      "id": "n16_p9ps",
+      "id": "n16",
       "bounds": {
         "left": 1.0,
         "top": 631.0,
@@ -103,7 +103,7 @@
       }
     },
     {
-      "id": "n4_d9hj",
+      "id": "n4",
       "bounds": {
         "left": 81.0,
         "top": 701.0,
@@ -118,7 +118,7 @@
       "targetPageId": "gameCommon/优惠卷/GetMoreGiftBtn"
     },
     {
-      "id": "n6_tai1",
+      "id": "n6",
       "bounds": {
         "left": 187.0,
         "top": 460.0,
@@ -148,7 +148,7 @@
       }
     },
     {
-      "id": "n11_lbso",
+      "id": "n11",
       "bounds": {
         "left": 230.0,
         "top": 149.0,
@@ -163,7 +163,7 @@
       "targetPageId": "gameCommon/优惠卷/HelpGiftBtn"
     },
     {
-      "id": "n12_7u6y",
+      "id": "n12",
       "bounds": {
         "left": 59.0,
         "top": 19.0,
@@ -193,7 +193,7 @@
       }
     },
     {
-      "id": "n13_7u6y",
+      "id": "n13",
       "bounds": {
         "left": 229.0,
         "top": 242.0,
@@ -212,7 +212,7 @@
       }
     },
     {
-      "id": "n9_pmdm",
+      "id": "n9",
       "bounds": {
         "left": 57.0,
         "top": 650.0,
@@ -242,7 +242,7 @@
       }
     },
     {
-      "id": "n10_pmdm",
+      "id": "n10",
       "bounds": {
         "left": 474.0,
         "top": 650.0,
@@ -272,7 +272,7 @@
       }
     },
     {
-      "id": "n14_rm4f",
+      "id": "n14",
       "bounds": {
         "left": 57.0,
         "top": 650.0,

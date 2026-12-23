@@ -4,7 +4,7 @@
   "height": 900.0,
   "blocks": [
     {
-      "id": "n3_nrcy",
+      "id": "n3",
       "bounds": {
         "left": 0.0,
         "top": 0.0,
@@ -29,7 +29,7 @@
       }
     },
     {
-      "id": "n2",
+      "id": "n0",
       "bounds": {
         "left": 15.0,
         "top": 69.0,

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.RestartAlt
@@ -27,9 +28,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.extend.copyOnClick
+import com.uiforge.extend.rememberClipboardAction
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.CommonElementProperties
 import com.uiforge.model.ui.UIBlockType
@@ -735,6 +738,64 @@ fun UIStudioPropertyPanel(
                                     Icon(Icons.Default.Warning, contentDescription = "Missing Bound Page", modifier = Modifier.size(spacing.iconCompactSize))
                                     Spacer(modifier = Modifier.width(spacing.extraSmall))
                                     Text("缺失引用视图 ($refPageId)", style = dynamicBodyStyle)
+                                }
+                            }
+                        }
+
+                        // 若该组件引用了图片素材（assetHash），与引用视图一致展示直达或缺失提示入口
+                        val refAssetHash = selectedBlock.assetHash?.takeIf { it.isNotBlank() }
+                        val boundAsset = remember(selectedBlock.id, refAssetHash, viewModel.state.assetLibrary.items) {
+                            refAssetHash?.let { hash -> viewModel.state.assetLibrary.items.find { it.hash == hash } }
+                        }
+                        if (refAssetHash != null) {
+                            val copyToClipboard = rememberClipboardAction()
+                            Spacer(modifier = Modifier.height(spacing.extraSmall))
+                            if (boundAsset != null) {
+                                OutlinedButton(
+                                    onClick = { viewModel.assetLibrary.revealAssetInExplorer(boundAsset) },
+                                    shape = AppShapes.medium,
+                                    modifier = Modifier.fillMaxWidth().tip(
+                                        stringResource(Res.string.property_image_ref_open_tip, refAssetHash, boundAsset.relativePath)
+                                    )
+                                ) {
+                                    Icon(
+                                        Icons.Default.FolderOpen,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(spacing.iconCompactSize)
+                                    )
+                                    Spacer(modifier = Modifier.width(spacing.extraSmall))
+                                    Text(
+                                        text = stringResource(Res.string.property_image_ref_open, boundAsset.relativePath),
+                                        style = dynamicBodyStyle,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            } else {
+                                val missingCopiedMsg = stringResource(Res.string.property_image_ref_copied, refAssetHash)
+                                OutlinedButton(
+                                    onClick = { copyToClipboard(refAssetHash, missingCopiedMsg) },
+                                    shape = AppShapes.medium,
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = MaterialTheme.colorScheme.error
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                                    modifier = Modifier.fillMaxWidth().tip(
+                                        stringResource(Res.string.property_image_ref_missing_tip, refAssetHash)
+                                    )
+                                ) {
+                                    Icon(
+                                        Icons.Default.Warning,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(spacing.iconCompactSize)
+                                    )
+                                    Spacer(modifier = Modifier.width(spacing.extraSmall))
+                                    Text(
+                                        text = stringResource(Res.string.property_image_ref_missing, refAssetHash),
+                                        style = dynamicBodyStyle,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
