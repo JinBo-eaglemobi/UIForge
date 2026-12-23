@@ -75,11 +75,15 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n6",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
-      }
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "fill": "none",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
+      },
+      "url": "a1eb379193c96ea4"
     },
     {
       "id": "n7",
@@ -93,11 +97,15 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n7",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
-      }
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "fill": "none",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
+      },
+      "url": "545f9e4645a3da35"
     }
   ],
   "extensionType": "BUTTON"

@@ -16,16 +16,16 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "53e2470d78523577",
+      "url": "53e2470d78523577",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 50,
           "top": 23,
           "right": 114,
           "bottom": 42
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {
@@ -41,16 +41,16 @@
       "opacity": 1.0,
       "name": "n3",
       "type": "IMAGE",
-      "assetHash": "53e2470d78523577",
+      "url": "53e2470d78523577",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 50,
           "top": 23,
           "right": 114,
           "bottom": 42
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {
@@ -66,16 +66,16 @@
       "opacity": 1.0,
       "name": "n4",
       "type": "IMAGE",
-      "assetHash": "53e2470d78523577",
+      "url": "53e2470d78523577",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 50,
           "top": 23,
           "right": 114,
           "bottom": 42
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {
@@ -91,16 +91,16 @@
       "opacity": 1.0,
       "name": "n5",
       "type": "IMAGE",
-      "assetHash": "53e2470d78523577",
+      "url": "53e2470d78523577",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 50,
           "top": 23,
           "right": 114,
           "bottom": 42
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {

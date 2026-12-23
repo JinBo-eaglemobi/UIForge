@@ -877,8 +877,8 @@ class AssetLibraryDelegate(
      * 并派发滚动定位请求。
      */
     fun locateAssetInLibrary(block: UIStudioBlock) {
-        val asset = findAssetByHash(block.assetHash)
-            ?: if (block.assetHash.isNullOrBlank()) {
+        val asset = findAssetByHash(block.url)
+            ?: if (block.url.isNullOrBlank()) {
                 state.assetLibrary.items.firstOrNull { it.name.equals(block.id, ignoreCase = true) }
             } else null
 
@@ -1444,7 +1444,7 @@ class AssetLibraryDelegate(
                 id = "block_${asset.name}_${Random.nextInt(1000, 9999)}",
                 type = UIBlockType.IMAGE,
                 bounds = SerialRect(posX, posY, posX + targetW, posY + targetH),
-                assetHash = effectiveHash
+                url = effectiveHash
             )
             val updatedContainer = activeContainer.copy(children = activeContainer.children + newBlock)
             val updatedBlocks = view.blocks.updateBlockInList(activeContainer.id) { updatedContainer }.bindParents()
@@ -1461,7 +1461,7 @@ class AssetLibraryDelegate(
                 id = "block_${asset.name}_${Random.nextInt(1000, 9999)}",
                 type = UIBlockType.IMAGE,
                 bounds = SerialRect(posX, posY, posX + targetW, posY + targetH),
-                assetHash = effectiveHash
+                url = effectiveHash
             )
             val updatedBlocks = (view.blocks + newBlock).bindParents()
             canvasEditor.updateViewBlocksAndSave(view.id, updatedBlocks, repo)
@@ -1558,7 +1558,7 @@ class AssetLibraryDelegate(
      */
     fun openImageEditorForBlock(block: UIStudioBlock) {
         if (block.type != UIBlockType.IMAGE) return
-        val asset = block.assetHash?.let { h -> state.assetLibrary.items.firstOrNull { it.hash == h } }
+        val asset = block.url?.let { h -> state.assetLibrary.items.firstOrNull { it.hash == h } }
         if (asset == null) {
             Toast.show("该图片图元尚未绑定本地素材，请先绑定图片资源", ToastType.INFO)
             return

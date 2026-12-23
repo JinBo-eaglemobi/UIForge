@@ -29,6 +29,10 @@ import com.uiforge.ui.theme.LocalAppSpacing
 fun UIStudioSpecificProperties(
     block: UIStudioBlock,
     onPropertiesChanged: (BlockProperties) -> Unit,
+    blockUrl: String? = null,
+    onBlockUrlChanged: ((String?) -> Unit)? = null,
+    assetDisplayPath: String? = null,
+    resolveAssetHash: ((String) -> String?)? = null,
     availablePages: List<String> = emptyList(),
     availableControllers: List<String> = emptyList(),
     availableAssetPaths: List<String> = emptyList(),
@@ -123,7 +127,11 @@ fun UIStudioSpecificProperties(
                         ?: BlockProperties.LoaderProperties()
                     LoaderPropertiesSection(
                         properties = loaderProps,
-                        onPropertiesChanged = onPropertiesChanged
+                        onPropertiesChanged = onPropertiesChanged,
+                        blockUrl = blockUrl,
+                        onBlockUrlChanged = onBlockUrlChanged,
+                        assetDisplayPath = assetDisplayPath,
+                        resolveAssetHash = resolveAssetHash
                     )
                 }
 
@@ -159,6 +167,74 @@ fun UIStudioSpecificProperties(
                         ?: BlockProperties.ImageProperties()
                     ImagePropertiesSection(
                         properties = imgProps,
+                        onPropertiesChanged = onPropertiesChanged,
+                        blockUrl = blockUrl,
+                        assetDisplayPath = assetDisplayPath
+                    )
+                }
+
+                UIBlockType.GRAPH -> {
+                    val graphProps = currentProps as? BlockProperties.GraphProperties
+                        ?: BlockProperties.GraphProperties()
+                    GraphPropertiesSection(
+                        properties = graphProps,
+                        onPropertiesChanged = onPropertiesChanged
+                    )
+                }
+
+                UIBlockType.GROUP -> {
+                    val groupProps = currentProps as? BlockProperties.GroupProperties
+                        ?: BlockProperties.GroupProperties()
+                    GroupPropertiesSection(
+                        properties = groupProps,
+                        onPropertiesChanged = onPropertiesChanged
+                    )
+                }
+
+                UIBlockType.MOVIE_CLIP -> {
+                    val mcProps = currentProps as? BlockProperties.MovieClipProperties
+                        ?: BlockProperties.MovieClipProperties()
+                    MovieClipPropertiesSection(
+                        properties = mcProps,
+                        onPropertiesChanged = onPropertiesChanged,
+                        availableAssetPaths = availableAssetPaths
+                    )
+                }
+
+                UIBlockType.FLEXBOX -> {
+                    val flexProps = currentProps as? BlockProperties.FlexboxProperties
+                        ?: BlockProperties.FlexboxProperties()
+                    FlexboxPropertiesSection(
+                        properties = flexProps,
+                        onPropertiesChanged = onPropertiesChanged
+                    )
+                }
+
+                UIBlockType.LABEL -> {
+                    val labelProps = currentProps as? BlockProperties.LabelProperties
+                        ?: BlockProperties.LabelProperties()
+                    LabelPropertiesSection(
+                        properties = labelProps,
+                        onPropertiesChanged = onPropertiesChanged
+                    )
+                }
+
+                UIBlockType.TREE -> {
+                    val treeProps = currentProps as? BlockProperties.TreeProperties
+                        ?: BlockProperties.TreeProperties()
+                    TreePropertiesSection(
+                        properties = treeProps,
+                        onPropertiesChanged = onPropertiesChanged,
+                        availablePages = availablePages,
+                        availableControllers = availableControllers
+                    )
+                }
+
+                UIBlockType.SHADER_GRAPH -> {
+                    val shaderProps = currentProps as? BlockProperties.ShaderGraphProperties
+                        ?: BlockProperties.ShaderGraphProperties()
+                    ShaderGraphPropertiesSection(
+                        properties = shaderProps,
                         onPropertiesChanged = onPropertiesChanged
                     )
                 }

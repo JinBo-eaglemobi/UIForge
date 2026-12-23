@@ -15,10 +15,10 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "IMAGE",
-      "assetHash": "11785795fb9e75a2",
+      "url": "11785795fb9e75a2",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "STRETCH"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -33,10 +33,10 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "IMAGE",
-      "assetHash": "a4ee5498a929c673",
+      "url": "a4ee5498a929c673",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "STRETCH"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -51,10 +51,10 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "IMAGE",
-      "assetHash": "3b4c264d81633750",
+      "url": "3b4c264d81633750",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "STRETCH"
+        "scaleMode": "NONE"
       }
     }
   ],

@@ -16,10 +16,10 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "78588da733e8372c",
+      "url": "78588da733e8372c",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -67,10 +67,10 @@
       "type": "LIST",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
-        "layout": "flow_hz",
         "lineGap": 28,
-        "colGap": 18,
-        "defaultItem": "gameCommon/AutoSpinsItem"
+        "defaultItem": "gameCommon/AutoSpinsItem",
+        "listLayout": "FlowHorizontal",
+        "columnGap": 18
       }
     },
     {
@@ -85,8 +85,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "cancel",
-      "type": "COMPONENT",
-      "targetPageId": "common/按钮/普通变暗"
+      "type": "BUTTON",
+      "targetPageId": "common/按钮/普通变暗",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "ok",
@@ -100,8 +103,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "ok",
-      "type": "COMPONENT",
-      "targetPageId": "common/按钮/普通变暗"
+      "type": "BUTTON",
+      "targetPageId": "common/按钮/普通变暗",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     }
   ],
   "extensionType": "PANEL"

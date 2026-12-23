@@ -15,10 +15,10 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "IMAGE",
-      "assetHash": "fed19d87ff83db4f",
+      "url": "fed19d87ff83db4f",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "STRETCH"
+        "scaleMode": "NONE"
       }
     },
     {

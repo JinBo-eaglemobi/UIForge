@@ -122,7 +122,7 @@ class GetAssetsTool(
 
         project?.studioPages?.forEach { page: UIStudioPage ->
             fun scanBlock(block: UIStudioBlock) {
-                val blockHash = block.assetHash
+                val blockHash = block.url
                 if (!blockHash.isNullOrBlank() && blockHash in targetHashSet) {
                     val list = usageMap.getOrPut(blockHash) { mutableListOf() }
                     list.add(buildJsonObject {

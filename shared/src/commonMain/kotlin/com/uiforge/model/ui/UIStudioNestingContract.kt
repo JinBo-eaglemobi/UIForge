@@ -70,7 +70,9 @@ object UIStudioNestingContract {
      */
     fun allowsContractChildren(type: UIBlockType): Boolean = when (type) {
         UIBlockType.PROGRESS_BAR, UIBlockType.SLIDER,
-        UIBlockType.SCROLL_BAR -> true
+        UIBlockType.SCROLL_BAR,
+        UIBlockType.GROUP, UIBlockType.FLEXBOX,
+        UIBlockType.LABEL, UIBlockType.TREE -> true
         else -> false
     }
 
@@ -130,7 +132,7 @@ object UIStudioNestingContract {
                         val msg = if (type == UIBlockType.LIST) {
                             "LIST「$currentPath」包含 ${block.children.size} 个静态 children 配置数据，已全部忽略（请改用 defaultItem + listItems 列表数据），不阻碍界面渲染"
                         } else {
-                            "类型为 ${type.name} 的图元「$currentPath」不允许内嵌子图元（仅 PROGRESS_BAR/SLIDER/SCROLL_BAR 契约子节点允许）"
+                            "类型为 ${type.name} 的图元「$currentPath」不允许内嵌子图元（仅 PROGRESS_BAR/SLIDER/SCROLL_BAR/GROUP/FLEXBOX/LABEL/TREE 契约子节点或容器允许）"
                         }
                         violations.add(
                             Violation(
@@ -141,8 +143,9 @@ object UIStudioNestingContract {
                         )
                         return
                     }
-                    // S2：PB/SLIDER/SB 契约子节点必须全为叶子
-                    block.children.any { it.children.isNotEmpty() } -> {
+                    // S2：PB/SLIDER/SB 等受限官方复合组件的契约子节点必须全为叶子
+                    type !in setOf(UIBlockType.GROUP, UIBlockType.FLEXBOX, UIBlockType.TREE) &&
+                        block.children.any { it.children.isNotEmpty() } -> {
                         violations.add(
                             Violation(
                                 ViolationType.CONTRACT_CHILD_NOT_LEAF, page.id, block.id, currentPath,
@@ -168,8 +171,10 @@ object UIStudioNestingContract {
                         }
                     }
                 }
-                // S2：数量上限（BUTTON ≤ 8）
-                if (block.children.size > FREE_FORM_CHILD_MAX) {
+                // S2：数量上限（受限组件 ≤ 8，容器类型除外）
+                if (type !in setOf(UIBlockType.GROUP, UIBlockType.FLEXBOX, UIBlockType.TREE) &&
+                    block.children.size > FREE_FORM_CHILD_MAX
+                ) {
                     violations.add(
                         Violation(
                             ViolationType.CONTRACT_CHILD_OVERFLOW, page.id, block.id, currentPath,

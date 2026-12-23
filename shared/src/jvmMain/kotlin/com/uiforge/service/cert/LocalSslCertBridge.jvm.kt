@@ -12,6 +12,11 @@ private object JvmLocalSslCertBridge : LocalSslCertBridge {
         LocalSslCertManager.probeStatus()
     }
 
+    override suspend fun ensureEnvironment(onLog: (String) -> Unit): Result<LocalSslCertStatus> =
+        withContext(Dispatchers.IO) {
+            LocalSslCertManager.ensureEnvironment(onLog)
+        }
+
     override suspend fun ensureCertificates(
         sanEntries: List<String>,
         rotateRootCa: Boolean

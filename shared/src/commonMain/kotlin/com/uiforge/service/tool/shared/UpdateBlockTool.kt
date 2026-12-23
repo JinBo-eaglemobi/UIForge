@@ -146,7 +146,7 @@ class UpdateBlockTool(
             syncActiveWorkspace = true
         ) { existing ->
             var updated = existing
-            if (shouldUpdateAssetHash) updated = updated.copy(assetHash = resolvedAssetHash)
+            if (shouldUpdateAssetHash) updated = updated.copy(url = resolvedAssetHash)
             isVisibleArg?.let { updated = updated.copy(isVisible = it) }
             opacityArg?.let { updated = updated.copy(opacity = it) }
             targetType?.let { updated = updated.copy(type = it) }

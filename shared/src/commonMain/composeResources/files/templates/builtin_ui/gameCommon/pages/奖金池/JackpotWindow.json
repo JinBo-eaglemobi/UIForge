@@ -16,10 +16,10 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "4d2f644ac1351611",
+      "url": "4d2f644ac1351611",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -34,8 +34,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n2",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/奖金池/ProgressBar2"
+      "type": "PROGRESS_BAR",
+      "targetPageId": "gameCommon/奖金池/ProgressBar2",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ProgressBarProperties"
+      }
     },
     {
       "id": "n14",
@@ -49,7 +52,7 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n14",
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#ff870c13",
@@ -100,8 +103,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n3",
-      "type": "COMPONENT",
-      "targetPageId": "common/按钮/普通变暗"
+      "type": "BUTTON",
+      "targetPageId": "common/按钮/普通变暗",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "n4",
@@ -115,8 +121,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n4",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/奖金池/Button1"
+      "type": "BUTTON",
+      "targetPageId": "gameCommon/奖金池/Button1",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "n6",
@@ -130,8 +139,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n6",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/奖金池/Button2"
+      "type": "BUTTON",
+      "targetPageId": "gameCommon/奖金池/Button2",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "n8",
@@ -146,7 +158,10 @@
       "opacity": 1.0,
       "name": "n8",
       "type": "COMPONENT",
-      "targetPageId": "gameCommon/奖金池/BonusView"
+      "targetPageId": "gameCommon/奖金池/BonusView",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+      }
     },
     {
       "id": "n11",
@@ -161,7 +176,10 @@
       "opacity": 1.0,
       "name": "n11",
       "type": "COMPONENT",
-      "targetPageId": "gameCommon/奖金池/RuleView"
+      "targetPageId": "gameCommon/奖金池/RuleView",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+      }
     }
   ],
   "extensionType": "PANEL"

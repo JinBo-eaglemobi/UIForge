@@ -20,12 +20,19 @@ object UIBlockTypeSerializer : KSerializer<UIBlockType> {
     override fun deserialize(decoder: Decoder): UIBlockType {
         val name = decoder.decodeString().uppercase().trim()
         return when (name) {
-            "TEXT_AREA", "LABEL" -> UIBlockType.TEXT
+            "TEXT_AREA" -> UIBlockType.TEXT
+            "LABEL" -> UIBlockType.LABEL
             "ICON", "BACKGROUND", "SYMBOL" -> UIBlockType.IMAGE
             "SPIN_BUTTON" -> UIBlockType.BUTTON
             "REEL", "LIST", "ROLL_LIST", "GLIST" -> UIBlockType.LIST
-            "SPINE", "SKELETON", "MOVIE_CLIP" -> UIBlockType.SPINE
-            "PANEL", "GROUP", "DECORATION", "CONTAINER", "WIN_DISPLAY", "HEADER", "FOOTER", "SLOTS_WINDOW", "VIEW", "COMPONENT" -> UIBlockType.COMPONENT
+            "SPINE", "SKELETON" -> UIBlockType.SPINE
+            "MOVIE_CLIP", "MOVIECLIP" -> UIBlockType.MOVIE_CLIP
+            "GROUP" -> UIBlockType.GROUP
+            "GRAPH" -> UIBlockType.GRAPH
+            "FLEXBOX", "FLEX_BOX" -> UIBlockType.FLEXBOX
+            "TREE" -> UIBlockType.TREE
+            "SHADER_GRAPH", "SHADERGRAPH" -> UIBlockType.SHADER_GRAPH
+            "PANEL", "DECORATION", "CONTAINER", "WIN_DISPLAY", "HEADER", "FOOTER", "SLOTS_WINDOW", "VIEW", "COMPONENT" -> UIBlockType.COMPONENT
             else -> try {
                 UIBlockType.valueOf(name)
             } catch (_: Exception) {

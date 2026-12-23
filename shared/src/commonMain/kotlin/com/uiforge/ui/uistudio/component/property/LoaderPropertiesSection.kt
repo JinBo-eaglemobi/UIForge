@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.ui.component.DropdownInputField
 import com.uiforge.ui.component.InspectorCheckboxRow
@@ -19,31 +20,72 @@ import com.uiforge.ui.theme.LocalAppSpacing
 fun LoaderPropertiesSection(
     properties: BlockProperties.LoaderProperties,
     onPropertiesChanged: (BlockProperties.LoaderProperties) -> Unit,
+    blockUrl: String? = null,
+    onBlockUrlChanged: ((String?) -> Unit)? = null,
+    assetDisplayPath: String? = null,
+    resolveAssetHash: ((String) -> String?)? = null,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
     val dynamicBodyStyle = if (spacing.isCompact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
+
+    val displayValue = assetDisplayPath ?: (blockUrl ?: properties.url)
+    var textValue by remember(blockUrl, assetDisplayPath, properties.url) {
+        mutableStateOf(displayValue)
+    }
+    var boundNotification by remember(blockUrl, assetDisplayPath) {
+        mutableStateOf<String?>(if (assetDisplayPath != null) "已绑定素材: $assetDisplayPath" else null)
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.inspectorRowSpacing)
     ) {
         // 1. 默认资源地址 (url)
-        InspectorPropRow(label = "资源路径", tooltip = "默认要装载的图片切片或外部资源名称") {
-            SelectAllOutlinedTextField(
-                value = properties.url,
-                onValueChange = { onPropertiesChanged(properties.copy(url = it)) },
-                singleLine = true,
-                placeholder = {
+        InspectorPropRow(label = "资源路径", tooltip = "输入素材库路径或外部 URL，命中素材库将自动换算为素材 hash 保存") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SelectAllOutlinedTextField(
+                    value = textValue,
+                    onValueChange = { input ->
+                        textValue = input
+                        val trimmed = input.trim()
+                        if (trimmed.isEmpty()) {
+                            boundNotification = null
+                            onBlockUrlChanged?.invoke(null)
+                            onPropertiesChanged(properties.copy(url = ""))
+                        } else {
+                            val matchedHash = resolveAssetHash?.invoke(trimmed)
+                            if (matchedHash != null) {
+                                boundNotification = "已自动绑定素材 hash"
+                                onBlockUrlChanged?.invoke(matchedHash)
+                                onPropertiesChanged(properties.copy(url = matchedHash))
+                            } else {
+                                boundNotification = null
+                                onBlockUrlChanged?.invoke(trimmed)
+                                onPropertiesChanged(properties.copy(url = trimmed))
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    placeholder = {
+                        Text(
+                            text = "素材路径（如 assets/xxx.png）或 URL...",
+                            maxLines = 1,
+                            softWrap = false,
+                            style = dynamicBodyStyle.copy(color = MaterialTheme.colorScheme.outline)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!boundNotification.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "图片切片或资源名称...",
-                        maxLines = 1,
-                        softWrap = false,
-                        style = dynamicBodyStyle.copy(color = MaterialTheme.colorScheme.outline)
+                        text = boundNotification.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.primary),
+                        maxLines = 1
                     )
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
+                }
+            }
         }
 
         // 2. 图像填充拉伸模式 (fill)

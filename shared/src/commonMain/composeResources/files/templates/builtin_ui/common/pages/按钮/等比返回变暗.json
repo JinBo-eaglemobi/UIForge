@@ -46,11 +46,11 @@
       "type": "LOADER",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
-        "url": "ui://gbpkjnxnxp6s8p",
         "fill": "scale",
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "url": "50916cf8c72954dd"
     }
   ],
   "controllers": [

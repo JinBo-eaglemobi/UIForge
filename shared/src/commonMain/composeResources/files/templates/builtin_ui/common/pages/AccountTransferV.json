@@ -15,10 +15,10 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "IMAGE",
-      "assetHash": "4519d87cad05f5cb",
+      "url": "4519d87cad05f5cb",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "STRETCH"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -62,10 +62,10 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "IMAGE",
-      "assetHash": "ee66b305fb84ff38",
+      "url": "ee66b305fb84ff38",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "STRETCH"
+        "scaleMode": "NONE"
       }
     },
     {

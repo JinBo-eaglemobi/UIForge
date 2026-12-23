@@ -15,10 +15,10 @@
       "isLocked": true,
       "opacity": 1.0,
       "type": "IMAGE",
-      "assetHash": "57ed245240468954",
+      "url": "57ed245240468954",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "STRETCH"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -32,10 +32,10 @@
       "isVisible": true,
       "isLocked": false,
       "opacity": 1.0,
-      "type": "COMPONENT",
+      "type": "BUTTON",
       "targetPageId": "common/滚动条/ScrollUpButton",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
       }
     },
     {
@@ -49,10 +49,10 @@
       "isVisible": true,
       "isLocked": false,
       "opacity": 1.0,
-      "type": "COMPONENT",
+      "type": "BUTTON",
       "targetPageId": "common/滚动条/ScrollDownButton",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
       }
     },
     {
@@ -66,7 +66,7 @@
       "isVisible": true,
       "isLocked": false,
       "opacity": 1.0,
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#FFFFFF",
@@ -86,10 +86,10 @@
       "isVisible": true,
       "isLocked": false,
       "opacity": 1.0,
-      "type": "COMPONENT",
+      "type": "BUTTON",
       "targetPageId": "common/滚动条/GripButton_VT",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
       }
     }
   ]

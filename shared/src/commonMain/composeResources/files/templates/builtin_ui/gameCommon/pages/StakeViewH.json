@@ -15,10 +15,14 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "bg",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "url": "",
+        "fill": "scaleFree",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
       }
     },
     {
@@ -93,8 +97,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "rightBtn",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/SymbolBtn"
+      "type": "BUTTON",
+      "targetPageId": "gameCommon/SymbolBtn",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "leftBtn",
@@ -108,8 +115,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "leftBtn",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/SymbolBtn"
+      "type": "BUTTON",
+      "targetPageId": "gameCommon/SymbolBtn",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     }
   ],
   "extensionType": "LABEL"

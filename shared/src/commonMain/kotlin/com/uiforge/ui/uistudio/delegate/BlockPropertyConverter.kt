@@ -162,20 +162,26 @@ object BlockPropertyConverter {
             is BlockProperties.SpineProperties -> props.copy(common = common)
             is BlockProperties.ScrollBarProperties -> props.copy(common = common)
             is BlockProperties.GraphProperties -> props.copy(common = common)
+            is BlockProperties.GroupProperties -> props.copy(common = common)
+            is BlockProperties.MovieClipProperties -> props.copy(common = common)
+            is BlockProperties.FlexboxProperties -> props.copy(common = common)
+            is BlockProperties.LabelProperties -> props.copy(common = common)
+            is BlockProperties.TreeProperties -> props.copy(common = common)
+            is BlockProperties.ShaderGraphProperties -> props.copy(common = common)
         }
     }
 
     /**
      * 解析或保留切换后应绑定的资产哈希。
-     * 若原图元已有 [UIStudioBlock.assetHash] 则予以保留；
-     * 若从带有 `url` 的 `LOADER` 切换至 `IMAGE`/`BUTTON` 且原 `assetHash` 为空，尝试按文件名匹配资产库。
+     * 若原图元已有 [UIStudioBlock.url] 则予以保留；
+     * 若从带有 `url` 的 `LOADER` 切换至 `IMAGE`/`BUTTON` 且原 `url` 为空，尝试按文件名匹配资产库。
      */
     fun resolveAssetHash(
         fromBlock: UIStudioBlock,
         targetType: UIBlockType,
         assetItems: List<UIAssetItem>
     ): String? {
-        if (!fromBlock.assetHash.isNullOrBlank()) return fromBlock.assetHash
+        if (!fromBlock.url.isNullOrBlank()) return fromBlock.url
         if (targetType == UIBlockType.IMAGE || targetType == UIBlockType.BUTTON || targetType == UIBlockType.LOADER) {
             val loaderUrl = (fromBlock.properties as? BlockProperties.LoaderProperties)?.url?.trim().orEmpty()
             if (loaderUrl.isNotEmpty()) {
@@ -187,7 +193,7 @@ object BlockPropertyConverter {
                 if (matched != null) return matched.hash
             }
         }
-        return fromBlock.assetHash
+        return fromBlock.url
     }
 
     private fun resolveAssetFileName(
@@ -197,7 +203,7 @@ object BlockPropertyConverter {
         val existingUrl = (fromBlock.properties as? BlockProperties.LoaderProperties)?.url?.trim()
         if (!existingUrl.isNullOrEmpty()) return existingUrl
 
-        val hash = fromBlock.assetHash ?: return ""
+        val hash = fromBlock.url ?: return ""
         val asset = assetItems.find { it.hash == hash } ?: return ""
         val path = asset.relativePath.ifBlank { asset.name }
         return path.substringAfterLast('/').substringAfterLast('\\')

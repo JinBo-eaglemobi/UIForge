@@ -15,16 +15,16 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "IMAGE",
-      "assetHash": "6769805243493cf7",
+      "url": "6769805243493cf7",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 150,
           "top": 14,
           "right": 300,
           "bottom": 28
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {

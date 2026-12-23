@@ -16,10 +16,10 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "3ba01ea76678464f",
+      "url": "3ba01ea76678464f",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -35,10 +35,10 @@
       "opacity": 1.0,
       "name": "bar",
       "type": "IMAGE",
-      "assetHash": "0f4ffd96177f5ee8",
+      "url": "0f4ffd96177f5ee8",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {

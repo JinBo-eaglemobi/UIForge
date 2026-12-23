@@ -197,8 +197,10 @@
 ## 四、 业务规则与安全红线
 
 1. **【宿主内置服务优先铁律】**：HTML 测试与 Web 预览必须复用应用内置 `LocalPreviewServer`（`shared/src/jvmMain/kotlin/com/uiforge/service/game/LocalPreviewServer.kt`，绑定 `127.0.0.1` 随机空闲端口，支持 HTTP / HTTPS 双模，路由 `/preview/<rootKey>/<entryHtml>`，随桌面端退出自动停机；`.bin` 等未知二进制资源不发送 `Content-Type` 以避免下载器劫持）或嵌入视口内置轻量服务，禁止依赖未纳管的外部 `localhost:1234` 或第三方 HTTP 服务进程；
-   - **本地 SSL 证书发布**：通过 `LocalSslCertBridge` / `LocalSslCertManager`（`~/.uiforge/certs/`）管理本地 Root CA 与叶子证书（SAN + `serverAuth`，365 天）、`server.p12`，并支持按需发布/回滚到 Windows `CurrentUser\Root`、JVM `cacerts`（变更前自动备份）与 Node.js `NODE_EXTRA_CA_CERTS`；证书未就绪时启用 HTTPS 自动安全回退 HTTP；
-   - **项目配置弹窗（`GameProjectActivationDialog`）交互与 HTTPS 引导闭环**：表单内容区固定为视口高度 `0.80f`（钳位下限 `480.dp`，上限 `0.85f`），标题栏右上角提供关闭按钮并移除底部重复取消按钮；切换「启用 HTTPS 预览」为开启态时快速探测证书状态，若未签发或未受信任则弹出 `AppConfirmDialog` 引导确认——点击取消自动回退开关，点击确定后弹出不可关闭的 `CertInstallProgressDialog` 分 3 步（探测 → 签发 Root CA/叶子证书 → 发布到可用信任库）自动安装并反馈进度，失败时回退开关并提示原因；
+   - **本地 SSL 证书管理与跨平台环境探测**：通过 `LocalSslCertBridge` / `LocalSslCertManager`（`~/.uiforge/certs/`）与 `LocalSslCertEnvInstaller.kt` 管理本地 Root CA 与叶子证书（SAN + `serverAuth`，365 天）、`server.p12`。增强跨平台 `openssl` 探测能力（Windows 覆盖 PATH、ShiningLight OpenSSL 目录、Git 常见目录、Scoop/Chocolatey、`where.exe git` 动态推导；macOS/Linux 覆盖常见 bin 目录），并支持按需发布/回滚到 Windows `CurrentUser\Root`、JVM `cacerts`（变更前自动备份）与 Node.js `NODE_EXTRA_CA_CERTS`；证书未就绪时启用 HTTPS 自动安全回退 HTTP；
+   - **干净机器启用 HTTPS 4 步闭环与自愈**：在干净机器上启用 HTTPS 预览时严格走 4 步进度流闭环（① 探测本机环境与证书状态 → ② 缺 `openssl` 时自动安装自愈 → ③ 签发 Root CA 与服务端叶子证书 → ④ 发布根证书到本地信任库）。自动安装在 Windows 下调用 `winget install ShiningLight.OpenSSL.Light`、macOS 调用 `brew install openssl`、Linux 调用 root 包管理器；
+   - **缺失组件与失败手动指引明示**：当自动安装失败或系统缺少 `winget` / `brew` 时，严禁笼统报错，必须显式返回结构化错误信息（具体缺失组件名称、失败原因以及官方手动安装指引/命令）；若在发布阶段缺少 `keytool`（JDK）或 `certutil`（Windows 组件），亦须明确指出缺失组件与受影响的信任库（如提示安装 JDK 或配置 `JAVA_HOME`）；
+   - **项目配置弹窗（`GameProjectActivationDialog`）与证书管理弹窗（`LocalSslCertDialog`）交互**：表单内容区固定为视口高度 `0.80f`（钳位下限 `480.dp`，上限 `0.85f`），标题栏右上角提供关闭按钮并移除底部重复取消按钮；切换「启用 HTTPS 预览」为开启态时快速探测证书状态，若未签发或未受信任则弹出 `AppConfirmDialog` 引导确认——点击取消自动回退开关，点击确定后弹出不可关闭的 `CertInstallProgressDialog` 走上述 4 步闭环自动安装自愈并流式反馈实时进度，安装失败时自动回退开关并弹窗展示缺失组件与手动安装指引；同时在证书管理弹窗 `LocalSslCertDialog` 中，当探测到缺失 `openssl` 时提供醒目的缺失组件提示条与「自动安装 OpenSSL」快捷操作入口，同样在失败时明示缺失组件与手动指引；
 2. **【单一终端编译校验红线】**：凡涉及命令行编译验证，一律且仅指定单一终端模块编译任务（如 `:desktopApp:compileKotlin`），严禁并列上游 `:shared` 任务；
 3. **【空路径阻断拦截】**：未指定 `rootDir` 或 `outputDir` 时，系统在弹窗层严格阻断并弹出 Toast 警示，杜绝将文件写到非法未定义路径；
 4. **【游戏工程私有缓存隔离红线】**：游戏项目的源码、依赖库与运行编译产物必须保存在用户显式指定的外部独立物理目录中，**绝对严禁**存放在程序自身私有缓存目录（如 `~/.uiforge/templates/...`）下；

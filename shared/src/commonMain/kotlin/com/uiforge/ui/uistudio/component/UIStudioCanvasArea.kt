@@ -145,7 +145,12 @@ fun UIStudioCanvasArea(
 
     val activeContainer = state.activeContainerBlock
     val availablePages = state.project?.studioPages ?: emptyList()
-    val renderableBlocks = remember(currentView, currentView?.blocks, activeContainer?.id, activeContainer?.opacity, availablePages) {
+    val assetSizeResolver: (String?) -> Pair<Float, Float>? = { hash ->
+        viewModel.assetLibrary.findAssetByHash(hash)?.let { asset ->
+            if (asset.width > 0 || asset.height > 0) asset.width.toFloat() to asset.height.toFloat() else null
+        }
+    }
+    val renderableBlocks = remember(currentView, currentView?.blocks, activeContainer?.id, activeContainer?.opacity, availablePages, state.assetLibrary.items) {
         if (currentView == null) {
             emptyList()
         } else if (activeContainer != null) {
@@ -157,13 +162,15 @@ fun UIStudioCanvasArea(
                 parentOffsetY = 0f,
                 parentLocked = activeContainer.isLocked,
                 parentVisible = true,
-                parentOpacity = activeContainer.effectiveOpacity
+                parentOpacity = activeContainer.effectiveOpacity,
+                assetSizeResolver = assetSizeResolver
             )
         } else {
             // 全局主视图模式：全层级递归展平（纯动态解析页面引用）
             collectRenderableBlocks(
                 blocks = currentView.blocks,
-                availablePages = availablePages
+                availablePages = availablePages,
+                assetSizeResolver = assetSizeResolver
             )
         }
     }
@@ -1093,7 +1100,8 @@ private fun collectRenderableBlocks(
     currentRootBlockId: String? = null,
     visitedPageIds: Set<String> = emptySet(),
     isReferenceScope: Boolean = false,
-    parentClipRect: SerialRect? = null
+    parentClipRect: SerialRect? = null,
+    assetSizeResolver: (String?) -> Pair<Float, Float>? = { null }
 ): List<RenderableBlockInfo> {
     val result = mutableListOf<RenderableBlockInfo>()
     for (b in blocks) {
@@ -1102,10 +1110,27 @@ private fun collectRenderableBlocks(
 
         val effectiveRootId = currentRootBlockId ?: b.id
         val currentLocked = parentLocked || b.isLocked
+        val targetId = b.targetPageId
+        val refPageForSize = targetId?.takeIf { it.isNotBlank() }?.let { id ->
+            availablePages.find { it.id == id }
+        }
+        val rawW = b.bounds.right - b.bounds.left
+        val rawH = b.bounds.bottom - b.bounds.top
+        val assetSize = if (rawW <= 0f || rawH <= 0f) assetSizeResolver(b.url) else null
         val absLeft = parentOffsetX + b.bounds.left
         val absTop = parentOffsetY + b.bounds.top
-        val absW = b.bounds.right - b.bounds.left
-        val absH = b.bounds.bottom - b.bounds.top
+        val absW = when {
+            rawW > 0f -> rawW
+            (refPageForSize?.width ?: 0f) > 0f -> refPageForSize!!.width
+            (assetSize?.first ?: 0f) > 0f -> assetSize!!.first
+            else -> rawW
+        }
+        val absH = when {
+            rawH > 0f -> rawH
+            (refPageForSize?.height ?: 0f) > 0f -> refPageForSize!!.height
+            (assetSize?.second ?: 0f) > 0f -> assetSize!!.second
+            else -> rawH
+        }
         val absRect = SerialRect(absLeft, absTop, absLeft + absW, absTop + absH)
 
         val currentCumulativeOpacity = (parentOpacity * b.effectiveOpacity).coerceIn(0.0f, 1.0f)
@@ -1122,7 +1147,6 @@ private fun collectRenderableBlocks(
             )
         )
 
-        val targetId = b.targetPageId
         val listProps = b.properties as? BlockProperties.ListProperties
         if (b.type == UIBlockType.LIST) {
             val shouldClip = listProps != null && (listProps.overflow == 1 || listProps.overflow == 2 || listProps.scrollType >= 0)
@@ -1154,7 +1178,8 @@ private fun collectRenderableBlocks(
                             currentRootBlockId = effectiveRootId,
                             visitedPageIds = visitedPageIds + placement.page.id,
                             isReferenceScope = true,
-                            parentClipRect = childClip
+                            parentClipRect = childClip,
+                            assetSizeResolver = assetSizeResolver
                         )
                     )
                 }
@@ -1174,7 +1199,8 @@ private fun collectRenderableBlocks(
                         currentRootBlockId = effectiveRootId,
                         visitedPageIds = visitedPageIds + targetId,
                         isReferenceScope = true,
-                        parentClipRect = parentClipRect
+                        parentClipRect = parentClipRect,
+                        assetSizeResolver = assetSizeResolver
                     )
                 )
             }
@@ -1191,7 +1217,8 @@ private fun collectRenderableBlocks(
                     currentRootBlockId = effectiveRootId,
                     visitedPageIds = visitedPageIds,
                     isReferenceScope = isReferenceScope,
-                    parentClipRect = parentClipRect
+                    parentClipRect = parentClipRect,
+                    assetSizeResolver = assetSizeResolver
                 )
             )
         }

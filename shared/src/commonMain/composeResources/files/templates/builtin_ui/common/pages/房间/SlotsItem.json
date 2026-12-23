@@ -17,11 +17,11 @@
       "type": "LOADER",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
-        "url": "ui://gbpkjnxncd7wam",
         "fill": "scalefree",
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "url": "dd793af1c7f32c82"
     },
     {
       "id": "n1",
@@ -37,11 +37,11 @@
       "type": "LOADER",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
-        "url": "ui://gbpkjnxncd7was",
         "fill": "scalefree",
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "url": "e93a55c861af27ec"
     },
     {
       "id": "n8",
@@ -57,11 +57,11 @@
       "type": "LOADER",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
-        "url": "ui://gbpkjnxncd7wao",
         "fill": "scalefree",
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "url": "75fbd52ddd97d812"
     },
     {
       "id": "title",

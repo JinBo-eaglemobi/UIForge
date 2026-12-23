@@ -16,16 +16,16 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "19abf1437c77c9d3",
+      "url": "19abf1437c77c9d3",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 13,
           "top": 31,
           "right": 28,
           "bottom": 45
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {
@@ -41,10 +41,10 @@
       "opacity": 1.0,
       "name": "n1",
       "type": "IMAGE",
-      "assetHash": "0c350b14c23cd664",
+      "url": "0c350b14c23cd664",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -60,10 +60,10 @@
       "opacity": 1.0,
       "name": "n2",
       "type": "IMAGE",
-      "assetHash": "43f64b0a5bd663b0",
+      "url": "43f64b0a5bd663b0",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -108,8 +108,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n4",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/奖金池/BounsBtn"
+      "type": "BUTTON",
+      "targetPageId": "gameCommon/奖金池/BounsBtn",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     }
   ],
   "extensionType": "LABEL"

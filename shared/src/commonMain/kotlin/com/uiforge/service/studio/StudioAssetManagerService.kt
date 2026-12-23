@@ -746,7 +746,7 @@ object StudioAssetManagerService {
                             type = item.type,
                             bounds = b,
                             cropRect = b,
-                            assetHash = boundHash
+                            url = boundHash
                         )
 
                         val done = progressMutex.withLock {

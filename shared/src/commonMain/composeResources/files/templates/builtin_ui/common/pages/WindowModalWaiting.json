@@ -50,6 +50,26 @@
         "autoSize": "both",
         "singleLine": true
       }
+    },
+    {
+      "id": "n2",
+      "type": "GROUP",
+      "bounds": {
+        "left": 137.0,
+        "top": 144.0,
+        "right": 263.0,
+        "bottom": 256.0
+      },
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GroupProperties",
+        "groupLayout": 0,
+        "columnGap": 0,
+        "lineGap": 0,
+        "autoSizeDisabled": false,
+        "excludeInvisibles": false,
+        "mainGridIndex": -1,
+        "mainGridMinSize": 50
+      }
     }
   ]
 }

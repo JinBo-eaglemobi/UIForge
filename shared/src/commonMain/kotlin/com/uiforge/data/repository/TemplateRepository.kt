@@ -268,7 +268,7 @@ class TemplateRepository(
         if (reloadedMap.isEmpty()) return projectState
         return projectState.copy(
             studioPages = projectState.studioPages.map { page ->
-                reloadedMap[page.id] ?: page
+                reloadedMap[page.id]?.copy(folderId = page.folderId) ?: page
             }
         )
     }

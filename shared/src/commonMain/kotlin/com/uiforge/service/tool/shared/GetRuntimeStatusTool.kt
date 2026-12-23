@@ -84,8 +84,8 @@ class GetRuntimeStatusTool(
                 put("width", block.bounds.width)
                 put("height", block.bounds.height)
             })
-            if (block is UIStudioBlock && !block.assetHash.isNullOrBlank()) {
-                put("assetHash", block.assetHash)
+            if (block is UIStudioBlock && !block.url.isNullOrBlank()) {
+                put("url", block.url)
             }
             val isContainer = block.type == UIBlockType.COMPONENT || block.type == UIBlockType.LIST || block.children.isNotEmpty() || (block is UIStudioBlock && block.targetPageId != null)
             put("isContainer", isContainer)
@@ -102,8 +102,8 @@ class GetRuntimeStatusTool(
                                 put("width", child.bounds.width)
                                 put("height", child.bounds.height)
                             })
-                            if (child is UIStudioBlock && !child.assetHash.isNullOrBlank()) {
-                                put("assetHash", child.assetHash)
+                            if (child is UIStudioBlock && !child.url.isNullOrBlank()) {
+                                put("url", child.url)
                             }
                             put("childrenCount", child.children.size)
                         })

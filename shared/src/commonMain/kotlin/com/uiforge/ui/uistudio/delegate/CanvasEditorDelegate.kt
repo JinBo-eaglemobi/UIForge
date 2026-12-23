@@ -411,13 +411,13 @@ class CanvasEditorDelegate(
      */
     fun updateBlockImageBinding(
         blockId: String,
-        newAssetHash: String
+        newAssetHash: String?
     ) {
         val viewId = state.currentViewId ?: return
         val view = state.currentView ?: return
         saveSnapshot("编辑图片属性")
         val updatedBlocks = view.blocks.updateBlockInList(blockId) { blk ->
-            blk.copy(assetHash = newAssetHash)
+            blk.copy(url = newAssetHash)
         }
         val proj = state.project ?: return
         val updatedPages = proj.studioPages.map { p -> if (p.id == viewId) p.copy(blocks = updatedBlocks) else p }
@@ -688,8 +688,8 @@ class CanvasEditorDelegate(
         val view = state.currentView ?: return null
         val targetBlock = (view.blocks.findBlockById(blockId) as? UIStudioBlock) ?: return null
 
-        // 1. 优先从素材库根据 assetHash 解析图片真实物理尺寸
-        val assetItem = targetBlock.assetHash?.let { hash ->
+        // 1. 优先从素材库根据 url 解析图片真实物理尺寸
+        val assetItem = targetBlock.url?.let { hash ->
             state.assetLibrary.items.find { it.hash == hash }
         }
 
@@ -782,7 +782,7 @@ class CanvasEditorDelegate(
         // 1. 缓存当前类型的完整属性与引用快照，未保存前切回原类型时可无损恢复
         unsavedTypeCache[TypeSwitchCacheKey(view.id, blockId, existingBlock.type)] = TypeSwitchSnapshot(
             properties = existingBlock.properties,
-            assetHash = existingBlock.assetHash,
+            assetHash = existingBlock.url,
             targetPageId = existingBlock.targetPageId
         )
 
@@ -794,7 +794,7 @@ class CanvasEditorDelegate(
                 block.copy(
                     type = newType,
                     properties = cachedTarget.properties,
-                    assetHash = cachedTarget.assetHash,
+                    url = cachedTarget.assetHash,
                     targetPageId = cachedTarget.targetPageId
                 )
             } else {
@@ -803,7 +803,7 @@ class CanvasEditorDelegate(
                 block.copy(
                     type = newType,
                     properties = migratedProps,
-                    assetHash = resolvedHash
+                    url = resolvedHash
                 )
             }
         }.bindParents()
@@ -875,7 +875,7 @@ class CanvasEditorDelegate(
                 id = block.id,
                 type = UIBlockType.IMAGE,
                 bounds = SerialRect(originX, originY, originX + newW, originY + newH),
-                assetHash = asset.hash,
+                url = asset.hash,
                 properties = createDefaultPropertiesForType(UIBlockType.IMAGE),
                 children = emptyList(),
                 targetPageId = null,
@@ -911,7 +911,7 @@ class CanvasEditorDelegate(
                 id = block.id,
                 type = targetType,
                 bounds = SerialRect(originX, originY, originX + newW, originY + newH),
-                assetHash = null,
+                url = null,
                 properties = createDefaultPropertiesForType(targetType),
                 children = emptyList(),
                 targetPageId = null,
@@ -940,6 +940,13 @@ class CanvasEditorDelegate(
             UIBlockType.SCROLL_BAR -> 24f to 200f
             UIBlockType.SLIDER -> 240f to 36f
             UIBlockType.INPUT -> 220f to 48f
+            UIBlockType.GRAPH -> 120f to 120f
+            UIBlockType.GROUP -> 240f to 160f
+            UIBlockType.MOVIE_CLIP -> 120f to 120f
+            UIBlockType.FLEXBOX -> 320f to 120f
+            UIBlockType.LABEL -> 180f to 48f
+            UIBlockType.TREE -> 260f to 240f
+            UIBlockType.SHADER_GRAPH -> 180f to 180f
         }
     }
 

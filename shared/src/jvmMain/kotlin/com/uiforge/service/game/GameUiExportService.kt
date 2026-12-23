@@ -228,7 +228,7 @@ object GameUiExportService {
         }
 
         fun scanBlockAssets(block: UIStudioBlock) {
-            val hash = block.assetHash
+            val hash = block.url
             if (!hash.isNullOrBlank()) {
                 val fileName = syncAssetByHash(hash)
                 if (fileName != null) {
@@ -362,6 +362,40 @@ object GameUiExportService {
             ?.get("type")?.jsonPrimitive?.contentOrNull
         if (mainPageType != "panel") {
             error("主入口界面 '$mainPageId' 的根类型必须为 panel，当前为: ${mainPageType ?: "unknown"}")
+        }
+
+        // 4.1 导出前全量 Schema 与拓扑语义校验（对齐 uifactory-layout.schema.json 与 layout-validator.js）
+        val allErrors = mutableListOf<String>()
+        var warningCount = 0
+        for (p in pagesToExport) {
+            val pageJson = layoutMap["${dirs.layoutDirRelToBuild}/${p.id}.json"] ?: continue
+            val report = GameUiLayoutValidator.validatePage(pageId = p.id, root = pageJson)
+            if (report.warnings.isNotEmpty()) {
+                warningCount += report.warnings.size
+                report.warnings.take(10).forEach { w ->
+                    onLog("⚠️ [布局校验][${p.id}] ${w.format()}")
+                }
+                if (report.warnings.size > 10) {
+                    onLog("⚠️ [布局校验][${p.id}] 另有 ${report.warnings.size - 10} 条警告已折叠")
+                }
+            }
+            if (!report.isValid) {
+                report.errors.forEach { err ->
+                    val line = "[${p.id}] ${err.format()}"
+                    allErrors.add(line)
+                    onLog("❌ [布局校验] $line")
+                }
+            }
+        }
+        if (allErrors.isNotEmpty()) {
+            val preview = allErrors.take(10).joinToString("\n")
+            val extra = if (allErrors.size > 10) "\n... 另有 ${allErrors.size - 10} 个错误" else ""
+            error("导出布局校验未通过（共 ${allErrors.size} 个错误，${warningCount} 个警告）：\n$preview$extra")
+        }
+        if (warningCount > 0) {
+            onLog("ℹ️ 布局校验完成：0 个错误，${warningCount} 个警告")
+        } else {
+            onLog("✅ 布局校验通过：${pagesToExport.size} 个页面全部符合 UIFactory Schema 规范")
         }
 
         // 5. 按逻辑文件夹规则分流（根目录独立单包；同根文件夹含子文件夹强制合包），再按明文/二进制编码输出

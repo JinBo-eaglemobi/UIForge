@@ -18,10 +18,10 @@
       "type": "LIST",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
-        "layout": "pagination",
         "lineGap": 5,
-        "colGap": 5,
-        "defaultItem": "gameCommon/LineItem"
+        "defaultItem": "gameCommon/LineItem",
+        "listLayout": "Pagination",
+        "columnGap": 5
       }
     },
     {

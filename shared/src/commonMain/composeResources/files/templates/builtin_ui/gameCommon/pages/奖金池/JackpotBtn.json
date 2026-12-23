@@ -16,10 +16,10 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "2b5d0caa83023561",
+      "url": "2b5d0caa83023561",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -35,10 +35,10 @@
       "opacity": 1.0,
       "name": "n8",
       "type": "IMAGE",
-      "assetHash": "e13465cb16effcd7",
+      "url": "e13465cb16effcd7",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -84,10 +84,10 @@
       "opacity": 1.0,
       "name": "n11",
       "type": "IMAGE",
-      "assetHash": "e9debd09cae0ca62",
+      "url": "e9debd09cae0ca62",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -102,8 +102,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n6",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/奖金池/ProgressBar1"
+      "type": "PROGRESS_BAR",
+      "targetPageId": "gameCommon/奖金池/ProgressBar1",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ProgressBarProperties"
+      }
     }
   ],
   "extensionType": "BUTTON"

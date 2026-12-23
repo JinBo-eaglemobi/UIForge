@@ -100,6 +100,16 @@ fun LocalSslCertDialog(
     var showRotateCaConfirm by remember { mutableStateOf(false) }
     var showPublishConfirm by remember { mutableStateOf(false) }
     var showRevokeConfirm by remember { mutableStateOf(false) }
+    var installOpensslError by remember { mutableStateOf<String?>(null) }
+    val installOpensslSuccessToast = stringResource(Res.string.ssl_cert_install_openssl_success)
+
+    if (installOpensslError != null) {
+        val errToast = stringResource(Res.string.ssl_cert_install_openssl_failed, installOpensslError.orEmpty())
+        LaunchedEffect(installOpensslError) {
+            Toast.show(errToast, ToastType.ERROR)
+            installOpensslError = null
+        }
+    }
 
     fun refreshStatus() {
         coroutineScope.launch {
@@ -273,6 +283,106 @@ fun LocalSslCertDialog(
                             ToolAvailabilityBadge("openssl", currentStatus?.opensslAvailable == true)
                             ToolAvailabilityBadge("keytool", currentStatus?.keytoolAvailable == true)
                             ToolAvailabilityBadge("certutil", currentStatus?.certutilAvailable == true)
+                        }
+                    }
+
+                    // 缺少 OpenSSL 强引导提示与自动安装按钮
+                    if (currentStatus != null && !currentStatus.opensslAvailable) {
+                        Surface(
+                            shape = RoundedCornerShape(spacing.extraSmall),
+                            color = theme.errorContainer.copy(alpha = 0.25f),
+                            border = BorderStroke(1.dp, theme.error.copy(alpha = 0.35f))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(spacing.small),
+                                verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Warning,
+                                        contentDescription = null,
+                                        tint = theme.error,
+                                        modifier = Modifier.size(spacing.iconCompactSize).padding(top = 2.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.ssl_cert_missing_openssl_hint),
+                                        style = typography.bodySmall,
+                                        color = theme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    AppButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                isLoading = true
+                                                val res = bridge.ensureEnvironment()
+                                                res.fold(
+                                                    onSuccess = { updated ->
+                                                        status = updated
+                                                        onStatusChanged(updated)
+                                                        Toast.show(installOpensslSuccessToast, ToastType.SUCCESS)
+                                                        refreshStatus()
+                                                    },
+                                                    onFailure = { error ->
+                                                        installOpensslError = error.message ?: "unknown"
+                                                    }
+                                                )
+                                                isLoading = false
+                                            }
+                                        },
+                                        text = stringResource(Res.string.ssl_cert_btn_install_openssl),
+                                        icon = Icons.Default.Security,
+                                        tier = AppButtonTier.COMPACT,
+                                        variant = AppButtonVariant.PRIMARY,
+                                        enabled = !isLoading,
+                                        isLoading = isLoading
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 缺失非 openssl 关键组件（keytool/certutil）紧凑提示
+                    val missingOtherComponents = remember(currentStatus) {
+                        if (currentStatus == null) emptyList<String>()
+                        else {
+                            val list = mutableListOf<String>()
+                            if (!currentStatus.keytoolAvailable) list.add("keytool")
+                            if (!currentStatus.certutilAvailable) list.add("certutil")
+                            list
+                        }
+                    }
+                    if (missingOtherComponents.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(spacing.extraSmall),
+                            color = theme.surfaceVariant.copy(alpha = 0.35f),
+                            border = BorderStroke(1.dp, theme.outlineVariant.copy(alpha = 0.25f))
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.small, vertical = spacing.extraSmall),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Info,
+                                    contentDescription = null,
+                                    tint = theme.onSurfaceVariant,
+                                    modifier = Modifier.size(spacing.iconCompactSize)
+                                )
+                                Text(
+                                    text = stringResource(Res.string.ssl_cert_missing_components_hint, missingOtherComponents.joinToString(", ")),
+                                    style = typography.labelSmall,
+                                    color = theme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
 

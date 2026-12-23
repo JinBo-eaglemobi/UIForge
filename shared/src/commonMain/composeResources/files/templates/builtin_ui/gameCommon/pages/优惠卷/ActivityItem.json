@@ -16,10 +16,10 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "25b92b83ec853552",
+      "url": "25b92b83ec853552",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -35,10 +35,10 @@
       "opacity": 1.0,
       "name": "n11",
       "type": "IMAGE",
-      "assetHash": "cf52088fbb63471d",
+      "url": "cf52088fbb63471d",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -173,11 +173,15 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n10",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
-      }
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "fill": "none",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
+      },
+      "url": "2dccb2a8a24c1566"
     },
     {
       "id": "count",
@@ -223,7 +227,10 @@
       "opacity": 1.0,
       "name": "n13",
       "type": "COMPONENT",
-      "targetPageId": "gameCommon/ActivityFirstDeposit"
+      "targetPageId": "gameCommon/ActivityFirstDeposit",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+      }
     }
   ],
   "extensionType": "BUTTON"

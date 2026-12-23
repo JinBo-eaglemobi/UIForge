@@ -15,10 +15,17 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n1",
-      "type": "IMAGE",
+      "type": "MOVIE_CLIP",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "type": "com.uiforge.model.ui.BlockProperties.MovieClipProperties",
+        "url": "Loading.jta",
+        "frame": 0,
+        "interval": 100,
+        "playing": true,
+        "repeatDelay": 0,
+        "swing": false,
+        "timeScale": 1.0,
+        "color": "#FFFFFF"
       }
     },
     {
@@ -33,10 +40,14 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "icon",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "url": "",
+        "fill": "scale",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
       }
     }
   ],

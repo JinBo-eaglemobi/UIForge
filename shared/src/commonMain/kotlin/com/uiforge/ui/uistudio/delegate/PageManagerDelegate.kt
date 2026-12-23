@@ -137,7 +137,7 @@ class PageManagerDelegate(
                 if (freshPage != null) {
                     val latestProj = state.project ?: return@launch
                     val updatedPages = latestProj.studioPages.map {
-                        if (it.id == viewId) freshPage else it
+                        if (it.id == viewId) freshPage.copy(folderId = it.folderId) else it
                     }
                     val isCurrent = state.currentViewId == viewId
                     state = state.copy(
@@ -318,7 +318,7 @@ class PageManagerDelegate(
                         state = state.copy(
                             project = currentProj.copy(
                                 studioPages = currentProj.studioPages.map { page ->
-                                    if (page.id == id) cleanPage else page
+                                    if (page.id == id) cleanPage.copy(folderId = page.folderId) else page
                                 }
                             ),
                             unloadedPageIds = state.unloadedPageIds - id
@@ -886,8 +886,20 @@ class PageManagerDelegate(
         for (fid in targetFolderIds) {
             allFolderIdsToDelete.addAll(collectDescendantFolderIds(fid, proj.studioViewFolders))
         }
+        val validFolderIds = proj.studioViewFolders.map { it.id }.toSet()
+        val deletedFolderPrefixes = allFolderIdsToDelete
+            .map { fid -> repo.resolveFolderRelPath(fid, proj.studioViewFolders).replace('\\', '/').trim('/').lowercase() }
+            .filter { it.isNotEmpty() }
+            .map { "$it/" }
+            .toSet()
         val viewsInDeletedFolders = proj.studioPages
-            .filter { it.folderId != null && it.folderId in allFolderIdsToDelete }
+            .filter { page ->
+                val inDeletedFolder = page.folderId != null && page.folderId in allFolderIdsToDelete
+                val isOrphanUnderDeletedPath = page.folderId != null &&
+                    page.folderId !in validFolderIds &&
+                    deletedFolderPrefixes.any { prefix -> page.id.replace('\\', '/').trim('/').lowercase().startsWith(prefix) }
+                inDeletedFolder || isOrphanUnderDeletedPath
+            }
             .map { it.id }
             .toSet()
         val allViewIdsToDelete = targetDirectViewIds + viewsInDeletedFolders
@@ -1611,15 +1623,24 @@ class PageManagerDelegate(
             page.copy(folderId = page.folderId?.let { folderIdRemap[it] ?: it })
         }
 
-        val existingIdsLower = proj.studioPages.map { it.id.lowercase() }.toMutableSet()
+        val mergedFolderIds = mergedFolders.map { it.id }.toSet()
+        val existingByIdLower = proj.studioPages.associateBy { it.id.lowercase() }
+        val replacedPagesByIdLower = mutableMapOf<String, UIStudioPage>()
         val addedPages = mutableListOf<UIStudioPage>()
         val skippedIds = mutableListOf<String>()
 
         for (page in candidatePages) {
-            if (existingIdsLower.contains(page.id.lowercase())) {
-                skippedIds.add(page.id)
+            val key = page.id.lowercase()
+            val existing = existingByIdLower[key]
+            if (existing != null) {
+                val isOrphaned = existing.folderId != null && existing.folderId !in mergedFolderIds
+                if (isOrphaned) {
+                    replacedPagesByIdLower[key] = page
+                    addedPages.add(page)
+                } else {
+                    skippedIds.add(page.id)
+                }
             } else {
-                existingIdsLower.add(page.id.lowercase())
                 addedPages.add(page)
             }
         }
@@ -1629,7 +1650,11 @@ class PageManagerDelegate(
             return
         }
 
-        val updatedPages = proj.studioPages + addedPages
+        val updatedExistingPages = proj.studioPages.map { existing ->
+            replacedPagesByIdLower[existing.id.lowercase()] ?: existing
+        }
+        val genuinelyNewPages = addedPages.filter { it.id.lowercase() !in replacedPagesByIdLower }
+        val updatedPages = updatedExistingPages + genuinelyNewPages
         val updatedProject = proj.copy(
             studioPages = updatedPages,
             studioViewFolders = mergedFolders

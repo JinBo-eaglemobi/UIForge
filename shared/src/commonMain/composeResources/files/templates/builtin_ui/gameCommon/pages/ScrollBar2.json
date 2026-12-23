@@ -16,16 +16,16 @@
       "opacity": 1.0,
       "name": "n1",
       "type": "IMAGE",
-      "assetHash": "1c50a9eb3ae011be",
+      "url": "1c50a9eb3ae011be",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 0,
           "top": 14,
           "right": 2,
           "bottom": 42
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {
@@ -40,7 +40,7 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "bar",
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#FFFFFF",
@@ -61,8 +61,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "grip",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/ScrollBar2_grip"
+      "type": "BUTTON",
+      "targetPageId": "gameCommon/ScrollBar2_grip",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     }
   ],
   "extensionType": "SCROLL_BAR"

@@ -31,7 +31,7 @@ export class SubGamePreloader {
         let res = GameConfigKit.gameRes(gameName, true)
         if (!res) {
             res = await new Promise<ResConfig>((resolve) => {
-                let gameResJS = `${ConfigKit.get("baseUrls")[0]}${resDir}/res${AssetsLoader.inst.httpProtocol ? "" : ".min"}.js`
+                let gameResJS = `${ConfigKit.get("baseUrls")[0]}${resDir}/res${tsCore.ConfigKit.isLocalHost() ? "" : ".min"}.js`
                 gameResJS = gameResJS + "?v=" + window["version"](gameResJS)
                 window["loadContent"](gameResJS, (content: string) => {
                     if (content) {

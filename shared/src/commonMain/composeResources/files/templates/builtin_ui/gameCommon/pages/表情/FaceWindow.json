@@ -15,7 +15,7 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n1",
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#cc000000",
@@ -39,10 +39,10 @@
       "type": "LIST",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
-        "layout": "flow_hz",
         "lineGap": 40,
-        "colGap": 42,
-        "defaultItem": "gameCommon/表情/FaceItem"
+        "defaultItem": "gameCommon/表情/FaceItem",
+        "listLayout": "FlowHorizontal",
+        "columnGap": 42
       }
     }
   ],

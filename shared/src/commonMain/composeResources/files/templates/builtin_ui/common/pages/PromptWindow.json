@@ -14,7 +14,7 @@
       "isVisible": true,
       "isLocked": false,
       "opacity": 1.0,
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#FFFFFF",
@@ -102,16 +102,16 @@
       "isLocked": false,
       "opacity": 1.0,
       "type": "IMAGE",
-      "assetHash": "51341603ef4fd808",
+      "url": "51341603ef4fd808",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 169,
           "top": 4,
           "right": 296,
           "bottom": 3
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     }
   ],

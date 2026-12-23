@@ -365,10 +365,10 @@ fun UIStudioPropertyPanel(
 
                         // 2. 几何坐标与尺寸 (X, Y, W, H 与 双轴独立缩放，支持鼠标水平滑动与滚轮微调)
                         // 组件基准切片尺寸与双轴缩放状态计算 (范围 0.0 ~ 1.0)（哈希引用模型：按素材哈希唯一联动）
-                        val matchingAsset = remember(selectedBlock.id, selectedBlock.assetHash, viewModel.state.assetLibrary.items) {
+                        val matchingAsset = remember(selectedBlock.id, selectedBlock.url, viewModel.state.assetLibrary.items) {
                             viewModel.state.assetLibrary.items.find {
                                 it.name == selectedBlock.id ||
-                                (selectedBlock.assetHash != null && it.hash == selectedBlock.assetHash)
+                                (selectedBlock.url != null && it.hash == selectedBlock.url)
                             }
                         }
                         // 独立缩放 Transform 状态 (独立于 bounds 宽高)
@@ -471,6 +471,26 @@ fun UIStudioPropertyPanel(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = spacing.inspectorRowSpacing)
                             ) {
 
+                                // 若本页面未声明宽高 (<= 0)，按优先级回退：引用页面声明的宽高 -> 关联图片素材自身的宽高
+                                val referencedPage = selectedBlock.targetPageId
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.let { pid -> state.project?.studioPages?.find { it.id == pid } }
+                                val blockAsset = selectedBlock.url
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.let { hash -> viewModel.assetLibrary.findAssetByHash(hash) }
+                                val effectiveWidth = when {
+                                    selectedBlock.bounds.width > 0f -> selectedBlock.bounds.width
+                                    (referencedPage?.width ?: 0f) > 0f -> referencedPage!!.width
+                                    (blockAsset?.width ?: 0) > 0 -> blockAsset!!.width.toFloat()
+                                    else -> selectedBlock.bounds.width
+                                }
+                                val effectiveHeight = when {
+                                    selectedBlock.bounds.height > 0f -> selectedBlock.bounds.height
+                                    (referencedPage?.height ?: 0f) > 0f -> referencedPage!!.height
+                                    (blockAsset?.height ?: 0) > 0 -> blockAsset!!.height.toFloat()
+                                    else -> selectedBlock.bounds.height
+                                }
+
                                 // 第 1 行：位置
                                 var posXText by remember(selectedBlock.id, selectedBlock.bounds.left) {
                                     val v = selectedBlock.bounds.left
@@ -493,8 +513,8 @@ fun UIStudioPropertyPanel(
                                                     selectedBlock.id,
                                                     newLeft,
                                                     selectedBlock.bounds.top,
-                                                    selectedBlock.bounds.width,
-                                                    selectedBlock.bounds.height,
+                                                    effectiveWidth,
+                                                    effectiveHeight,
                                                     templateRepo
                                                 )
                                             }
@@ -513,8 +533,8 @@ fun UIStudioPropertyPanel(
                                                     selectedBlock.id,
                                                     selectedBlock.bounds.left,
                                                     newTop,
-                                                    selectedBlock.bounds.width,
-                                                    selectedBlock.bounds.height,
+                                                    effectiveWidth,
+                                                    effectiveHeight,
                                                     templateRepo
                                                 )
                                             }
@@ -526,13 +546,13 @@ fun UIStudioPropertyPanel(
                                 }
 
                                 // 第 2 行：尺寸
-                                var widthText by remember(selectedBlock.id, selectedBlock.bounds.width) {
-                                    val v = selectedBlock.bounds.width
+                                var widthText by remember(selectedBlock.id, effectiveWidth) {
+                                    val v = effectiveWidth
                                     val r = kotlin.math.round(v * 100f) / 100f
                                     mutableStateOf(if (r % 1f == 0f) r.toInt().toString() else r.toString())
                                 }
-                                var heightText by remember(selectedBlock.id, selectedBlock.bounds.height) {
-                                    val v = selectedBlock.bounds.height
+                                var heightText by remember(selectedBlock.id, effectiveHeight) {
+                                    val v = effectiveHeight
                                     val r = kotlin.math.round(v * 100f) / 100f
                                     mutableStateOf(if (r % 1f == 0f) r.toInt().toString() else r.toString())
                                 }
@@ -548,7 +568,7 @@ fun UIStudioPropertyPanel(
                                                     selectedBlock.bounds.left,
                                                     selectedBlock.bounds.top,
                                                     newW,
-                                                    selectedBlock.bounds.height,
+                                                    effectiveHeight,
                                                     templateRepo
                                                 )
                                             }
@@ -567,7 +587,7 @@ fun UIStudioPropertyPanel(
                                                     selectedBlock.id,
                                                     selectedBlock.bounds.left,
                                                     selectedBlock.bounds.top,
-                                                    selectedBlock.bounds.width,
+                                                    effectiveWidth,
                                                     newH,
                                                     templateRepo
                                                 )
@@ -691,11 +711,50 @@ fun UIStudioPropertyPanel(
                                     it.relativePath.ifBlank { it.hash }.takeIf { path -> path.isNotBlank() }
                                 }
                             }
+                            val boundAssetItem = remember(selectedBlock.url, viewModel.state.assetLibrary.items) {
+                                selectedBlock.url?.takeIf { it.isNotBlank() }?.let { hash ->
+                                    viewModel.assetLibrary.findAssetByHash(hash)
+                                }
+                            }
+                            val assetDisplayPath = remember(boundAssetItem) {
+                                boundAssetItem?.let { asset ->
+                                    val fileName = asset.relativePath.substringAfterLast('/').substringAfterLast('\\')
+                                    "assets/$fileName"
+                                }
+                            }
+                            val resolveAssetHash: (String) -> String? = remember(viewModel.state.assetLibrary.items) {
+                                { input: String ->
+                                    val cleanInput = input.trim().replace('\\', '/')
+                                    if (cleanInput.isEmpty()) {
+                                        null
+                                    } else {
+                                        val targetFileName = cleanInput.substringAfterLast('/')
+                                        viewModel.state.assetLibrary.items.find { item ->
+                                            val itemRelative = item.relativePath.trim().replace('\\', '/')
+                                            val itemFileName = itemRelative.substringAfterLast('/')
+                                            item.hash.equals(cleanInput, ignoreCase = true) ||
+                                                itemRelative.equals(cleanInput, ignoreCase = true) ||
+                                                "assets/$itemFileName".equals(cleanInput, ignoreCase = true) ||
+                                                cleanInput.equals("assets/${item.name}", ignoreCase = true) ||
+                                                itemFileName.equals(cleanInput, ignoreCase = true) ||
+                                                itemFileName.equals(targetFileName, ignoreCase = true) ||
+                                                item.name.equals(cleanInput, ignoreCase = true) ||
+                                                item.name.equals(targetFileName, ignoreCase = true)
+                                        }?.hash
+                                    }
+                                }
+                            }
                             UIStudioSpecificProperties(
                                 block = selectedBlock,
                                 onPropertiesChanged = { updatedProps ->
                                     viewModel.canvasEditor.updateBlockProperties(selectedBlock.id, updatedProps, templateRepo)
                                 },
+                                blockUrl = selectedBlock.url,
+                                onBlockUrlChanged = { newUrl ->
+                                    viewModel.canvasEditor.updateBlockImageBinding(selectedBlock.id, newUrl)
+                                },
+                                assetDisplayPath = assetDisplayPath,
+                                resolveAssetHash = resolveAssetHash,
                                 availablePages = allPageIds,
                                 availableControllers = currentControllerNames,
                                 availableAssetPaths = availableAssetPaths,
@@ -742,8 +801,8 @@ fun UIStudioPropertyPanel(
                             }
                         }
 
-                        // 若该组件引用了图片素材（assetHash），与引用视图一致展示直达或缺失提示入口
-                        val refAssetHash = selectedBlock.assetHash?.takeIf { it.isNotBlank() }
+                        // 若该组件引用了图片素材（url），与引用视图一致展示直达或缺失提示入口
+                        val refAssetHash = selectedBlock.url?.takeIf { it.isNotBlank() }
                         val boundAsset = remember(selectedBlock.id, refAssetHash, viewModel.state.assetLibrary.items) {
                             refAssetHash?.let { hash -> viewModel.state.assetLibrary.items.find { it.hash == hash } }
                         }
@@ -861,5 +920,11 @@ private fun updateBlockPropertiesCommon(
         is BlockProperties.SpineProperties -> base.copy(common = updatedCommon)
         is BlockProperties.ScrollBarProperties -> base.copy(common = updatedCommon)
         is BlockProperties.GraphProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.GroupProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.MovieClipProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.FlexboxProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.LabelProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.TreeProperties -> base.copy(common = updatedCommon)
+        is BlockProperties.ShaderGraphProperties -> base.copy(common = updatedCommon)
     }
 }

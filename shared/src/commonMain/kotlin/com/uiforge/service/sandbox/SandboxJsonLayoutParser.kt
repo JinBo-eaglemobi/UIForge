@@ -763,7 +763,7 @@ object SandboxJsonLayoutParser {
         )
         val alpha = obj.num("opacity", 1f).coerceIn(0f, 1f)
         val visible = obj.bool("isVisible", true)
-        val assetRef = obj.str("assetHash").takeIf { it.isNotBlank() }
+        val assetRef = obj.str("url").ifBlank { obj.str("assetHash") }.takeIf { it.isNotBlank() }
         val targetPageId = obj.str("targetPageId").takeIf { it.isNotBlank() }
 
         val propsObj = obj["properties"] as? JsonObject

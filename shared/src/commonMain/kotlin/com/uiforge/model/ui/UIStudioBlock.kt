@@ -1,7 +1,9 @@
 package com.uiforge.model.ui
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import kotlinx.serialization.json.JsonNames
 import androidx.compose.runtime.Stable
 
 /**
@@ -9,14 +11,15 @@ import androidx.compose.runtime.Stable
  *
  * UI Studio 独立工程的最小排版单元，继承公用父类 [BaseBlock]（几何/层级/结构）。
  *
- * 架构铁律：本类**不再持有任何图片路径属性**（无 currentImageUri / referenceImage），
- * 图片引用唯一走 [assetHash] 素材哈希绑定 —— 素材库 relativePath 是哈希的「当前路径账本」，
- * 库内移动/改名仅更新账本，图元只认哈希，从根本上杜绝引用断链。
+ * 架构铁律：图元图片/资源引用唯一走 [url] 字段 —— 内部存素材库 SHA-256 文件哈希（或外部自定义 URL），
+ * 素材库 relativePath 是哈希的「当前路径账本」；输入框填写资源路径且校验存在时自动转为对应 hash 存入 [url]，
+ * 导出 Game UI JSON 时再解析回 `assets/<文件名>`，从根本上杜绝双字段冲突与引用断链。
+ * 反序列化通过 `@JsonNames("assetHash")` 无损兼容历史 JSON 文件；序列化仅写出 `url`。
  *
  * @property id 该图元的全局唯一标识符
  * @property type 该图元所属的功能分类
  * @property bounds 该图元相对于其直接父容器的局部相对坐标矩形（持久化保存此值）
- * @property assetHash 唯一图片引用：绑定素材的 SHA-256 文件哈希（仅首次导入生成，永不变化）
+ * @property url 唯一图片/资源引用（内部存素材 SHA-256 哈希或外部 URL，兼容反序列化旧字段 assetHash）
  * @property cropRect 相对于绑定图片的局部裁切区域坐标
  * @property children 嵌套在其内部的子图元列表
  * @property isVisible 图层当前是否在画布和预览中可见
@@ -28,13 +31,15 @@ import androidx.compose.runtime.Stable
  * @property opacity 独立不透明度（范围 0.0~1.0）
  * @property parent 运行时持有的直接父级引用（@Transient 阻断序列化，copy() 自动继承）
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Stable
 @Serializable
 data class UIStudioBlock(
     override val id: String,
     override val type: UIBlockType,
     override val bounds: SerialRect,
-    val assetHash: String? = null, // ★ 唯一图片引用：素材 SHA-256 哈希（路径由素材库账本动态解析）
+    @JsonNames("assetHash")
+    val url: String? = null, // ★ 唯一图片/资源引用：内部存素材 SHA-256 哈希（路径由素材库账本动态解析，导出转回 assets/<文件名>）
     override val cropRect: SerialRect? = null,
     override val children: List<UIStudioBlock> = emptyList(),
     override val isVisible: Boolean = true,

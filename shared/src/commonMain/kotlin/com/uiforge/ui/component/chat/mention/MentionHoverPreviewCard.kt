@@ -66,7 +66,7 @@ fun MentionHoverPreviewCard(
                             config = config
                         )
                     } else if (blockPayload != null) {
-                        val assetPath = config.resolveAssetPathByHash(block?.assetHash)
+                        val assetPath = config.resolveAssetPathByHash(block?.url)
                         MentionHoverSlicePreview(
                             item = item,
                             assetPath = assetPath,

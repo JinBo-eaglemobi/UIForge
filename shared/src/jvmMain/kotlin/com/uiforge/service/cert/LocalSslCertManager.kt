@@ -44,35 +44,19 @@ object LocalSslCertManager {
     private val IPV4_REGEX = Regex("^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$")
 
     // -------------------------------------------------------------------------
-    // 工具探测
+    // 工具探测与环境安装
     // -------------------------------------------------------------------------
 
-    fun probeOpenssl(): String? {
-        val candidates = mutableListOf<String>()
-        if (isWindows) {
-            candidates.add("openssl.exe")
-            candidates.add("openssl")
-            candidates.add("C:\\Program Files\\Git\\usr\\bin\\openssl.exe")
-            candidates.add("C:\\Program Files\\Git\\mingw64\\bin\\openssl.exe")
-            candidates.add("C:\\Program Files (x86)\\Git\\bin\\openssl.exe")
-        } else {
-            candidates.add("openssl")
-            candidates.add("/usr/bin/openssl")
-            candidates.add("/usr/local/bin/openssl")
-            candidates.add("/opt/homebrew/bin/openssl")
-        }
+    fun probeOpenssl(): String? = LocalSslCertEnvInstaller.probeOpenssl()
 
-        for (candidate in candidates) {
-            val file = File(candidate)
-            if (file.isAbsolute && file.canExecute()) {
-                return file.absolutePath
-            }
-            val res = executeProcess(listOf(candidate, "version"), timeoutSeconds = 5)
-            if (res.exitCode == 0) {
-                return candidate
-            }
+    suspend fun ensureEnvironment(onLog: (String) -> Unit = {}): Result<LocalSslCertStatus> {
+        val installRes = LocalSslCertEnvInstaller.ensureOpenssl(onLog)
+        if (installRes.isFailure) {
+            return Result.failure(
+                installRes.exceptionOrNull() ?: IllegalStateException("安装本地 SSL 环境失败")
+            )
         }
-        return null
+        return Result.success(probeStatus())
     }
 
     fun probeKeytool(): String? {
@@ -135,8 +119,27 @@ object LocalSslCertManager {
         sanEntries: List<String> = listOf("DNS:localhost", "IP:127.0.0.1", "IP:::1"),
         rotateRootCa: Boolean = false
     ): Result<LocalSslCertStatus> {
-        val openssl = probeOpenssl()
-            ?: return Result.failure(IllegalStateException("未检测到 openssl 工具，请确保系统已安装 OpenSSL 或 Git"))
+        var openssl = probeOpenssl()
+        if (openssl == null) {
+            AppLogger.i(TAG, "首次未检测到 OpenSSL 工具，尝试自动安装...")
+            val installRes = LocalSslCertEnvInstaller.ensureOpensslSync { msg ->
+                AppLogger.d(TAG, "[AutoInstallOpenSSL] $msg")
+            }
+            if (installRes.isFailure) {
+                return Result.failure(
+                    installRes.exceptionOrNull() ?: IllegalStateException("未检测到 OpenSSL 且自动安装失败")
+                )
+            }
+            openssl = installRes.getOrNull() ?: probeOpenssl()
+            if (openssl == null) {
+                val missingMsg = LocalSslCertEnvInstaller.buildMissingComponentMessage(
+                    missingComponents = listOf("openssl"),
+                    reason = "自动安装后复测未找到 openssl 可执行文件",
+                    manualHint = LocalSslCertEnvInstaller.manualInstallHint()
+                )
+                return Result.failure(IllegalStateException(missingMsg))
+            }
+        }
 
         certDir.mkdirs()
         backupDir.mkdirs()
@@ -478,12 +481,17 @@ object LocalSslCertManager {
         val cacertsFile = findCacertsFile()
         val keytool = probeKeytool()
         if (cacertsFile == null || keytool == null) {
+            val detailMsg = when {
+                keytool == null && cacertsFile == null -> "缺少组件：keytool（且未找到 JVM cacerts 文件）"
+                keytool == null -> "缺少组件：keytool（未配置 JAVA_HOME 或未安装完整 JDK）"
+                else -> "未找到 JVM cacerts 文件"
+            }
             return CertTrustProbeResult(
                 target = CertTrustTarget.JVM_CACERTS,
                 displayName = "JVM cacerts 信任库",
                 path = cacertsFile?.absolutePath ?: "未知 cacerts 路径",
                 status = CertTrustStatus.UNSUPPORTED,
-                detail = if (cacertsFile == null) "未找到 JVM cacerts 文件" else "未找到 keytool 工具"
+                detail = detailMsg
             )
         }
 
@@ -573,10 +581,20 @@ object LocalSslCertManager {
                         results.add(probeWindowsCurrentUser(null).copy(status = CertTrustStatus.UNSUPPORTED))
                         continue
                     }
+                    val certutil = probeCertutil()
+                    if (certutil == null) {
+                        results.add(
+                            probeWindowsCurrentUser(null).copy(
+                                status = CertTrustStatus.FAILED,
+                                detail = "缺少组件：certutil。未找到 certutil.exe 工具，无法自动导入 Windows 当前用户证书库，请手动双击 root-ca.cer 导入至'受信任的根证书颁发机构'"
+                            )
+                        )
+                        continue
+                    }
                     val targetCer = if (rootCerFile.exists()) rootCerFile else rootPemFile
                     // certutil -user -addstore Root root-ca.cer 会弹出系统确认对话框，给 120 秒超时
                     val addRes = executeProcess(
-                        listOf("certutil.exe", "-user", "-addstore", "Root", targetCer.absolutePath),
+                        listOf(certutil, "-user", "-addstore", "Root", targetCer.absolutePath),
                         timeoutSeconds = 120
                     )
                     val probe = probeWindowsCurrentUser(null)
@@ -589,8 +607,22 @@ object LocalSslCertManager {
                 CertTrustTarget.JVM_CACERTS -> {
                     val cacerts = findCacertsFile()
                     val keytool = probeKeytool()
-                    if (cacerts == null || keytool == null) {
-                        results.add(probeJvmCacerts(null).copy(status = CertTrustStatus.UNSUPPORTED))
+                    if (keytool == null) {
+                        results.add(
+                            probeJvmCacerts(null).copy(
+                                status = CertTrustStatus.FAILED,
+                                detail = "缺少组件：keytool。未找到 JDK keytool 工具，请安装完整 JDK 并正确配置 JAVA_HOME 环境变量"
+                            )
+                        )
+                        continue
+                    }
+                    if (cacerts == null) {
+                        results.add(
+                            probeJvmCacerts(null).copy(
+                                status = CertTrustStatus.UNSUPPORTED,
+                                detail = "未找到 JVM cacerts 文件，无法导入 JVM 信任库"
+                            )
+                        )
                         continue
                     }
                     // 先备份 cacerts
@@ -686,8 +718,18 @@ object LocalSslCertManager {
                         results.add(probeWindowsCurrentUser(null).copy(status = CertTrustStatus.UNSUPPORTED))
                         continue
                     }
+                    val certutil = probeCertutil()
+                    if (certutil == null) {
+                        results.add(
+                            probeWindowsCurrentUser(null).copy(
+                                status = CertTrustStatus.FAILED,
+                                detail = "缺少组件：certutil。未找到 certutil.exe 工具，无法从 Windows 证书库移除"
+                            )
+                        )
+                        continue
+                    }
                     val delRes = executeProcess(
-                        listOf("certutil.exe", "-user", "-delstore", "Root", CA_CN),
+                        listOf(certutil, "-user", "-delstore", "Root", CA_CN),
                         timeoutSeconds = 30
                     )
                     val probe = probeWindowsCurrentUser(null)
@@ -700,7 +742,16 @@ object LocalSslCertManager {
                 CertTrustTarget.JVM_CACERTS -> {
                     val cacerts = findCacertsFile()
                     val keytool = probeKeytool()
-                    if (cacerts == null || keytool == null) {
+                    if (keytool == null) {
+                        results.add(
+                            probeJvmCacerts(null).copy(
+                                status = CertTrustStatus.FAILED,
+                                detail = "缺少组件：keytool。未找到 JDK keytool 工具，无法从 JVM 证书库移除"
+                            )
+                        )
+                        continue
+                    }
+                    if (cacerts == null) {
                         results.add(probeJvmCacerts(null).copy(status = CertTrustStatus.UNSUPPORTED))
                         continue
                     }

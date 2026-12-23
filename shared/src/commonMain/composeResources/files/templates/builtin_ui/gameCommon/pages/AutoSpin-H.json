@@ -15,10 +15,14 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "bg",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "url": "",
+        "fill": "none",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
       }
     },
     {
@@ -63,10 +67,14 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "icon",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "url": "",
+        "fill": "none",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
       }
     }
   ],

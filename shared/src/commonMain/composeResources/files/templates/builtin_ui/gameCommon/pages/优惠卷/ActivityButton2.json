@@ -16,16 +16,16 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "80249dc9c182f427",
+      "url": "80249dc9c182f427",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 49,
           "top": 18,
           "right": 147,
           "bottom": 31
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {
@@ -71,10 +71,10 @@
       "opacity": 1.0,
       "name": "n8",
       "type": "IMAGE",
-      "assetHash": "5c98361987da75ee",
+      "url": "5c98361987da75ee",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {

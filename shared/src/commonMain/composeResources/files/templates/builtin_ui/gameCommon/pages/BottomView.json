@@ -15,10 +15,14 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "spin",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "url": "",
+        "fill": "none",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
       }
     },
     {
@@ -33,8 +37,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "autoSpin",
-      "type": "COMPONENT",
-      "targetPageId": "common/按钮/复选"
+      "type": "BUTTON",
+      "targetPageId": "common/按钮/复选",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "lineStake",
@@ -48,8 +55,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "lineStake",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/StakeView"
+      "type": "LABEL",
+      "targetPageId": "gameCommon/StakeView",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.LabelProperties"
+      }
     },
     {
       "id": "betStake",
@@ -63,8 +73,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "betStake",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/StakeView"
+      "type": "LABEL",
+      "targetPageId": "gameCommon/StakeView",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.LabelProperties"
+      }
     },
     {
       "id": "infoBg",
@@ -78,10 +91,14 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "infoBg",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "url": "",
+        "fill": "none",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
       }
     },
     {
@@ -126,10 +143,14 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "winIcon",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "url": "",
+        "fill": "none",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
       }
     },
     {
@@ -204,8 +225,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "coupons",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/ActivityButton"
+      "type": "BUTTON",
+      "targetPageId": "gameCommon/ActivityButton",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "turbo",
@@ -219,10 +243,14 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "turbo",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "url": "",
+        "fill": "none",
+        "clip": false,
+        "align": "right",
+        "verticalAlign": "bottom"
       }
     },
     {
@@ -238,10 +266,10 @@
       "opacity": 1.0,
       "name": "n12",
       "type": "IMAGE",
-      "assetHash": "c16e71381680512d",
+      "url": "c16e71381680512d",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     }
   ],

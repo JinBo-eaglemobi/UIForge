@@ -16,7 +16,10 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "COMPONENT",
-      "targetPageId": "gameCommon/Component3"
+      "targetPageId": "gameCommon/Component3",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+      }
     },
     {
       "id": "n1",
@@ -30,8 +33,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n1",
-      "type": "COMPONENT",
-      "targetPageId": "common/按钮/普通变暗"
+      "type": "BUTTON",
+      "targetPageId": "common/按钮/普通变暗",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     }
   ],
   "extensionType": "PANEL"

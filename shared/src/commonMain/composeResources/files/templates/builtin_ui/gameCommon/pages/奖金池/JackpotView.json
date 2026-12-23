@@ -15,8 +15,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n0",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/奖金池/JackpotBtn"
+      "type": "BUTTON",
+      "targetPageId": "gameCommon/奖金池/JackpotBtn",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     }
   ],
   "extensionType": "PANEL"

@@ -110,13 +110,17 @@ fun GameProjectActivationDialog(
     val certBridge = remember { createLocalSslCertBridge() }
     val coroutineScope = rememberCoroutineScope()
     var isCertInstallConfirmVisible by remember { mutableStateOf(false) }
+    var certNeedsEnvInstall by remember { mutableStateOf(false) }
     var isCertInstalling by remember { mutableStateOf(false) }
     var certInstallStep by remember { mutableStateOf(0) }
+    var certInstallTotalSteps by remember { mutableStateOf(4) }
     var certInstallMessage by remember { mutableStateOf("") }
     var pendingCertInstallError by remember { mutableStateOf<String?>(null) }
+    var pendingEnvInstallError by remember { mutableStateOf<String?>(null) }
 
     val certUnsupportedMsg = stringResource(Res.string.ssl_cert_unsupported_msg)
     val certStepProbeMsg = stringResource(Res.string.https_auto_install_step_probe)
+    val certStepEnvMsg = stringResource(Res.string.https_auto_install_step_env)
     val certStepGenerateMsg = stringResource(Res.string.https_auto_install_step_generate)
     val certStepPublishMsg = stringResource(Res.string.https_auto_install_step_publish)
     val certInstallSuccessToast = stringResource(Res.string.https_auto_install_success_toast)
@@ -126,6 +130,14 @@ fun GameProjectActivationDialog(
         LaunchedEffect(pendingCertInstallError) {
             Toast.show(errMsg, ToastType.ERROR)
             pendingCertInstallError = null
+        }
+    }
+
+    if (pendingEnvInstallError != null) {
+        val errMsg = stringResource(Res.string.https_auto_install_env_failed_msg, pendingEnvInstallError.orEmpty())
+        LaunchedEffect(pendingEnvInstallError) {
+            Toast.show(errMsg, ToastType.ERROR)
+            pendingEnvInstallError = null
         }
     }
 
@@ -325,6 +337,7 @@ fun GameProjectActivationDialog(
                                             certStatus = probed
                                         } else {
                                             certStatus = probed
+                                            certNeedsEnvInstall = !probed.opensslAvailable
                                             isCertInstallConfirmVisible = true
                                         }
                                     }
@@ -549,21 +562,46 @@ fun GameProjectActivationDialog(
     }
 
     if (isCertInstallConfirmVisible) {
+        val confirmMsg = if (certNeedsEnvInstall) {
+            stringResource(Res.string.https_auto_install_confirm_msg_with_env)
+        } else {
+            stringResource(Res.string.https_auto_install_confirm_msg)
+        }
         AppConfirmDialog(
             title = stringResource(Res.string.https_auto_install_confirm_title),
-            message = stringResource(Res.string.https_auto_install_confirm_msg),
+            message = confirmMsg,
             confirmText = stringResource(Res.string.https_auto_install_confirm_btn),
             isDestructive = false,
             onConfirm = {
                 isCertInstallConfirmVisible = false
                 isCertInstalling = true
+                certInstallTotalSteps = 4
                 coroutineScope.launch {
                     try {
+                        // 步骤 1 / 4：探测本机环境与证书状态
                         certInstallStep = 1
                         certInstallMessage = certStepProbeMsg
-                        certBridge.probeStatus()
+                        var probed = certBridge.probeStatus()
+                        certStatus = probed
 
+                        // 步骤 2 / 4：缺少 OpenSSL 时自动安装环境
                         certInstallStep = 2
+                        certInstallMessage = certStepEnvMsg
+                        if (!probed.opensslAvailable) {
+                            val envResult = certBridge.ensureEnvironment { msg ->
+                                if (msg.isNotBlank()) certInstallMessage = msg
+                            }
+                            val updatedStatus = envResult.getOrElse { error ->
+                                useHttps = false
+                                pendingEnvInstallError = error.message ?: "unknown"
+                                return@launch
+                            }
+                            probed = updatedStatus
+                            certStatus = updatedStatus
+                        }
+
+                        // 步骤 3 / 4：签发本地 Root CA 与服务端叶子证书
+                        certInstallStep = 3
                         certInstallMessage = certStepGenerateMsg
                         val generated = certBridge.ensureCertificates(
                             sanEntries = LocalSslCertBridge.DEFAULT_SAN_ENTRIES,
@@ -571,16 +609,32 @@ fun GameProjectActivationDialog(
                         ).getOrThrow()
                         certStatus = generated
 
-                        certInstallStep = 3
+                        // 步骤 4 / 4：发布根证书到本地信任库
+                        certInstallStep = 4
                         certInstallMessage = certStepPublishMsg
                         val targets = generated.trustResults
                             .filter { it.status != CertTrustStatus.UNSUPPORTED }
                             .map { it.target }
                             .toSet()
                             .ifEmpty { setOf(CertTrustTarget.WINDOWS_CURRENT_USER) }
-                        certBridge.publishTrust(targets).getOrThrow()
+                        val publishResult = certBridge.publishTrust(targets)
                         val finalStatus = certBridge.probeStatus()
                         certStatus = finalStatus
+
+                        publishResult.fold(
+                            onSuccess = { probeResults ->
+                                val failures = probeResults.filter { it.status == CertTrustStatus.FAILED }
+                                if (failures.isNotEmpty()) {
+                                    val failedDetails = failures.mapNotNull {
+                                        it.detail?.takeIf { d -> d.isNotBlank() } ?: "${it.displayName}: ${it.status}"
+                                    }
+                                    Toast.show(failedDetails.joinToString("; "), ToastType.ERROR)
+                                }
+                            },
+                            onFailure = { error ->
+                                Toast.show(error.message ?: "发布信任库部分失败", ToastType.ERROR)
+                            }
+                        )
 
                         useHttps = true
                         Toast.show(certInstallSuccessToast, ToastType.SUCCESS)
@@ -602,7 +656,7 @@ fun GameProjectActivationDialog(
     if (isCertInstalling) {
         CertInstallProgressDialog(
             step = certInstallStep,
-            totalSteps = 3,
+            totalSteps = certInstallTotalSteps,
             message = certInstallMessage
         )
     }

@@ -34,9 +34,9 @@ fun UIStudioChildPreviewThumbnail(
     assetUpdatedAtResolver: (String?) -> Long? = { null },
     modifier: Modifier = Modifier
 ) {
-    // 哈希引用模型：图元仅持有 assetHash，路径由素材库动态解析
-    val imagePath = assetPathResolver(child.assetHash)
-    val assetUpdatedAt = assetUpdatedAtResolver(child.assetHash)
+    // 哈希引用模型：图元仅持有 url，路径由素材库动态解析
+    val imagePath = assetPathResolver(child.url)
+    val assetUpdatedAt = assetUpdatedAtResolver(child.url)
 
     var bitmap by remember(imagePath, child.id, assetUpdatedAt) {
         mutableStateOf<ImageBitmap?>(null)

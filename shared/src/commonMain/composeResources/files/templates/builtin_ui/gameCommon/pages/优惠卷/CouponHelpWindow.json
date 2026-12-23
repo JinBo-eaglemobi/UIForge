@@ -15,7 +15,7 @@
       "isLocked": false,
       "opacity": 0.8,
       "name": "n2",
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#ff000000",
@@ -39,10 +39,10 @@
       "type": "LIST",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
-        "layout": "pagination",
         "lineGap": 0,
-        "colGap": 0,
-        "defaultItem": "gameCommon/优惠卷/CouponHelpItem"
+        "defaultItem": "gameCommon/优惠卷/CouponHelpItem",
+        "listLayout": "Pagination",
+        "columnGap": 0
       }
     },
     {
@@ -57,8 +57,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n1",
-      "type": "COMPONENT",
-      "targetPageId": "common/按钮/普通变暗"
+      "type": "BUTTON",
+      "targetPageId": "common/按钮/普通变暗",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     }
   ],
   "extensionType": "PANEL"

@@ -48,10 +48,10 @@
       "type": "LIST",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
-        "layout": "column",
         "lineGap": 8,
-        "colGap": 0,
-        "defaultItem": "gameCommon/奖金池/BonusItem"
+        "defaultItem": "gameCommon/奖金池/BonusItem",
+        "listLayout": "SingleColumn",
+        "columnGap": 0
       }
     }
   ],

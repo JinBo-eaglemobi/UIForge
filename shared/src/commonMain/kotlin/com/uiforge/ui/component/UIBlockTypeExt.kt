@@ -60,6 +60,13 @@ fun UIBlockType.getDisplayNameRes(): StringResource {
         UIBlockType.SCROLL_BAR -> Res.string.block_scroll_bar
         UIBlockType.SLIDER -> Res.string.block_slider
         UIBlockType.INPUT -> Res.string.block_input
+        UIBlockType.GRAPH -> Res.string.block_graph
+        UIBlockType.GROUP -> Res.string.block_group
+        UIBlockType.MOVIE_CLIP -> Res.string.block_movie_clip
+        UIBlockType.FLEXBOX -> Res.string.block_flexbox
+        UIBlockType.LABEL -> Res.string.block_label
+        UIBlockType.TREE -> Res.string.block_tree
+        UIBlockType.SHADER_GRAPH -> Res.string.block_shader_graph
     }
 }
 
@@ -81,5 +88,12 @@ fun UIBlockType.getIcon(): ImageVector {
         UIBlockType.SCROLL_BAR -> Icons.Default.FormatLineSpacing
         UIBlockType.SLIDER -> Icons.Default.Tune
         UIBlockType.INPUT -> Icons.AutoMirrored.Filled.Input
+        UIBlockType.GRAPH -> Icons.Default.CropSquare
+        UIBlockType.GROUP -> Icons.Default.Workspaces
+        UIBlockType.MOVIE_CLIP -> Icons.Default.Movie
+        UIBlockType.FLEXBOX -> Icons.Default.ViewAgenda
+        UIBlockType.LABEL -> Icons.Default.Label
+        UIBlockType.TREE -> Icons.Default.AccountTree
+        UIBlockType.SHADER_GRAPH -> Icons.Default.AutoFixHigh
     }
 }

@@ -15,8 +15,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "back",
-      "type": "COMPONENT",
-      "targetPageId": "common/按钮/普通变暗"
+      "type": "BUTTON",
+      "targetPageId": "common/按钮/普通变暗",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "icon",
@@ -30,11 +33,15 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "icon",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
-      }
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "fill": "scaleFree",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
+      },
+      "url": "ad2a04563577334e"
     },
     {
       "id": "title",
@@ -78,8 +85,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "deposit",
-      "type": "COMPONENT",
-      "targetPageId": "common/按钮/普通变暗"
+      "type": "BUTTON",
+      "targetPageId": "common/按钮/普通变暗",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "menu",
@@ -93,8 +103,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "menu",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/TopMenu"
+      "type": "COMBO_BOX",
+      "targetPageId": "gameCommon/TopMenu",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ComboBoxProperties"
+      }
     }
   ],
   "extensionType": "LABEL"

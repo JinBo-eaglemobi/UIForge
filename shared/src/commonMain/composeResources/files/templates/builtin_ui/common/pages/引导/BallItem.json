@@ -17,11 +17,11 @@
       "type": "LOADER",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
-        "url": "ui://gbpkjnxnkof88t",
         "fill": "scalefree",
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "url": "86efe2d9e7ebff97"
     }
   ],
   "controllers": [

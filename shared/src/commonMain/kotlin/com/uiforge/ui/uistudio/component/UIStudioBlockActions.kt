@@ -187,7 +187,7 @@ fun UIBlockContextMenuContent(
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
     )
 
-    if (!block.assetHash.isNullOrBlank()) {
+    if (!block.url.isNullOrBlank()) {
         AppMenuItemRow(
             title = "在库中定位",
             icon = Icons.Default.ImageSearch,
@@ -197,7 +197,7 @@ fun UIBlockContextMenuContent(
             }
         )
 
-        val shortHash = block.assetHash.toShortHash()
+        val shortHash = block.url.toShortHash()
         AppMenuItemRow(
             title = "复制资源哈希 (Hash)",
             icon = Icons.Default.ContentCopy,

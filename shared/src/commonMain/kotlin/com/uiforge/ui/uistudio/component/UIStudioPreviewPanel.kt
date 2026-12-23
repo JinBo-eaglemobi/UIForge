@@ -519,7 +519,7 @@ private fun collectRenderablePreviewBlocks(
                 )
             )
         } else {
-            // 真实叶子图元（持有 assetHash 或具体组件）
+            // 真实叶子图元（持有 url 或具体组件）
             result.add(
                 b.copy(
                     bounds = relBounds,
@@ -669,9 +669,9 @@ private fun BlockPreviewView(
     assetPathResolver: (String?) -> String?,
     assetUpdatedAtResolver: (String?) -> Long? = { null }
 ) {
-    // 哈希引用模型：图元仅持有 assetHash，路径由素材库动态解析
-    val imagePath = assetPathResolver(block.assetHash)
-    val assetUpdatedAt = assetUpdatedAtResolver(block.assetHash)
+    // 哈希引用模型：图元仅持有 url，路径由素材库动态解析
+    val imagePath = assetPathResolver(block.url)
+    val assetUpdatedAt = assetUpdatedAtResolver(block.url)
     var bitmap by remember(imagePath, assetUpdatedAt) { mutableStateOf<ImageBitmap?>(null) }
     var showLightbox by remember { mutableStateOf(false) }
     val blockW = (block.bounds.right - block.bounds.left).toInt()

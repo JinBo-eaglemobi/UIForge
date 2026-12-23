@@ -70,7 +70,7 @@ export class MainProxy extends Proxys implements IFormatPath {
 
         let language = Player.inst.urlParam.language === "en" ? "" : Player.inst.urlParam.language
         let languageLibStrUrl = "languages/lib_str.xml";
-        let gameDataUrl = "configs/dataConfig_" + Player.inst.data.getCountry(Player.inst.urlParam) + (AssetsLoader.inst.httpProtocol ? "" : ".min") + ".js";
+        let gameDataUrl = "configs/dataConfig_" + Player.inst.data.getCountry(Player.inst.urlParam) + (tsCore.ConfigKit.isLocalHost() ? "" : ".min") + ".js";
 
         let loadInitData = [
             {url: gameDataUrl, type: Loader.TEXT},

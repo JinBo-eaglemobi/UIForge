@@ -6,6 +6,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.ImageScaleMode
 import com.uiforge.ui.component.ColorPickerField
@@ -30,14 +32,45 @@ import uiforge.composeapp.generated.resources.*
 fun ImagePropertiesSection(
     properties: BlockProperties.ImageProperties,
     onPropertiesChanged: (BlockProperties.ImageProperties) -> Unit,
+    blockUrl: String? = null,
+    assetDisplayPath: String? = null,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
+    val dynamicBodyStyle = if (spacing.isCompact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
+
+    val displayPath = assetDisplayPath ?: blockUrl?.takeIf { it.isNotBlank() } ?: "未绑定资源"
+    val isBound = assetDisplayPath != null || !blockUrl.isNullOrBlank()
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.inspectorRowSpacing)
     ) {
+        // 0. 绑定资源信息（只读展示）
+        InspectorPropRow(label = "绑定资源", tooltip = "当前图片图元绑定的素材路径与 hash 标识") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = displayPath,
+                    style = dynamicBodyStyle,
+                    color = if (isBound) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.tip(displayPath)
+                )
+                if (!blockUrl.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (assetDisplayPath != null) "hash: $blockUrl" else "未在素材库匹配到对应资源",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (assetDisplayPath != null) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.tip(blockUrl)
+                    )
+                }
+            }
+        }
+
         // 1. 缩放拉伸模式 (scaleMode)
         val scaleModeLabels = mapOf(
             ImageScaleMode.NONE to stringResource(Res.string.prop_image_scale_none),

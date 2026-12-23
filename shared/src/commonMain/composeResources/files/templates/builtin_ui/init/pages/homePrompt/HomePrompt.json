@@ -14,7 +14,7 @@
       "isVisible": true,
       "isLocked": true,
       "opacity": 1.0,
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#FFFFFF",
@@ -34,7 +34,7 @@
       "isVisible": true,
       "isLocked": false,
       "opacity": 1.0,
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#CCCCCC",
@@ -54,7 +54,7 @@
       "isVisible": true,
       "isLocked": false,
       "opacity": 1.0,
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#CCCCCC",

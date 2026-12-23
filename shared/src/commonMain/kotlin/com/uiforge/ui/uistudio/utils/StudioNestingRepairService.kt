@@ -140,7 +140,7 @@ object StudioNestingRepairService {
                             type = if (isButton) UIBlockType.BUTTON else UIBlockType.COMPONENT,
                             targetPageId = newPageId,
                             children = emptyList(),
-                            assetHash = null,
+                            url = null,
                             cropRect = null
                         )
                     }.bindParents()

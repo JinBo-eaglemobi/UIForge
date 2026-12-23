@@ -16,16 +16,16 @@
       "opacity": 1.0,
       "name": "n3",
       "type": "IMAGE",
-      "assetHash": "2038fb3835dd6ee2",
+      "url": "2038fb3835dd6ee2",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 11,
           "top": 11,
           "right": 20,
           "bottom": 21
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {
@@ -41,7 +41,10 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "COMPONENT",
-      "targetPageId": "gameCommon/HelpContent"
+      "targetPageId": "gameCommon/HelpContent",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+      }
     },
     {
       "id": "n1",
@@ -55,8 +58,11 @@
       "isLocked": true,
       "opacity": 1.0,
       "name": "n1",
-      "type": "COMPONENT",
-      "targetPageId": "common/按钮/普通变暗"
+      "type": "BUTTON",
+      "targetPageId": "common/按钮/普通变暗",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     }
   ],
   "extensionType": "PANEL"

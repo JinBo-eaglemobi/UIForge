@@ -98,12 +98,14 @@ internal object GameUiLayoutSerializer {
             injectCommonProperties(block)
             if (block.type == UIBlockType.BUTTON) {
                 val props = block.properties as? BlockProperties.ButtonProperties ?: BlockProperties.ButtonProperties()
+                put("opaque", true)
                 put("downEffect", props.downEffect)
                 put("downEffectValue", props.downEffectValue)
                 if (props.mode != "Common") put("mode", props.mode)
                 if (props.relatedController.isNotBlank()) put("relatedController", props.relatedController)
                 if (props.pageId.isNotBlank()) put("pageId", props.pageId)
-                if (props.text.isNotBlank()) put("text", props.text)
+                if (props.sound.isNotBlank()) put("sound", props.sound)
+                if (props.text.isNotBlank()) put("title", props.text)
             }
             return@buildJsonObject
         }
@@ -120,20 +122,28 @@ internal object GameUiLayoutSerializer {
                 put("height", h)
                 if (alpha < 1.0f) put("alpha", alpha)
                 injectCommonProperties(block)
+                put("opaque", true)
                 put("downEffect", props.downEffect)
                 put("downEffectValue", props.downEffectValue)
                 if (props.mode != "Common") put("mode", props.mode)
                 if (props.relatedController.isNotBlank()) put("relatedController", props.relatedController)
                 if (props.pageId.isNotBlank()) put("pageId", props.pageId)
-                if (props.text.isNotBlank()) put("text", props.text)
+                if (props.sound.isNotBlank()) put("sound", props.sound)
+                if (props.text.isNotBlank()) put("title", props.text)
 
                 val btnElements = buildJsonArray {
-                    if (!assetFileName.isNullOrBlank()) {
+                    val resolvedBtnIcon = resolveExportAssetUrl(
+                        blockUrl = block.url,
+                        propsUrl = null,
+                        fallbackFileName = assetFileName,
+                        assetHashToFileName = assetHashToFileName
+                    )
+                    if (resolvedBtnIcon.isNotBlank()) {
                         add(buildJsonObject {
                             put("type", "image")
                             put("id", "${block.id}_icon")
                             put("name", "${block.id}_icon")
-                            put("url", assetFileName)
+                            put("url", resolvedBtnIcon)
                             put("x", 0)
                             put("y", 0)
                             put("width", w)
@@ -184,6 +194,8 @@ internal object GameUiLayoutSerializer {
                 if (props.safeColumnCount > 0) put("columnCount", props.safeColumnCount)
                 if (props.autoResizeItem) put("autoResizeItem", true)
                 if (props.selectionMode != "None") put("selectionMode", props.selectionMode)
+                if (props.selectionController.isNotBlank()) put("selectionController", props.selectionController)
+                if (props.pageController.isNotBlank()) put("pageController", props.pageController)
                 if (props.defaultItem.isNotBlank()) {
                     put("defaultItem", props.defaultItem)
                 }
@@ -244,7 +256,7 @@ internal object GameUiLayoutSerializer {
 
             UIBlockType.PROGRESS_BAR -> {
                 val props = block.properties as? BlockProperties.ProgressBarProperties ?: BlockProperties.ProgressBarProperties()
-                put("type", "progressBar")
+                put("type", "progressbar")
                 put("id", block.id)
                 put("name", block.id)
                 put("x", x)
@@ -272,13 +284,12 @@ internal object GameUiLayoutSerializer {
                 put("min", props.min)
                 put("max", props.max)
                 put("value", props.value)
-                put("step", props.step)
                 put("wholeNumbers", props.wholeNumbers)
             }
 
             UIBlockType.COMBO_BOX, UIBlockType.POPUP_MENU -> {
                 val props = block.properties as? BlockProperties.ComboBoxProperties ?: BlockProperties.ComboBoxProperties()
-                put("type", "comboBox")
+                put("type", "combobox")
                 put("id", block.id)
                 put("name", block.id)
                 put("x", x)
@@ -294,7 +305,12 @@ internal object GameUiLayoutSerializer {
 
             UIBlockType.LOADER -> {
                 val props = block.properties as? BlockProperties.LoaderProperties ?: BlockProperties.LoaderProperties()
-                val url = props.url.ifBlank { assetFileName ?: "" }
+                val url = resolveExportAssetUrl(
+                    blockUrl = block.url,
+                    propsUrl = props.url,
+                    fallbackFileName = assetFileName,
+                    assetHashToFileName = assetHashToFileName
+                )
                 put("type", "icon")
                 put("id", block.id)
                 put("name", block.id)
@@ -325,12 +341,12 @@ internal object GameUiLayoutSerializer {
                 put("animationName", props.animationName)
                 put("skinName", props.skinName)
                 put("loop", props.loop)
-                put("timeScale", props.timeScale)
+                put("playbackRate", props.timeScale)
             }
 
             UIBlockType.SCROLL_BAR -> {
                 val props = block.properties as? BlockProperties.ScrollBarProperties ?: BlockProperties.ScrollBarProperties()
-                put("type", "scrollBar")
+                put("type", "scrollbar")
                 put("id", block.id)
                 put("name", block.id)
                 put("x", x)
@@ -340,12 +356,12 @@ internal object GameUiLayoutSerializer {
                 if (alpha < 1.0f) put("alpha", alpha)
                 injectCommonProperties(block)
                 put("fixedGripSize", props.fixedGripSize)
-                put("arrowButton", props.arrowButton)
             }
 
             UIBlockType.COMPONENT -> {
                 val props = block.properties as? BlockProperties.ViewProperties ?: BlockProperties.ViewProperties()
-                put("type", "panel")
+                val isFlexBox = props.layoutType != "none"
+                put("type", if (isFlexBox) "flexbox" else "panel")
                 put("id", block.id)
                 put("name", block.id)
                 put("x", x)
@@ -354,16 +370,26 @@ internal object GameUiLayoutSerializer {
                 put("height", h)
                 if (alpha < 1.0f) put("alpha", alpha)
                 injectCommonProperties(block)
-                if (props.layoutType != "none") {
+                if (isFlexBox) {
                     put("layoutType", props.layoutType)
                     put("gap", props.gap)
                     if (props.flexWrap) put("flexWrap", true)
                     if (props.alignItems != "flex-start") put("alignItems", props.alignItems)
                     if (props.justifyContent != "flex-start") put("justifyContent", props.justifyContent)
                 }
+                if (props.paddingTop != 0 || props.paddingBottom != 0 || props.paddingLeft != 0 || props.paddingRight != 0) {
+                    put("padding", buildJsonObject {
+                        put("top", props.paddingTop)
+                        put("bottom", props.paddingBottom)
+                        put("left", props.paddingLeft)
+                        put("right", props.paddingRight)
+                    })
+                }
                 if (props.scrollType >= 0) {
                     put("scrollType", props.scrollType)
                     put("overflow", props.overflow)
+                } else if (props.clipOverflow || block.clipOverflow || props.overflow > 0) {
+                    put("overflow", if (props.overflow > 0) props.overflow else 1)
                 }
                 if (props.backgroundColor.isNotBlank()) {
                     put("background", buildJsonObject {
@@ -414,7 +440,6 @@ internal object GameUiLayoutSerializer {
                 }
                 if (props.leading != 4) put("leading", props.leading)
                 if (props.letterSpacing != 0) put("letterSpacing", props.letterSpacing)
-                if (props.autoSize != "both") put("autoSize", props.autoSize)
                 put("x", x)
                 put("y", y)
                 put("width", w)
@@ -425,15 +450,24 @@ internal object GameUiLayoutSerializer {
 
             UIBlockType.INPUT -> {
                 val props = block.properties as? BlockProperties.InputProperties ?: BlockProperties.InputProperties()
-                put("type", "text")
-                put("isInput", true)
+                val hAlign = props.horizontalAlign.lowercase()
+                val vAlign = if (props.verticalAlign.equals("CENTER", true)) "middle" else props.verticalAlign.lowercase()
+                put("type", "input")
                 put("id", block.id)
                 put("name", block.id)
                 if (props.hintText.isNotBlank()) put("promptText", props.hintText)
                 put("fontSize", props.textSize)
                 put("color", props.textColor)
+                put("align", hAlign)
+                put("valign", vAlign)
+                if (props.isBold) put("bold", true)
+                if (props.isItalic) put("italic", true)
+                if (props.strokeWidth > 0 && props.strokeColor.isNotBlank()) {
+                    put("stroke", props.strokeWidth)
+                    put("strokeColor", props.strokeColor)
+                }
                 if (props.maxLength > 0) put("maxLength", props.maxLength)
-                if (props.isPassword) put("isPassword", true)
+                if (props.isPassword) put("password", true)
                 put("singleLine", props.singleLine)
                 put("x", x)
                 put("y", y)
@@ -443,8 +477,218 @@ internal object GameUiLayoutSerializer {
                 injectCommonProperties(block)
             }
 
+            UIBlockType.GRAPH -> {
+                val props = block.properties as? BlockProperties.GraphProperties ?: BlockProperties.GraphProperties()
+                put("type", "graph")
+                put("id", block.id)
+                put("name", block.id)
+                put("x", x)
+                put("y", y)
+                put("width", w)
+                put("height", h)
+                if (alpha < 1.0f) put("alpha", alpha)
+                injectCommonProperties(block)
+                put("shape", props.shape)
+                if (props.fillColor.isNotBlank()) put("fillColor", props.fillColor)
+                if (props.lineSize > 0) put("lineSize", props.lineSize)
+                if (props.lineColor.isNotBlank()) put("lineColor", props.lineColor)
+                if (props.cornerRadius > 0) put("cornerRadius", props.cornerRadius)
+                if (props.sides > 0) put("sides", props.sides)
+                if (props.startAngle != 0f) put("startAngle", props.startAngle)
+            }
+
+            UIBlockType.GROUP -> {
+                val props = block.properties as? BlockProperties.GroupProperties ?: BlockProperties.GroupProperties()
+                put("type", "group")
+                put("id", block.id)
+                put("name", block.id)
+                put("x", x)
+                put("y", y)
+                put("width", w)
+                put("height", h)
+                if (alpha < 1.0f) put("alpha", alpha)
+                injectCommonProperties(block)
+                put("groupLayout", props.groupLayout)
+                if (props.columnGap != 0) put("columnGap", props.columnGap)
+                if (props.lineGap != 0) put("lineGap", props.lineGap)
+                if (props.autoSizeDisabled) put("autoSizeDisabled", true)
+                if (props.excludeInvisibles) put("excludeInvisibles", true)
+                if (props.mainGridIndex >= 0) put("mainGridIndex", props.mainGridIndex)
+                if (props.mainGridMinSize != 50) put("mainGridMinSize", props.mainGridMinSize)
+            }
+
+            UIBlockType.MOVIE_CLIP -> {
+                val props = block.properties as? BlockProperties.MovieClipProperties ?: BlockProperties.MovieClipProperties()
+                val clipUrl = props.url.ifBlank { assetFileName ?: "" }
+                put("type", "movieclip")
+                put("id", block.id)
+                put("name", block.id)
+                put("x", x)
+                put("y", y)
+                put("width", w)
+                put("height", h)
+                if (alpha < 1.0f) put("alpha", alpha)
+                injectCommonProperties(block)
+                put("url", clipUrl)
+                put("frame", props.frame)
+                put("interval", props.interval)
+                put("playing", props.playing)
+                if (props.repeatDelay != 0) put("repeatDelay", props.repeatDelay)
+                if (props.swing) put("swing", true)
+                if (props.timeScale != 1.0f) put("timeScale", props.timeScale)
+                if (props.color.isNotBlank() && props.color != "#FFFFFF") put("color", props.color)
+            }
+
+            UIBlockType.FLEXBOX -> {
+                val props = block.properties as? BlockProperties.FlexboxProperties ?: BlockProperties.FlexboxProperties()
+                put("type", "flexbox")
+                put("id", block.id)
+                put("name", block.id)
+                put("x", x)
+                put("y", y)
+                put("width", w)
+                put("height", h)
+                if (alpha < 1.0f) put("alpha", alpha)
+                injectCommonProperties(block)
+                put("layoutType", props.layoutType)
+                put("gap", props.gap)
+                if (props.flexWrap) put("flexWrap", true)
+                if (props.alignItems.isNotBlank()) put("alignItems", props.alignItems)
+                if (props.justifyContent.isNotBlank()) put("justifyContent", props.justifyContent)
+                if (props.backgroundColor.isNotBlank()) {
+                    put("background", buildJsonObject {
+                        put("type", "graph")
+                        put("fillColor", props.backgroundColor)
+                    })
+                }
+                if (props.clipOverflow || block.clipOverflow) {
+                    put("overflow", 1)
+                }
+                val flexElements = buildJsonArray {
+                    for (child in block.children) {
+                        add(
+                            serializeBlockToJson(
+                                block = child,
+                                assetNameMap = assetNameMap,
+                                layoutDir = layoutDir,
+                                bundledPageIds = bundledPageIds,
+                                allPagesMap = allPagesMap,
+                                assetHashToFileName = assetHashToFileName,
+                                visitingPageIds = visitingPageIds,
+                                assetDimensionsMap = assetDimensionsMap
+                            )
+                        )
+                    }
+                }
+                put("elements", flexElements)
+            }
+
+            UIBlockType.LABEL -> {
+                val props = block.properties as? BlockProperties.LabelProperties ?: BlockProperties.LabelProperties()
+                val iconUrl = props.icon.ifBlank { assetFileName ?: "" }
+                put("type", "label")
+                put("id", block.id)
+                put("name", block.id)
+                put("x", x)
+                put("y", y)
+                put("width", w)
+                put("height", h)
+                if (alpha < 1.0f) put("alpha", alpha)
+                injectCommonProperties(block)
+                put("title", props.title)
+                put("titleColor", props.titleColor)
+                put("titleFontSize", props.titleFontSize)
+                if (iconUrl.isNotBlank()) put("icon", iconUrl)
+                if (props.editable) put("editable", true)
+                if (props.color.isNotBlank() && props.color != "#FFFFFF") put("color", props.color)
+                val labelElements = buildJsonArray {
+                    for (child in block.children) {
+                        add(
+                            serializeBlockToJson(
+                                block = child,
+                                assetNameMap = assetNameMap,
+                                layoutDir = layoutDir,
+                                bundledPageIds = bundledPageIds,
+                                allPagesMap = allPagesMap,
+                                assetHashToFileName = assetHashToFileName,
+                                visitingPageIds = visitingPageIds,
+                                assetDimensionsMap = assetDimensionsMap
+                            )
+                        )
+                    }
+                }
+                put("elements", labelElements)
+            }
+
+            UIBlockType.TREE -> {
+                val props = block.properties as? BlockProperties.TreeProperties ?: BlockProperties.TreeProperties()
+                put("type", "tree")
+                put("id", block.id)
+                put("name", block.id)
+                put("x", x)
+                put("y", y)
+                put("width", w)
+                put("height", h)
+                if (alpha < 1.0f) put("alpha", alpha)
+                injectCommonProperties(block)
+                put("indent", props.indent)
+                if (props.clickToExpand != 0) put("clickToExpand", props.clickToExpand)
+                put("listLayout", props.listLayout)
+                put("lineGap", props.lineGap)
+                put("columnGap", props.columnGap)
+                if (props.defaultItem.isNotBlank()) put("defaultItem", props.defaultItem)
+                if (props.selectionMode != "None") put("selectionMode", props.selectionMode)
+                if (props.selectionController.isNotBlank()) put("selectionController", props.selectionController)
+                if (props.autoResizeItem) put("autoResizeItem", true)
+                put("align", props.align)
+                put("verticalAlign", props.verticalAlign)
+                val treeElements = buildJsonArray {
+                    for (child in block.children) {
+                        add(
+                            serializeBlockToJson(
+                                block = child,
+                                assetNameMap = assetNameMap,
+                                layoutDir = layoutDir,
+                                bundledPageIds = bundledPageIds,
+                                allPagesMap = allPagesMap,
+                                assetHashToFileName = assetHashToFileName,
+                                visitingPageIds = visitingPageIds,
+                                assetDimensionsMap = assetDimensionsMap
+                            )
+                        )
+                    }
+                }
+                put("elements", treeElements)
+            }
+
+            UIBlockType.SHADER_GRAPH -> {
+                val props = block.properties as? BlockProperties.ShaderGraphProperties ?: BlockProperties.ShaderGraphProperties()
+                put("type", "shadergraph")
+                put("id", block.id)
+                put("name", block.id)
+                put("x", x)
+                put("y", y)
+                put("width", w)
+                put("height", h)
+                if (alpha < 1.0f) put("alpha", alpha)
+                injectCommonProperties(block)
+                put("renderOrder", props.renderOrder)
+                if (props.shaders.isNotEmpty()) {
+                    put("shaders", JsonArray(props.shaders.map { JsonPrimitive(it) }))
+                }
+                if (props.vectors.isNotEmpty()) {
+                    put("vectors", JsonObject(props.vectors.mapValues { JsonPrimitive(it.value) }))
+                }
+            }
+
             UIBlockType.IMAGE -> {
                 val imgProps = block.properties as? BlockProperties.ImageProperties
+                val resolvedUrl = resolveExportAssetUrl(
+                    blockUrl = block.url,
+                    propsUrl = null,
+                    fallbackFileName = assetFileName,
+                    assetHashToFileName = assetHashToFileName
+                )
                 if (block.children.isNotEmpty()) {
                     put("type", "panel")
                     put("id", block.id)
@@ -456,12 +700,12 @@ internal object GameUiLayoutSerializer {
                     if (alpha < 1.0f) put("alpha", alpha)
                     injectCommonProperties(block)
                     val containerElements = buildJsonArray {
-                        if (!assetFileName.isNullOrBlank()) {
+                        if (resolvedUrl.isNotBlank()) {
                             add(buildJsonObject {
                                 put("type", "image")
                                 put("id", "${block.id}_bg")
                                 put("name", "${block.id}_bg")
-                                put("url", assetFileName)
+                                put("url", resolvedUrl)
                                 injectImageProperties(imgProps, block.id, w, h, assetDimensionsMap)
                                 put("x", 0)
                                 put("y", 0)
@@ -489,7 +733,7 @@ internal object GameUiLayoutSerializer {
                     put("type", "image")
                     put("id", block.id)
                     put("name", block.id)
-                    put("url", assetFileName ?: "")
+                    put("url", resolvedUrl)
                     injectImageProperties(imgProps, block.id, w, h, assetDimensionsMap)
                     put("x", x)
                     put("y", y)
@@ -502,6 +746,12 @@ internal object GameUiLayoutSerializer {
 
             else -> {
                 val imgProps = block.properties as? BlockProperties.ImageProperties
+                val resolvedUrl = resolveExportAssetUrl(
+                    blockUrl = block.url,
+                    propsUrl = null,
+                    fallbackFileName = assetFileName,
+                    assetHashToFileName = assetHashToFileName
+                )
                 if (block.children.isNotEmpty()) {
                     put("type", "panel")
                     put("id", block.id)
@@ -513,12 +763,12 @@ internal object GameUiLayoutSerializer {
                     if (alpha < 1.0f) put("alpha", alpha)
                     injectCommonProperties(block)
                     val containerElements = buildJsonArray {
-                        if (!assetFileName.isNullOrBlank()) {
+                        if (resolvedUrl.isNotBlank()) {
                             add(buildJsonObject {
                                 put("type", "image")
                                 put("id", "${block.id}_bg")
                                 put("name", "${block.id}_bg")
-                                put("url", assetFileName)
+                                put("url", resolvedUrl)
                                 injectImageProperties(imgProps, block.id, w, h, assetDimensionsMap)
                                 put("x", 0)
                                 put("y", 0)
@@ -542,11 +792,11 @@ internal object GameUiLayoutSerializer {
                         }
                     }
                     put("elements", containerElements)
-                } else if (!assetFileName.isNullOrBlank()) {
+                } else if (resolvedUrl.isNotBlank()) {
                     put("type", "image")
                     put("id", block.id)
                     put("name", block.id)
-                    put("url", assetFileName)
+                    put("url", resolvedUrl)
                     injectImageProperties(imgProps, block.id, w, h, assetDimensionsMap)
                     put("x", x)
                     put("y", y)
@@ -570,14 +820,21 @@ internal object GameUiLayoutSerializer {
     }
 
     /**
-     * 基础元素通用属性原生注入 (FGObject 通用属性：visible, blendMode, colorFilter, data)
+     * 基础元素通用属性原生注入 (FGObject 通用属性：visible, scaleX, scaleY, blendMode, colorFilter, data)
      */
     private fun JsonObjectBuilder.injectCommonProperties(block: UIStudioBlock) {
         val commonProps = block.properties?.common
+        val isVisible = block.isVisible && (commonProps?.visible ?: true)
+        if (!isVisible) {
+            put("visible", false)
+        }
+        if (block.scaleX != 1.0f) {
+            put("scaleX", block.scaleX)
+        }
+        if (block.scaleY != 1.0f) {
+            put("scaleY", block.scaleY)
+        }
         if (commonProps != null) {
-            if (!commonProps.visible) {
-                put("visible", false)
-            }
             if (commonProps.blendMode.isNotBlank() && commonProps.blendMode.lowercase() != "normal") {
                 put("blendMode", commonProps.blendMode)
             }
@@ -652,9 +909,6 @@ internal object GameUiLayoutSerializer {
         val resolvedIcon = if (item.icon.isNotBlank()) assetHashToFileName[item.icon] ?: item.icon else ""
         val resolvedSelIcon = if (item.selectedIcon.isNotBlank()) assetHashToFileName[item.selectedIcon] ?: item.selectedIcon else ""
 
-        var hasIconChild = false
-        var hasTitleChild = false
-
         fun isIconNode(nodeName: String, nodeType: String): Boolean {
             if (nodeName.equals("icon", ignoreCase = true)) return true
             return (nodeType.equals("image", ignoreCase = true) || nodeType.equals("icon", ignoreCase = true)) &&
@@ -694,37 +948,51 @@ internal object GameUiLayoutSerializer {
                         put("name", item.name)
                     }
                     if (item.title.isNotBlank() && nodeType.equals("button", ignoreCase = true)) {
-                        put("text", item.title)
+                        put("title", item.title)
                     }
-                    if (item.selectedTitle.isNotBlank() && (!hasTitleChild || nodeType.equals("button", ignoreCase = true))) {
+                    if (item.selectedTitle.isNotBlank() && nodeType.equals("button", ignoreCase = true)) {
                         put("selectedTitle", item.selectedTitle)
                     }
-                    if (resolvedSelIcon.isNotBlank() && !hasIconChild) {
+                    if (resolvedSelIcon.isNotBlank() && nodeType.equals("button", ignoreCase = true)) {
                         put("selectedIcon", resolvedSelIcon)
                     }
                 } else {
-                    if (isIconNode(nodeName, nodeType)) {
-                        hasIconChild = true
-                        if (resolvedIcon.isNotBlank()) {
-                            put("url", resolvedIcon)
-                        }
-                        if (resolvedSelIcon.isNotBlank()) {
-                            put("selectedIcon", resolvedSelIcon)
-                        }
+                    if (isIconNode(nodeName, nodeType) && resolvedIcon.isNotBlank()) {
+                        put("url", resolvedIcon)
                     }
-                    if (isTitleNode(nodeName)) {
-                        hasTitleChild = true
-                        if (item.title.isNotBlank()) {
-                            put("text", item.title)
-                        }
-                        if (item.selectedTitle.isNotBlank()) {
-                            put("selectedTitle", item.selectedTitle)
-                        }
+                    if (isTitleNode(nodeName) && item.title.isNotBlank()) {
+                        put("text", item.title)
                     }
                 }
             }
         }
 
         return transformNode(templateJson, isRoot = true)
+    }
+
+    /**
+     * 将图元中的 url / assetHash 统一换算为导出阶段的资源路径：
+     * 优先以 [blockUrl]（兼容旧 [propsUrl]）查 [assetHashToFileName] 转出 `assets/<fileName>`；
+     * 若未命中 hash 表但非空则原样导出；若均为空则回退至 [fallbackFileName]。
+     */
+    private fun resolveExportAssetUrl(
+        blockUrl: String?,
+        propsUrl: String? = null,
+        fallbackFileName: String? = null,
+        assetHashToFileName: Map<String, String>
+    ): String {
+        val candidate = blockUrl?.trim()?.ifEmpty { null } ?: propsUrl?.trim()?.ifEmpty { null }
+        if (candidate != null) {
+            val mappedFileName = assetHashToFileName[candidate]
+            return if (mappedFileName != null) {
+                if (mappedFileName.startsWith("assets/")) mappedFileName else "assets/$mappedFileName"
+            } else {
+                candidate
+            }
+        }
+        if (!fallbackFileName.isNullOrBlank()) {
+            return if (fallbackFileName.startsWith("assets/")) fallbackFileName else "assets/$fallbackFileName"
+        }
+        return ""
     }
 }

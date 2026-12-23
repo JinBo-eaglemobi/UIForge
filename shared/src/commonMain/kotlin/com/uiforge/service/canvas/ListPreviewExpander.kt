@@ -221,10 +221,10 @@ object ListPreviewExpander {
         val isIconTarget = canOverrideCurrent && (lowerId == "icon" ||
             ((b.type == UIBlockType.IMAGE || b.type == UIBlockType.LOADER) && lowerId.contains("icon")))
 
-        val updatedAssetHash = if (isIconTarget && itemData.icon.isNotBlank()) {
+        val updatedUrl = if (isIconTarget && itemData.icon.isNotBlank()) {
             itemData.icon
         } else {
-            b.assetHash
+            b.url
         }
 
         val isTitleTarget = canOverrideCurrent && lowerId == "title"
@@ -246,7 +246,7 @@ object ListPreviewExpander {
 
         return b.copy(
             bounds = scaledBounds,
-            assetHash = updatedAssetHash,
+            url = updatedUrl,
             properties = updatedProps,
             children = updatedChildren
         )

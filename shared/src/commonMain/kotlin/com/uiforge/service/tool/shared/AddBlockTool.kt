@@ -97,7 +97,7 @@ class AddBlockTool(
             id = finalId,
             type = if (targetPageId != null) UIBlockType.COMPONENT else blockType,
             bounds = localBounds,
-            assetHash = assetHash,
+            url = assetHash,
             targetPageId = targetPageId
         )
 

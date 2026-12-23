@@ -34,5 +34,19 @@ enum class UIBlockType {
     /** 滑块：用于数值调节的交互组件 */
     SLIDER,
     /** 输入框：用于文本输入的编辑框 */
-    INPUT
+    INPUT,
+    /** 矢量图形：矩形/圆角矩形/椭圆/多边形等几何图元 (对齐 fgui.GGraph) */
+    GRAPH,
+    /** 分组容器：逻辑分组与自动流式排版容器 (对齐 fgui.GGroup) */
+    GROUP,
+    /** 序列帧动画：帧播放动画组件 (对齐 fgui.GMovieClip) */
+    MOVIE_CLIP,
+    /** 弹性流式布局容器：一维/换行 Flex 排版容器 (对齐 UIFactory flexbox) */
+    FLEXBOX,
+    /** 图文标签容器：带标题文本与图标的标签组件 (对齐 fgui.GLabel) */
+    LABEL,
+    /** 树形列表容器：支持层级缩进与折叠展开的树组件 (对齐 fgui.GTree) */
+    TREE,
+    /** Shader 特效容器：承载着色器参数与渲染顺序的节点 (对齐 UIFactory shadergraph) */
+    SHADER_GRAPH
 }

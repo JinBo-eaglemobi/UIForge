@@ -616,7 +616,7 @@ object UiStudioLayoutService {
             id = id,
             type = finalType,
             bounds = finalBounds,
-            assetHash = matchedAsset?.hash,
+            url = matchedAsset?.hash,
             properties = parsedProps,
             children = childBlocks,
             targetPageId = targetPageId,
@@ -640,13 +640,13 @@ object UiStudioLayoutService {
         assetLibrary: UIAssetLibrary
     ): List<UIStudioBlock> {
         // 哈希→素材反查索引（用于识别已被显式绑定的素材，避免重复分配）
-        val assetByHash = assetLibrary.items.filter { true }.associateBy { it.hash }
+        val assetByHash = assetLibrary.items.associateBy { it.hash }
 
         // 收集已显式绑定的素材，避免重复分配
         val usedAssetNames = mutableSetOf<String>()
         fun collectBound(list: List<UIStudioBlock>) {
             for (b in list) {
-                b.assetHash?.let { hash ->
+                b.url?.let { hash ->
                     assetByHash[hash]?.let { asset ->
                         usedAssetNames.add(asset.name.lowercase())
                     }
@@ -676,7 +676,7 @@ object UiStudioLayoutService {
                 }
                 val explicitRole = slotRoleMap[block.id]
                 // 如果当前节点已有切片绑定，或属于无顯式插槽角色的 VIEW / LIST / TEXT / SPINE 容器，仅递归处理子组件，严禁强绑切片贴图
-                if (block.assetHash != null || (explicitRole.isNullOrBlank() && (block.type == UIBlockType.COMPONENT || block.type == UIBlockType.LIST || block.type == UIBlockType.TEXT || block.type == UIBlockType.SPINE || block.children.isNotEmpty()))) {
+                if (block.url != null || (explicitRole.isNullOrBlank() && (block.type == UIBlockType.COMPONENT || block.type == UIBlockType.LIST || block.type == UIBlockType.TEXT || block.type == UIBlockType.SPINE || block.children.isNotEmpty()))) {
                     return@map block.copy(children = fitRecursive(block.children, block.id))
                 }
 
@@ -775,7 +775,7 @@ object UiStudioLayoutService {
                     }
 
                     block.copy(
-                        assetHash = candidateAsset.hash,
+                        url = candidateAsset.hash,
                         bounds = newBounds,
                         children = fitRecursive(block.children, block.id)
                     )
@@ -798,11 +798,18 @@ object UiStudioLayoutService {
         } catch (_: Exception) {
             when {
                 upper == "LIST" || upper == "GLIST" || upper == "ROLL_LIST" || upper == "REEL" -> UIBlockType.LIST
-                upper == "SPINE" || upper == "SKELETON" || upper == "MOVIE_CLIP" -> UIBlockType.SPINE
+                upper == "SPINE" || upper == "SKELETON" -> UIBlockType.SPINE
+                upper == "MOVIECLIP" || upper == "MOVIE_CLIP" || upper == "GMOVIECLIP" -> UIBlockType.MOVIE_CLIP
                 upper == "LOADER" || upper == "GLOADER" -> UIBlockType.LOADER
+                upper == "GRAPH" || upper == "GGRAPH" || upper == "SHAPE" -> UIBlockType.GRAPH
+                upper == "GROUP" || upper == "GGROUP" -> UIBlockType.GROUP
+                upper == "FLEXBOX" || upper == "FLEX_BOX" -> UIBlockType.FLEXBOX
+                upper == "LABEL" || upper == "GLABEL" -> UIBlockType.LABEL
+                upper == "TREE" || upper == "GTREE" -> UIBlockType.TREE
+                upper == "SHADERGRAPH" || upper == "SHADER_GRAPH" -> UIBlockType.SHADER_GRAPH
                 upper.contains("BG") || upper.contains("BACK") || upper == "ICON" || upper == "SYMBOL" -> UIBlockType.IMAGE
                 upper.contains("BTN") || upper.contains("BUTTON") || upper.contains("SPIN") -> UIBlockType.BUTTON
-                upper.contains("TEXT") || upper.contains("LABEL") -> UIBlockType.TEXT
+                upper.contains("TEXT") -> UIBlockType.TEXT
                 else -> UIBlockType.COMPONENT
             }
         }
@@ -833,6 +840,12 @@ object UiStudioLayoutService {
             is BlockProperties.SpineProperties -> base.copy(common = updatedCommon)
             is BlockProperties.ScrollBarProperties -> base.copy(common = updatedCommon)
             is BlockProperties.GraphProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.GroupProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.MovieClipProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.FlexboxProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.LabelProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.TreeProperties -> base.copy(common = updatedCommon)
+            is BlockProperties.ShaderGraphProperties -> base.copy(common = updatedCommon)
         }
     }
 
@@ -1136,6 +1149,108 @@ object UiStudioLayoutService {
                     common = common
                 )
             }
+            UIBlockType.GRAPH -> {
+                val base = (existingProps as? BlockProperties.GraphProperties) ?: BlockProperties.GraphProperties()
+                base.copy(
+                    shape = propObj["shape"]?.jsonPrimitive?.contentOrNull ?: base.shape,
+                    fillColor = propObj["fillColor"]?.jsonPrimitive?.contentOrNull ?: base.fillColor,
+                    lineSize = propObj["lineSize"]?.jsonPrimitive?.intOrNull ?: base.lineSize,
+                    lineColor = propObj["lineColor"]?.jsonPrimitive?.contentOrNull ?: base.lineColor,
+                    cornerRadius = propObj["cornerRadius"]?.jsonPrimitive?.intOrNull ?: base.cornerRadius,
+                    sides = propObj["sides"]?.jsonPrimitive?.intOrNull ?: base.sides,
+                    startAngle = propObj["startAngle"]?.jsonPrimitive?.floatOrNull ?: base.startAngle,
+                    common = common
+                )
+            }
+            UIBlockType.GROUP -> {
+                val base = (existingProps as? BlockProperties.GroupProperties) ?: BlockProperties.GroupProperties()
+                base.copy(
+                    groupLayout = propObj["groupLayout"]?.jsonPrimitive?.intOrNull ?: base.groupLayout,
+                    columnGap = propObj["columnGap"]?.jsonPrimitive?.intOrNull ?: base.columnGap,
+                    lineGap = propObj["lineGap"]?.jsonPrimitive?.intOrNull ?: base.lineGap,
+                    autoSizeDisabled = propObj["autoSizeDisabled"]?.jsonPrimitive?.booleanOrNull ?: base.autoSizeDisabled,
+                    excludeInvisibles = propObj["excludeInvisibles"]?.jsonPrimitive?.booleanOrNull ?: base.excludeInvisibles,
+                    mainGridIndex = propObj["mainGridIndex"]?.jsonPrimitive?.intOrNull ?: base.mainGridIndex,
+                    mainGridMinSize = propObj["mainGridMinSize"]?.jsonPrimitive?.intOrNull ?: base.mainGridMinSize,
+                    common = common
+                )
+            }
+            UIBlockType.MOVIE_CLIP -> {
+                val base = (existingProps as? BlockProperties.MovieClipProperties) ?: BlockProperties.MovieClipProperties()
+                base.copy(
+                    url = propObj["url"]?.jsonPrimitive?.contentOrNull ?: base.url,
+                    frame = propObj["frame"]?.jsonPrimitive?.intOrNull ?: base.frame,
+                    interval = propObj["interval"]?.jsonPrimitive?.intOrNull ?: base.interval,
+                    playing = propObj["playing"]?.jsonPrimitive?.booleanOrNull ?: base.playing,
+                    repeatDelay = propObj["repeatDelay"]?.jsonPrimitive?.intOrNull ?: base.repeatDelay,
+                    swing = propObj["swing"]?.jsonPrimitive?.booleanOrNull ?: base.swing,
+                    timeScale = propObj["timeScale"]?.jsonPrimitive?.floatOrNull ?: base.timeScale,
+                    color = propObj["color"]?.jsonPrimitive?.contentOrNull ?: base.color,
+                    common = common
+                )
+            }
+            UIBlockType.FLEXBOX -> {
+                val base = (existingProps as? BlockProperties.FlexboxProperties) ?: BlockProperties.FlexboxProperties()
+                base.copy(
+                    layoutType = propObj["layoutType"]?.jsonPrimitive?.contentOrNull ?: base.layoutType,
+                    gap = propObj["gap"]?.jsonPrimitive?.intOrNull ?: base.gap,
+                    flexWrap = propObj["flexWrap"]?.jsonPrimitive?.booleanOrNull ?: base.flexWrap,
+                    alignItems = propObj["alignItems"]?.jsonPrimitive?.contentOrNull ?: base.alignItems,
+                    justifyContent = propObj["justifyContent"]?.jsonPrimitive?.contentOrNull ?: base.justifyContent,
+                    backgroundColor = propObj["backgroundColor"]?.jsonPrimitive?.contentOrNull ?: base.backgroundColor,
+                    clipOverflow = propObj["clipOverflow"]?.jsonPrimitive?.booleanOrNull ?: base.clipOverflow,
+                    common = common
+                )
+            }
+            UIBlockType.LABEL -> {
+                val base = (existingProps as? BlockProperties.LabelProperties) ?: BlockProperties.LabelProperties()
+                val rawTitle = propObj["title"]?.jsonPrimitive?.contentOrNull
+                    ?: propObj["text"]?.jsonPrimitive?.contentOrNull
+                    ?: base.title
+                val rawTitleColor = propObj["titleColor"]?.jsonPrimitive?.contentOrNull
+                    ?: propObj["color"]?.jsonPrimitive?.contentOrNull
+                    ?: base.titleColor
+                val rawTitleFontSize = propObj["titleFontSize"]?.jsonPrimitive?.intOrNull
+                    ?: propObj["fontSize"]?.jsonPrimitive?.intOrNull
+                    ?: base.titleFontSize
+                base.copy(
+                    title = rawTitle,
+                    titleColor = rawTitleColor,
+                    titleFontSize = rawTitleFontSize,
+                    icon = propObj["icon"]?.jsonPrimitive?.contentOrNull ?: base.icon,
+                    editable = propObj["editable"]?.jsonPrimitive?.booleanOrNull ?: base.editable,
+                    color = propObj["color"]?.jsonPrimitive?.contentOrNull ?: base.color,
+                    common = common
+                )
+            }
+            UIBlockType.TREE -> {
+                val base = (existingProps as? BlockProperties.TreeProperties) ?: BlockProperties.TreeProperties()
+                base.copy(
+                    indent = propObj["indent"]?.jsonPrimitive?.intOrNull ?: base.indent,
+                    clickToExpand = propObj["clickToExpand"]?.jsonPrimitive?.intOrNull ?: base.clickToExpand,
+                    listLayout = propObj["listLayout"]?.jsonPrimitive?.contentOrNull ?: base.listLayout,
+                    lineGap = propObj["lineGap"]?.jsonPrimitive?.intOrNull ?: base.lineGap,
+                    columnGap = propObj["columnGap"]?.jsonPrimitive?.intOrNull ?: base.columnGap,
+                    defaultItem = propObj["defaultItem"]?.jsonPrimitive?.contentOrNull ?: base.defaultItem,
+                    selectionMode = propObj["selectionMode"]?.jsonPrimitive?.contentOrNull ?: base.selectionMode,
+                    selectionController = propObj["selectionController"]?.jsonPrimitive?.contentOrNull ?: base.selectionController,
+                    autoResizeItem = propObj["autoResizeItem"]?.jsonPrimitive?.booleanOrNull ?: base.autoResizeItem,
+                    align = propObj["align"]?.jsonPrimitive?.contentOrNull ?: base.align,
+                    verticalAlign = propObj["verticalAlign"]?.jsonPrimitive?.contentOrNull ?: base.verticalAlign,
+                    common = common
+                )
+            }
+            UIBlockType.SHADER_GRAPH -> {
+                val base = (existingProps as? BlockProperties.ShaderGraphProperties) ?: BlockProperties.ShaderGraphProperties()
+                val parsedShaders = (propObj["shaders"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: base.shaders
+                val parsedVectors = (propObj["vectors"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content } ?: base.vectors
+                base.copy(
+                    renderOrder = propObj["renderOrder"]?.jsonPrimitive?.intOrNull ?: base.renderOrder,
+                    shaders = parsedShaders,
+                    vectors = parsedVectors,
+                    common = common
+                )
+            }
         }
     }
 
@@ -1161,7 +1276,7 @@ object UiStudioLayoutService {
         assetLibrary: UIAssetLibrary
     ): String? {
         val availablePageIds = availablePages.map { it.id }.toSet()
-        val validAssetHashes = assetLibrary.items.mapNotNull { it.hash.lowercase().trim() }.toSet()
+        val validAssetHashes = assetLibrary.items.map { it.hash.lowercase().trim() }.toSet()
         val existingBlockIds = mutableSetOf<String>()
         fun collectExistingIds(blocks: List<UIStudioBlock>) {
             for (b in blocks) {
@@ -1265,7 +1380,7 @@ object UiStudioLayoutService {
                             if (parentBlock.type == UIBlockType.LIST) {
                                 return "$step: ADD 指定的父容器 '$parentBlockId' (类型 LIST) 禁止向其注入静态 children！请改用 properties.defaultItem 指定 Item 模板页，并通过 properties.listItems 填充列表数据。"
                             }
-                            if (!com.uiforge.model.ui.UIStudioNestingContract.allowsContractChildren(parentBlock.type)) {
+                            if (!UIStudioNestingContract.allowsContractChildren(parentBlock.type)) {
                                 return "$step: ADD 指定的父容器 '$parentBlockId' (类型 ${parentBlock.type}) 不在官方复合组件白名单内，禁止向其注入子组件！"
                             }
                         }
@@ -1303,7 +1418,7 @@ object UiStudioLayoutService {
         }
         val availablePageIds = availablePages.map { it.id }.toSet()
         val visitedIds = mutableSetOf<String>()
-        val validAssetHashes = assetLibrary.items.mapNotNull { it.hash.lowercase() }.toSet()
+        val validAssetHashes = assetLibrary.items.map { it.hash.lowercase() }.toSet()
 
         fun validateBlockNode(obj: JsonObject, path: String): String? {
             val id = obj["id"]?.jsonPrimitive?.contentOrNull?.trim()
@@ -1360,10 +1475,12 @@ object UiStudioLayoutService {
                 }
                 if (!UIStudioNestingContract.allowsContractChildren(type)) {
                     return "$path (图元 '$id', 类型 ${typeStr}): 架构红线！该类型不允许内嵌子图元。" +
-                        "仅官方复合组件 (BUTTON/PROGRESS_BAR/SLIDER/SCROLL_BAR 契约子节点) 允许携带子节点"
+                        "仅官方复合组件与布局容器 (BUTTON/PROGRESS_BAR/SLIDER/SCROLL_BAR/GROUP/FLEXBOX/LABEL/TREE) 允许携带子节点"
                 }
-                // S2：BUTTON/PB/SLIDER/SB 子节点必须全为叶子
-                if (children.any { (it as? JsonObject)?.get("children")?.jsonArray?.isNotEmpty() == true }) {
+                // S2：受限组件子节点必须全为叶子（GROUP/FLEXBOX/TREE 容器除外）
+                if (type !in setOf(UIBlockType.GROUP, UIBlockType.FLEXBOX, UIBlockType.TREE) &&
+                    children.any { (it as? JsonObject)?.get("children")?.jsonArray?.isNotEmpty() == true }
+                ) {
                     return "$path (图元 '$id'): 官方复合组件的契约子节点必须为叶子图元，检测到二次嵌套子树！"
                 }
             }
@@ -1477,10 +1594,10 @@ object UiStudioLayoutService {
             // ★ v3 支持通过保留标识符 "__page_root__" 增量更新页面根级控制器与动效
             if (id == "__page_root__") {
                 if (patch.containsKey("controllers")) {
-                    currentControllers = patch["controllers"]?.jsonArray?.mapNotNull { it as? JsonObject } ?: emptyList()
+                    currentControllers = patch["controllers"]?.jsonArray?.filterIsInstance<JsonObject>() ?: emptyList()
                 }
                 if (patch.containsKey("transitions")) {
-                    currentTransitions = patch["transitions"]?.jsonArray?.mapNotNull { it as? JsonObject } ?: emptyList()
+                    currentTransitions = patch["transitions"]?.jsonArray?.filterIsInstance<JsonObject>() ?: emptyList()
                 }
                 appliedCount++
                 continue
@@ -1501,7 +1618,7 @@ object UiStudioLayoutService {
                         patch["width"]?.jsonPrimitive?.floatOrNull?.let { w = it }
                         patch["height"]?.jsonPrimitive?.floatOrNull?.let { h = it }
 
-                        var assetHash = existing.assetHash
+                        var assetHash = existing.url
                         val fileName = patch["assetFileName"]?.jsonPrimitive?.contentOrNull
                         if (!fileName.isNullOrBlank()) {
                             val matched = assetMap[fileName.lowercase()]
@@ -1591,7 +1708,7 @@ object UiStudioLayoutService {
                         existing.copy(
                             type = type,
                             bounds = patchBounds,
-                            assetHash = assetHash,
+                            url = assetHash,
                             properties = properties,
                             targetPageId = targetPageId,
                             children = updatedChildren,
@@ -1679,7 +1796,7 @@ object UiStudioLayoutService {
     fun countMatchedAssets(blocks: List<UIStudioBlock>): Int {
         var count = 0
         for (b in blocks) {
-            if (b.assetHash != null) {
+            if (b.url != null) {
                 count++
             }
             if (b.children.isNotEmpty()) {

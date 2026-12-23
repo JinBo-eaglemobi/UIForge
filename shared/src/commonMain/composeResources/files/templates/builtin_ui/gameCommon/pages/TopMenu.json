@@ -15,11 +15,15 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "bg",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
-      }
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "fill": "none",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
+      },
+      "url": "bba71d46e9300e8c"
     },
     {
       "id": "icon",
@@ -33,11 +37,15 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "icon",
-      "type": "IMAGE",
+      "type": "LOADER",
       "properties": {
-        "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
-      }
+        "type": "com.uiforge.model.ui.BlockProperties.LoaderProperties",
+        "fill": "none",
+        "clip": false,
+        "align": "center",
+        "verticalAlign": "middle"
+      },
+      "url": "63b0a1075c32b9b8"
     }
   ],
   "extensionType": "COMBO_BOX"

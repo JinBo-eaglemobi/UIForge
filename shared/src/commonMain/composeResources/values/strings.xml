@@ -16,6 +16,13 @@
     <string name="block_input">Input Field</string>
     <string name="block_list">List Container</string>
     <string name="block_spine">Spine Animation</string>
+    <string name="block_graph">Vector Graph</string>
+    <string name="block_group">Group</string>
+    <string name="block_movie_clip">Movie Clip</string>
+    <string name="block_flexbox">Flexbox</string>
+    <string name="block_label">Label</string>
+    <string name="block_tree">Tree View</string>
+    <string name="block_shader_graph">Shader Graph</string>
 
     <string name="menu_file">File</string>
     <string name="menu_settings">Settings</string>
@@ -1531,12 +1538,22 @@
     <string name="ssl_cert_unsupported_msg">Local SSL certificate management is currently supported on Desktop (JVM) only.</string>
     <string name="https_auto_install_confirm_title">SSL Certificate Required</string>
     <string name="https_auto_install_confirm_msg">Local HTTPS preview requires a trusted SSL certificate, which is not yet installed. Would you like UIForge to automatically generate and install the Root CA and server certificate into your trust store now? Windows may show a one-time security confirmation prompt.</string>
+    <string name="https_auto_install_confirm_msg_with_env">OpenSSL or local HTTPS dev certificates are missing on this device. Confirm to automatically:\n1. Install OpenSSL environment\n2. Generate local Root CA and server leaf certificate\n3. Publish Root CA to system and JVM trust stores\nProceed now?</string>
     <string name="https_auto_install_confirm_btn">Install &amp; Enable</string>
     <string name="https_auto_install_progress_title">Installing SSL Certificate</string>
     <string name="https_auto_install_progress_step">Step %1$d / %2$d</string>
     <string name="https_auto_install_step_probe">Checking local environment and certificate status...</string>
+    <string name="https_auto_install_step_env">Installing OpenSSL environment...</string>
+    <string name="https_auto_install_env_installing">Attempting to install OpenSSL automatically, please wait...</string>
+    <string name="https_auto_install_env_skipped">OpenSSL environment detected, skipping install</string>
+    <string name="https_auto_install_env_failed_msg">HTTPS environment auto-install failed: %1$s</string>
     <string name="https_auto_install_step_generate">Generating local Root CA and server leaf certificate...</string>
     <string name="https_auto_install_step_publish">Publishing certificate to local trust stores...</string>
     <string name="https_auto_install_success_toast">SSL certificate installed and HTTPS preview enabled.</string>
     <string name="https_auto_install_failed_toast">Failed to install SSL certificate: %1$s</string>
+    <string name="ssl_cert_missing_openssl_hint">Missing component: openssl (required to generate local HTTPS certs). Click auto-install, or install ShiningLight OpenSSL / Git for Windows manually (macOS: brew install openssl; Linux: sudo apt install openssl).</string>
+    <string name="ssl_cert_btn_install_openssl">Auto-install OpenSSL</string>
+    <string name="ssl_cert_install_openssl_success">OpenSSL environment is ready</string>
+    <string name="ssl_cert_install_openssl_failed">OpenSSL auto-install failed: %1$s</string>
+    <string name="ssl_cert_missing_components_hint">Missing required components: %1$s</string>
 </resources>

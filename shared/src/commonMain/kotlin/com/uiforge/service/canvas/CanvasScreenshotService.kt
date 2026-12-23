@@ -191,7 +191,7 @@ class CanvasScreenshotService {
                 s
             } else null
             try {
-                val imgPath = assetPathResolver(block.assetHash)?.let { rel ->
+                val imgPath = assetPathResolver(block.url)?.let { rel ->
                     TemplateFile(rel).getAbsolutePath()
                 }
 
@@ -298,7 +298,7 @@ class CanvasScreenshotService {
                 }
 
                 // 占位线框（仅针对非空容器的业务图元）
-                val isContainerOnly = block.targetPageId != null || (block.assetHash == null && (block.type == com.uiforge.model.ui.UIBlockType.COMPONENT || block.type == com.uiforge.model.ui.UIBlockType.LIST || block.children.isNotEmpty()))
+                val isContainerOnly = block.targetPageId != null || (block.url == null && (block.type == com.uiforge.model.ui.UIBlockType.COMPONENT || block.type == com.uiforge.model.ui.UIBlockType.LIST || block.children.isNotEmpty()))
                 if (!isContainerOnly) {
                     val dst = Rect.makeXYWH(bounds.left, bounds.top, bounds.width, bounds.height)
                     canvas.drawRect(dst, placeholderPaint)

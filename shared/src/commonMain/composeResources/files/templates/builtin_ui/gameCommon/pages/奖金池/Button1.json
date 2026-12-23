@@ -16,16 +16,16 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "3cfd72f4679a3012",
+      "url": "3cfd72f4679a3012",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 12,
           "top": 12,
           "right": 36,
           "bottom": 36
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {

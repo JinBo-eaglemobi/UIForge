@@ -6,6 +6,7 @@ import com.uiforge.model.cert.LocalSslCertStatus
 
 interface LocalSslCertBridge {
     suspend fun probeStatus(): LocalSslCertStatus
+    suspend fun ensureEnvironment(onLog: (String) -> Unit = {}): Result<LocalSslCertStatus>
     suspend fun ensureCertificates(
         sanEntries: List<String> = DEFAULT_SAN_ENTRIES,
         rotateRootCa: Boolean = false

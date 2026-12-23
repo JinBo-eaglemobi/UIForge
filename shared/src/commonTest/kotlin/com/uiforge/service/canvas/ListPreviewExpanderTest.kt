@@ -28,7 +28,7 @@ class ListPreviewExpanderTest {
                     id = "icon",
                     type = UIBlockType.IMAGE,
                     bounds = SerialRect(0f, 0f, 100f, 100f),
-                    assetHash = "default_symbol"
+                    url = "default_symbol"
                 ),
                 UIStudioBlock(
                     id = "title",
@@ -73,7 +73,7 @@ class ListPreviewExpanderTest {
                             id = "icon_in_list_container",
                             type = UIBlockType.IMAGE,
                             bounds = SerialRect(0f, 0f, 20f, 20f),
-                            assetHash = "untouched_internal_icon"
+                            url = "untouched_internal_icon"
                         )
                     )
                 )
@@ -132,14 +132,14 @@ class ListPreviewExpanderTest {
         // 验证嵌套 LIST 节点本身未被外层 itemData.icon 覆写
         val innerListBlock = col0Blocks.find { it.id == "inner_reel_list" }
         assertNotNull(innerListBlock)
-        assertEquals(null, innerListBlock.assetHash, "嵌套 LIST 自身的 assetHash 绝不能被外层污染")
+        assertEquals(null, innerListBlock.url, "嵌套 LIST 自身的 url 绝不能被外层污染")
 
         // 验证嵌套 LIST 的 children 未被外层 itemData.icon 覆写
         val listChild = innerListBlock.children.firstOrNull()
         assertNotNull(listChild)
         assertEquals(
             "untouched_internal_icon",
-            listChild.assetHash,
+            listChild.url,
             "嵌套 LIST 容器内部的 children 绝不能被外层 itemData.icon 污染"
         )
 
@@ -173,7 +173,7 @@ class ListPreviewExpanderTest {
             assertNotNull(iconBlock)
             assertEquals(
                 expectedSymbols[i].first,
-                iconBlock.assetHash,
+                iconBlock.url,
                 "内层 SlotItem[$i] 图标必须为自身配置符号，不能被外层污染"
             )
 

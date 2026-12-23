@@ -16,16 +16,16 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "18b097f2ca37fcd5",
+      "url": "18b097f2ca37fcd5",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 249,
           "top": 32,
           "right": 374,
           "bottom": 63
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {
@@ -41,10 +41,10 @@
       "opacity": 1.0,
       "name": "n15",
       "type": "IMAGE",
-      "assetHash": "cd3bd673d0a48b78",
+      "url": "cd3bd673d0a48b78",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -59,8 +59,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n1",
-      "type": "COMPONENT",
-      "targetPageId": "common/按钮/普通变暗"
+      "type": "BUTTON",
+      "targetPageId": "common/按钮/普通变暗",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "n3",
@@ -77,10 +80,10 @@
       "type": "LIST",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ListProperties",
-        "layout": "column",
         "lineGap": 20,
-        "colGap": 0,
-        "defaultItem": "gameCommon/优惠卷/ActivityItem"
+        "defaultItem": "gameCommon/优惠卷/ActivityItem",
+        "listLayout": "SingleColumn",
+        "columnGap": 0
       }
     },
     {
@@ -96,10 +99,10 @@
       "opacity": 1.0,
       "name": "n16",
       "type": "IMAGE",
-      "assetHash": "662f793c272af419",
+      "url": "662f793c272af419",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -114,8 +117,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n4",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/优惠卷/GetMoreGiftBtn"
+      "type": "BUTTON",
+      "targetPageId": "gameCommon/优惠卷/GetMoreGiftBtn",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "n6",
@@ -160,7 +166,10 @@
       "opacity": 1.0,
       "name": "n11",
       "type": "COMPONENT",
-      "targetPageId": "gameCommon/优惠卷/HelpGiftBtn"
+      "targetPageId": "gameCommon/优惠卷/HelpGiftBtn",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+      }
     },
     {
       "id": "n12",
@@ -205,10 +214,10 @@
       "opacity": 1.0,
       "name": "n13",
       "type": "IMAGE",
-      "assetHash": "ddbc1f7378463e74",
+      "url": "ddbc1f7378463e74",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -283,7 +292,17 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n14",
-      "type": "GROUP"
+      "type": "GROUP",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GroupProperties",
+        "groupLayout": 0,
+        "columnGap": 0,
+        "lineGap": 0,
+        "autoSizeDisabled": false,
+        "excludeInvisibles": false,
+        "mainGridIndex": -1,
+        "mainGridMinSize": 50
+      }
     }
   ],
   "extensionType": "PANEL"

@@ -14,7 +14,7 @@
       "isVisible": true,
       "isLocked": true,
       "opacity": 1.0,
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#FFFFFF",
@@ -35,10 +35,10 @@
       "isLocked": true,
       "opacity": 1.0,
       "type": "IMAGE",
-      "assetHash": "65979b5e39bd349d",
+      "url": "65979b5e39bd349d",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "STRETCH"
+        "scaleMode": "NONE"
       }
     },
     {

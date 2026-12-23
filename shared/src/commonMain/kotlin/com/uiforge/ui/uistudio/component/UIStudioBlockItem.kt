@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,12 +24,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.uistudio_asset_missing
 import kotlinx.coroutines.Dispatchers
@@ -88,18 +93,18 @@ fun UIStudioBlockItem(
     modifier: Modifier = Modifier
 ) {
     // 通过哈希解析出的素材当前物理路径（素材库账本实时换算，路径变化自动跟随）
-    val resolvedPath = assetPathResolver(block.assetHash)
-    val assetUpdatedAt = assetUpdatedAtResolver(block.assetHash)
-    var imageBitmap by remember(block.id, block.assetHash, resolvedPath, assetUpdatedAt) { mutableStateOf<ImageBitmap?>(null) }
+    val resolvedPath = assetPathResolver(block.url)
+    val assetUpdatedAt = assetUpdatedAtResolver(block.url)
+    var imageBitmap by remember(block.id, block.url, resolvedPath, assetUpdatedAt) { mutableStateOf<ImageBitmap?>(null) }
     // 资源丢失判定：图元持有哈希但物理文件读取失败（素材条目被删或外部文件丢失）
-    var isAssetMissing by remember(block.id, block.assetHash, resolvedPath, assetUpdatedAt) { mutableStateOf(false) }
+    var isAssetMissing by remember(block.id, block.url, resolvedPath, assetUpdatedAt) { mutableStateOf(false) }
 
-    LaunchedEffect(block.id, block.assetHash, resolvedPath, assetUpdatedAt) {
+    LaunchedEffect(block.id, block.url, resolvedPath, assetUpdatedAt) {
         withContext(Dispatchers.Default) {
             isAssetMissing = false
             if (resolvedPath.isNullOrBlank()) {
                 // 纯容器或未绑定素材的图元：无图可加载，不算丢失
-                if (block.assetHash != null) isAssetMissing = true
+                if (block.url != null) isAssetMissing = true
                 return@withContext
             }
             val bytes = readLocalFileBytes(resolvedPath)
@@ -112,7 +117,7 @@ fun UIStudioBlockItem(
             } else {
                 imageBitmap = null
                 // 持有哈希但读取不到物理文件 → 资源丢失
-                if (block.assetHash != null) isAssetMissing = true
+                if (block.url != null) isAssetMissing = true
             }
         }
     }
@@ -121,13 +126,26 @@ fun UIStudioBlockItem(
     val width = (b.right - b.left).coerceAtLeast(1f)
     val height = (b.bottom - b.top).coerceAtLeast(1f)
     val displayName = block.id
-    val isPureContainer = block.targetPageId != null || (block.assetHash == null && (block.type == UIBlockType.COMPONENT || block.type == UIBlockType.LIST || block.children.isNotEmpty()))
+    val isPureContainer = block.targetPageId != null || (block.url == null && (
+        block.type == UIBlockType.COMPONENT ||
+        block.type == UIBlockType.LIST ||
+        block.type == UIBlockType.GROUP ||
+        block.type == UIBlockType.FLEXBOX ||
+        block.children.isNotEmpty()
+    ))
 
     val typeColor = when (block.type) {
         UIBlockType.BUTTON -> Color(0xFFF59E0B) // 琥珀金橙
         UIBlockType.TEXT -> Color(0xFF10B981) // 清爽薄荷绿
         UIBlockType.LIST -> Color(0xFF8B5CF6) // 紫罗兰列表
         UIBlockType.SPINE -> Color(0xFFEC4899) // 灵动品红骨骼动画
+        UIBlockType.GRAPH -> Color(0xFF3F51B5) // 靛青
+        UIBlockType.GROUP -> Color(0xFF64748B) // 紫灰
+        UIBlockType.MOVIE_CLIP -> Color(0xFFFF6F61) // 珊瑚橙
+        UIBlockType.FLEXBOX -> Color(0xFF14B8A6) // 青碧
+        UIBlockType.LABEL -> Color(0xFF22C55E) // 翠绿
+        UIBlockType.TREE -> Color(0xFF6366F1) // 蓝紫
+        UIBlockType.SHADER_GRAPH -> Color(0xFF9333EA) // 深品紫
         else -> Color(0xFF06B6D4) // 科技青蓝
     }
 
@@ -269,13 +287,24 @@ fun UIStudioBlockItem(
             block.type == UIBlockType.SPINE ||
             block.type == UIBlockType.COMBO_BOX ||
             block.type == UIBlockType.POPUP_MENU ||
-            block.type == UIBlockType.SCROLL_BAR
+            block.type == UIBlockType.SCROLL_BAR ||
+            block.type == UIBlockType.MOVIE_CLIP ||
+            block.type == UIBlockType.LABEL
+
+        val hasCustomPreview = block.type == UIBlockType.TEXT ||
+            block.type == UIBlockType.INPUT ||
+            block.type == UIBlockType.PROGRESS_BAR ||
+            block.type == UIBlockType.SLIDER ||
+            block.type == UIBlockType.GRAPH ||
+            block.type == UIBlockType.MOVIE_CLIP ||
+            block.type == UIBlockType.LABEL ||
+            block.type == UIBlockType.TREE ||
+            block.type == UIBlockType.SHADER_GRAPH ||
+            block.type == UIBlockType.COMBO_BOX ||
+            block.type == UIBlockType.POPUP_MENU
 
         val isNormalContentBranch = !isPureContainer && (
-            block.type == UIBlockType.TEXT ||
-                block.type == UIBlockType.INPUT ||
-                block.type == UIBlockType.PROGRESS_BAR ||
-                block.type == UIBlockType.SLIDER ||
+            hasCustomPreview ||
                 (bmp != null && isImageVisualType) ||
                 !isAssetMissing
             )
@@ -327,7 +356,128 @@ fun UIStudioBlockItem(
                         } else Modifier
                     )
             ) {
-                if (block.type == UIBlockType.TEXT) {
+                if (block.type == UIBlockType.GRAPH) {
+                    val graphProps = block.properties as? BlockProperties.GraphProperties ?: BlockProperties.GraphProperties()
+                    val parsedFillColor = parseHexColorOrNull(graphProps.fillColor)
+                    val parsedLineColor = parseHexColorOrNull(graphProps.lineColor)
+                    val lineSizePx = graphProps.lineSize.dp
+
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val shape = graphProps.shape.lowercase()
+                        val isEllipse = shape == "ellipse"
+                        val isRoundRect = shape == "roundrect" || (shape == "rect" && graphProps.cornerRadius > 0)
+                        val strokeStyle = if (graphProps.lineSize > 0 && parsedLineColor != null) {
+                            Stroke(width = lineSizePx.toPx())
+                        } else null
+
+                        val effectiveFill = parsedFillColor ?: (if (strokeStyle == null) typeColor.copy(alpha = 0.15f) else null)
+                        val effectiveStroke = parsedLineColor ?: (if (parsedFillColor == null && strokeStyle == null) typeColor.copy(alpha = 0.5f) else null)
+                        val effectiveStrokeStyle = strokeStyle ?: (if (effectiveStroke != null && parsedFillColor == null) Stroke(width = 1.dp.toPx()) else null)
+
+                        if (isEllipse) {
+                            effectiveFill?.let { drawOval(color = it) }
+                            if (effectiveStroke != null && effectiveStrokeStyle != null) {
+                                drawOval(color = effectiveStroke, style = effectiveStrokeStyle)
+                            }
+                        } else if (isRoundRect) {
+                            val cr = (if (graphProps.cornerRadius > 0) graphProps.cornerRadius.toFloat() else 8f).dp.toPx()
+                            val corner = CornerRadius(cr, cr)
+                            effectiveFill?.let { drawRoundRect(color = it, cornerRadius = corner) }
+                            if (effectiveStroke != null && effectiveStrokeStyle != null) {
+                                drawRoundRect(color = effectiveStroke, cornerRadius = corner, style = effectiveStrokeStyle)
+                            }
+                        } else {
+                            effectiveFill?.let { drawRect(color = it) }
+                            if (effectiveStroke != null && effectiveStrokeStyle != null) {
+                                drawRect(color = effectiveStroke, style = effectiveStrokeStyle)
+                            }
+                        }
+                    }
+                } else if (block.type == UIBlockType.TREE) {
+                    val treeProps = block.properties as? BlockProperties.TreeProperties ?: BlockProperties.TreeProperties()
+                    val indentStep = (treeProps.indent.coerceIn(8, 36) * 0.75f).dp
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(typeColor.copy(alpha = 0.06f))
+                            .border(1.dp, typeColor.copy(alpha = 0.35f), RoundedCornerShape(4.dp))
+                            .padding(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        val treeNodes = listOf(
+                            Triple(0, "▼", "Root Node"),
+                            Triple(1, "▼", "Branch A"),
+                            Triple(2, "▶", "Leaf 1"),
+                            Triple(1, "▶", "Branch B")
+                        )
+                        treeNodes.forEach { (level, arrow, text) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = indentStep * level),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = arrow,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                    color = typeColor.copy(alpha = 0.85f),
+                                    modifier = Modifier.width(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .background(typeColor.copy(alpha = 0.6f), RoundedCornerShape(1.dp))
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = text,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                } else if (block.type == UIBlockType.SHADER_GRAPH) {
+                    val sgProps = block.properties as? BlockProperties.ShaderGraphProperties ?: BlockProperties.ShaderGraphProperties()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFF9333EA).copy(alpha = 0.22f),
+                                        Color(0xFF4F46E5).copy(alpha = 0.12f)
+                                    )
+                                ),
+                                RoundedCornerShape(4.dp)
+                            )
+                            .border(1.dp, Color(0xFF9333EA).copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "✨ SHADER",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp),
+                                color = Color(0xFFD8B4FE),
+                                textAlign = TextAlign.Center
+                            )
+                            val shaderCount = sgProps.shaders.size
+                            Text(
+                                text = if (shaderCount > 0) "$shaderCount shader(s)" else displayName,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = Color.White.copy(alpha = 0.7f),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                } else if (block.type == UIBlockType.TEXT) {
                     val textProps = block.properties as? BlockProperties.TextProperties ?: BlockProperties.TextProperties()
                     if (textProps.text.isNotEmpty()) {
                         val alignMode = if (textProps.autoSize.equals("both", ignoreCase = true)) {
@@ -523,6 +673,123 @@ fun UIStudioBlockItem(
                             }
                         }
                     }
+
+                    if (block.type == UIBlockType.MOVIE_CLIP) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(3.dp)
+                                .background(Color(0xFFFF6F61).copy(alpha = 0.85f), RoundedCornerShape(2.dp))
+                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                text = "MC",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                        }
+                    } else if (block.type == UIBlockType.LABEL) {
+                        val labelProps = block.properties as? BlockProperties.LabelProperties ?: BlockProperties.LabelProperties()
+                        if (labelProps.title.isNotBlank()) {
+                            Text(
+                                text = labelProps.title,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = (if (labelProps.titleFontSize > 0) labelProps.titleFontSize else 14).sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = parseHexColorOrNull(labelProps.titleColor) ?: Color.White,
+                                maxLines = 1,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        }
+                    }
+                } else if (block.type == UIBlockType.MOVIE_CLIP) {
+                    val mcProps = block.properties as? BlockProperties.MovieClipProperties ?: BlockProperties.MovieClipProperties()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(typeColor.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
+                            .border(1.dp, typeColor.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = if (mcProps.playing) "▶ MC" else "⏸ MC",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp),
+                                color = typeColor
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Frame: ${mcProps.frame} (${mcProps.interval}ms)",
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = Color.White.copy(alpha = 0.8f),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                } else if (block.type == UIBlockType.LABEL) {
+                    val labelProps = block.properties as? BlockProperties.LabelProperties ?: BlockProperties.LabelProperties()
+                    val labelText = labelProps.title.ifBlank { displayName }
+                    val labelColor = parseHexColorOrNull(labelProps.titleColor) ?: Color.White
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(typeColor.copy(alpha = 0.10f), RoundedCornerShape(4.dp))
+                            .border(1.dp, typeColor.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .background(typeColor, RoundedCornerShape(3.dp))
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = labelText,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = (if (labelProps.titleFontSize > 0) labelProps.titleFontSize else 13).sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = labelColor,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                } else if (block.type == UIBlockType.COMBO_BOX || block.type == UIBlockType.POPUP_MENU) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(typeColor.copy(alpha = 0.10f), RoundedCornerShape(4.dp))
+                            .border(1.dp, typeColor.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = displayName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Icon(
+                                imageVector = Icons.Default.ArrowDropDown,
+                                contentDescription = null,
+                                tint = typeColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
                 } else {
                     // 无图普通组件占位（遵循多维语义化配色）
                     Box(
@@ -544,14 +811,7 @@ private fun createBlockColorFilter(
     colorFilterConfig: com.uiforge.model.ui.ColorFilterConfig?
 ): ColorFilter? {
     val tintColor = imgProps?.color?.takeIf { it.isNotBlank() && !it.equals("#ffffff", ignoreCase = true) }?.let { hexStr ->
-        runCatching {
-            val cleanHex = hexStr.trim().removePrefix("#")
-            when (cleanHex.length) {
-                6 -> Color(cleanHex.toLong(16) or 0xFF000000L)
-                8 -> Color(cleanHex.toLong(16))
-                else -> null
-            }
-        }.getOrNull()
+        parseHexColorOrNull(hexStr)
     }
 
     val hasFilterConfig = colorFilterConfig != null && (
@@ -639,4 +899,26 @@ private fun createBlockColorFilter(
     }
 
     return ColorFilter.colorMatrix(cm)
+}
+
+/**
+ * 安全解析 16 进制颜色字符串（支持 #RGB, #RRGGBB, #AARRGGBB，带或不带 # 前缀）。
+ * 解析失败时安全返回 null，杜绝抛出异常影响画布渲染。
+ */
+private fun parseHexColorOrNull(hexStr: String?): Color? {
+    if (hexStr.isNullOrBlank()) return null
+    return runCatching {
+        val cleanHex = hexStr.trim().removePrefix("#")
+        when (cleanHex.length) {
+            3 -> {
+                val r = cleanHex[0].toString().repeat(2)
+                val g = cleanHex[1].toString().repeat(2)
+                val b = cleanHex[2].toString().repeat(2)
+                Color("$r$g$b".toLong(16) or 0xFF000000L)
+            }
+            6 -> Color(cleanHex.toLong(16) or 0xFF000000L)
+            8 -> Color(cleanHex.toLong(16))
+            else -> null
+        }
+    }.getOrNull()
 }

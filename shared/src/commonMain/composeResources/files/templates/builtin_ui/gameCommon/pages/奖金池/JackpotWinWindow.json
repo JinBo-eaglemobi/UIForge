@@ -16,10 +16,10 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "d97dbdf92f7d17c1",
+      "url": "d97dbdf92f7d17c1",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     },
     {
@@ -35,7 +35,10 @@
       "opacity": 0.0,
       "name": "n2",
       "type": "COMPONENT",
-      "targetPageId": "gameCommon/奖金池/Component4"
+      "targetPageId": "gameCommon/奖金池/Component4",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+      }
     }
   ],
   "extensionType": "PANEL"

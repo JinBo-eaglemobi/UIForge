@@ -14,7 +14,7 @@
       "isVisible": true,
       "isLocked": false,
       "opacity": 0.3,
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#000000",
@@ -34,7 +34,7 @@
       "isVisible": true,
       "isLocked": false,
       "opacity": 0.5,
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#000000",
@@ -89,6 +89,26 @@
         "leading": 4,
         "autoSize": "height",
         "singleLine": true
+      }
+    },
+    {
+      "id": "n4",
+      "type": "GROUP",
+      "bounds": {
+        "left": -1.0,
+        "top": -1.0,
+        "right": 599.0,
+        "bottom": 199.0
+      },
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.GroupProperties",
+        "groupLayout": 0,
+        "columnGap": 0,
+        "lineGap": 0,
+        "autoSizeDisabled": false,
+        "excludeInvisibles": false,
+        "mainGridIndex": -1,
+        "mainGridMinSize": 50
       }
     }
   ]

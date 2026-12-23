@@ -396,17 +396,113 @@ sealed class BlockProperties {
     /**
      * 矢量图形组件（GRAPH，对齐 fgui.GGraph）的属性配置。
      *
+     * @property shape 图形形状（"rect", "ellipse", "polygon", "regularPolygon"）。
      * @property fillColor 矢量填充颜色（Hex，如 "#FFFFFF"）。
      * @property lineSize 描边线条宽度。
      * @property lineColor 描边颜色。
      * @property cornerRadius 圆角半径（像素）。
+     * @property sides 正多边形边数。
+     * @property startAngle 正多边形起始角度。
      */
     @Serializable
     data class GraphProperties(
+        val shape: String = "rect",
         val fillColor: String = "",
         val lineSize: Int = 0,
         val lineColor: String = "",
         val cornerRadius: Int = 0,
+        val sides: Int = 4,
+        val startAngle: Float = 0f,
+        override val common: CommonElementProperties = CommonElementProperties()
+    ) : BlockProperties()
+
+    /**
+     * 分组容器组件（GROUP，对齐 fgui.GGroup）的属性配置。
+     */
+    @Serializable
+    data class GroupProperties(
+        val groupLayout: Int = 0,
+        val columnGap: Int = 0,
+        val lineGap: Int = 0,
+        val autoSizeDisabled: Boolean = false,
+        val excludeInvisibles: Boolean = false,
+        val mainGridIndex: Int = -1,
+        val mainGridMinSize: Int = 50,
+        override val common: CommonElementProperties = CommonElementProperties()
+    ) : BlockProperties()
+
+    /**
+     * 序列帧动画组件（MOVIE_CLIP，对齐 fgui.GMovieClip）的属性配置。
+     */
+    @Serializable
+    data class MovieClipProperties(
+        val url: String = "",
+        val frame: Int = 0,
+        val interval: Int = 100,
+        val playing: Boolean = true,
+        val repeatDelay: Int = 0,
+        val swing: Boolean = false,
+        val timeScale: Float = 1.0f,
+        val color: String = "#FFFFFF",
+        override val common: CommonElementProperties = CommonElementProperties()
+    ) : BlockProperties()
+
+    /**
+     * 弹性流式布局容器组件（FLEXBOX，对齐 UIFactory flexbox）的属性配置。
+     */
+    @Serializable
+    data class FlexboxProperties(
+        val layoutType: String = "horizontal",
+        val gap: Int = 0,
+        val flexWrap: Boolean = false,
+        val alignItems: String = "flex-start",
+        val justifyContent: String = "flex-start",
+        val backgroundColor: String = "",
+        val clipOverflow: Boolean = false,
+        override val common: CommonElementProperties = CommonElementProperties()
+    ) : BlockProperties()
+
+    /**
+     * 图文标签容器组件（LABEL，对齐 fgui.GLabel）的属性配置。
+     */
+    @Serializable
+    data class LabelProperties(
+        val title: String = "",
+        val titleColor: String = "#FFFFFF",
+        val titleFontSize: Int = 16,
+        val icon: String = "",
+        val editable: Boolean = false,
+        val color: String = "#FFFFFF",
+        override val common: CommonElementProperties = CommonElementProperties()
+    ) : BlockProperties()
+
+    /**
+     * 树形列表容器组件（TREE，对齐 fgui.GTree）的属性配置。
+     */
+    @Serializable
+    data class TreeProperties(
+        val indent: Int = 20,
+        val clickToExpand: Int = 0,
+        val listLayout: String = "SingleColumn",
+        val lineGap: Int = 0,
+        val columnGap: Int = 0,
+        val defaultItem: String = "",
+        val selectionMode: String = "Single",
+        val selectionController: String = "",
+        val autoResizeItem: Boolean = true,
+        val align: String = "left",
+        val verticalAlign: String = "top",
+        override val common: CommonElementProperties = CommonElementProperties()
+    ) : BlockProperties()
+
+    /**
+     * Shader 特效容器组件（SHADER_GRAPH，对齐 UIFactory shadergraph）的属性配置。
+     */
+    @Serializable
+    data class ShaderGraphProperties(
+        val renderOrder: Int = 0,
+        val shaders: List<String> = emptyList(),
+        val vectors: Map<String, String> = emptyMap(),
         override val common: CommonElementProperties = CommonElementProperties()
     ) : BlockProperties()
 }
@@ -486,5 +582,12 @@ fun createDefaultPropertiesForType(type: UIBlockType): BlockProperties {
         UIBlockType.SCROLL_BAR -> BlockProperties.ScrollBarProperties()
         UIBlockType.SLIDER -> BlockProperties.SliderProperties()
         UIBlockType.INPUT -> BlockProperties.InputProperties()
+        UIBlockType.GRAPH -> BlockProperties.GraphProperties()
+        UIBlockType.GROUP -> BlockProperties.GroupProperties()
+        UIBlockType.MOVIE_CLIP -> BlockProperties.MovieClipProperties()
+        UIBlockType.FLEXBOX -> BlockProperties.FlexboxProperties()
+        UIBlockType.LABEL -> BlockProperties.LabelProperties()
+        UIBlockType.TREE -> BlockProperties.TreeProperties()
+        UIBlockType.SHADER_GRAPH -> BlockProperties.ShaderGraphProperties()
     }
 }

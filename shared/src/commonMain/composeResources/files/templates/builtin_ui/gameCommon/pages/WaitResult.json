@@ -15,7 +15,7 @@
       "isLocked": false,
       "opacity": 0.4,
       "name": "n1",
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#ff000000",
@@ -37,10 +37,10 @@
       "opacity": 1.0,
       "name": "n0",
       "type": "IMAGE",
-      "assetHash": "aa0461ad9474ce28",
+      "url": "aa0461ad9474ce28",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "SCALE_TO_FIT"
+        "scaleMode": "NONE"
       }
     }
   ],

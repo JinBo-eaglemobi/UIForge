@@ -14,7 +14,7 @@
       "isVisible": false,
       "isLocked": true,
       "opacity": 0.7,
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#000000",

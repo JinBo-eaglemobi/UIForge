@@ -15,7 +15,7 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "n0",
-      "type": "IMAGE",
+      "type": "GRAPH",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.GraphProperties",
         "fillColor": "#FFFFFF",
@@ -96,8 +96,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "cancel",
-      "type": "COMPONENT",
-      "targetPageId": "gameCommon/CancelBtn"
+      "type": "BUTTON",
+      "targetPageId": "gameCommon/CancelBtn",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     },
     {
       "id": "continue",
@@ -111,8 +114,11 @@
       "isLocked": false,
       "opacity": 1.0,
       "name": "continue",
-      "type": "COMPONENT",
-      "targetPageId": "common/按钮/普通变暗"
+      "type": "BUTTON",
+      "targetPageId": "common/按钮/普通变暗",
+      "properties": {
+        "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      }
     }
   ],
   "extensionType": "PANEL"

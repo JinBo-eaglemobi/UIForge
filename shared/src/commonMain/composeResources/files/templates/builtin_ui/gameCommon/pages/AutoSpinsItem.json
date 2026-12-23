@@ -16,16 +16,16 @@
       "opacity": 1.0,
       "name": "icon",
       "type": "IMAGE",
-      "assetHash": "ec106b03424b3450",
+      "url": "ec106b03424b3450",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 24,
           "top": 12,
           "right": 72,
           "bottom": 36
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {
@@ -41,16 +41,16 @@
       "opacity": 1.0,
       "name": "n2",
       "type": "IMAGE",
-      "assetHash": "e1c22b6f990fbfbb",
+      "url": "e1c22b6f990fbfbb",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
-        "resizeMode": "NINE_PATCH",
         "ninePatchConfig": {
           "left": 24,
           "top": 12,
           "right": 72,
           "bottom": 36
-        }
+        },
+        "scaleMode": "NINE_PATCH"
       }
     },
     {
