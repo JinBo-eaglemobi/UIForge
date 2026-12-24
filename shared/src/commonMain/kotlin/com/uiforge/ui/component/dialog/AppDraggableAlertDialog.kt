@@ -49,6 +49,7 @@ import com.uiforge.ui.theme.AppShapes
  * @param tonalElevation 拟物海拔高度
  * @param properties 弹窗平台属性（默认允许外部点击与 ESC 关闭，强制决策场景可按需覆写）
  * @param showCloseButton 是否显示右上角关闭按钮（默认隐藏）
+ * @param showScrim 是否显示模态背景遮罩（默认 true；设 false 时切换为无遮罩 Popup 浮层）
  */
 @Composable
 fun AppDraggableAlertDialog(
@@ -67,14 +68,16 @@ fun AppDraggableAlertDialog(
         dismissOnBackPress = true,
         dismissOnClickOutside = true
     ),
-    showCloseButton: Boolean = false
+    showCloseButton: Boolean = false,
+    showScrim: Boolean = true
 ) {
     val draggableState = rememberDraggableDialogState()
 
     AppDraggableDialog(
         onDismissRequest = onDismissRequest,
         state = draggableState,
-        properties = properties
+        properties = properties,
+        showScrim = showScrim
     ) {
         Surface(
             modifier = modifier.widthIn(min = 320.dp),

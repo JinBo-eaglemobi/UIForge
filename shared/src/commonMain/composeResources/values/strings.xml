@@ -561,6 +561,11 @@
     <string name="ui_studio_btn_run_preview_tip">Run and preview the game in browser</string>
     <string name="ui_studio_btn_compile_export">Compile &amp; Export</string>
     <string name="ui_studio_btn_compile_export_tip">Skip cache check and force re-export all UI resources in the current format</string>
+    <string name="ui_studio_btn_run_menu_tip">More build &amp; export actions</string>
+    <string name="ui_studio_btn_compile_code">Compile Code</string>
+    <string name="ui_studio_btn_compile_code_tip">Install missing dependencies and force rebuild game code</string>
+    <string name="ui_studio_btn_export_resources">Export Resources</string>
+    <string name="ui_studio_btn_export_resources_tip">Force re-export all UI resources in the current format</string>
     <string name="game_activation_dialog_title">Activate Game Project</string>
     <string name="game_activation_dialog_desc">Initialize scaffolding, environment, dependencies, and build pipeline for the game project.</string>
     <string name="game_activation_field_project_name">Game Project Name</string>

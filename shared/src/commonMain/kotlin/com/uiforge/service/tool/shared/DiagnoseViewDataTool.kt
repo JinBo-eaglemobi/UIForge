@@ -22,7 +22,7 @@ class DiagnoseViewDataTool(
     override val name: String = "diagnose_view_data"
 
     override val description: String =
-        "Diagnose UI Studio view data integrity and architectural compliance: INLINE_PAGE_NESTED, CONTRACT_CHILD_INVALID, REFERENCE_WITH_CHILDREN, TARGET_PAGE_NOT_FOUND, and ROOT_CONFIG_INVALID. Returns issues and edit_view_layout fix guidance."
+        "Authoritative diagnostic source for UI Studio data integrity warnings (same engine as the canvas warning banner) and unified layout validation. Scans the active project or a specific view and returns all structured issues (errorType, location, message) with actionable repair guidance. Call this first whenever troubleshooting errors or warnings."
 
     override val annotations: ToolAnnotations = ToolAnnotations(
         readOnlyHint = true,
@@ -142,10 +142,12 @@ class DiagnoseViewDataTool(
             }
         }
 
-        val inlineNestedCount = filteredErrors.count { it.errorType == UIStudioDataErrorType.INLINE_PAGE_NESTED }
-        val refWithChildrenCount = filteredErrors.count { it.errorType == UIStudioDataErrorType.REFERENCE_WITH_CHILDREN }
-        val targetNotFoundCount = filteredErrors.count { it.errorType == UIStudioDataErrorType.TARGET_PAGE_NOT_FOUND }
-        val otherContractCount = filteredErrors.size - inlineNestedCount - refWithChildrenCount - targetNotFoundCount
+        val countsByType = filteredErrors
+            .groupingBy { it.errorType.name }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .joinToString(", ") { "${it.key}: ${it.value}" }
 
         val filterDesc = when {
             !viewName.isNullOrBlank() -> "视图 [$viewName]"
@@ -154,9 +156,9 @@ class DiagnoseViewDataTool(
         }
 
         val summaryText = if (filteredErrors.isEmpty()) {
-            "工程 [${targetProject.projectId}] $filterDesc 数据完全健康，未检测到任何架构违规或冗余数据！"
+            "工程 [${targetProject.projectId}] $filterDesc 数据完全健康，未检测到任何异常！"
         } else {
-            "在工程 [${targetProject.projectId}] $filterDesc 中检测到 ${filteredErrors.size} 处数据异常 (内嵌子页面违规: $inlineNestedCount, 冗余children: $refWithChildrenCount, 悬空引用: $targetNotFoundCount, 其它契约异常: $otherContractCount)。"
+            "在工程 [${targetProject.projectId}] $filterDesc 中检测到 ${filteredErrors.size} 处异常 ($countsByType)。"
         }
 
         val resultJson = buildJsonObject {

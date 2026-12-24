@@ -387,12 +387,14 @@ object GameScaffoldService {
     }
 
     /**
-     * 检查外部游戏工程源码库是否有更新变化，若有变化（或产物缺失）则执行代码编译生成运行 JS 库。
+     * 检查外部游戏工程源码库是否有更新变化，若有变化（或产物缺失 / force = true / 缺失依赖）则执行代码编译生成运行 JS 库。
      *
-     * @return Result<Boolean> true=检测到源码变化并完成编译；false=源码无变化，无需编译
+     * @param force 是否强制编译（忽略时间戳缓存）
+     * @return Result<Boolean> true=检测到源码变化或强制触发并完成编译；false=源码无变化，无需编译
      */
     suspend fun compileGameSourceIfNeeded(
         gameRootDir: File,
+        force: Boolean = false,
         onLog: (String) -> Unit = {}
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         if (!gameRootDir.exists() || !gameRootDir.isDirectory) {
@@ -400,6 +402,12 @@ object GameScaffoldService {
             AppLogger.e(TAG, msg)
             return@withContext Result.failure(IllegalStateException(msg))
         }
+
+        val nodeModulesDir = File(gameRootDir, "node_modules")
+        val packageJsonFile = File(gameRootDir, "package.json")
+        val needsInstall = packageJsonFile.isFile && (
+            !nodeModulesDir.exists() || !nodeModulesDir.isDirectory || nodeModulesDir.list().isNullOrEmpty()
+        )
 
         val config = readForgeGameConfig(gameRootDir)
         val sourceDirRel = config?.sourceDir?.takeIf { it.isNotBlank() }
@@ -453,18 +461,43 @@ object GameScaffoldService {
             }
         }
 
-        // 若主包与全部子游戏运行 JS 库均已存在且时间不早于最新源码修改时间，则无需编译
-        if (allGameBundlesUpToDate && mainBundleFile.exists() && mainBundleFile.isFile && mainBundleFile.length() > 0L && latestSourceTime <= mainBundleFile.lastModified()) {
+        // 若主包与全部子游戏运行 JS 库均已存在且时间不早于最新源码修改时间，且无需安装依赖与强制编译，则无需编译
+        if (!force && !needsInstall && allGameBundlesUpToDate && mainBundleFile.exists() && mainBundleFile.isFile && mainBundleFile.length() > 0L && latestSourceTime <= mainBundleFile.lastModified()) {
             onLog("ℹ️ 源码库无更新变化，跳过编译，直接打开预览")
             return@withContext Result.success(false)
         }
 
-        onLog("🔨 检测到源码库有更新或运行产物缺失，开始编译运行 JS 库...")
+        when {
+            force -> onLog("🔨 收到强制编译指令，开始重新构建运行 JS 库...")
+            needsInstall -> onLog("🔨 检测到依赖缺失，将先安装依赖并编译运行 JS 库...")
+            else -> onLog("🔨 检测到源码库有更新或运行产物缺失，开始编译运行 JS 库...")
+        }
+
         val envReady = GameEnvironmentManager.ensureEnvironment(onLog)
         if (!envReady) {
             val msg = "Node.js 运行环境未就绪，无法编译源码 (gameRoot=${gameRootDir.absolutePath})"
             AppLogger.e(TAG, msg)
             return@withContext Result.failure(IllegalStateException("Node.js 运行环境未就绪，无法编译源码"))
+        }
+
+        if (needsInstall) {
+            onLog("📦 检测到 node_modules 缺失或为空，正在执行 pnpm install 安装依赖...")
+            val pnpmInstallCmd = if (hostOs.isWindows) {
+                listOf("cmd", "/c", "pnpm", "install")
+            } else {
+                listOf("pnpm", "install")
+            }
+            val (installOk, installMsg) = GameEnvironmentManager.runProcess(
+                workDir = gameRootDir,
+                command = pnpmInstallCmd,
+                timeoutMinutes = 10,
+                onLog = onLog
+            )
+            if (!installOk) {
+                AppLogger.e(TAG, "pnpm install 依赖安装失败 (gameRoot=${gameRootDir.absolutePath}): $installMsg")
+                return@withContext Result.failure(IllegalStateException("pnpm install 依赖安装失败: $installMsg"))
+            }
+            onLog("✅ 依赖安装完成")
         }
 
         val compileCmd = if (buildScriptFile.isFile) {

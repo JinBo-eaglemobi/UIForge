@@ -8,6 +8,7 @@ import com.uiforge.model.export.UIExportConfig
 sealed interface PendingExportAction {
     data object RunPreview : PendingExportAction
     data object CompileExport : PendingExportAction
+    data object CompileCode : PendingExportAction
 
     data class ExportAndPreview(
         val targetDir: String,

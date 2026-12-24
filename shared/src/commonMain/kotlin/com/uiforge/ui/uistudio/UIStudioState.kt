@@ -210,6 +210,7 @@ data class UIStudioState(
     val isGameActivating: Boolean = false,
     val isRunningPreview: Boolean = false,
     val isCompilingExport: Boolean = false,
+    val isCompilingCode: Boolean = false,
     val gameActivationStep: Int = 0,
     val gameActivationTotalSteps: Int = 6,
     val gameActivationMessage: String = "",

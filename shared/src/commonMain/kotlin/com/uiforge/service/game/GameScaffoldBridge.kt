@@ -63,11 +63,15 @@ interface GameScaffoldBridge {
     ): Boolean = false
 
     /**
-     * 检查外部游戏工程源码库是否有更新变化，若有则编译生成运行 JS 库
+     * 检查外部游戏工程源码库是否有更新变化，若有（或 force = true / 缺失依赖）则编译生成运行 JS 库。
+     * 当 force = true 时跳过时间戳缓存判定强制编译。
+     * 若检测到缺失 node_modules，会自动先执行 pnpm install。
+     * @param force 是否强制编译（忽略时间戳缓存）
      * @return Result<Boolean> true=执行了编译并成功，false=源码无变化跳过编译
      */
     suspend fun compileGameSourceIfNeeded(
         gameRootDirPath: String,
+        force: Boolean = false,
         onLog: (String) -> Unit = {}
     ): Result<Boolean> = Result.success(false)
 

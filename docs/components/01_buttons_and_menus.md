@@ -112,6 +112,34 @@ fun AppIconButton(
 
 ---
 
+## 2.5 分裂式下拉图标按钮 (`AppSplitIconButton`)
+
+- **包名**：`com.uiforge.ui.component`
+- **源码路径**：`shared/src/commonMain/kotlin/com/uiforge/ui/component/AppSplitIconButton.kt`
+- **核心能力**：主体区域承接默认高频动作（支持 `isLoading` 旋转指示器与 `tooltip`），右侧下拉箭头独立挂载 `menuTooltip` 并复用 `AppDropdownMenu` 展开次级动作菜单，适用于顶栏「运行预览 ▾（编译代码 / 导出资源）」等复合操作入口。
+
+### 函数签名
+```kotlin
+@Composable
+fun AppSplitIconButton(
+    imageVector: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    tooltip: String? = null,
+    menuTooltip: String? = null,
+    tier: AppIconButtonTier = AppIconButtonTier.COMPACT,
+    tint: Color? = null,
+    enabled: Boolean = true,
+    isLoading: Boolean = false,
+    menuTitle: String? = null,
+    menuContentWidthDp: Dp? = 180.dp,
+    menuContent: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit
+)
+```
+
+---
+
 ## 3. 统一浮动菜单与下拉选择族 (`AppDropdownMenu` / `AppDropdownSelect` / `AppMenu`)
 
 - **包名**：`com.uiforge.ui.component`

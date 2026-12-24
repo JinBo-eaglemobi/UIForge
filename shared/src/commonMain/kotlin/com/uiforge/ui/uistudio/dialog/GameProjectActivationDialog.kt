@@ -67,18 +67,23 @@ fun GameProjectActivationDialog(
     val spacing = LocalAppSpacing.current
     val state = viewModel.state
     val currentProject = state.project
+    val existingGamePath = currentProject?.gameProjectPath
+        ?.replace('\\', '/')
+        ?.trimEnd('/')
+        ?.takeIf { it.isNotBlank() }
+    val hasBoundGameProject = existingGamePath != null
+
     val initialProjectName = currentProject?.projectId ?: "NewGameProject"
-    val defaultProjectName = if (currentProject?.gameProjectPath.isNullOrBlank()) {
-        "${initialProjectName}_Runtime"
+    val defaultProjectName = if (existingGamePath != null) {
+        existingGamePath.substringAfterLast('/', "").ifBlank { initialProjectName }
     } else {
-        initialProjectName
+        "${initialProjectName}_Runtime"
     }
 
     var inputProjectName by remember { mutableStateOf(defaultProjectName) }
     var inputParentPath by remember {
-        val existingPath = currentProject?.gameProjectPath?.replace('\\', '/')
-        val defaultParent = if (!existingPath.isNullOrBlank()) {
-            existingPath.substringBeforeLast('/', "").ifBlank { existingPath }
+        val defaultParent = if (existingGamePath != null) {
+            existingGamePath.substringBeforeLast('/', "").ifBlank { existingGamePath }
         } else {
             val sanitized = (currentProject?.projectId ?: initialProjectName).trim().replace(" ", "_")
             (currentProject?.projectDir?.takeIf { it.isNotBlank() }
@@ -182,13 +187,6 @@ fun GameProjectActivationDialog(
         } else null
     }
 
-    LaunchedEffect(inspection?.detectedName) {
-        val detected = inspection?.detectedName
-        if (!detected.isNullOrBlank() && inputProjectName == defaultProjectName) {
-            inputProjectName = detected
-        }
-    }
-
     val isCompleteProjectTop = inspection?.kind == GameProjectKind.COMPLETE_PROJECT
     val isAlreadyActivatedTop = inspection?.kind == GameProjectKind.ALREADY_ACTIVATED
     val isGithubTokenRequired = !isAlreadyActivatedTop && !isCompleteProjectTop
@@ -209,6 +207,7 @@ fun GameProjectActivationDialog(
     AppDraggableAlertDialog(
         onDismissRequest = { if (!isActivating) viewModel.gameExport.dismissGameActivationDialog() },
         modifier = modifier.width(dialogWidth),
+        showScrim = false,
         title = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
@@ -263,6 +262,7 @@ fun GameProjectActivationDialog(
                         inputParentPath = inputParentPath, onParentPathChange = { inputParentPath = it },
                         finalProjectDirectory = finalProjectDirectory, isPathValid = isPathValid,
                         pathErrorMsg = pathErrorMsg, isActivating = isActivating, inspection = inspection,
+                        isProjectLocked = hasBoundGameProject,
                         showInspectionCard = false,
                         onPickDirectory = dirPicker, onCopyFullPath = { text, toast -> copyToClipboard(text, toast) }
                     )

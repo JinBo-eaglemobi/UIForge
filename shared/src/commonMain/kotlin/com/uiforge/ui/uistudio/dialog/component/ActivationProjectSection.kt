@@ -41,6 +41,8 @@ import uiforge.composeapp.generated.resources.*
  * 1. 项目名称与宿主机保存父目录输入表单（支持目录选择与快速清空）；
  * 2. 完整物理路径概览指示条（支持选中文本与一键复制）；
  * 3. 智能工程特征检测结果卡片（成熟工程 / 已有源码 / 全新脚手架）与路径校验错误提示。
+ *
+ * 当 `isProjectLocked == true`（已绑定/已创建游戏工程）时，项目名称与保存目录禁止再次编辑。
  */
 @Composable
 fun ActivationProjectSection(
@@ -56,11 +58,13 @@ fun ActivationProjectSection(
     onPickDirectory: () -> Unit,
     onCopyFullPath: (String, String) -> Unit,
     showInspectionCard: Boolean = true,
+    isProjectLocked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
     val labelWidth = spacing.inspectorLabelWidth + spacing.small
     val copiedFullPathMsg = stringResource(Res.string.game_activation_toast_copy_full_path)
+    val isFieldEditable = !isActivating && !isProjectLocked
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -85,7 +89,8 @@ fun ActivationProjectSection(
                     value = inputProjectName,
                     onValueChange = onProjectNameChange,
                     singleLine = true,
-                    enabled = !isActivating,
+                    enabled = isFieldEditable,
+                    readOnly = isProjectLocked,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -106,14 +111,15 @@ fun ActivationProjectSection(
                     },
                     singleLine = true,
                     isError = !isPathValid,
-                    enabled = !isActivating,
+                    enabled = isFieldEditable,
+                    readOnly = isProjectLocked,
                     trailingIcon = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall),
                             modifier = Modifier.padding(end = spacing.extraSmall)
                         ) {
-                            if (inputParentPath.isNotEmpty() && !isActivating) {
+                            if (inputParentPath.isNotEmpty() && isFieldEditable) {
                                 AppIconButton(
                                     imageVector = Icons.Default.Clear,
                                     onClick = { onParentPathChange("") },
@@ -126,7 +132,7 @@ fun ActivationProjectSection(
                                 onClick = onPickDirectory,
                                 tier = AppIconButtonTier.COMPACT,
                                 tooltip = stringResource(Res.string.gp_form_save_path_pick),
-                                enabled = !isActivating
+                                enabled = isFieldEditable
                             )
                         }
                     },

@@ -561,6 +561,11 @@
     <string name="ui_studio_btn_run_preview_tip">在浏览器中运行与预览游戏</string>
     <string name="ui_studio_btn_compile_export">编译打包</string>
     <string name="ui_studio_btn_compile_export_tip">跳过缓存判定，按当前设定格式强制全量覆盖重新打包全部 UI 资源</string>
+    <string name="ui_studio_btn_run_menu_tip">更多编译与导出操作</string>
+    <string name="ui_studio_btn_compile_code">编译代码</string>
+    <string name="ui_studio_btn_compile_code_tip">缺依赖时自动安装并强制编译游戏代码</string>
+    <string name="ui_studio_btn_export_resources">导出资源</string>
+    <string name="ui_studio_btn_export_resources_tip">按当前设定格式强制全量覆盖导出全部 UI 资源</string>
     <string name="game_activation_dialog_title">激活游戏项目</string>
     <string name="game_activation_dialog_desc">为游戏项目初始化脚手架、环境、依赖与构建流水线。</string>
     <string name="game_activation_field_project_name">游戏项目名称</string>

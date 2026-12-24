@@ -117,6 +117,7 @@ class GameExportDelegate(
                     )
                     PendingExportAction.RunPreview -> proj
                     PendingExportAction.CompileExport -> proj
+                    PendingExportAction.CompileCode -> proj
                 }
                 repo.saveTemplate(targetProj.projectId, targetProj, unloadedPageIds = state.unloadedPageIds)
                 viewport.saveViewportCache(targetProj.projectId)
@@ -138,6 +139,7 @@ class GameExportDelegate(
             when (action) {
                 PendingExportAction.RunPreview -> executeRunPreview(repo)
                 PendingExportAction.CompileExport -> executeCompileExport(repo)
+                PendingExportAction.CompileCode -> executeCompileCode()
                 is PendingExportAction.ExportAndPreview -> executeExportAndPreview(
                     targetDir = action.targetDir,
                     exportConfig = action.exportConfig,
@@ -425,7 +427,7 @@ class GameExportDelegate(
         }
 
         if (scaffoldBridge.isGameProjectActivated(gamePath)) {
-            if (state.isRunningPreview || state.isCompilingExport) return
+            if (state.isRunningPreview || state.isCompilingExport || state.isCompilingCode) return
             if (state.hasUnsavedChanges) {
                 state = state.copy(pendingExportAction = PendingExportAction.RunPreview)
                 return
@@ -444,7 +446,7 @@ class GameExportDelegate(
     ) {
         val proj = state.project ?: return
         val gamePath = proj.gameProjectPath ?: return
-        if (state.isRunningPreview || state.isCompilingExport) return
+        if (state.isRunningPreview || state.isCompilingExport || state.isCompilingCode) return
         state = state.copy(isRunningPreview = true)
         BackgroundTaskManager.startTask(
             id = "gp_run_preview",
@@ -528,6 +530,7 @@ class GameExportDelegate(
             BackgroundTaskManager.updateTask("gp_run_preview", detail = "正在校验并编译源码...", progress = 0.75f)
             val compileResult = scaffoldBridge.compileGameSourceIfNeeded(
                 gameRootDirPath = gamePath,
+                force = false,
                 onLog = { line -> BackgroundTaskManager.appendLog("gp_run_preview", line) }
             )
             if (compileResult.isFailure) {
@@ -547,7 +550,7 @@ class GameExportDelegate(
                     didExport && didCompile -> "UI 资源已同步且源码编译完成，正在打开预览"
                     didCompile -> "源码编译完成，正在打开预览"
                     didExport -> "UI 资源已同步，正在打开预览"
-                    else -> "资源与源码均为最新，直接打开预览"
+                    else -> "资源与源码均为最新，已打开预览"
                 }
                 Toast.show(statusMsg, ToastType.SUCCESS)
                 BackgroundTaskManager.completeTask("gp_run_preview", statusMsg)
@@ -570,9 +573,9 @@ class GameExportDelegate(
     }
 
     /**
-     * 点击【强制全量编译导出】核心处理流程：
+     * 点击【强制导出 UI 资源】核心处理流程：
      * 1. 检查关联路径与导出配置，若未配置则唤起激活向导；
-     * 2. 若工程已激活：防重入检查、未保存修改挂起确认或直接异步全量导出与编译；
+     * 2. 若工程已激活：防重入检查、未保存修改挂起确认或直接异步全量覆盖导出 UI 资源；
      * 3. 若未激活则唤起激活向导。
      */
     fun onCompileExportClicked(repo: TemplateRepository) {
@@ -585,7 +588,7 @@ class GameExportDelegate(
         }
 
         if (scaffoldBridge.isGameProjectActivated(gamePath)) {
-            if (state.isRunningPreview || state.isCompilingExport) return
+            if (state.isRunningPreview || state.isCompilingExport || state.isCompilingCode) return
             if (state.hasUnsavedChanges) {
                 state = state.copy(pendingExportAction = PendingExportAction.CompileExport)
                 return
@@ -604,11 +607,11 @@ class GameExportDelegate(
     ) {
         val proj = state.project ?: return
         val gamePath = proj.gameProjectPath ?: return
-        if (state.isRunningPreview || state.isCompilingExport) return
+        if (state.isRunningPreview || state.isCompilingExport || state.isCompilingCode) return
         state = state.copy(isCompilingExport = true)
         BackgroundTaskManager.startTask(
             id = "gp_compile_export",
-            title = "强制全量编译导出",
+            title = "强制导出 UI 资源",
             detail = "正在从磁盘读取最新源文件...",
             category = BackgroundTaskCategory.GAME_PROJECT,
             progress = 0.15f
@@ -680,33 +683,88 @@ class GameExportDelegate(
                 publishExportNotice("UI 资源导出完成，但存在 $exportWarningCount 个布局警告，请在后台任务查看明细", ToastType.WARNING)
             }
 
-            BackgroundTaskManager.updateTask("gp_compile_export", detail = "正在校验并编译源码...", progress = 0.75f)
-            val compileResult = scaffoldBridge.compileGameSourceIfNeeded(
-                gameRootDirPath = gamePath,
-                onLog = { line -> BackgroundTaskManager.appendLog("gp_compile_export", line) }
-            )
-            if (compileResult.isFailure) {
-                val err = compileResult.exceptionOrNull()
-                val msg = "源码编译失败: ${err?.message ?: "未知错误"}"
-                AppLogger.e("GameExportDelegate", "executeCompileExport 源码编译失败 (gamePath=$gamePath): ${err?.message ?: "未知错误"}", err)
-                Toast.show(msg, ToastType.ERROR)
-                BackgroundTaskManager.failTask("gp_compile_export", msg)
-                return
-            }
-            val didCompile = compileResult.getOrDefault(false)
-
-            val successMsg = "已按 ${exportCfg.format.name} 格式强制全量覆盖导出" + (if (didCompile) "并完成源码编译" else "")
+            val successMsg = "已按 ${exportCfg.format.name} 格式强制全量覆盖导出 UI 资源"
             Toast.show(successMsg, ToastType.SUCCESS)
             BackgroundTaskManager.completeTask("gp_compile_export", successMsg)
         } catch (e: CancellationException) {
             BackgroundTaskManager.cancelTask("gp_compile_export", "已取消")
             throw e
         } catch (e: Exception) {
-            Toast.show("编译导出异常: ${e.message ?: "未知错误"}", ToastType.ERROR)
-            BackgroundTaskManager.failTask("gp_compile_export", e.message ?: "编译导出异常")
+            Toast.show("导出 UI 资源异常: ${e.message ?: "未知错误"}", ToastType.ERROR)
+            BackgroundTaskManager.failTask("gp_compile_export", e.message ?: "导出 UI 资源异常")
             throw e
         } finally {
             state = state.copy(isCompilingExport = false)
+        }
+    }
+
+    /**
+     * 点击【编译代码】核心处理流程：
+     * 1. 检查关联路径与导出配置，若未配置则唤起激活向导；
+     * 2. 若工程未激活，同样唤起激活向导；
+     * 3. 若工程已激活：防重入检查，纯代码编译，不导出 UI 资源，不触发未保存页面导出确认。
+     */
+    fun onCompileCodeClicked() {
+        val proj = state.project ?: return
+        val gamePath = proj.gameProjectPath
+
+        if (gamePath.isNullOrBlank() || proj.exportConfig == null) {
+            showGameActivationDialog()
+            return
+        }
+
+        if (scaffoldBridge.isGameProjectActivated(gamePath)) {
+            if (state.isRunningPreview || state.isCompilingExport || state.isCompilingCode) return
+            scope.launch {
+                executeCompileCode()
+            }
+            return
+        }
+        showGameActivationDialog()
+    }
+
+    private suspend fun executeCompileCode() {
+        val proj = state.project ?: return
+        val gamePath = proj.gameProjectPath ?: return
+        if (state.isRunningPreview || state.isCompilingExport || state.isCompilingCode) return
+        state = state.copy(isCompilingCode = true)
+        BackgroundTaskManager.startTask(
+            id = "gp_compile_code",
+            title = "编译游戏代码",
+            detail = "正在检查依赖并强制编译...",
+            category = BackgroundTaskCategory.GAME_PROJECT,
+            progress = 0.2f
+        )
+
+        try {
+            val compileResult = scaffoldBridge.compileGameSourceIfNeeded(
+                gameRootDirPath = gamePath,
+                force = true,
+                onLog = { line -> BackgroundTaskManager.appendLog("gp_compile_code", line) }
+            )
+            if (compileResult.isFailure) {
+                val err = compileResult.exceptionOrNull()
+                val msg = "代码编译失败: ${err?.message ?: "未知错误"}"
+                AppLogger.e("GameExportDelegate", "executeCompileCode 失败 (gamePath=$gamePath): ${err?.message ?: "未知错误"}", err)
+                Toast.show(msg, ToastType.ERROR)
+                BackgroundTaskManager.failTask("gp_compile_code", msg)
+                return
+            }
+
+            val successMsg = "游戏代码编译完成"
+            Toast.show(successMsg, ToastType.SUCCESS)
+            BackgroundTaskManager.completeTask("gp_compile_code", successMsg)
+        } catch (e: CancellationException) {
+            BackgroundTaskManager.cancelTask("gp_compile_code", "已取消")
+            throw e
+        } catch (e: Exception) {
+            val msg = "代码编译异常: ${e.message ?: "未知错误"}"
+            AppLogger.e("GameExportDelegate", "executeCompileCode 异常 (gamePath=$gamePath)", e)
+            Toast.show(msg, ToastType.ERROR)
+            BackgroundTaskManager.failTask("gp_compile_code", msg)
+            throw e
+        } finally {
+            state = state.copy(isCompilingCode = false)
         }
     }
 

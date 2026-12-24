@@ -81,10 +81,12 @@ class JvmGameScaffoldBridge : GameScaffoldBridge {
 
     override suspend fun compileGameSourceIfNeeded(
         gameRootDirPath: String,
+        force: Boolean,
         onLog: (String) -> Unit
     ): Result<Boolean> =
         GameScaffoldService.compileGameSourceIfNeeded(
             gameRootDir = File(gameRootDirPath),
+            force = force,
             onLog = onLog
         )
 
