@@ -49,8 +49,8 @@ triggers:
      - **禁止用脚本创建/覆盖素材库文件或 `asset_library.json`**：修图、裁切、重切必须走 `save_image_to_asset_library` / `import_asset_sheet_pipeline` / `edit_view_layout` 等官方工具，`execute_script` 仅限只读分析（测量、统计、计算）；系统会在每次脚本执行后校验素材完整性并修复被外部改写的哈希，但这是纠偏兜底而绝非许可；
      - **禁止用暴力像素脚本做相似度对比并据此宣称还原度**：还原结论必须以 `compose_page_screenshot` 回传的渲染图做视觉对比为依据，结论须与视觉证据一致。
 3. **合法图元、列表复用与动态文本契约**：
-   - 排版组装时图元 `type` 仅使用合法集合：`BUTTON`, `VIEW`, `TEXT`, `IMAGE`, `LIST`, `SPINE`, `COMBO_BOX`, `PROGRESS_BAR`, `POPUP_MENU`, `LOADER`, `SCROLL_BAR`, `SLIDER`, `INPUT`。
-   - 图片图元绑定唯一 `assetHash`，可复用子界面通过 `type: "VIEW"` 配合 `targetPageId` 引用；动态数字与可配置文案使用 `TEXT` 图元独立呈现，与底图分离。
+   - 排版组装时图元 `type` 仅使用合法集合：`BUTTON`, `COMPONENT`（兼容别名 `VIEW`）, `TEXT`, `IMAGE`, `LIST`, `SPINE`, `COMBO_BOX`, `PROGRESS_BAR`, `POPUP_MENU`, `LOADER`, `SCROLL_BAR`, `SLIDER`, `INPUT`, `GRAPH`, `GROUP`, `MOVIE_CLIP`, `FLEXBOX`, `LABEL`, `TREE`, `SHADER_GRAPH`。
+   - 图片图元绑定唯一 `assetHash`，可复用子界面通过 `type: "COMPONENT"` 配合 `targetPageId` 引用；动态数字与可配置文案使用 `TEXT` 图元独立呈现，与底图分离。
    - **单模板复用与临时页面清理铁律**：`SlotItem`、`SlotListItem` 等可复用子项仅建唯一 1 份模板页面，多实例预览通过 `LIST.properties.listItems`（填入 `url`/`title`/`icon`）驱动画布与截图展开；若为特定截图效果临时创建了辅助页面，**截图完成后必须调用 `edit_view_layout(mode="DELETE_PAGE", viewName="...")` 清理删除，严禁残留在工程内**。
 4. **外部参考缺省自主推断契约**：
    - 特定游戏品类的规范文档（如 `slot_game_ui_spec`）仅在实际存在且可读时作为增强约束按需加载；缺失时直接依据参考图结构特征与通用游戏 UI 分层架构自主推断节点层级与命名并推进闭环。

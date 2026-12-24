@@ -238,7 +238,7 @@ UIForge/
     - `default_ai_models.json`：AI 模型目录与角色默认映射出厂底包
     - `default_tool_gates.json`：外置模型-工具门禁默认规则底包（支持 `~/.uiforge/models/tool_gates.json` 覆盖）
     - `HELP.md`：应用内帮助文档
-    - `prompts/`（10 个）：`ui_studio_agent_prompt.md`、`MATTING_FRIENDLY_PROMPT_SPEC.md`、`matting_presets.json`、`gemini_image_gen.txt`、`ai_optimize_prompt.txt`、`optimize_instruction_{zh,en}.txt`、`normalize_asset_sheet.txt`、`normalize_asset_sheet_user.txt`、`detect_asset_sheet_coords.txt`
+    - `prompts/`（9 个）：`ui_studio_agent_prompt.md`、`matting_presets.json`、`gemini_image_gen.txt`、`ai_optimize_prompt.txt`、`optimize_instruction_{zh,en}.txt`、`normalize_asset_sheet.txt`、`normalize_asset_sheet_user.txt`、`detect_asset_sheet_coords.txt`
     - `scripts/remove_bg.py`：RemBG 本地智能去背脚本
     - `skills/`：`builtin_skills.json`、`{transparent_image_generation, pure_code_ui_creation, slot_game_ui_spec, reference_ui_reconstruction}/SKILL.md`
 - **`shared/src/commonMain/resources/`**：

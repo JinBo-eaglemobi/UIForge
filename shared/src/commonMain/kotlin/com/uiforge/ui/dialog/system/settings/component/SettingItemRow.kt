@@ -1,6 +1,7 @@
 package com.uiforge.ui.dialog.system.settings.component
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,11 +19,12 @@ import com.uiforge.ui.theme.LocalAppSpacing
  *
  * 核心设计范式：
  * 1. 【带功能介绍项 (subtitle != null)】：
- *    - 第一行：左侧标题与右侧操作控件直接同行左右对称对齐，高度紧凑（仅约 28dp~32dp）；
- *    - 第二行：功能介绍与说明文案完全独立整行舒展展开（Full-Width Description），充分利用全宽，
- *      文字 1~2 行自然平铺，彻底消除横向狭窄挤压与垂直虚高空洞；
+ *    - 外层左右对齐两列容器，右侧操作控件在整个单项（标题+说明）总高度内严格垂直居中；
+ *    - 左侧垂直列依次排布加粗标题与功能说明，间距适度紧凑，文本平铺舒展；
  * 2. 【无功能介绍的纯属性项 (subtitle == null)】：
- *    - 纯单行双列绝对垂直共线，右侧控件统一设置 320dp 黄金比例限宽，左右对称。
+ *    - 纯单行双列绝对垂直居中对齐，左右对称；
+ * 3. 【暗线分隔 (showBottomDivider)】：
+ *    - 底部支持按需绘制超细半透明水平分隔线，在列表卡片内形成雅致流线分界。
  */
 @Composable
 fun SettingItemRow(
@@ -31,6 +33,7 @@ fun SettingItemRow(
     subtitle: String? = null,
     controlMaxWidth: Dp = 320.dp,
     tooltip: String? = null,
+    showBottomDivider: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
     val spacing = LocalAppSpacing.current
@@ -40,22 +43,64 @@ fun SettingItemRow(
         MaterialTheme.typography.bodyMedium
     }
 
-    if (!subtitle.isNullOrBlank()) {
-        // ── 带功能介绍项：整行独立舒展范式 ──
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .then(if (tooltip != null) Modifier.tip(tooltip) else Modifier)
-                .padding(vertical = 3.dp)
-        ) {
-            // 第一行：标题 + 右侧操作控件 (同行左右对称)
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (!subtitle.isNullOrBlank()) {
+            // ── 带功能介绍项：整行左右对齐 + 右侧控件整体垂直居中范式 ──
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .then(if (tooltip != null) Modifier.tip(tooltip) else Modifier)
+                    .padding(vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 左侧标题与说明列
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = spacing.medium)
+                ) {
+                    Text(
+                        text = title,
+                        style = dynamicTitleStyle.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            lineHeight = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)
+                        ),
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+
+                // 右侧操作控件 (整体垂直居中)
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.widthIn(max = controlMaxWidth),
+                    content = content
+                )
+            }
+        } else {
+            // ── 无功能介绍项：纯单行双列绝对垂直共线范式 ──
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 40.dp)
+                    .then(if (tooltip != null) Modifier.tip(tooltip) else Modifier)
+                    .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = title,
+                    maxLines = 1,
+                    softWrap = false,
                     style = dynamicTitleStyle.copy(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -70,44 +115,12 @@ fun SettingItemRow(
                     content = content
                 )
             }
-
-            // 第二行：功能介绍整行独立展开 (充裕全宽，致密平铺)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    lineHeight = 16.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f)
-                ),
-                modifier = Modifier.fillMaxWidth().padding(top = 1.dp)
-            )
         }
-    } else {
-        // ── 无功能介绍项：纯单行双列绝对垂直共线范式 ──
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = 32.dp)
-                .then(if (tooltip != null) Modifier.tip(tooltip) else Modifier)
-                .padding(vertical = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                maxLines = 1,
-                softWrap = false,
-                style = dynamicTitleStyle.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
-                modifier = Modifier.weight(1f).padding(end = spacing.medium)
-            )
 
-            Row(
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.widthIn(min = 280.dp, max = controlMaxWidth),
-                content = content
+        if (showBottomDivider) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
             )
         }
     }

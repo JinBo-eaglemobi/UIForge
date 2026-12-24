@@ -430,7 +430,7 @@ object GameUiExportService {
             val relPath = "${dirs.layoutDirRelToBuild}/${p.id}.$ext"
             if (isBinary) {
                 val rawBytes = pageJson.toString().toByteArray(Charsets.UTF_8)
-                outFile.writeBytes(packBinaryBundle(rawBytes))
+                outFile.writeBytes(packBinaryBundle(rawBytes, compress = exportConfig.binaryCompress, encrypt = exportConfig.binaryEncrypt))
             } else {
                 outFile.writeText(jsonSerializer.encodeToString(pageJson), Charsets.UTF_8)
             }
@@ -462,7 +462,7 @@ object GameUiExportService {
             val relPath = "${dirs.layoutDirRelToBuild}/$safeFolderName.$ext"
             if (isBinary) {
                 val rawBytes = packageBundle.toString().toByteArray(Charsets.UTF_8)
-                outFile.writeBytes(packBinaryBundle(rawBytes))
+                outFile.writeBytes(packBinaryBundle(rawBytes, compress = exportConfig.binaryCompress, encrypt = exportConfig.binaryEncrypt))
             } else {
                 outFile.writeText(jsonSerializer.encodeToString(packageBundle), Charsets.UTF_8)
             }
@@ -798,39 +798,53 @@ if (mainPanel && fgui.GRoot && fgui.GRoot.inst) {
     )
 
     /**
-     * 将原始合包 JSON 字节流压缩并加密为与 TypeScriptLib `bundle-layouts.js` 完全对齐的二进制文件流 (ui_bundle.bin)。
-     * 采用 Raw Deflate 压缩 + AES-256-ECB 加密，无文件头。
+     * 将原始合包 JSON 字节流打包为与 TypeScriptLib `bundle-layouts.js` 的 `encodePayload` 完全对齐的二进制文件流 (ui_bundle.bin)。
+     * 支持可选 Raw Deflate 压缩与 AES-256-ECB 加密，无文件头。
+     *
+     * @param rawJsonBytes 待打包的原始 JSON 字节数组
+     * @param key AES-256 加密密钥（默认 DEFAULT_BUNDLE_KEY）
+     * @param compress 是否启用 Raw Deflate 压缩（默认 true）
+     * @param encrypt 是否启用 AES-256-ECB 加密（默认 true）
      */
     fun packBinaryBundle(
         rawJsonBytes: ByteArray,
-        key: String = DEFAULT_BUNDLE_KEY
+        key: String = DEFAULT_BUNDLE_KEY,
+        compress: Boolean = true,
+        encrypt: Boolean = true
     ): ByteArray {
-        val deflater = Deflater(Deflater.BEST_COMPRESSION, true)
-        deflater.setInput(rawJsonBytes)
-        deflater.finish()
+        var payload = rawJsonBytes
+        if (compress) {
+            val deflater = Deflater(Deflater.BEST_COMPRESSION, true)
+            deflater.setInput(payload)
+            deflater.finish()
 
-        val compBuffer = ByteArray(rawJsonBytes.size.coerceAtLeast(1024))
-        val compStream = ByteArrayOutputStream()
-        while (!deflater.finished()) {
-            val count = deflater.deflate(compBuffer)
-            compStream.write(compBuffer, 0, count)
-        }
-        deflater.end()
-        val compressedBytes = compStream.toByteArray()
-
-        val rawKey = key.toByteArray(Charsets.UTF_8)
-        val keyBuf = ByteArray(32)
-        for (i in 0 until 32) {
-            keyBuf[i] = if (rawKey.isNotEmpty()) {
-                ((rawKey[i % rawKey.size].toInt() and 0xFF) xor ((i * 17) and 0xFF)).toByte()
-            } else {
-                ((i * 17) and 0xFF).toByte()
+            val compBuffer = ByteArray(payload.size.coerceAtLeast(1024))
+            val compStream = ByteArrayOutputStream()
+            while (!deflater.finished()) {
+                val count = deflater.deflate(compBuffer)
+                compStream.write(compBuffer, 0, count)
             }
+            deflater.end()
+            payload = compStream.toByteArray()
         }
 
-        val cipher = Cipher.getInstance("AES/ECB/PKCS5Padding")
-        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBuf, "AES"))
-        return cipher.doFinal(compressedBytes)
+        if (encrypt) {
+            val rawKey = key.toByteArray(Charsets.UTF_8)
+            val keyBuf = ByteArray(32)
+            for (i in 0 until 32) {
+                keyBuf[i] = if (rawKey.isNotEmpty()) {
+                    ((rawKey[i % rawKey.size].toInt() and 0xFF) xor ((i * 17) and 0xFF)).toByte()
+                } else {
+                    ((i * 17) and 0xFF).toByte()
+                }
+            }
+
+            val cipher = Cipher.getInstance("AES/ECB/PKCS5Padding")
+            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBuf, "AES"))
+            payload = cipher.doFinal(payload)
+        }
+
+        return payload
     }
 
     /**

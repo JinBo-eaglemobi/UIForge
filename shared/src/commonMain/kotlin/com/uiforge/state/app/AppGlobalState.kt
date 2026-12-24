@@ -29,6 +29,7 @@ import com.uiforge.model.app.LayoutMode
  * @property frameDropMonitorEnabled 是否开启全平台通用掉帧监控与堆栈采样
  * @property hasCompletedOnboarding 是否已完成首次启动引导向导
  * @property showOnboardingWizard 是否正在展示首次启动引导向导弹窗
+ * @property updateCheckIntervalMinutes 自动检查更新的运行时间间隔（分钟，0为永不检查，默认 10）
  */
 data class AppGlobalState(
     val currentScreen: AppScreen = AppScreen.HOME,
@@ -52,5 +53,6 @@ data class AppGlobalState(
     val showFpsHud: Boolean = false,
     val frameDropMonitorEnabled: Boolean = false,
     val hasCompletedOnboarding: Boolean = true,
-    val showOnboardingWizard: Boolean = false
+    val showOnboardingWizard: Boolean = false,
+    val updateCheckIntervalMinutes: Int = 10
 )

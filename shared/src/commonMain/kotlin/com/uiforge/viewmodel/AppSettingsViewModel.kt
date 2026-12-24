@@ -24,6 +24,7 @@ class AppSettingsViewModel(
         const val KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS = "BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS"
         const val KEY_SHOW_FPS_HUD = "SHOW_FPS_HUD"
         const val KEY_FRAME_DROP_MONITOR_ENABLED = "FRAME_DROP_MONITOR_ENABLED"
+        const val KEY_UPDATE_CHECK_INTERVAL_MINUTES = "update_check_interval_minutes"
     }
 
     /**
@@ -223,6 +224,23 @@ class AppSettingsViewModel(
      */
     suspend fun getMaxHistorySteps(): Int {
         return configManager.loadKey("CANVAS_MAX_HISTORY_STEPS")?.toIntOrNull()?.coerceIn(10, 2000) ?: 500
+    }
+
+    /**
+     * 保存自动检查更新间隔（0..1440 分钟，默认 10）
+     */
+    fun saveUpdateCheckIntervalMinutes(minutes: Int) {
+        val safeMinutes = minutes.coerceIn(0, 1440)
+        viewModelScope.launch {
+            configManager.saveKey(KEY_UPDATE_CHECK_INTERVAL_MINUTES, safeMinutes.toString())
+        }
+    }
+
+    /**
+     * 获取自动检查更新间隔（0..1440 分钟，默认 10）
+     */
+    suspend fun getUpdateCheckIntervalMinutes(): Int {
+        return configManager.loadKey(KEY_UPDATE_CHECK_INTERVAL_MINUTES)?.toIntOrNull()?.coerceIn(0, 1440) ?: 10
     }
 
     /**

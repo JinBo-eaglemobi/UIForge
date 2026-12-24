@@ -195,6 +195,9 @@ class AppViewModel(
         val frameDropMonitorEnabled = configManager.loadKey(
             AppSettingsViewModel.KEY_FRAME_DROP_MONITOR_ENABLED
         )?.toBooleanStrictOrNull() ?: false
+        val updateCheckIntervalMinutes = configManager.loadKey(
+            AppSettingsViewModel.KEY_UPDATE_CHECK_INTERVAL_MINUTES
+        )?.toIntOrNull()?.coerceIn(0, 1440) ?: 10
 
         val minFps = configManager.loadKey(com.uiforge.model.FrameDropThresholdConfig.KEY_FRAME_DROP_MIN_FPS)?.toIntOrNull() ?: 20
         val maxMs = configManager.loadKey(com.uiforge.model.FrameDropThresholdConfig.KEY_FRAME_DROP_MAX_MS)?.toDoubleOrNull() ?: 50.0
@@ -256,6 +259,7 @@ class AppViewModel(
                     frameDropMonitorEnabled = frameDropMonitorEnabled,
                     hasCompletedOnboarding = isCompleted,
                     showOnboardingWizard = shouldShowWizard ?: it.globalState.showOnboardingWizard,
+                    updateCheckIntervalMinutes = updateCheckIntervalMinutes,
                     shortcuts = it.globalState.shortcuts + loadedShortcuts
                 )
             )
@@ -345,6 +349,21 @@ class AppViewModel(
                 configManager.saveKey(
                     AppSettingsViewModel.KEY_SHOW_FPS_HUD,
                     enabled.toString()
+                )
+            }
+        }
+    }
+
+    fun setUpdateCheckIntervalMinutes(minutes: Int) {
+        val safeMinutes = minutes.coerceIn(0, 1440)
+        _state.update {
+            it.copy(globalState = it.globalState.copy(updateCheckIntervalMinutes = safeMinutes))
+        }
+        cachedConfigManager?.let { configManager ->
+            viewModelScope.launch {
+                configManager.saveKey(
+                    AppSettingsViewModel.KEY_UPDATE_CHECK_INTERVAL_MINUTES,
+                    safeMinutes.toString()
                 )
             }
         }

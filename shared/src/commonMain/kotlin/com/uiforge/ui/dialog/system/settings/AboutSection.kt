@@ -3,6 +3,7 @@ package com.uiforge.ui.dialog.system.settings
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -10,6 +11,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -20,12 +23,15 @@ import com.uiforge.model.app.*
 import com.uiforge.ui.component.AppButton
 import com.uiforge.ui.component.AppButtonTier
 import com.uiforge.ui.component.AppButtonVariant
+import com.uiforge.ui.component.DropdownInputField
+import com.uiforge.ui.dialog.system.settings.component.SettingItemRow
 import com.uiforge.ui.theme.AppShapes
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.selectedBackground
 import com.uiforge.ui.theme.selectedBorder
 import com.uiforge.ui.theme.success
 import com.uiforge.utils.ChunkStatus
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /** 字节数人性化格式，供 IDM 下载监控行展示 */
@@ -45,6 +51,8 @@ private fun formatBytes(bytes: Long): String = when {
 @Composable
 fun AboutSection(
     updateViewModel: com.uiforge.viewmodel.AppUpdateViewModel,
+    updateCheckIntervalMinutes: Int = 10,
+    onUpdateCheckIntervalChange: (Int) -> Unit = {},
     onRerunOnboarding: (() -> Unit)? = null
 ) {
     val statusState by updateViewModel.status.collectAsState()
@@ -66,20 +74,18 @@ fun AboutSection(
                 modifier = Modifier.fillMaxWidth().padding(spacing.large),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // 流线微发光图标徽章
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.selectedBackground)
-                        .border(1.dp, MaterialTheme.colorScheme.selectedBorder, CircleShape),
-                    contentAlignment = Alignment.Center
+                // 真实应用图标容器
+                Surface(
+                    modifier = Modifier.size(56.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        modifier = Modifier.size(28.dp),
-                        tint = MaterialTheme.colorScheme.onSurface
+                    Image(
+                        painter = painterResource(Res.drawable.app_icon),
+                        contentDescription = stringResource(Res.string.app_name),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
 
@@ -333,6 +339,71 @@ fun AboutSection(
                             onClick = updateViewModel::checkForUpdates
                         )
                     }
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = spacing.small),
+                    thickness = 0.8.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                )
+
+                val intervalOptions = remember { listOf(0, 5, 10, 15, 30, 60, 120, 360, 720, 1440) }
+                val optionLabels = intervalOptions.associateWith { m ->
+                    when {
+                        m <= 0 -> stringResource(Res.string.update_check_interval_option_never)
+                        m % 60 == 0 -> stringResource(Res.string.update_check_interval_option_hours, m / 60, m)
+                        else -> stringResource(Res.string.update_check_interval_option_minutes, m)
+                    }
+                }
+                val currentFormattedLabel = when {
+                    updateCheckIntervalMinutes <= 0 -> stringResource(Res.string.update_check_interval_option_never)
+                    updateCheckIntervalMinutes % 60 == 0 -> stringResource(
+                        Res.string.update_check_interval_option_hours,
+                        updateCheckIntervalMinutes / 60,
+                        updateCheckIntervalMinutes
+                    )
+                    else -> stringResource(Res.string.update_check_interval_option_minutes, updateCheckIntervalMinutes)
+                }
+                var textBuffer by remember { mutableStateOf<String?>(null) }
+                val displayValue = textBuffer ?: currentFormattedLabel
+
+                SettingItemRow(
+                    title = stringResource(Res.string.update_check_interval_title),
+                    subtitle = stringResource(Res.string.update_check_interval_desc),
+                    showBottomDivider = false
+                ) {
+                    DropdownInputField<Int>(
+                        value = displayValue,
+                        onValueChange = { input ->
+                            val digits = input.filter { it.isDigit() }
+                            textBuffer = digits
+                            if (digits.isNotEmpty()) {
+                                digits.toIntOrNull()?.let { num ->
+                                    val clamped = num.coerceIn(0, 1440)
+                                    onUpdateCheckIntervalChange(clamped)
+                                }
+                            }
+                        },
+                        readOnly = false,
+                        items = intervalOptions,
+                        itemLabel = { m ->
+                            optionLabels[m] ?: if (m == updateCheckIntervalMinutes) currentFormattedLabel else "$m"
+                        },
+                        isSelected = { it == updateCheckIntervalMinutes },
+                        onItemSelected = { selected ->
+                            textBuffer = null
+                            val clamped = selected.coerceIn(0, 1440)
+                            onUpdateCheckIntervalChange(clamped)
+                        },
+                        placeholder = stringResource(Res.string.update_check_interval_placeholder),
+                        modifier = Modifier
+                            .widthIn(min = 160.dp, max = 220.dp)
+                            .onFocusChanged { focusState ->
+                                if (!focusState.isFocused) {
+                                    textBuffer = null
+                                }
+                            }
+                    )
                 }
             }
         }

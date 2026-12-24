@@ -80,6 +80,7 @@
 | **AI 多模态生图、智能体对话、`@` 提及与四层载荷** | `docs/06_ai_multimodal_and_agent_chat.md` |
 | **游戏工程创建向导、Web 热预览与 UIFactory 静态导出** | `docs/07_game_project_pipeline_and_export.md` |
 | **Design Tokens（尺寸位置百分比缓存、弹窗宽度/颜色/字阶/间距）与单实体规范** | `docs/08_design_system_and_ui_components.md` + `docs/rules/ui-design-contract.md` |
+| **图标尺寸阶梯、例外清单、宽高限制与百分比优先校验** | `docs/rules/icon-and-sizing-contract.md` |
 | **公共组件：按钮与下拉菜单 (`AppButton` / `AppIconButton` / `AppMenu` / `AppDropdown*`)** | `docs/components/01_buttons_and_menus.md` |
 | **公共组件：输入控件、检查器行与设置面板 (`NumberOutlinedTextField` / `Inspector*` / `Setting*`)** | `docs/components/02_inputs_and_inspectors.md` |
 | **公共组件：可拖拽弹窗、确认流、Crash 接管与反馈 (`AppConfirmDialog` / `Toast` / `tip`)** | `docs/components/03_dialogs_and_feedback.md` |

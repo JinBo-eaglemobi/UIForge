@@ -104,7 +104,8 @@ fun AISettings(
             val currentFlavorLabel = if (isZh) globalState.apiFlavor.displayNameZh else globalState.apiFlavor.displayNameEn
             SettingItemRow(
                 title = stringResource(Res.string.settings_api_flavor_title),
-                subtitle = "选择下一代 Interactions 实时交互协议或传统 GenerateContent"
+                subtitle = "选择下一代 Interactions 实时交互协议或传统 GenerateContent",
+                showBottomDivider = false
             ) {
                 DropdownInputField(
                     value = currentFlavorLabel,
@@ -334,7 +335,8 @@ fun AISettings(
             val retryOptions = listOf(0, 1, 2, 3, 5, 10)
             SettingItemRow(
                 title = "生图任务请求重试",
-                subtitle = "独立文生图与切片重构任务失败时的自动重试次数 (出厂默认 3 次)"
+                subtitle = "独立文生图与切片重构任务失败时的自动重试次数 (出厂默认 3 次)",
+                showBottomDivider = false
             ) {
                 DropdownInputField(
                     value = "${globalState.maxRetries} 次",
@@ -399,7 +401,8 @@ fun AISettings(
 
             SettingItemRow(
                 title = "AI 会话网络抖动重试",
-                subtitle = "AI 对话与 Agent 遇到网络抖动或超时时的自动续跑上限 (出厂默认 10 次，填 0 不重试)"
+                subtitle = "AI 对话与 Agent 遇到网络抖动或超时时的自动续跑上限 (出厂默认 10 次，填 0 不重试)",
+                showBottomDivider = false
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -469,7 +472,8 @@ fun AISettings(
 
             SettingItemRow(
                 title = stringResource(Res.string.settings_allow_ai_image_gen_auto_exec_title),
-                subtitle = stringResource(Res.string.settings_allow_ai_image_gen_auto_exec_desc)
+                subtitle = stringResource(Res.string.settings_allow_ai_image_gen_auto_exec_desc),
+                showBottomDivider = false
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

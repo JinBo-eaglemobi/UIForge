@@ -28,14 +28,16 @@ fun ShortcutSettings(
     ) {
         // ── 1. 历史操作分组 ──
         SettingSectionCard(title = "历史撤销与重做") {
-            listOf(ShortcutAction.UNDO, ShortcutAction.REDO).forEach { action ->
+            val historyActions = listOf(ShortcutAction.UNDO, ShortcutAction.REDO)
+            historyActions.forEachIndexed { index, action ->
                 ShortcutSettingRow(
                     action = action,
                     globalShortcuts = globalState.shortcuts,
                     onSave = { key ->
                         settingsViewModel.saveShortcut(action, key)
                         appViewModel.updateShortcutState(action, key)
-                    }
+                    },
+                    showBottomDivider = index < historyActions.lastIndex
                 )
             }
         }
@@ -48,23 +50,26 @@ fun ShortcutSettings(
                 onSave = { key ->
                     settingsViewModel.saveShortcut(ShortcutAction.SAVE, key)
                     appViewModel.updateShortcutState(ShortcutAction.SAVE, key)
-                }
+                },
+                showBottomDivider = false
             )
         }
 
         // ── 3. 图层编辑分组 ──
         SettingSectionCard(title = "图层编辑") {
-            listOf(
+            val layerActions = listOf(
                 ShortcutAction.COPY, ShortcutAction.PASTE, ShortcutAction.CUT,
                 ShortcutAction.RENAME, ShortcutAction.DELETE
-            ).forEach { action ->
+            )
+            layerActions.forEachIndexed { index, action ->
                 ShortcutSettingRow(
                     action = action,
                     globalShortcuts = globalState.shortcuts,
                     onSave = { key ->
                         settingsViewModel.saveShortcut(action, key)
                         appViewModel.updateShortcutState(action, key)
-                    }
+                    },
+                    showBottomDivider = index < layerActions.lastIndex
                 )
             }
         }

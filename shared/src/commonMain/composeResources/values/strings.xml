@@ -149,6 +149,12 @@
     <string name="update_dev_mode_desc">Running local source code and debug agent. Version update checks are exempted.</string>
     <string name="update_force_check_action">Force Check</string>
     <string name="update_dev_badge">DEV</string>
+    <string name="update_check_interval_title">Check for updates interval</string>
+    <string name="update_check_interval_desc">Interval in minutes (0 = never check, max 1440 = 24 hours). Default: 10.</string>
+    <string name="update_check_interval_placeholder">0–1440 min</string>
+    <string name="update_check_interval_option_never">0 (Never)</string>
+    <string name="update_check_interval_option_minutes">%1$d min</string>
+    <string name="update_check_interval_option_hours">%1$d hr (%2$d min)</string>
     <string name="action_go_to_settings">Go to Settings</string>
     
     <!-- Batch Generation -->
@@ -1299,8 +1305,9 @@
     <string name="skiko_section_window_gc_subtitle">Window background redraw, system menubar and periodic GC strategy</string>
     <string name="skiko_section_diag_title">Diagnostics &amp; Runtime Paths</string>
     <string name="skiko_section_diag_subtitle">Hardware report, crash logging and runtime data isolation</string>
-    <string name="skiko_option_auto">Auto (Default)</string>
+    <string name="skiko_option_auto">Auto</string>
     <string name="skiko_option_default">Default</string>
+    <string name="skiko_option_default_tag">%1$s (Default)</string>
     <string name="skiko_prop_render_api_title">Render Backend API (skiko.renderApi)</string>
     <string name="skiko_prop_render_api_desc">Select low-level graphics pipeline (DirectX 12, OpenGL, Vulkan, Metal or Software)</string>
     <string name="skiko_prop_gpu_priority_title">GPU Priority (skiko.gpu.priority)</string>

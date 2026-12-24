@@ -162,7 +162,7 @@
 4. **【国际化 I18n 铁律】**：严禁在 UI 文件中硬编码中英文字符串，新增文案必须通过 `strings.xml` 注册并由 `stringResource` 注入；
 5. **【平台默认宽度逃逸铁律】**：所有全屏或宽屏自定义弹窗必须声明 `DialogProperties(usePlatformDefaultWidth = false)`，严禁破坏 Tokens 设定的目标物理尺寸；
 6. **【真实鼠标自动化接管安全门禁铁律】**：凡是在测试、校准或自动化中需要真实接管物理鼠标设备时，**必须强制先弹出置顶弹窗并倒计时结束后方可开始操作；操作结束后立即提示告知并在 3 秒后自动关闭**，严禁静默直接夺取光标控制权；
-7. **【图标按钮强制封装与四阶守恒红线】**：全项目严禁裸调 Compose `IconButton` 散落手写随意尺寸，必须统一调用 `AppIconButton`，外框与内图标尺寸必须且仅能由 `tier` 成对守恒接管；
+7. **【图标按钮强制封装、图标尺寸阶梯与例外校验红线】**：全项目严禁裸调 Compose `IconButton` 散落手写随意尺寸，必须统一调用 `AppIconButton`（外框与内图标由 `tier` 成对守恒）；普通 `Icon(` 须统一使用 `LocalAppSpacing.current` 的扩展阶梯（`iconBadgeSize`/`iconMicroSize`/`iconInlineSize`/`iconCompactSize`/`iconStandardSize`/`iconLargeSize`/`iconXLargeSize`/`iconDisplaySize`/`iconHeroSize`），严禁误用 `iconButton*Size` 容器 Token 或新增 `< 12.dp`/非标 `.dp` 硬编码。全量现状、功能映射、固定例外清单及 `spec-verifier` 强制校验项详见 [rules/icon-and-sizing-contract.md](rules/icon-and-sizing-contract.md)；
 8. **【标准操作按钮强制封装与圆角去药丸红线】**：全项目严禁裸写官方 Material 3 `Button` / `OutlinedButton` 导致 100dp 胶囊药丸泄漏，统一调用 `AppButton`，外框高度、内边距与字号必须且仅能由 `tier` 成对守恒接管，且形状强制为 6dp/8dp 工业微圆角；若个别底层场景必须使用原生官方组件，全局主题 `AppShapes.extraLarge` 统一收敛为 8dp 进行兜底保护；
 9. **【未捕获异常应用内视觉取证与生命周期契约铁律】**：严禁任由底层弹出操作系统原生模态灰色 Error 对话框阻断 MCP 截图与事件循环。所有未捕获异常必须由 AWT 事件队列安全代理与 `GlobalCrashState` 路由至应用自建的 `AppCrashDialog`，确保 MCP 截图 100% 捕获完整报错画面与堆栈，点击确定并退出后严格遵循系统原有退出契约；
 10. **【界面尺寸与布局位置归一化百分比缓存与非法抛弃铁律】**：严禁在本地缓存或配置文件中新增硬编码像素/dp 的绝对尺寸或窗口坐标持久化字段。桌面主窗体、独立监控窗体、UI Studio 边栏/工具窗口、可拖拽弹窗及内部分栏面板必须统一采用相对于宿主屏幕可用区（usableBounds）或直接父容器的归一化百分比（`0f..1f`）；凡读取到缺失、格式非法、越界或旧版非百分比字段的缓存数据，**一律直接抛弃，不作历史折算兼容，直接使用默认百分比值渲染显示**；运行时必须严格执行最小尺寸与屏幕边缘安全边距钳位，持久化须防抖（建议 $\ge 300\text{ms}$）且绝不触发工程业务脏标记（`isDirty`）。

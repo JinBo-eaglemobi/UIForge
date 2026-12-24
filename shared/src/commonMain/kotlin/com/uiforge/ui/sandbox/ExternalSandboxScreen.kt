@@ -87,7 +87,7 @@ fun ExternalSandboxScreen(
                         imageVector = Icons.Default.Shield,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                        modifier = Modifier.size(spacing.iconButtonLargeSize)
+                        modifier = Modifier.size(spacing.iconDisplaySize)
                     )
                     Text(
                         text = stringResource(Res.string.sandbox_empty_state),
@@ -133,7 +133,7 @@ fun ExternalSandboxScreen(
                             imageVector = Icons.Default.ErrorOutline,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(spacing.iconButtonLargeSize)
+                            modifier = Modifier.size(spacing.iconDisplaySize)
                         )
                         Spacer(modifier = Modifier.height(spacing.small))
                         Text(

@@ -169,7 +169,8 @@ fun GeneralSettings(
             }
             SettingItemRow(
                 title = stringResource(Res.string.settings_max_history_steps_title),
-                subtitle = stringResource(Res.string.settings_max_history_steps_subtitle)
+                subtitle = stringResource(Res.string.settings_max_history_steps_subtitle),
+                showBottomDivider = false
             ) {
                 NumberOutlinedTextField(
                     value = historyStepsInput,
@@ -369,7 +370,8 @@ fun GeneralSettings(
             // 掉帧监控与堆栈采样
             SettingItemRow(
                 title = stringResource(Res.string.settings_frame_drop_monitor_title),
-                subtitle = stringResource(Res.string.settings_frame_drop_monitor_desc)
+                subtitle = stringResource(Res.string.settings_frame_drop_monitor_desc),
+                showBottomDivider = false
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -405,7 +407,8 @@ fun GeneralSettings(
 
                 SettingItemRow(
                     title = stringResource(Res.string.settings_storage_dir_title),
-                    subtitle = "存放所有本地游戏工程、图元切片与模板数据"
+                    subtitle = "存放所有本地游戏工程、图元切片与模板数据",
+                    showBottomDivider = false
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

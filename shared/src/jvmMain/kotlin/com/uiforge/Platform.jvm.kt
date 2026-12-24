@@ -187,8 +187,8 @@ class JVMPlatform : Platform {
                         goto wait
                     )
                     start "" "$destPath"
-                    del "%~f0"
-                """.trimIndent(), charset("GBK"))
+                    (goto) 2>nul & del "%~f0"
+                """.trimIndent().replace("\n", "\r\n"), charset("GBK"))
                 listOf("cmd", "/c", "start", "", batchFile.absolutePath)
             } else {
                 val shFile = File.createTempFile("restart", ".sh")
@@ -230,8 +230,8 @@ class JVMPlatform : Platform {
                         rd /s /q "%EXTRACT_DIR%" 2>nul
                         del /f /q "$tempFilePath" 2>nul
                         start "" "$destPath"
-                        del "%~f0"
-                    """.trimIndent(), charset("GBK"))
+                        (goto) 2>nul & del "%~f0"
+                    """.trimIndent().replace("\n", "\r\n"), charset("GBK"))
                     listOf("cmd", "/c", "start", "", batchFile.absolutePath)
                 }
 
@@ -270,8 +270,8 @@ class JVMPlatform : Platform {
                         )
                         start /wait "" "$tempFilePath" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS
                         del /f /q "$tempFilePath"
-                        del "%~f0"
-                    """.trimIndent(), charset("GBK"))
+                        (goto) 2>nul & del "%~f0"
+                    """.trimIndent().replace("\n", "\r\n"), charset("GBK"))
                     listOf("cmd", "/c", "start", "", batchFile.absolutePath)
                 }
 

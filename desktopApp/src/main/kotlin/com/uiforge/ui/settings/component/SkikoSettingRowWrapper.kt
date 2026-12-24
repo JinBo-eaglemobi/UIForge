@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,6 +39,7 @@ fun SkikoSettingRowWrapper(
     subtitle: String,
     isModified: Boolean,
     onReset: () -> Unit,
+    showBottomDivider: Boolean = true,
     controlMaxWidth: Dp = 320.dp,
     content: @Composable RowScope.() -> Unit
 ) {
@@ -77,5 +79,11 @@ fun SkikoSettingRowWrapper(
                 tooltip = stringResource(Res.string.skiko_action_reset_item)
             )
         }
+    }
+    if (showBottomDivider) {
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+        )
     }
 }

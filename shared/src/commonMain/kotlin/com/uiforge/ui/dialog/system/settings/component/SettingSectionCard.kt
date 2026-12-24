@@ -154,8 +154,7 @@ fun SettingSectionCard(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = spacing.medium, vertical = spacing.small),
-                        verticalArrangement = Arrangement.spacedBy(spacing.small),
+                            .padding(horizontal = spacing.medium, vertical = spacing.extraSmall),
                         content = content
                     )
                 }

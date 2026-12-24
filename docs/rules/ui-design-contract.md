@@ -24,6 +24,7 @@ globs: ["shared/**/*.kt", "shared/**/values*/strings.xml", "desktopApp/**/*.kt",
   所有文本字号统一从 `MaterialTheme.typography.*` 获取（对齐 `CompactTypography` 与 `COMPACT_DENSITY_SCALE`）：正文/输入框/数值用 `bodyMedium`（`13.sp`）、副文本/说明/只读路径用 `bodySmall`（`11.sp`）、标准按钮用 `labelLarge`（`12.sp`）、检查器标签用 `labelMedium`（`11.sp`）、微胶囊/状态字用 `labelSmall`（`10.sp`）、分段标题用 `titleSmall`（`12.sp` 加粗）、弹窗与顶栏主标题用 `titleMedium`（`14.sp`）/`titleLarge`（`16.sp`）。
 - **间距、栅格与弹窗全量百分比尺寸 Tokens (`LocalAppSpacing.current`)**：
   - 间距与尺寸统一从 `LocalAppSpacing.current` / `AppSpacing.kt` 读取；表单行统一使用 `InspectorPropRow`（左侧 `68.dp` 单行标签，右侧 `50%/50%` 垂直共线栅格）。
+  - **图标尺寸阶梯、例外清单与强制校验**：详见独立权威规范 `docs/rules/icon-and-sizing-contract.md`（覆盖 `iconBadgeSize` 12dp、`iconMicroSize` 12dp、`iconInlineSize` 14dp、`iconCompactSize` 16dp、`iconStandardSize` 18dp、`iconLargeSize` 20dp、`iconXLargeSize` 24dp、`iconDisplaySize` 32dp、`iconHeroSize` 48dp；严禁混用 `iconButton*Size` 容器 Token、禁止新增 `< 12.dp` 或非标 `.dp` 图标、`spec-verifier` 自动强制核验图标大小、宽高边界限制与百分比优先写入）。
   - **弹窗尺寸与高度全量百分比 Tokens 体系**：自定义 `Dialog` 统一显式声明 `properties = DialogProperties(usePlatformDefaultWidth = false)`，尺寸由 `LocalAppSpacing.current` 基于视口宽高动态计算并安全钳位：
     - `dialogAlertWidth` (`0.28f` 视口宽，下限 320.dp)：微型警告、单行输入；
     - `dialogConfirmWidth` (`0.28f` 视口宽，下限 320.dp)：二次确认；

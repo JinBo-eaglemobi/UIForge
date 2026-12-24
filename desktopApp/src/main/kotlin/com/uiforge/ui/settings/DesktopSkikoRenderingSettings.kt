@@ -55,7 +55,12 @@ fun DesktopSkikoRenderingSettings() {
     }
 
     val activeBackend = remember {
-        System.getProperty("skiko.renderApi")?.ifBlank { null } ?: "AUTO"
+        val prop = System.getProperty("skiko.renderApi")?.trim()
+        if (prop.isNullOrBlank() || prop.equals("AUTO", ignoreCase = true)) {
+            SkikoRenderApiOption.platformDefault().name
+        } else {
+            prop
+        }
     }
     val modifiedCount = config.modifiedCount()
     val needsRestart = config != SkikoVmOptionsStore.startupConfig
@@ -146,7 +151,9 @@ fun DesktopSkikoRenderingSettings() {
             initiallyExpanded = true
         ) {
             // 1. renderApi
-            val autoRenderApiText = stringResource(Res.string.skiko_option_auto)
+            val platformDefaultApi = SkikoRenderApiOption.platformDefault()
+            val effectiveRenderApi = SkikoRenderApiOption.resolveEffective(config.renderApi)
+            val defaultRenderApiTag = stringResource(Res.string.skiko_option_default_tag, platformDefaultApi.name)
             SkikoSettingRowWrapper(
                 title = stringResource(Res.string.skiko_prop_render_api_title),
                 subtitle = stringResource(Res.string.skiko_prop_render_api_desc),
@@ -154,15 +161,18 @@ fun DesktopSkikoRenderingSettings() {
                 onReset = { updateConfig(config.copy(renderApi = default.renderApi), true) }
             ) {
                 DropdownInputField(
-                    value = config.renderApi.propertyValue ?: autoRenderApiText,
+                    value = if (effectiveRenderApi == platformDefaultApi) defaultRenderApiTag else effectiveRenderApi.name,
                     onValueChange = {},
                     readOnly = true,
-                    items = SkikoRenderApiOption.entries,
-                    itemLabel = { it.propertyValue ?: autoRenderApiText },
-                    isSelected = { it == config.renderApi },
+                    items = SkikoRenderApiOption.availableForCurrentOs(),
+                    itemLabel = { option ->
+                        if (option == platformDefaultApi) defaultRenderApiTag else option.name
+                    },
+                    isSelected = { it == effectiveRenderApi },
                     onItemSelected = { selected ->
-                        if (config.renderApi != selected) {
-                            updateConfig(config.copy(renderApi = selected), false)
+                        val toSave = if (selected == platformDefaultApi) SkikoRenderApiOption.AUTO else selected
+                        if (config.renderApi != toSave) {
+                            updateConfig(config.copy(renderApi = toSave), false)
                         }
                     }
                 )
@@ -226,7 +236,8 @@ fun DesktopSkikoRenderingSettings() {
                 title = stringResource(Res.string.skiko_prop_macos_opengl_enabled_title),
                 subtitle = stringResource(Res.string.skiko_prop_macos_opengl_enabled_desc),
                 isModified = config.macosOpenglEnabled != default.macosOpenglEnabled,
-                onReset = { updateConfig(config.copy(macosOpenglEnabled = default.macosOpenglEnabled), true) }
+                onReset = { updateConfig(config.copy(macosOpenglEnabled = default.macosOpenglEnabled), true) },
+                showBottomDivider = false
             ) {
                 Switch(
                     checked = config.macosOpenglEnabled,
@@ -326,7 +337,8 @@ fun DesktopSkikoRenderingSettings() {
                 title = stringResource(Res.string.skiko_prop_linux_wait_for_frame_vsync_title),
                 subtitle = stringResource(Res.string.skiko_prop_linux_wait_for_frame_vsync_desc),
                 isModified = config.linuxWaitForFrameVsync != default.linuxWaitForFrameVsync,
-                onReset = { updateConfig(config.copy(linuxWaitForFrameVsync = default.linuxWaitForFrameVsync), true) }
+                onReset = { updateConfig(config.copy(linuxWaitForFrameVsync = default.linuxWaitForFrameVsync), true) },
+                showBottomDivider = false
             ) {
                 Switch(
                     checked = config.linuxWaitForFrameVsync,
@@ -400,7 +412,8 @@ fun DesktopSkikoRenderingSettings() {
                 title = stringResource(Res.string.skiko_prop_fps_long_frames_millis_title),
                 subtitle = stringResource(Res.string.skiko_prop_fps_long_frames_millis_desc),
                 isModified = config.fpsLongFramesMillis.trim() != default.fpsLongFramesMillis,
-                onReset = { updateConfig(config.copy(fpsLongFramesMillis = default.fpsLongFramesMillis), true) }
+                onReset = { updateConfig(config.copy(fpsLongFramesMillis = default.fpsLongFramesMillis), true) },
+                showBottomDivider = false
             ) {
                 SkikoTextSettingControl(
                     value = config.fpsLongFramesMillis,
@@ -493,7 +506,8 @@ fun DesktopSkikoRenderingSettings() {
                 title = stringResource(Res.string.skiko_prop_resource_props_title),
                 subtitle = stringResource(Res.string.skiko_prop_resource_props_desc),
                 isModified = config.resourcePropertiesEnabled != default.resourcePropertiesEnabled,
-                onReset = { updateConfig(config.copy(resourcePropertiesEnabled = default.resourcePropertiesEnabled), true) }
+                onReset = { updateConfig(config.copy(resourcePropertiesEnabled = default.resourcePropertiesEnabled), true) },
+                showBottomDivider = false
             ) {
                 Switch(
                     checked = config.resourcePropertiesEnabled,
@@ -588,7 +602,8 @@ fun DesktopSkikoRenderingSettings() {
                 title = stringResource(Res.string.skiko_prop_data_cleanup_days_title),
                 subtitle = stringResource(Res.string.skiko_prop_data_cleanup_days_desc),
                 isModified = config.dataCleanupDays != default.dataCleanupDays,
-                onReset = { updateConfig(config.copy(dataCleanupDays = default.dataCleanupDays), true) }
+                onReset = { updateConfig(config.copy(dataCleanupDays = default.dataCleanupDays), true) },
+                showBottomDivider = false
             ) {
                 SkikoTextSettingControl(
                     value = config.dataCleanupDays.toString(),

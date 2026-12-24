@@ -149,6 +149,12 @@
     <string name="update_dev_mode_desc">当前环境正在运行本地源码与调试探针，版本更新检测已自动免除。</string>
     <string name="update_force_check_action">强制检查更新</string>
     <string name="update_dev_badge">开发模式</string>
+    <string name="update_check_interval_title">运行间隔检查更新</string>
+    <string name="update_check_interval_desc">自动检查更新的时间间隔（分钟）；0 表示永不自动检查，最大 1440 分钟（24 小时），默认 10 分钟。</string>
+    <string name="update_check_interval_placeholder">0–1440 分钟</string>
+    <string name="update_check_interval_option_never">0（永不检查）</string>
+    <string name="update_check_interval_option_minutes">%1$d 分钟</string>
+    <string name="update_check_interval_option_hours">%1$d 小时（%2$d 分钟）</string>
     <string name="action_go_to_settings">前往设置</string>
     
     <!-- 批量生成 -->
@@ -1299,8 +1305,9 @@
     <string name="skiko_section_window_gc_subtitle">窗口重绘擦除、系统菜单栏与定时垃圾回收策略</string>
     <string name="skiko_section_diag_title">底层诊断与运行时数据</string>
     <string name="skiko_section_diag_subtitle">硬件信息上报、崩溃日志接管与本地数据隔离目录</string>
-    <string name="skiko_option_auto">自动（默认）</string>
+    <string name="skiko_option_auto">自动</string>
     <string name="skiko_option_default">默认</string>
+    <string name="skiko_option_default_tag">%1$s（默认）</string>
     <string name="skiko_prop_render_api_title">渲染后端 API (skiko.renderApi)</string>
     <string name="skiko_prop_render_api_desc">指定图形底层管线（DirectX 12、OpenGL、Vulkan、Metal 或 Software）</string>
     <string name="skiko_prop_gpu_priority_title">GPU 优先级偏好 (skiko.gpu.priority)</string>

@@ -85,7 +85,7 @@ object GameUiLayoutSerializer {
         // 外部组件引用解耦：合包内页面在 UIFactory 中以纯 pageId 注册，独立页面以路径键注册
         if (!block.targetPageId.isNullOrBlank()) {
             val targetId = block.targetPageId
-            val srcKey = if (targetId in bundledPageIds) targetId else "$layoutDir/$targetId.json"
+            val srcKey = if (targetId in bundledPageIds) targetId else "$layoutDir/$targetId"
             put("type", if (block.type == UIBlockType.BUTTON) "button" else "panel")
             put("id", block.id)
             put("name", block.id)
@@ -239,7 +239,7 @@ object GameUiLayoutSerializer {
                                             put("type", "panel")
                                             put("id", item.name.ifBlank { effectiveUrl })
                                             put("name", item.name.ifBlank { effectiveUrl })
-                                            put("src", if (effectiveUrl in bundledPageIds) effectiveUrl else "$layoutDir/$effectiveUrl.json")
+                                            put("src", if (effectiveUrl in bundledPageIds) effectiveUrl else "$layoutDir/$effectiveUrl")
                                             put("x", 0)
                                             put("y", 0)
                                             put("width", 0)

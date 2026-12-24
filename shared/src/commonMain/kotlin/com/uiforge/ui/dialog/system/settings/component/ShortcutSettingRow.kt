@@ -1,6 +1,7 @@
 package com.uiforge.ui.dialog.system.settings.component
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -27,7 +28,8 @@ fun ShortcutSettingRow(
     action: ShortcutAction,
     globalShortcuts: Map<ShortcutAction, String>,
     onSave: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showBottomDivider: Boolean = true
 ) {
     val currentKey = globalShortcuts[action] ?: action.defaultKey
     var editingKey by remember(currentKey) { mutableStateOf(currentKey) }
@@ -45,47 +47,55 @@ fun ShortcutSettingRow(
         else -> action.label
     }
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(28.dp)
-            .padding(vertical = 1.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.small),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = labelStr,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.small),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = labelStr,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 )
-            )
-            Text(
-                text = action.name,
-                style = MaterialTheme.typography.labelSmall.copy(
+                Text(
+                    text = action.name,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    )
+                )
+            }
+
+            SelectAllOutlinedTextField(
+                value = editingKey,
+                onValueChange = {
+                    editingKey = it
+                    onSave(it)
+                },
+                modifier = Modifier.width(120.dp).height(26.dp),
+                textStyle = MaterialTheme.typography.bodySmall.copy(
                     fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                )
+                    fontWeight = FontWeight.Bold
+                ),
+                singleLine = true
             )
         }
 
-        SelectAllOutlinedTextField(
-            value = editingKey,
-            onValueChange = {
-                editingKey = it
-                onSave(it)
-            },
-            modifier = Modifier.width(120.dp).height(26.dp),
-            textStyle = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold
-            ),
-            singleLine = true
-        )
+        if (showBottomDivider) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+            )
+        }
     }
 }

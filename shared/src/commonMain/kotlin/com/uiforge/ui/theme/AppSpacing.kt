@@ -101,13 +101,22 @@ data class AppSpacing(
     val menuItemMinHeight: Dp = if (isCompact) 36.dp else 44.dp,
 
     /**
-     * 图标按钮与内部图标四阶标准尺寸阶梯 (Icon & IconButton Tokens)
-     * 遵循 8pt/4pt 空间网格系统与人机工程学比例，容器与内部图标尺寸严格成对守恒：
+     * 图标按钮与内部图标标准尺寸阶梯 (Icon & IconButton Tokens)
+     * 遵循 8pt/4pt 空间网格系统与人机工程学比例：
+     * - 前四阶（Micro/Compact/Standard/Large）与 AppIconButtonTier 外框容器尺寸严格成对守恒；
+     * - 扩展阶梯（Badge/Inline/XLarge/Display/Hero）覆盖徽标、行内伴随、大图标与空态视觉，
+     *   避免业务层硬编码非标字面量或误用容器 Token 作为图标尺寸。
      *
-     * 1. Micro 微型阶梯 (20dp 容器 / 12dp 图标)：适用于树节点展开箭头、列表行内微型操作、表格极紧凑标记
+     * 0. Badge 微徽标阶梯 (12dp 图标)：仅限不可点击的纯装饰/状态微角标（如模型能力徽标、树状态标记），严禁用于主操作按钮
      */
+    val iconBadgeSize: Dp = 12.dp,
+
+    /** 1. Micro 微型阶梯 (20dp 容器 / 12dp 图标)：适用于树节点展开箭头、列表行内微型操作、表格极紧凑标记 */
     val iconButtonMicroSize: Dp = 20.dp,
     val iconMicroSize: Dp = 12.dp,
+
+    /** 1.5 Inline 行内伴随阶梯 (14dp 图标)：适用于行内文本伴随图标、胶囊关闭/移除、时间戳/元数据与菜单分组头 */
+    val iconInlineSize: Dp = 14.dp,
 
     /** 2. Compact 紧凑阶梯 (28dp 容器 / 16dp 图标)：适用于侧边栏 Header、画布悬浮工具栏、代码块控制栏、紧凑搜索栏 */
     val iconButtonCompactSize: Dp = 28.dp,
@@ -120,6 +129,15 @@ data class AppSpacing(
     /** 4. Large 显著阶梯 (36dp 容器 / 20dp 图标)：适用于应用全局 TopBar 返回键、大厅全局操作、主工作区核心切换操作 */
     val iconButtonLargeSize: Dp = 36.dp,
     val iconLargeSize: Dp = 20.dp,
+
+    /** 5. XLarge 大图标阶梯 (24dp 图标)：适用于卡片主图标、弹窗头部装饰图标、导航区主图标与默认 24dp 显式收口 */
+    val iconXLargeSize: Dp = 24.dp,
+
+    /** 6. Display 局部展示阶梯 (32dp 图标)：适用于局部模块空态、错误态或提示占位图标 */
+    val iconDisplaySize: Dp = 32.dp,
+
+    /** 7. Hero 主视觉阶梯 (48dp 图标)：适用于全屏空态、拖拽上传区、引导页主视觉图标 */
+    val iconHeroSize: Dp = 48.dp,
 
     /** Markdown 代码块与代码审查器专属语义化尺寸 Tokens */
     val codeBlockCornerRadius: Dp = 8.dp,

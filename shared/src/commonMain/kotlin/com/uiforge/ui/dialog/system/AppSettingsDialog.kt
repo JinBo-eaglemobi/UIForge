@@ -136,6 +136,8 @@ fun AppSettingsDialog(
                         )
                         SettingCategory.ABOUT -> AboutSection(
                             updateViewModel = ctx.updateViewModel,
+                            updateCheckIntervalMinutes = ctx.globalState.updateCheckIntervalMinutes,
+                            onUpdateCheckIntervalChange = { ctx.appViewModel.setUpdateCheckIntervalMinutes(it) },
                             onRerunOnboarding = {
                                 onDismiss()
                                 ctx.appViewModel.openOnboardingWizard()

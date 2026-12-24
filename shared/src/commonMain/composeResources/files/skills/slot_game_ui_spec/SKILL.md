@@ -36,7 +36,7 @@ triggers:
 1. **相对尺寸与弹性布局契约**：
    - 全套页面、组件与图元的物理宽高和坐标位置完全依据当前具体游戏的美术设计稿与视口基准分辨率（横屏或竖屏）动态确定，各图元通过相对关联（如 `width-width`、`height-height`、居中 `center-center`、底部 `bottom-bottom` 等）实现弹性适配。
 2. **组件类型与 `properties` 装配契约**：
-   - 调用 `edit_view_layout` 时，图元 `type` 仅允许从以下 13 个合法基础组件类型中选取，并在创建或更新图元时同步装配对应的 `properties` 配置对象。
+   - 调用 `edit_view_layout` 时，图元 `type` 仅允许从以下 20 个合法基础组件类型中选取，并在创建或更新图元时同步装配对应的 `properties` 配置对象。
 3. **外部参考缺省自主推断契约**：
    - 具体的设计参考图拆解流程或外部工程示例仅在实际存在且可读时作为补充参考加载；缺失时直接依据本规范的 14 个标准布局拓扑与契约命名自主完成结构化设计并推进闭环。
 
@@ -46,8 +46,8 @@ triggers:
 
 ### 一、 全局基础组件类型枚举 (`UIBlockType` 唯一合法集合) 与 Properties 高级配置体系
 
-调用 `edit_view_layout` 时，每个图元的 `type` 字段**仅允许从以下 13 个基础组件类型中选取**。
-**全量 13 个基础组件均全面支持挂载专属高级配置 `properties`**。在排版时，除了基础几何坐标 (`x, y, width, height`) 外，智能体必须**自动识别图元的业务角色与玩家个性化需求，精准挂载和修改对应的 `properties`**。
+调用 `edit_view_layout` 时，每个图元的 `type` 字段**仅允许从以下 20 个基础组件类型中选取**。
+**全量 20 个基础组件均全面支持挂载专属高级配置 `properties`**。在排版时，除了基础几何坐标 (`x, y, width, height`) 外，智能体必须**自动识别图元的业务角色与玩家个性化需求，精准挂载和修改对应的 `properties`**。
 
 #### 全量基础组件类型与 Properties 映射全景表
 
@@ -65,6 +65,13 @@ triggers:
 | **`IMAGE`** | `ImageProperties` | `resizeMode: "STRETCH"` (`"STRETCH"` 普通拉伸, `"NINE_PATCH"` 九宫格)<br>`ninePatchConfig: { left: 0, top: 0, right: 0, bottom: 0 }` | • 边框底图九宫格拉伸边缘保护 |
 | **`SCROLL_BAR`** | `ScrollBarProperties` | `fixedGripSize: false`（是否固定滑块大小）<br>`arrowButton: false`（两端是否有微调箭头） | • 滚动条滑块固定与箭头显示 |
 | **`INPUT`** | `InputProperties` | `text: ""`, `promptText: ""`（占位灰色提示文案 Placeholder）<br>`fontSize: 14`, `color: "#FFFFFF"`<br>`maxLength: 0`（0 为不限字数）<br>`keyboardType: "Default"` (`"Default"`, `"Number"`, `"Password"`)<br>`restrict: ""`（允许输入的正则表达式规则） | • 输入框占位文本 Placeholder<br>• 最大字数与纯数字/密码键盘 |
+| **`GRAPH`** | `GraphProperties` | `shape: "rect"`, `fillColor: ""`, `lineSize: 0`（禁用 `1`，设为 `0` 或 `>= 2`）, `lineColor: ""`, `cornerRadius: 0`, `sides: 4`, `startAngle: 0f` | • 矢量矩形/圆角矩形/正多边形底板与描边绘制 |
+| **`GROUP`** | `GroupProperties` | `groupLayout: 0`, `columnGap: 0`, `lineGap: 0`, `autoSizeDisabled: false`, `excludeInvisibles: false`, `mainGridIndex: -1`, `mainGridMinSize: 50` | • 逻辑分组与自动流式排版容器（对齐 `GGroup`） |
+| **`MOVIE_CLIP`** | `MovieClipProperties` | `url: ""`, `frame: 0`, `interval: 100`, `playing: true`, `repeatDelay: 0`, `swing: false`, `timeScale: 1.0f`, `color: "#FFFFFF"` | • 序列帧播放动画（对齐 `GMovieClip`） |
+| **`FLEXBOX`** | `FlexboxProperties` | `layoutType: "horizontal"`, `gap: 0`, `flexWrap: false`, `alignItems: "flex-start"`, `justifyContent: "flex-start"`, `backgroundColor: ""`, `clipOverflow: false` | • 一维/换行 Flex 弹性流式排版容器（对齐 UIFactory `flexbox`） |
+| **`LABEL`** | `LabelProperties` | `title: ""`, `titleColor: "#FFFFFF"`, `titleFontSize: 16`, `icon: ""`, `editable: false`, `color: "#FFFFFF"` | • 带标题文本与图标的图文标签（对齐 `GLabel`） |
+| **`TREE`** | `TreeProperties` | `indent: 20`, `clickToExpand: 0`, `listLayout: "SingleColumn"`, `lineGap: 0`, `columnGap: 0`, `defaultItem: ""`, `selectionMode: "Single"`, `selectionController: ""`, `autoResizeItem: true`, `align: "left"`, `verticalAlign: "top"` | • 层级缩进与折叠展开树形列表（对齐 `GTree`） |
+| **`SHADER_GRAPH`** | `ShaderGraphProperties` | `renderOrder: 0`, `shaders: []`, `vectors: {}`（矢量项 `lineSize` 同样禁用 `1`） | • Shader 特效容器与着色器参数挂载（对齐 UIFactory `shadergraph`） |
 
 > 📌 **【组件属性装配铁律】**：图元在创建或修改时，智能体**除基础几何与素材绑定外，必须主动为其装配对应的 `properties`**；当用户提出具体排版或样式需求时，**必须自动识别并转化为对应组件 `properties` 字段的修改**！
 

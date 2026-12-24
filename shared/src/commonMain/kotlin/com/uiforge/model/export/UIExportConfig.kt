@@ -19,6 +19,8 @@ import kotlinx.serialization.Serializable
  * @property mainPageId 游戏启动时加载的主入口界面 ID（对应根节点 type == "panel" 的界面，默认 "Main"）
  * @property previewParams 运行预览时附加到 URL 的自定义查询参数列表（默认包含 gameId=1001 与 demo=1）
  * @property useHttps 导出/预览服务是否使用 HTTPS 协议（默认 false，保持向后兼容）
+ * @property binaryCompress 二进制导出是否启用 Raw Deflate 压缩（默认 true）
+ * @property binaryEncrypt 二进制导出是否启用 AES-256-ECB 加密（默认 true）
  */
 @Serializable
 data class UIExportConfig(
@@ -34,7 +36,9 @@ data class UIExportConfig(
     val atlasSingleMetadata: Boolean = true,
     val mainPageId: String = "Main",
     val previewParams: List<PreviewUrlParam> = defaultPreviewParams(),
-    val useHttps: Boolean = false
+    val useHttps: Boolean = false,
+    val binaryCompress: Boolean = true,
+    val binaryEncrypt: Boolean = true
 ) {
     /**
      * 将已启用且键名非空的自定义参数编码并拼接到预览基础 URL 尾部。

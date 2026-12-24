@@ -926,7 +926,7 @@ object UiStudioLayoutService {
     }
 
     /**
-     * 解析基础图元专属的高级配置属性 (BlockProperties)，覆盖全量 13 个基础组件类型
+     * 解析基础图元专属的高级配置属性 (BlockProperties)，覆盖全量 20 个基础组件类型
      */
     fun parseBlockProperties(
         type: UIBlockType,

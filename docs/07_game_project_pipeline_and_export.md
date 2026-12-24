@@ -141,10 +141,10 @@
     1. **明文 JSON 格式 (`PLAIN_JSON`，开发期推荐)**：
        - 根目录视图（`folderId == null`）强制独立导出为 `build/assets/{gameDir}/{pageId}.json`，不可合并；
        - 同一顶级逻辑文件夹（含其全部子文件夹）内的视图强制合并导出为单个 `build/assets/{gameDir}/{rootFolderName}.json`（如 `init.json`、`common.json`）；
-       - 凡引用了其他独立页面的组件实例（`targetPageId != null`），若目标页面归属文件夹合包则输出纯页面 ID（`"src": "{targetPageId}"`，精确命中 `UIFactory.registeredConfigs`），若为根目录独立单页则输出 `"src": "{gameDir}/{targetPageId}.json"`（已剥离前导 `assets/` 以对齐 `Laya.URL.basePath` 缓存键），运行时由 UIFactory 自动递归解析实例化，实现完美的组件解耦；
+       - 凡引用了其他独立页面的组件实例（`targetPageId != null`），若目标页面归属文件夹合包则输出纯页面 ID（`"src": "{targetPageId}"`，精确命中 `UIFactory.registeredConfigs`），若为根目录独立单页则输出无后缀路径 `"src": "{gameDir}/{targetPageId}"`（对齐 `UIFactory.normalizeConfigKey()`），运行时由 UIFactory 自动递归解析实例化，实现完美的组件解耦；
        - 导出完成后同步将全部布局与切片资源以 `{gameDir}/...` 相对路径写入 `build/assets/{gameDir}/res.js`。
   2. **二进制压缩格式 (`BINARY`，生产期高压)**：
-     - 遵循完全相同的文件夹分流规则，对每个独立单页或文件夹合包采用 28 字节自定义文件头（Magic `'UIFB'` + RawLength + CompLength + CRC32）与 Raw-Deflate 压缩，输出 `{name}.bin`，体积缩减 95%。
+     - 遵循完全相同的文件夹分流规则，对每个独立单页或文件夹合包采用与 TypeScriptLib `bundle-layouts.js` 完全对齐的无头 `Raw Deflate + AES-256-ECB` 格式，输出 `{name}.bin`，体积缩减 95%；支持通过 `UIExportConfig.binaryCompress` 与 `binaryEncrypt` 按需独立控制压缩与加密开关（下游 `UIFactoryLoader.parsePayload` 自动识别明文、仅压缩、仅加密、压缩+加密 4 种载荷组合）。
   - **图集打包导出 (`UIExportConfig.packAtlas` / `AtlasPackerService`)**：
     - 在 `GameProjectActivationDialog` 中集成「合并导出为图集 (Texture Atlas)」配置区块（`AtlasExportConfigSection`），默认关闭以保持散图导出向后兼容；
     - 开启后，基于 `commonMain` 纯 Kotlin 零依赖 `MaxRectsBinPacker` 算法与项目内置 `org.jetbrains.skia` 离屏合成引擎（`AtlasPackerService`），将页面引用的切片自动合成为透明 PNG 图集（`atlas_0.png` 等）与配套描述文件；

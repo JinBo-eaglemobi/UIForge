@@ -330,6 +330,59 @@ object GameUiLayoutValidator {
                 checkIntegerField(node[field], "$path.$field", issues)
             }
 
+            // button 建议显式声明 opaque: true
+            if (type == "button") {
+                val opaqueEl = node["opaque"] as? JsonPrimitive
+                if (opaqueEl?.contentOrNull != "true") {
+                    issues.add(
+                        ValidationIssue(
+                            Severity.WARNING,
+                            "button-missing-opaque",
+                            "$path.opaque",
+                            "button 节点建议显式声明 \"opaque\": true 以保证点击热区契约自明（若确需穿透请忽略）"
+                        )
+                    )
+                }
+            }
+
+            // thin-line-size 校验（lineSize == 1.0）
+            fun isThinLineSize(el: JsonElement?): Boolean =
+                (el as? JsonPrimitive)?.doubleOrNull == 1.0
+
+            if (type == "graph") {
+                if (isThinLineSize(node["lineSize"])) {
+                    issues.add(
+                        ValidationIssue(
+                            Severity.WARNING,
+                            "thin-line-size",
+                            "$path.lineSize",
+                            "lineSize 禁止使用 1（非 Retina 或缩放下易亚像素断线），建议设为 0 或 >= 2"
+                        )
+                    )
+                }
+            } else if (type == "shadergraph") {
+                val vectors = node["vectors"] as? JsonArray
+                if (vectors != null) {
+                    vectors.forEachIndexed { vIdx, vEl ->
+                        val vObj = vEl as? JsonObject ?: return@forEachIndexed
+                        val items = vObj["items"] as? JsonArray ?: return@forEachIndexed
+                        items.forEachIndexed { iIdx, itEl ->
+                            val itObj = itEl as? JsonObject ?: return@forEachIndexed
+                            if (isThinLineSize(itObj["lineSize"])) {
+                                issues.add(
+                                    ValidationIssue(
+                                        Severity.WARNING,
+                                        "thin-line-size",
+                                        "$path.vectors[$vIdx].items[$iIdx].lineSize",
+                                        "lineSize 禁止使用 1（非 Retina 或缩放下易亚像素断线），建议设为 0 或 >= 2"
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // gear 控制器引用校验（仅根作用域校验）
             if (scopeKey == "root" && controllerPages.isNotEmpty()) {
                 for (gearKey in GEAR_FIELDS) {

@@ -283,13 +283,27 @@ fun App(typography: Typography? = null) {
                 } catch (e: Exception) {
                 }
                 appViewModel.syncInitialSettings(settingsViewModel.getConfigManager())
-                if (!isDevMode) {
-                    updateViewModel.checkForUpdates(isManual = false)
-                } else {
-                    com.uiforge.utils.AppLogger.i("App", "🛠️ 当前处于开发调试环境 (isDevMode=true)，启动已自动跳过版本更新检测。")
-                }
                 // 启动系统与进程性能监控 (1.5秒实时轮询)
                 com.uiforge.service.SystemPerformanceMonitor.start()
+            }
+
+            // 按用户配置的运行间隔周期自动检查更新（0 表示永不自动检查）
+            LaunchedEffect(globalState.updateCheckIntervalMinutes, isDevMode) {
+                if (isDevMode) {
+                    com.uiforge.utils.AppLogger.i("App", "🛠️ 当前处于开发调试环境 (isDevMode=true)，启动已自动跳过版本更新检测。")
+                    return@LaunchedEffect
+                }
+                val intervalMinutes = globalState.updateCheckIntervalMinutes.coerceIn(0, 1440)
+                if (intervalMinutes <= 0) {
+                    com.uiforge.utils.AppLogger.i("App", "自动检查更新已关闭 (interval=0)")
+                    return@LaunchedEffect
+                }
+                updateViewModel.checkForUpdates(isManual = false)
+                val intervalMs = intervalMinutes * 60_000L
+                while (isActive) {
+                    delay(intervalMs)
+                    updateViewModel.checkForUpdates(isManual = false)
+                }
             }
 
             // 仅在开启 FPS HUD 或掉帧监控时才驱动高频帧时钟回调，消除空闲开销
