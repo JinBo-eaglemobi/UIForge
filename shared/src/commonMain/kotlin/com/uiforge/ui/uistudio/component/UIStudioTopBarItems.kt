@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
@@ -29,6 +30,7 @@ import com.uiforge.ui.uistudio.UIStudioViewModel
 import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.action_save_layout
+import uiforge.composeapp.generated.resources.ui_studio_btn_compile_export_tip
 import uiforge.composeapp.generated.resources.ui_studio_btn_run_preview
 import uiforge.composeapp.generated.resources.uistudio_export_settings_tip
 import uiforge.composeapp.generated.resources.uistudio_history_tip
@@ -58,6 +60,8 @@ fun uiStudioTopBarItems(
     val saveLayoutText = stringResource(Res.string.action_save_layout)
     val saveDirtyTip = stringResource(Res.string.uistudio_save_dirty_tip, saveLayoutText)
     val runPreviewTip = stringResource(Res.string.ui_studio_btn_run_preview)
+    val compileExportTip = stringResource(Res.string.ui_studio_btn_compile_export_tip)
+    val isExportBusy = state.isRunningPreview || state.isCompilingExport
     val exportSettingsTip = stringResource(Res.string.uistudio_export_settings_tip)
     val undoTip = stringResource(Res.string.uistudio_undo_tip)
     val redoTip = stringResource(Res.string.uistudio_redo_tip)
@@ -99,12 +103,24 @@ fun uiStudioTopBarItems(
                 }
             )
         },
+        // 4.8 强制全量编译导出按钮
+        TopBarItem("compile_export") {
+            AppIconButton(
+                imageVector = Icons.Default.Build,
+                onClick = { viewModel.gameExport.onCompileExportClicked(templateRepo) },
+                enabled = !isExportBusy,
+                isLoading = state.isCompilingExport,
+                tier = AppIconButtonTier.LARGE,
+                tooltip = compileExportTip,
+                tint = if (isGameActivated) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            )
+        },
         // 5. 运行游戏预览按钮
         TopBarItem("run_preview") {
             AppIconButton(
                 imageVector = Icons.Default.PlayArrow,
                 onClick = { viewModel.gameExport.onRunPreviewClicked(templateRepo) },
-                enabled = !state.isRunningPreview,
+                enabled = !isExportBusy,
                 isLoading = state.isRunningPreview,
                 tier = AppIconButtonTier.LARGE,
                 tooltip = runPreviewTip,

@@ -1,10 +1,12 @@
 package com.uiforge.ui.uistudio.utils
 
-import com.uiforge.state.ui.ProjectState
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioNestingContract
 import com.uiforge.model.ui.UIStudioPage
+import com.uiforge.service.game.GameUiLayoutSerializer
+import com.uiforge.service.game.GameUiLayoutValidator
+import com.uiforge.state.ui.ProjectState
 import com.uiforge.ui.uistudio.model.UIStudioDataError
 import com.uiforge.ui.uistudio.model.UIStudioDataErrorType
 
@@ -25,6 +27,7 @@ object StudioDataDiagnostics {
 
         val pages = project.studioPages
         val pageIds = pages.map { it.id }.toSet()
+        val allPagesMap = pages.associateBy { it.id }
         val errors = mutableListOf<UIStudioDataError>()
 
         fun scanBlock(block: UIStudioBlock, page: UIStudioPage, parentPath: String) {
@@ -100,18 +103,31 @@ object StudioDataDiagnostics {
                 )
             }
 
-            // 3. 规范 S3 页面根控制器与动效轻量校验
-            val rootViolations = UIStudioNestingContract.checkPageRootConfigs(page)
-            for (rv in rootViolations) {
+            // 3. 统一布局校验器（Schema、拓扑结构、根配置与字段合法性，替代并覆盖原 checkPageRootConfigs）
+            val pageJson = GameUiLayoutSerializer.serializePageToJson(
+                page = page,
+                assetNameMap = emptyMap(),
+                allPagesMap = allPagesMap
+            )
+            val report = GameUiLayoutValidator.validatePage(
+                pageId = page.id,
+                root = pageJson
+            )
+            for (issue in report.issues) {
+                val errorType = if (issue.severity == GameUiLayoutValidator.Severity.ERROR) {
+                    UIStudioDataErrorType.LAYOUT_SCHEMA_ERROR
+                } else {
+                    UIStudioDataErrorType.LAYOUT_SCHEMA_WARNING
+                }
                 errors.add(
                     UIStudioDataError(
                         pageId = page.id,
                         pageName = page.id,
-                        blockId = rv.blockId,
-                        blockName = rv.blockPath,
+                        blockId = issue.path,
+                        blockName = issue.rule,
                         targetPageId = null,
-                        errorType = UIStudioDataErrorType.ROOT_CONFIG_INVALID,
-                        message = "视图「${page.id}」：${rv.message}"
+                        errorType = errorType,
+                        message = "视图「${page.id}」${issue.format()}"
                     )
                 )
             }

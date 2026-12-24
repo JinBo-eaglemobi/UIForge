@@ -21,8 +21,9 @@ import kotlinx.coroutines.flow.updateAndGet
  *
  * 职责：
  * 1. 自动收集全应用通过 [com.uiforge.utils.Toast.show] 触发的所有轻量级通知记录（倒序最新在前，上限 200 条）；
- * 2. 维护实时未读计数 [unreadCount]，供底部状态栏 [com.uiforge.ui.component.NotificationCapsule] 展示；
- * 3. 提供全部已读、单条删除与一键清空能力，供 [com.uiforge.ui.dialog.NotificationCenterDialog] 消费。
+ * 2. 支持通过 [publish] 直接发布系统公告与业务通知记录；
+ * 3. 维护实时未读计数 [unreadCount]，供 UI Studio 右侧工具条 [com.uiforge.ui.uistudio.component.UIStudioToolStripeBar] 展示未读角标；
+ * 4. 提供全部已读、单条删除与一键清空能力，供 [com.uiforge.ui.uistudio.component.UIStudioNotificationsPanel] 消费。
  */
 object NotificationManager {
     private const val MAX_NOTIFICATIONS = 200
@@ -38,12 +39,16 @@ object NotificationManager {
         .stateIn(scope, SharingStarted.Eagerly, 0)
 
     /**
-     * 记录一条新触发的 Toast 通知。
+     * 直接发布一条通知记录至通知中心。
+     *
+     * @param message 通知正文
+     * @param type 通知类型，默认为 [ToastType.INFO]
+     * @param sourceLocation 触发源位置说明，默认为“系统通知”
      */
-    fun recordToast(
+    fun publish(
         message: String,
-        type: ToastType,
-        sourceLocation: String
+        type: ToastType = ToastType.INFO,
+        sourceLocation: String = "系统通知"
     ) {
         val now = getCurrentTimeMillis()
         val seq = seqGenerator.updateAndGet { it + 1L }
@@ -61,6 +66,17 @@ object NotificationManager {
         _notifications.update { current ->
             (listOf(record) + current).take(MAX_NOTIFICATIONS)
         }
+    }
+
+    /**
+     * 记录一条新触发的 Toast 通知（委托调用 [publish]）。
+     */
+    fun recordToast(
+        message: String,
+        type: ToastType,
+        sourceLocation: String
+    ) {
+        publish(message = message, type = type, sourceLocation = sourceLocation)
     }
 
     /**

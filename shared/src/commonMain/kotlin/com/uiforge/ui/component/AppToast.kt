@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,11 +23,13 @@ import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.uiforge.getCurrentTimeMillis
+import com.uiforge.ui.theme.warning
+import com.uiforge.ui.theme.warningContainer
 import kotlin.time.Duration.Companion.milliseconds
 
 /** 提示类型 */
 enum class ToastType {
-    INFO, SUCCESS, ERROR
+    INFO, SUCCESS, WARNING, ERROR
 }
 
 /**
@@ -128,6 +131,7 @@ fun AppToastContainer(
                     // 根据类型设定背景色
                     val backgroundColor = when (data.type) {
                         ToastType.SUCCESS -> if (isDark) Color(0xFF1B5E20) else Color(0xFFE8F5E9)
+                        ToastType.WARNING -> colorScheme.warningContainer
                         ToastType.ERROR -> colorScheme.errorContainer
                         ToastType.INFO -> colorScheme.primaryContainer
                     }
@@ -135,6 +139,7 @@ fun AppToastContainer(
                     // 根据类型设定文字和图标的颜色
                     val contentColor = when (data.type) {
                         ToastType.SUCCESS -> if (isDark) Color(0xFFA5D6A7) else Color(0xFF2E7D32)
+                        ToastType.WARNING -> colorScheme.warning
                         ToastType.ERROR -> colorScheme.onErrorContainer
                         ToastType.INFO -> colorScheme.onPrimaryContainer
                     }
@@ -142,6 +147,7 @@ fun AppToastContainer(
                     // 根据类型设定图标
                     val icon = when (data.type) {
                         ToastType.SUCCESS -> Icons.Default.CheckCircle
+                        ToastType.WARNING -> Icons.Default.Warning
                         ToastType.ERROR -> Icons.Default.Error
                         ToastType.INFO -> Icons.Default.Info
                     }

@@ -19,5 +19,7 @@ enum class UIStudioToolWindow {
     /** 选中元素属性检查器 */
     PROPERTY,
     /** AI 布局与生图助手 */
-    AI_CHAT
+    AI_CHAT,
+    /** 项目通知中心 */
+    NOTIFICATIONS
 }

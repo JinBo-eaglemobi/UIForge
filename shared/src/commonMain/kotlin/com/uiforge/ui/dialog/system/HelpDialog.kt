@@ -12,12 +12,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.mikepenz.markdown.model.ImageData
+import com.mikepenz.markdown.model.ImageTransformer
 import com.uiforge.ui.component.dialog.AppDraggableDialog
 import com.uiforge.ui.component.dialog.draggableDialogHandle
 import com.uiforge.ui.component.dialog.rememberDraggableDialogState
+import com.uiforge.utils.toImageBitmap
 import uiforge.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.uiforge.getPlatform
@@ -38,6 +45,39 @@ import com.uiforge.ui.theme.AppShapes
 fun HelpDialog(onDismiss: () -> Unit) {
     var helpContent by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
+    val imageCache = remember { mutableStateMapOf<String, ImageBitmap?>() }
+    val helpImageTransformer = remember {
+        object : ImageTransformer {
+            @Composable
+            override fun transform(link: String): ImageData? {
+                val normalized = link.trim().removePrefix("./")
+                if (normalized.startsWith("http://") || normalized.startsWith("https://")) {
+                    return null
+                }
+                val resPath = if (normalized.startsWith("files/")) normalized else "files/$normalized"
+                LaunchedEffect(resPath) {
+                    if (!imageCache.containsKey(resPath)) {
+                        val bitmap = try {
+                            Res.readBytes(resPath).toImageBitmap()
+                        } catch (_: Exception) {
+                            null
+                        }
+                        imageCache[resPath] = bitmap
+                    }
+                }
+                val bitmap = imageCache[resPath] ?: return null
+                return ImageData(
+                    painter = BitmapPainter(bitmap),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                    contentDescription = normalized,
+                    contentScale = ContentScale.FillWidth
+                )
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         try {
@@ -110,7 +150,8 @@ fun HelpDialog(onDismiss: () -> Unit) {
                         ) {
                             AppMarkdown(
                                 content = helpContent ?: "",
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                imageTransformer = helpImageTransformer
                             )
                         }
 

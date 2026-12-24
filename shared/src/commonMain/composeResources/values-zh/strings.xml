@@ -140,7 +140,7 @@
     <string name="update_checking">正在检查新版本...</string>
     <string name="update_available_title">发现新版本: %1$s</string>
     <string name="update_action_now">立即更新</string>
-    <string name="update_downloading">正在下载更新包: %1$d%%</string>
+    <string name="update_downloading">正在下载更新包: %1$d%</string>
     <string name="update_dl_stats">已下载 %1$s / %2$s · 速度 %3$s/s · 活跃连接 %4$d/%5$d</string>
     <string name="update_preparing">更新包已就绪，准备重启安装...</string>
     <string name="update_latest">当前已是最新版本</string>
@@ -548,10 +548,13 @@
     <string name="ui_studio_tool_preview">预览</string>
     <string name="ui_studio_tool_property">属性</string>
     <string name="ui_studio_tool_ai_chat">AI 助手</string>
+    <string name="ui_studio_tool_notifications">通知</string>
     <string name="ui_studio_tool_collapse_tip">收起面板</string>
     <string name="ui_studio_tool_drag_hint">拖拽可移动至左/右侧边栏</string>
     <string name="ui_studio_btn_run_preview">运行预览</string>
     <string name="ui_studio_btn_run_preview_tip">在浏览器中运行与预览游戏</string>
+    <string name="ui_studio_btn_compile_export">编译打包</string>
+    <string name="ui_studio_btn_compile_export_tip">跳过缓存判定，按当前设定格式强制全量覆盖重新打包全部 UI 资源</string>
     <string name="game_activation_dialog_title">激活游戏项目</string>
     <string name="game_activation_dialog_desc">为游戏项目初始化脚手架、环境、依赖与构建流水线。</string>
     <string name="game_activation_field_project_name">游戏项目名称</string>
@@ -575,6 +578,10 @@
     <string name="game_activation_step_failed">激活失败：%1$s</string>
     <string name="game_activation_console_copy_all">复制全部日志</string>
     <string name="game_activation_console_copy_success">已复制全部终端日志到剪贴板</string>
+    <string name="bg_task_logs_expand">展开日志 (%1$d)</string>
+    <string name="bg_task_logs_collapse">收起日志</string>
+    <string name="bg_task_logs_copy_all">复制全部日志</string>
+    <string name="bg_task_logs_copy_success">已复制任务日志到剪贴板</string>
     <string name="game_activation_console_fullscreen">全屏查看控制台</string>
     <string name="game_activation_console_exit_fullscreen">退出全屏</string>
     <string name="game_activation_btn_bind_existing">直接关联接入 (无需初始化)</string>
@@ -862,6 +869,11 @@
     <string name="uistudio_export_dirty_title">存在未保存的页面修改</string>
     <string name="uistudio_export_dirty_msg">以下页面存在未保存的修改（%1$s），继续导出将自动保存全部页面数据并重新导出，是否继续？</string>
     <string name="uistudio_export_dirty_generic_msg">当前工程存在未保存的修改，继续导出将自动保存页面数据并重新导出，是否继续？</string>
+    <string name="uistudio_export_warning_title">检测到布局警告（共 %1$d 项）</string>
+    <string name="uistudio_export_warning_msg">导出前检测到 %1$d 处布局警告。请核对以下明细，并确认是否忽略警告继续导出：</string>
+    <string name="uistudio_export_warning_folded">…… 另有 %1$d 条警告已折叠</string>
+    <string name="uistudio_export_warning_confirm">忽略警告并继续导出</string>
+    <string name="uistudio_export_warning_cancel">取消导出</string>
     <string name="uistudio_action_save_and_export">保存并继续导出</string>
     <string name="settings_max_history_steps_title">最大历史撤销步数</string>
     <string name="settings_max_history_steps_subtitle">设置 UI Studio 画布撤销与重做栈保留的最大步数（默认 500 步，范围 10~2000）</string>

@@ -17,7 +17,7 @@ object ApiConfig {
      * @param apiKey 用于认证的 API 密钥
      * @param modelName 选用的 Gemini 文本/多模态模型名称
      */
-    fun getStreamGenerateContentEndpoint(apiKey: String, modelName: String = AiModelRegistry.getDefaultModelId(AiModelRole.IMAGE_PRO)): String {
+    fun getStreamGenerateContentEndpoint(apiKey: String, modelName: String = AiModelRegistry.getDefaultModelId(AiModelRole.IMAGE)): String {
         return "$BASE_URL/v1beta/models/$modelName:streamGenerateContent?alt=sse&key=$apiKey"
     }
 

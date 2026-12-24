@@ -514,6 +514,7 @@ class ViewportDelegate(
         val activeRightTop = layout.activeRightTop
         val minWidth = when {
             activeRightTop == UIStudioToolWindow.AI_CHAT -> 320.dp
+            activeRightTop == UIStudioToolWindow.NOTIFICATIONS -> 240.dp
             activeRightTop == UIStudioToolWindow.PROPERTY -> 220.dp
             state.activeRightTab == UIStudioRightTab.AI_CHAT -> 320.dp
             else -> 180.dp
@@ -836,6 +837,7 @@ class ViewportDelegate(
     private fun calculateClampedWidth(tool: UIStudioToolWindow, ratio: Float, containerWidth: Dp): Dp {
         val minWidth = when (tool) {
             UIStudioToolWindow.PROPERTY -> 220.dp
+            UIStudioToolWindow.NOTIFICATIONS -> 240.dp
             UIStudioToolWindow.AI_CHAT -> 320.dp
             else -> 180.dp
         }
@@ -858,6 +860,7 @@ class ViewportDelegate(
         val bottomTool = layout.activeFor(side, ToolWindowSlot.BOTTOM)
         val minWidth = when {
             topTool == UIStudioToolWindow.AI_CHAT || bottomTool == UIStudioToolWindow.AI_CHAT -> 320.dp
+            topTool == UIStudioToolWindow.NOTIFICATIONS || bottomTool == UIStudioToolWindow.NOTIFICATIONS -> 240.dp
             topTool == UIStudioToolWindow.PROPERTY || bottomTool == UIStudioToolWindow.PROPERTY -> 220.dp
             else -> 180.dp
         }

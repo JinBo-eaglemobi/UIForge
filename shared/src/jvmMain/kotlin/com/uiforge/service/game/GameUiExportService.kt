@@ -23,6 +23,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.CRC32
 import java.util.zip.Deflater
+import javax.crypto.Cipher
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * 纯静态 UI 资源导出服务 (GameUiExportService)。
@@ -37,6 +39,8 @@ import java.util.zip.Deflater
 object GameUiExportService {
 
     private const val TAG = "GameUiExportService"
+
+    const val DEFAULT_BUNDLE_KEY = "TypeScriptLib_UIFactory_2026_Key"
 
     /**
      * 检查导出目录中是否已存在当前选定格式对应的完整导出资源，且时间比当前项目最后修改时间更新。
@@ -794,17 +798,18 @@ if (mainPanel && fgui.GRoot && fgui.GRoot.inst) {
     )
 
     /**
-     * 将原始合包 JSON 字节流封包为标准的 28 字节头部 + Raw-Deflate 高压二进制文件流 (ui_bundle.bin)。
-     * 遵循白皮书 §四.2 工业级封包规范。
+     * 将原始合包 JSON 字节流压缩并加密为与 TypeScriptLib `bundle-layouts.js` 完全对齐的二进制文件流 (ui_bundle.bin)。
+     * 采用 Raw Deflate 压缩 + AES-256-ECB 加密，无文件头。
      */
-    fun packBinaryBundle(rawJsonBytes: ByteArray): ByteArray {
-        val rawLen = rawJsonBytes.size
-        val crc = CRC32().apply { update(rawJsonBytes) }.value
+    fun packBinaryBundle(
+        rawJsonBytes: ByteArray,
+        key: String = DEFAULT_BUNDLE_KEY
+    ): ByteArray {
         val deflater = Deflater(Deflater.BEST_COMPRESSION, true)
         deflater.setInput(rawJsonBytes)
         deflater.finish()
 
-        val compBuffer = ByteArray(rawLen + 1024)
+        val compBuffer = ByteArray(rawJsonBytes.size.coerceAtLeast(1024))
         val compStream = ByteArrayOutputStream()
         while (!deflater.finished()) {
             val count = deflater.deflate(compBuffer)
@@ -812,23 +817,20 @@ if (mainPanel && fgui.GRoot && fgui.GRoot.inst) {
         }
         deflater.end()
         val compressedBytes = compStream.toByteArray()
-        val compLen = compressedBytes.size
 
-        val header = ByteBuffer.allocate(28).order(ByteOrder.BIG_ENDIAN).apply {
-            put('U'.code.toByte())
-            put('I'.code.toByte())
-            put('F'.code.toByte())
-            put('B'.code.toByte())
-            putShort(1.toShort())            // HeaderVer
-            put(0x01.toByte())               // Flags: Deflate 压缩
-            put(0x00.toByte())               // Crypto: 无加密
-            putInt(rawLen)                   // RawLength
-            putInt(compLen)                  // CompLength
-            putInt(crc.toInt())              // CRC32
-            putLong(0L)                      // 8 字节保留
-        }.array()
+        val rawKey = key.toByteArray(Charsets.UTF_8)
+        val keyBuf = ByteArray(32)
+        for (i in 0 until 32) {
+            keyBuf[i] = if (rawKey.isNotEmpty()) {
+                ((rawKey[i % rawKey.size].toInt() and 0xFF) xor ((i * 17) and 0xFF)).toByte()
+            } else {
+                ((i * 17) and 0xFF).toByte()
+            }
+        }
 
-        return header + compressedBytes
+        val cipher = Cipher.getInstance("AES/ECB/PKCS5Padding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(keyBuf, "AES"))
+        return cipher.doFinal(compressedBytes)
     }
 
     /**

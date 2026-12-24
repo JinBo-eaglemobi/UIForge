@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewQuilt
 import androidx.compose.material.icons.filled.Visibility
@@ -22,6 +23,7 @@ val UIStudioToolWindow.icon: ImageVector
         UIStudioToolWindow.PREVIEW -> Icons.Default.Visibility
         UIStudioToolWindow.PROPERTY -> Icons.Default.Tune
         UIStudioToolWindow.AI_CHAT -> Icons.Default.AutoAwesome
+        UIStudioToolWindow.NOTIFICATIONS -> Icons.Default.Notifications
     }
 
 /**
@@ -35,4 +37,5 @@ val UIStudioToolWindow.titleRes: StringResource
         UIStudioToolWindow.PREVIEW -> Res.string.ui_studio_tool_preview
         UIStudioToolWindow.PROPERTY -> Res.string.ui_studio_tool_property
         UIStudioToolWindow.AI_CHAT -> Res.string.ui_studio_tool_ai_chat
+        UIStudioToolWindow.NOTIFICATIONS -> Res.string.ui_studio_tool_notifications
     }

@@ -219,6 +219,10 @@ fun UIStudioSidePanelContainer(
                     appViewModel = appViewModel,
                     modifier = Modifier.fillMaxSize()
                 )
+
+                UIStudioToolWindow.NOTIFICATIONS -> UIStudioNotificationsPanel(
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }

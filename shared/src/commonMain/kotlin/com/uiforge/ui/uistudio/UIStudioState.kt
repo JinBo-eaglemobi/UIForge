@@ -13,6 +13,7 @@ import com.uiforge.model.chat.VisualChatSession
 import com.uiforge.ui.uistudio.model.ImportConflictState
 import com.uiforge.ui.uistudio.model.NestingRepairPlan
 import com.uiforge.ui.uistudio.model.PendingExportAction
+import com.uiforge.ui.uistudio.model.PendingExportWarningConfirm
 import com.uiforge.ui.uistudio.model.ProjectAgentConfig
 import com.uiforge.ui.uistudio.model.UIAssetFolder
 import com.uiforge.model.ui.UIViewFolder
@@ -208,6 +209,7 @@ data class UIStudioState(
     val isGameActivationDialogVisible: Boolean = false,
     val isGameActivating: Boolean = false,
     val isRunningPreview: Boolean = false,
+    val isCompilingExport: Boolean = false,
     val gameActivationStep: Int = 0,
     val gameActivationTotalSteps: Int = 6,
     val gameActivationMessage: String = "",
@@ -216,6 +218,7 @@ data class UIStudioState(
     val pendingNestingRepair: NestingRepairPlan? = null,
     val isRepairingNesting: Boolean = false,
     val pendingExportAction: PendingExportAction? = null,
+    val pendingExportWarningConfirm: PendingExportWarningConfirm? = null,
     val maxHistorySteps: Int = 500,
     val isHistoryDialogVisible: Boolean = false,
     val editingImageTarget: com.uiforge.ui.uistudio.model.UIStudioImageEditTarget? = null,
@@ -360,7 +363,8 @@ fun defaultToolWindowWidthRatios(): Map<UIStudioToolWindow, Float> = mapOf(
     UIStudioToolWindow.HIERARCHY to 0.146f,
     UIStudioToolWindow.PREVIEW to 0.146f,
     UIStudioToolWindow.PROPERTY to 0.30f,
-    UIStudioToolWindow.AI_CHAT to 0.40f
+    UIStudioToolWindow.AI_CHAT to 0.40f,
+    UIStudioToolWindow.NOTIFICATIONS to 0.28f
 )
 
 /**
@@ -372,7 +376,8 @@ fun defaultToolWindowWidths(): Map<UIStudioToolWindow, Dp> = mapOf(
     UIStudioToolWindow.HIERARCHY to 280.dp,
     UIStudioToolWindow.PREVIEW to 280.dp,
     UIStudioToolWindow.PROPERTY to 320.dp,
-    UIStudioToolWindow.AI_CHAT to 716.dp
+    UIStudioToolWindow.AI_CHAT to 716.dp,
+    UIStudioToolWindow.NOTIFICATIONS to 320.dp
 )
 
 /**

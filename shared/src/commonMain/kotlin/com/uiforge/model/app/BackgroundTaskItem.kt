@@ -12,6 +12,7 @@ package com.uiforge.model.app
  * @property cancellable 是否支持在后台任务面板中取消
  * @property startedAtMs 启动时间戳（毫秒）
  * @property finishedAtMs 结束时间戳（毫秒），运行中为 null
+ * @property logs 任务执行期间收集的完整指令或过程日志（由 BackgroundTaskManager 限长保留）
  */
 data class BackgroundTaskItem(
     val id: String,
@@ -22,5 +23,6 @@ data class BackgroundTaskItem(
     val status: BackgroundTaskStatus = BackgroundTaskStatus.RUNNING,
     val cancellable: Boolean = false,
     val startedAtMs: Long = 0L,
-    val finishedAtMs: Long? = null
+    val finishedAtMs: Long? = null,
+    val logs: List<String> = emptyList()
 )

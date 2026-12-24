@@ -21,9 +21,8 @@ import uiforge.composeapp.generated.resources.Res
  * 全局通用 AI 模型注册与外部缓存管理中心。
  *
  * 核心职责：
- * 1. **单一外置缓存事实源**：程序运行时统一从外部缓存文件 `models/ai_models.json` 读取模型定义；
- * 2. **内置默认自愈兜底**：首次启动或外部缓存缺失/损坏时，自动读取内部资源 `files/default_ai_models.json`
- *    并原子写入外部缓存 `models/ai_models.json`；
+ * 1. **内置权威默认映射**：程序运行时默认角色映射 ([defaultsFlow]) 始终以内置打包资源 `files/default_ai_models.json` 为权威来源；
+ * 2. **外部缓存动态模型列表**：模型列表 ([modelsFlow]) 优先从外部缓存 `models/ai_models.json` 读取，缺失时回退内置列表并落盘；
  * 3. **手动在线刷新与响应式广播**：支持在设置页或对话界面手动触发远端拉取，成功后覆盖更新外部缓存并
  *    通过 [modelsFlow] 实时刷新所有订阅界面。
  */
@@ -57,33 +56,44 @@ object AiModelRegistry {
     private var isInitialized = false
 
     /**
-     * 幂等初始化：优先读取外部缓存 `models/ai_models.json`；若缺失则从内部默认资源初始化并落盘到外部文件。
+     * 幂等初始化：内置资源提供权威默认角色映射 (`defaults`)，外部缓存提供动态模型列表 (`models`)。
+     * 若外部缓存缺失或损坏，则使用内置模型列表并落盘到外部文件。
      */
     suspend fun initialize(forceReloadFromDisk: Boolean = false) {
         if (isInitialized && !forceReloadFromDisk && _modelsFlow.value.isNotEmpty()) return
         initMutex.withLock {
             if (isInitialized && !forceReloadFromDisk && _modelsFlow.value.isNotEmpty()) return
 
+            // 1. 先读取内置默认资源，始终将其 defaults 作为 _defaultsFlow 的权威来源
+            val bundledCatalog = tryReadBundledDefaultCatalog()
+            if (bundledCatalog != null) {
+                _defaultsFlow.value = bundledCatalog.defaults
+            }
+
             val storage = LocalFileStorage()
             val externalCatalog = tryReadExternalCatalog(storage)
+            // 2. 外部缓存存在且 models 非空时优先使用外部 models 与 updatedAtEpochMs
             if (externalCatalog != null && externalCatalog.models.isNotEmpty()) {
                 _modelsFlow.value = externalCatalog.models
-                _defaultsFlow.value = externalCatalog.defaults
                 _updatedAtEpochMsFlow.value = externalCatalog.updatedAtEpochMs
                 isInitialized = true
-                AppLogger.i(TAG, "✅ 已从外部缓存加载 ${externalCatalog.models.size} 个模型: $EXTERNAL_MODELS_PATH")
+                AppLogger.i(TAG, "✅ 已从外部缓存加载 ${externalCatalog.models.size} 个模型（defaults 采用内置权威配置）: $EXTERNAL_MODELS_PATH")
                 return
             }
 
-            // 外部缓存不存在或解析失败：读取内置默认资源并立即写入外部缓存文件
-            val bundledCatalog = tryReadBundledDefaultCatalog()
+            // 3. 外部缓存缺失/为空/损坏：使用内置 models 并原子写入外部缓存 models/ai_models.json（不覆盖 _defaultsFlow）
             if (bundledCatalog != null && bundledCatalog.models.isNotEmpty()) {
                 _modelsFlow.value = bundledCatalog.models
-                _defaultsFlow.value = bundledCatalog.defaults
                 _updatedAtEpochMsFlow.value = bundledCatalog.updatedAtEpochMs
                 isInitialized = true
                 try {
-                    val jsonText = jsonCodec.encodeToString(AiModelCatalog.serializer(), bundledCatalog)
+                    val initialCatalog = AiModelCatalog(
+                        schemaVersion = bundledCatalog.schemaVersion,
+                        updatedAtEpochMs = bundledCatalog.updatedAtEpochMs,
+                        defaults = _defaultsFlow.value,
+                        models = bundledCatalog.models
+                    )
+                    val jsonText = jsonCodec.encodeToString(AiModelCatalog.serializer(), initialCatalog)
                     storage.saveToFileAtomic(EXTERNAL_MODELS_PATH, jsonText)
                     AppLogger.i(TAG, "📦 已从内置默认资源初始化并写入外部模型缓存 (${bundledCatalog.models.size} 个): $EXTERNAL_MODELS_PATH")
                 } catch (e: Exception) {
@@ -154,7 +164,7 @@ object AiModelRegistry {
     /**
      * 获取指定角色的默认模型实体。
      *
-     * 优先读取外部配置 `models/ai_models.json` 的 `defaults` 映射；
+     * 优先读取由内置配置决定的权威 [defaultsFlow] 映射；
      * 若未配置或对应模型已下线，则由 [AiModelResolver.resolveDefaultModel] 按能力规则动态推导。
      */
     fun getDefaultModel(role: AiModelRole = AiModelRole.CHAT): AiModelInfo {

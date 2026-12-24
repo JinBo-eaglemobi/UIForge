@@ -12,6 +12,8 @@ import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.model.ImageTransformer
+import com.mikepenz.markdown.model.NoOpImageTransformerImpl
 import com.mikepenz.markdown.model.rememberMarkdownState
 
 /**
@@ -20,12 +22,14 @@ import com.mikepenz.markdown.model.rememberMarkdownState
  * 核心特性：
  * 1. 深度适配 Material 3 设计系统调色板与 Typography 规范；
  * 2. 代码块（CodeBlock / CodeFence）深度定制为 AppMarkdownCodeBlock（深色容器、语言 Tag、一键复制）；
- * 3. 自动支持 GFM 扩展规范（表格、删除线、超链接、多级标题等）。
+ * 3. 自动支持 GFM 扩展规范（表格、删除线、超链接、多级标题等）；
+ * 4. 可选支持自定义 [imageTransformer] 渲染内建资源或本地/网络图片。
  */
 @Composable
 fun AppMarkdown(
     content: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    imageTransformer: ImageTransformer = NoOpImageTransformerImpl()
 ) {
     val colors = markdownColor(
         text = MaterialTheme.colorScheme.onSurface,
@@ -84,6 +88,7 @@ fun AppMarkdown(
         colors = colors,
         typography = typography,
         components = components,
+        imageTransformer = imageTransformer,
         modifier = modifier.testTag("markdown_content_body")
     )
 }

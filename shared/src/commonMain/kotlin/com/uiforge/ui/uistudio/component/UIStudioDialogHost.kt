@@ -21,6 +21,7 @@ import com.uiforge.ui.uistudio.UIStudioViewModel
 import com.uiforge.ui.uistudio.chat.UIProjectAiStudioDialog
 import com.uiforge.ui.uistudio.component.property.ListDataEditorDialog
 import com.uiforge.ui.uistudio.dialog.*
+import com.uiforge.ui.uistudio.dialog.ExportWarningConfirmDialog
 import com.uiforge.ui.uistudio.model.AiGeneratedAssetEntry
 import com.uiforge.ui.uistudio.verify.AssetSliceVerifyDialog
 import com.uiforge.utils.deleteLocalFile
@@ -302,6 +303,15 @@ fun UIStudioDialogHost(
             confirmText = stringResource(Res.string.uistudio_action_save_and_export),
             onConfirm = { viewModel.gameExport.confirmPendingExportWithAutoSave(templateRepository) },
             onDismiss = { viewModel.gameExport.cancelPendingExport() }
+        )
+    }
+
+    val pendingExportWarning = state.pendingExportWarningConfirm
+    if (pendingExportWarning != null) {
+        ExportWarningConfirmDialog(
+            pending = pendingExportWarning,
+            onConfirm = { viewModel.gameExport.confirmPendingExportWithWarnings(templateRepository) },
+            onDismiss = { viewModel.gameExport.cancelPendingExportWarning() }
         )
     }
 

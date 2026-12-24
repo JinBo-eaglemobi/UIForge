@@ -4,6 +4,8 @@ import kotlinx.serialization.json.*
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.model.ui.*
 import com.uiforge.model.ui.ImageScaleMode
+import com.uiforge.service.game.GameUiLayoutSerializer
+import com.uiforge.service.game.GameUiLayoutValidator
 import com.uiforge.ui.uistudio.model.UIAssetItem
 import com.uiforge.ui.uistudio.model.UIAssetLibrary
 import com.uiforge.utils.AppLogger
@@ -363,6 +365,44 @@ object UiStudioLayoutService {
             // 严禁在此处调用 syncReferencedPageRecursively 将子页面 blocks 反向塞回宿主引用节点的 children，
             // 同时对本次未显式修改的节点保持原样无损。
             val fullySyncedPages = workingPages.toList()
+
+            val allPagesMap = fullySyncedPages.associateBy { it.id }
+            val validationIssues = mutableListOf<String>()
+            var errCount = 0
+            var warnCount = 0
+
+            for (pageId in affectedIds) {
+                val page = allPagesMap[pageId] ?: continue
+                val pageJson = GameUiLayoutSerializer.serializePageToJson(
+                    page = page,
+                    assetNameMap = emptyMap(),
+                    allPagesMap = allPagesMap
+                )
+                val report = GameUiLayoutValidator.validatePage(pageId = page.id, root = pageJson)
+                for (issue in report.issues) {
+                    if (issue.severity == GameUiLayoutValidator.Severity.ERROR) {
+                        errCount++
+                    } else {
+                        warnCount++
+                    }
+                    validationIssues.add("[${page.id}] ${issue.format()}")
+                }
+            }
+
+            if (validationIssues.isNotEmpty()) {
+                val previewLimit = 20
+                val preview = validationIssues.take(previewLimit).joinToString("\n")
+                val extra = if (validationIssues.size > previewLimit) {
+                    "\n...（另有 ${validationIssues.size - previewLimit} 条问题未展示）"
+                } else {
+                    ""
+                }
+                return EditLayoutResult(
+                    isSuccess = false,
+                    summary = "",
+                    errorMessage = "布局校验未通过（共 $errCount 个错误，$warnCount 个警告），已拒绝应用。请修正以下问题后重试：\n$preview$extra"
+                )
+            }
 
             val finalSummary = "已成功执行 ${operations.size} 项视图排版操作: " + stepSummaries.joinToString("; ")
             AppLogger.i(TAG, finalSummary)

@@ -16,7 +16,7 @@ import kotlin.math.min
  * 专职在导出落盘前对序列化后的页面 [JsonObject] 执行结构、字段、拓扑语义与像素整型检查，
  * 支持未知字段 Levenshtein 距离拼写纠错建议与分级问题报告。
  */
-internal object GameUiLayoutValidator {
+object GameUiLayoutValidator {
 
     enum class Severity {
         ERROR,

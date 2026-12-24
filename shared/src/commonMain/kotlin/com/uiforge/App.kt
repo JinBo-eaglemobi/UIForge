@@ -32,9 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.uiforge.ui.component.BackgroundTaskCapsule
-import com.uiforge.ui.component.NotificationCapsule
 import com.uiforge.ui.component.dialog.BackgroundTasksDialog
-import com.uiforge.ui.dialog.NotificationCenterDialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -182,7 +180,6 @@ fun App(typography: Typography? = null) {
             var showMcpDialog by remember { mutableStateOf(false) }
             var showMcpTrafficDialog by remember { mutableStateOf(false) }
             var showBackgroundTasksDialog by remember { mutableStateOf(false) }
-            var showNotificationCenter by remember { mutableStateOf(false) }
             var showHelpDialog by remember { mutableStateOf(false) }
             var settingsInitialCategory by remember { mutableStateOf(SettingCategory.GENERAL) }
             var settingsInitialExtensionCategoryId by remember { mutableStateOf<String?>(null) }
@@ -483,12 +480,6 @@ fun App(typography: Typography? = null) {
                         )
                     }
 
-                    if (showNotificationCenter) {
-                        NotificationCenterDialog(
-                            onDismiss = { showNotificationCenter = false }
-                        )
-                    }
-
                     if (showCloudAssetDialog) {
                         CloudAssetDialog(
                             cloudAssetManager = appViewModel.cloudAssetManager,
@@ -716,11 +707,6 @@ fun App(typography: Typography? = null) {
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-
-                                        // 3. 全局通知中心胶囊（位于状态栏最右侧）
-                                        NotificationCapsule(
-                                            onClick = { showNotificationCenter = true }
-                                        )
                                     }
                                 }
                             }

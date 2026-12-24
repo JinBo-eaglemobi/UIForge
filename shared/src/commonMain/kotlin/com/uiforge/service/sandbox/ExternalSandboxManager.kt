@@ -306,7 +306,7 @@ class ExternalSandboxManager {
         // 若携带 UIFB 魔数头（程序导出的 UI 二进制格式），先解包并校验 CRC32
         var isUifbBinary = false
         var uifbMetadata: SandboxUifbMetadata? = null
-        val jsonText: String = if (hasUifbMagicHeader(bytes)) {
+        val jsonText: String = if (hasUifbMagicHeader(bytes) || ext == "bin") {
             val decodeRes = decodeUifbPayload(bytes)
             if (!decodeRes.isSuccess || decodeRes.jsonText.isBlank()) {
                 val reason = decodeRes.errorMessage ?: getString(Res.string.sandbox_unknown_error)

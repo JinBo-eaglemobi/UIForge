@@ -2,7 +2,6 @@ package com.uiforge.ui.uistudio.dialog
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -12,9 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.uiforge.data.repository.TemplateRepository
@@ -38,7 +35,6 @@ import com.uiforge.ui.component.dialog.AppDraggableAlertDialog
 import com.uiforge.ui.dialog.system.AppConfirmDialog
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.uistudio.UIStudioViewModel
-import com.uiforge.ui.uistudio.dialog.component.ActivationLogConsole
 import com.uiforge.ui.uistudio.dialog.component.ActivationProjectSection
 import com.uiforge.ui.uistudio.dialog.component.AtlasExportConfigSection
 import com.uiforge.ui.uistudio.dialog.component.ExportFormatCard
@@ -147,7 +143,6 @@ fun GameProjectActivationDialog(
             status.trustResults.any { it.status == CertTrustStatus.TRUSTED }
         )
 
-    var isConsoleFullscreen by remember { mutableStateOf(false) }
     var githubToken by remember(state.isGameActivationDialogVisible) { mutableStateOf("") }
     var isGithubTokenConfigured by remember(state.isGameActivationDialogVisible) { mutableStateOf(false) }
     var showGithubTokenError by remember(state.isGameActivationDialogVisible) { mutableStateOf(false) }
@@ -200,7 +195,6 @@ fun GameProjectActivationDialog(
 
     val isActivating = state.isGameActivating
     val canConfirm = isPathValid && inputProjectName.isNotBlank() && !isActivating
-    val logListState = rememberLazyListState()
 
     val dirPicker = rememberFilePicker(
         title = stringResource(Res.string.gp_form_save_path_pick),
@@ -210,11 +204,7 @@ fun GameProjectActivationDialog(
         }
     )
 
-    LaunchedEffect(state.gameActivationLogs.size) {
-        if (state.gameActivationLogs.isNotEmpty()) logListState.animateScrollToItem(state.gameActivationLogs.size - 1)
-    }
-
-    val dialogWidth = if (isConsoleFullscreen) spacing.dialogHugeWidth else spacing.dialogLargeWidth
+    val dialogWidth = spacing.dialogLargeWidth
 
     AppDraggableAlertDialog(
         onDismissRequest = { if (!isActivating) viewModel.gameExport.dismissGameActivationDialog() },
@@ -229,21 +219,13 @@ fun GameProjectActivationDialog(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
-                    AppIconButton(
-                        imageVector = if (isConsoleFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                        onClick = { isConsoleFullscreen = !isConsoleFullscreen },
-                        tier = AppIconButtonTier.STANDARD,
-                        tooltip = stringResource(if (isConsoleFullscreen) Res.string.game_activation_console_exit_fullscreen else Res.string.game_activation_console_fullscreen)
-                    )
-                    AppIconButton(
-                        imageVector = Icons.Default.Close,
-                        onClick = { if (!isActivating) viewModel.gameExport.dismissGameActivationDialog() },
-                        enabled = !isActivating,
-                        tier = AppIconButtonTier.STANDARD,
-                        tooltip = stringResource(Res.string.game_activation_btn_cancel)
-                    )
-                }
+                AppIconButton(
+                    imageVector = Icons.Default.Close,
+                    onClick = { if (!isActivating) viewModel.gameExport.dismissGameActivationDialog() },
+                    enabled = !isActivating,
+                    tier = AppIconButtonTier.STANDARD,
+                    tooltip = stringResource(Res.string.game_activation_btn_cancel)
+                )
             }
         },
         text = {
@@ -251,192 +233,144 @@ fun GameProjectActivationDialog(
                 modifier = Modifier.fillMaxWidth().padding(vertical = spacing.small),
                 verticalArrangement = Arrangement.spacedBy(spacing.medium)
             ) {
-                if (!isConsoleFullscreen) {
-                    val fixedContentHeight = (spacing.viewportHeight * 0.80f).coerceIn(480.dp, (spacing.viewportHeight * 0.85f).coerceAtLeast(480.dp))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(fixedContentHeight)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(spacing.medium)
-                    ) {
-                        // 顶部说明提示条（Unity / Figma 工业中性深炭灰风格）
-                        Surface(
-                            shape = RoundedCornerShape(spacing.small),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(spacing.small),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(spacing.small)
-                            ) {
-                                Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(spacing.iconStandardSize))
-                                Text(stringResource(Res.string.game_activation_dialog_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-
-                        // 板块一：游戏工程关联物理路径与智能特征探测
-                        ActivationProjectSection(
-                            inputProjectName = inputProjectName, onProjectNameChange = { inputProjectName = it },
-                            inputParentPath = inputParentPath, onParentPathChange = { inputParentPath = it },
-                            finalProjectDirectory = finalProjectDirectory, isPathValid = isPathValid,
-                            pathErrorMsg = pathErrorMsg, isActivating = isActivating, inspection = inspection,
-                            showInspectionCard = false,
-                            onPickDirectory = dirPicker, onCopyFullPath = { text, toast -> copyToClipboard(text, toast) }
-                        )
-
-                        // 板块二：主入口界面 (Main JSON, type == panel) 选择与持久化缓存
-                        MainPageConfigSection(
-                            pages = currentProject?.studioPages.orEmpty(),
-                            folders = currentProject?.studioViewFolders.orEmpty(),
-                            selectedMainPageId = mainPageId,
-                            onMainPageChange = { mainPageId = it },
-                            inspection = inspection
-                        )
-
-                        if (isGithubTokenRequired) {
-                            GithubTokenConfigSection(
-                                token = githubToken,
-                                onTokenChange = {
-                                    githubToken = it
-                                    if (it.isNotBlank()) showGithubTokenError = false
-                                },
-                                isRequired = !isGithubTokenConfigured,
-                                isConfigured = isGithubTokenConfigured,
-                                showError = showGithubTokenError && githubToken.isBlank() && !isGithubTokenConfigured,
-                                enabled = !isActivating
-                            )
-                        }
-
-                        // 板块三：运行预览 URL 参数配置与缓存
-                        PreviewParamsConfigSection(
-                            params = previewParams,
-                            onParamsChange = { previewParams = it }
-                        )
-
-                        // 板块三点一：HTTPS 协议与本地证书配置
-                        PreviewHttpsConfigSection(
-                            useHttps = useHttps,
-                            onUseHttpsChange = { enabled ->
-                                if (!enabled) {
-                                    useHttps = false
-                                } else {
-                                    useHttps = true
-                                    coroutineScope.launch {
-                                        val probed = try {
-                                            certBridge.probeStatus()
-                                        } catch (_: Throwable) {
-                                            null
-                                        }
-                                        if (probed == null || !probed.isSupported) {
-                                            useHttps = false
-                                            Toast.show(certUnsupportedMsg, ToastType.ERROR)
-                                        } else if (isCertReadyAndTrusted(probed)) {
-                                            useHttps = true
-                                            certStatus = probed
-                                        } else {
-                                            certStatus = probed
-                                            certNeedsEnvInstall = !probed.opensslAvailable
-                                            isCertInstallConfirmVisible = true
-                                        }
-                                    }
-                                }
-                            },
-                            certStatus = certStatus,
-                            onOpenCertDialog = { isCertDialogVisible = true }
-                        )
-
-                        // 板块四：纯代码 UIFactory 资源导出格式定制
-                        Text(
-                            text = stringResource(Res.string.export_settings_format_section),
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
-                            ExportFormatCard(
-                                title = stringResource(Res.string.export_format_plain_title),
-                                description = stringResource(Res.string.export_format_plain_desc),
-                                icon = Icons.Default.Description,
-                                tag = stringResource(Res.string.export_format_plain_tag),
-                                isSelected = selectedFormat == UIExportFormat.PLAIN_JSON,
-                                onClick = { selectedFormat = UIExportFormat.PLAIN_JSON },
-                                modifier = Modifier.weight(1f)
-                            )
-                            ExportFormatCard(
-                                title = stringResource(Res.string.export_format_binary_title),
-                                description = stringResource(Res.string.export_format_binary_desc),
-                                icon = Icons.Default.Bolt,
-                                tag = stringResource(Res.string.export_format_binary_tag),
-                                isSelected = selectedFormat == UIExportFormat.BINARY,
-                                onClick = { selectedFormat = UIExportFormat.BINARY },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                        // 板块五：图集打包导出选项
-                        AtlasExportConfigSection(
-                            packAtlas = packAtlas,
-                            onPackAtlasChange = { packAtlas = it },
-                            atlasMaxSize = atlasMaxSize,
-                            onAtlasMaxSizeChange = { atlasMaxSize = it },
-                            atlasPadding = atlasPadding,
-                            onAtlasPaddingChange = { atlasPadding = it },
-                            atlasPowerOfTwo = atlasPowerOfTwo,
-                            onAtlasPowerOfTwoChange = { atlasPowerOfTwo = it },
-                            atlasMetadataFormat = atlasMetadataFormat,
-                            onAtlasMetadataFormatChange = { atlasMetadataFormat = it },
-                            atlasSingleMetadata = atlasSingleMetadata,
-                            onAtlasSingleMetadataChange = { atlasSingleMetadata = it }
-                        )
-                    }
-                } else {
-                    // 全屏模式下展示紧凑单行状态摘要
+                val maxContentHeight = (spacing.viewportHeight * 0.78f).coerceAtLeast(360.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxContentHeight)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(spacing.medium)
+                ) {
+                    // 顶部说明提示条（Unity / Figma 工业中性深炭灰风格）
                     Surface(
                         shape = RoundedCornerShape(spacing.small),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
-                        modifier = Modifier.fillMaxWidth()
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.medium, vertical = spacing.small),
+                            modifier = Modifier.fillMaxWidth().padding(spacing.small),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(spacing.small)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(spacing.small),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Default.Folder, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(spacing.iconStandardSize))
-                                Text(
-                                    text = stringResource(Res.string.game_activation_console_summary, inputProjectName, finalProjectDirectory, selectedFormat.name),
-                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            AppButton(
-                                onClick = { isConsoleFullscreen = false },
-                                text = stringResource(Res.string.game_activation_console_exit_fullscreen),
-                                icon = Icons.Default.FullscreenExit,
-                                tier = AppButtonTier.COMPACT,
-                                variant = AppButtonVariant.GHOST,
-                                tooltip = stringResource(Res.string.game_activation_console_exit_fullscreen)
-                            )
+                            Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(spacing.iconStandardSize))
+                            Text(stringResource(Res.string.game_activation_dialog_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                }
 
-                // 激活流水线进度与日志展示区域
-                ActivationLogConsole(
-                    isActivating = isActivating, currentStep = state.gameActivationStep,
-                    totalSteps = state.gameActivationTotalSteps, statusMessage = state.gameActivationMessage,
-                    logs = state.gameActivationLogs, isConsoleFullscreen = isConsoleFullscreen,
-                    onToggleFullscreen = { isConsoleFullscreen = !isConsoleFullscreen },
-                    onCopyLogs = { text, toast -> copyToClipboard(text, toast) }, logListState = logListState
-                )
+                    // 板块一：游戏工程关联物理路径与智能特征探测
+                    ActivationProjectSection(
+                        inputProjectName = inputProjectName, onProjectNameChange = { inputProjectName = it },
+                        inputParentPath = inputParentPath, onParentPathChange = { inputParentPath = it },
+                        finalProjectDirectory = finalProjectDirectory, isPathValid = isPathValid,
+                        pathErrorMsg = pathErrorMsg, isActivating = isActivating, inspection = inspection,
+                        showInspectionCard = false,
+                        onPickDirectory = dirPicker, onCopyFullPath = { text, toast -> copyToClipboard(text, toast) }
+                    )
+
+                    // 板块二：主入口界面 (Main JSON, type == panel) 选择与持久化缓存
+                    MainPageConfigSection(
+                        pages = currentProject?.studioPages.orEmpty(),
+                        folders = currentProject?.studioViewFolders.orEmpty(),
+                        selectedMainPageId = mainPageId,
+                        onMainPageChange = { mainPageId = it },
+                        inspection = inspection
+                    )
+
+                    if (isGithubTokenRequired) {
+                        GithubTokenConfigSection(
+                            token = githubToken,
+                            onTokenChange = {
+                                githubToken = it
+                                if (it.isNotBlank()) showGithubTokenError = false
+                            },
+                            isRequired = !isGithubTokenConfigured,
+                            isConfigured = isGithubTokenConfigured,
+                            showError = showGithubTokenError && githubToken.isBlank() && !isGithubTokenConfigured,
+                            enabled = !isActivating
+                        )
+                    }
+
+                    // 板块三：运行预览 URL 参数配置与缓存
+                    PreviewParamsConfigSection(
+                        params = previewParams,
+                        onParamsChange = { previewParams = it }
+                    )
+
+                    // 板块三点一：HTTPS 协议与本地证书配置
+                    PreviewHttpsConfigSection(
+                        useHttps = useHttps,
+                        onUseHttpsChange = { enabled ->
+                            if (!enabled) {
+                                useHttps = false
+                            } else {
+                                useHttps = true
+                                coroutineScope.launch {
+                                    val probed = try {
+                                        certBridge.probeStatus()
+                                    } catch (_: Throwable) {
+                                        null
+                                    }
+                                    if (probed == null || !probed.isSupported) {
+                                        useHttps = false
+                                        Toast.show(certUnsupportedMsg, ToastType.ERROR)
+                                    } else if (isCertReadyAndTrusted(probed)) {
+                                        useHttps = true
+                                        certStatus = probed
+                                    } else {
+                                        certStatus = probed
+                                        certNeedsEnvInstall = !probed.opensslAvailable
+                                        isCertInstallConfirmVisible = true
+                                    }
+                                }
+                            }
+                        },
+                        certStatus = certStatus,
+                        onOpenCertDialog = { isCertDialogVisible = true }
+                    )
+
+                    // 板块四：纯代码 UIFactory 资源导出格式定制
+                    Text(
+                        text = stringResource(Res.string.export_settings_format_section),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
+                        ExportFormatCard(
+                            title = stringResource(Res.string.export_format_plain_title),
+                            description = stringResource(Res.string.export_format_plain_desc),
+                            icon = Icons.Default.Description,
+                            tag = stringResource(Res.string.export_format_plain_tag),
+                            isSelected = selectedFormat == UIExportFormat.PLAIN_JSON,
+                            onClick = { selectedFormat = UIExportFormat.PLAIN_JSON },
+                            modifier = Modifier.weight(1f)
+                        )
+                        ExportFormatCard(
+                            title = stringResource(Res.string.export_format_binary_title),
+                            description = stringResource(Res.string.export_format_binary_desc),
+                            icon = Icons.Default.Bolt,
+                            tag = stringResource(Res.string.export_format_binary_tag),
+                            isSelected = selectedFormat == UIExportFormat.BINARY,
+                            onClick = { selectedFormat = UIExportFormat.BINARY },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    // 板块五：图集打包导出选项
+                    AtlasExportConfigSection(
+                        packAtlas = packAtlas,
+                        onPackAtlasChange = { packAtlas = it },
+                        atlasMaxSize = atlasMaxSize,
+                        onAtlasMaxSizeChange = { atlasMaxSize = it },
+                        atlasPadding = atlasPadding,
+                        onAtlasPaddingChange = { atlasPadding = it },
+                        atlasPowerOfTwo = atlasPowerOfTwo,
+                        onAtlasPowerOfTwoChange = { atlasPowerOfTwo = it },
+                        atlasMetadataFormat = atlasMetadataFormat,
+                        onAtlasMetadataFormatChange = { atlasMetadataFormat = it },
+                        atlasSingleMetadata = atlasSingleMetadata,
+                        onAtlasSingleMetadataChange = { atlasSingleMetadata = it }
+                    )
+                }
 
                 if (!state.gameActivationError.isNullOrBlank()) {
                     Surface(

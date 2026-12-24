@@ -14,7 +14,5 @@ enum class AiModelRole {
     /** 复杂推理旗舰默认模型 */
     PRO,
     /** 标准多模态图像生成默认模型 */
-    IMAGE,
-    /** 高精度/专业级图像生成默认模型 */
-    IMAGE_PRO
+    IMAGE
 }

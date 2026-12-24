@@ -563,7 +563,7 @@ object SandboxJsonLayoutParser {
             val size = withContext(Dispatchers.Default) { getLocalFileSize(cand) }
             if (size in 1L..SandboxSecurityConfig.MAX_FILE_SIZE_BYTES) {
                 val bytes = withContext(Dispatchers.Default) { readLocalFileBytes(cand) } ?: continue
-                val jsonText = if (hasUifbMagicHeader(bytes)) {
+                val jsonText = if (hasUifbMagicHeader(bytes) || cand.lowercase().endsWith(".bin")) {
                     val outcome = decodeUifbPayload(bytes)
                     if (outcome.isSuccess) outcome.jsonText else null
                 } else {

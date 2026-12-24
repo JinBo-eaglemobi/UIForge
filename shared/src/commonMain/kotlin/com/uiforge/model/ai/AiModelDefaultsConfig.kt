@@ -13,14 +13,12 @@ data class AiModelDefaultsConfig(
     val chatModelId: String = "",
     val fastModelId: String = "",
     val proModelId: String = "",
-    val imageModelId: String = "",
-    val imageProModelId: String = ""
+    val imageModelId: String = ""
 ) {
     fun getModelId(role: AiModelRole): String = when (role) {
         AiModelRole.CHAT -> chatModelId
         AiModelRole.FAST -> fastModelId
         AiModelRole.PRO -> proModelId
         AiModelRole.IMAGE -> imageModelId
-        AiModelRole.IMAGE_PRO -> imageProModelId
     }.trim()
 }

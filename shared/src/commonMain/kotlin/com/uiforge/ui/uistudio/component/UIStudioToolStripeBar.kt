@@ -23,10 +23,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -56,6 +58,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.uiforge.manager.NotificationManager
 import com.uiforge.ui.component.tip
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.uistudio.ToolWindowDragState
@@ -106,6 +109,7 @@ fun UIStudioToolStripeBar(
     val currentOnRegisterDropTargets by rememberUpdatedState(onRegisterDropTargets)
 
     val dragHintText = stringResource(Res.string.ui_studio_tool_drag_hint)
+    val unreadNotificationsCount by NotificationManager.unreadCount.collectAsState()
 
     Row(
         modifier = modifier
@@ -401,6 +405,35 @@ fun UIStudioToolStripeBar(
                                             tint = iconTint,
                                             modifier = Modifier.size(spacing.toolStripeIconSize)
                                         )
+                                        if (tool == UIStudioToolWindow.NOTIFICATIONS && unreadNotificationsCount > 0) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .offset(x = (-3).dp, y = 3.dp)
+                                                    .size(if (unreadNotificationsCount > 9) 14.dp else 12.dp)
+                                                    .background(
+                                                        color = MaterialTheme.colorScheme.error,
+                                                        shape = CircleShape
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = if (unreadNotificationsCount > 99) "99" else unreadNotificationsCount.toString(),
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontSize = androidx.compose.ui.unit.TextUnit(
+                                                            8f,
+                                                            androidx.compose.ui.unit.TextUnitType.Sp
+                                                        ),
+                                                        lineHeight = androidx.compose.ui.unit.TextUnit(
+                                                            8f,
+                                                            androidx.compose.ui.unit.TextUnitType.Sp
+                                                        )
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.onError,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
                                     }
 
                                     if (activeDropTarget?.insertIndex == index) {

@@ -123,11 +123,6 @@ object AiModelResolver {
                     !it.model.modelName.contains("pro", ignoreCase = true)
                 } ?: image.firstOrNull()
             }
-            AiModelRole.IMAGE_PRO -> {
-                image.firstOrNull {
-                    it.model.modelName.contains("pro", ignoreCase = true)
-                } ?: image.firstOrNull()
-            }
         }
         return picked?.model ?: models.firstOrNull { it.supportsMethod("generateContent") } ?: models.firstOrNull()
     }

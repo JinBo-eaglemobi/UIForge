@@ -8,6 +8,13 @@ let arr = [
     },
     {
         res: [
+            {key: 'aes.min.js', v: 1}
+        ]
+    },
+    {
+        res: [
+            {key: 'mode-ecb.min.js', v: 1},
+            {key: 'rawinflate.min.js', v: 1},
             {key: "domparserinone.min.js", v: 1},
             {key: 'laya.core.min.js', v: 1},
         ]

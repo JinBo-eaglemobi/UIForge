@@ -21,7 +21,8 @@ data class ToolWindowLayoutState(
     val leftBottomIcons: List<UIStudioToolWindow> = emptyList(),
     val rightTopIcons: List<UIStudioToolWindow> = listOf(
         UIStudioToolWindow.PROPERTY,
-        UIStudioToolWindow.AI_CHAT
+        UIStudioToolWindow.AI_CHAT,
+        UIStudioToolWindow.NOTIFICATIONS
     ),
     val rightBottomIcons: List<UIStudioToolWindow> = emptyList(),
     val activeLeftTop: UIStudioToolWindow? = UIStudioToolWindow.VIEWS,
@@ -135,7 +136,11 @@ data class ToolWindowLayoutState(
      */
     fun normalized(): ToolWindowLayoutState {
         val leftSet = setOf(UIStudioToolWindow.VIEWS, UIStudioToolWindow.HIERARCHY, UIStudioToolWindow.PREVIEW)
-        val rightAllowed = setOf(UIStudioToolWindow.PROPERTY, UIStudioToolWindow.AI_CHAT)
+        val rightAllowed = setOf(
+            UIStudioToolWindow.PROPERTY,
+            UIStudioToolWindow.AI_CHAT,
+            UIStudioToolWindow.NOTIFICATIONS
+        )
         val seenRight = mutableSetOf<UIStudioToolWindow>()
         val cleanRT = rightTopIcons.filter { it in rightAllowed && seenRight.add(it) }
         val cleanRB = rightBottomIcons.filter { it in rightAllowed && seenRight.add(it) }

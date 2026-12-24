@@ -15,8 +15,8 @@ import uiforge.composeapp.generated.resources.Res
 /**
  * 配置化工具门禁策略评估器。
  *
- * 优先从外部配置 `~/.uiforge/models/tool_gates.json` 加载规则；
- * 若外部文件不存在或损坏，则从内置资源 `files/default_tool_gates.json` 初始化并原子写入外置文件。
+ * 默认直接加载内置打包资源 `files/default_tool_gates.json`（不主动向外部落盘）；
+ * 若检测到外部显式存在覆盖文件 `~/.uiforge/models/tool_gates.json`，则作为调试覆盖规则优先加载。
  */
 object ToolGatePolicyEvaluator {
     private const val TAG = "ToolGatePolicyEvaluator"
@@ -53,7 +53,7 @@ object ToolGatePolicyEvaluator {
     )
 
     /**
-     * 幂等加载外置工具门禁配置；若不存在则由内置默认资源初始化落盘。
+     * 幂等加载工具门禁配置：优先检查外部调试覆盖；默认直接加载内置资源（不向磁盘释放副本）。
      */
     suspend fun initialize(forceReloadFromDisk: Boolean = false) {
         if (cachedCatalog != null && !forceReloadFromDisk) return
@@ -64,20 +64,14 @@ object ToolGatePolicyEvaluator {
             val externalCatalog = tryReadExternalCatalog(storage)
             if (externalCatalog != null) {
                 cachedCatalog = externalCatalog
-                AppLogger.i(TAG, "✅ 已从外部配置加载 ${externalCatalog.rules.size} 条工具门禁规则: $EXTERNAL_TOOL_GATES_PATH")
+                AppLogger.i(TAG, "🔧 检测到外部工具门禁覆盖配置，已加载 ${externalCatalog.rules.size} 条规则: $EXTERNAL_TOOL_GATES_PATH")
                 return
             }
 
             val bundledCatalog = tryReadBundledDefaultCatalog()
             if (bundledCatalog != null) {
                 cachedCatalog = bundledCatalog
-                try {
-                    val jsonText = jsonCodec.encodeToString(ToolGateCatalog.serializer(), bundledCatalog)
-                    storage.saveToFileAtomic(EXTERNAL_TOOL_GATES_PATH, jsonText)
-                    AppLogger.i(TAG, "📦 已从内置默认资源初始化工具门禁配置 (${bundledCatalog.rules.size} 条): $EXTERNAL_TOOL_GATES_PATH")
-                } catch (e: Exception) {
-                    AppLogger.w(TAG, "写入外部默认工具门禁配置失败（仅使用内存副本）: ${e.message}")
-                }
+                AppLogger.i(TAG, "📦 已从内置默认资源加载工具门禁配置 (${bundledCatalog.rules.size} 条)")
             } else {
                 cachedCatalog = fallbackCatalog
                 AppLogger.w(TAG, "⚠️ 内置默认工具门禁资源加载失败，已使用内存兜底规则")

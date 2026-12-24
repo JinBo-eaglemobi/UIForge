@@ -8,13 +8,18 @@ import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.getCurrentTimeMillis
 import com.uiforge.getPlatform
 import com.uiforge.manager.BackgroundTaskManager
+import com.uiforge.manager.NotificationManager
 import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.export.UIExportConfig
+import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.service.game.GameScaffoldBridge
+import com.uiforge.service.game.GameUiLayoutSerializer
+import com.uiforge.service.game.GameUiLayoutValidator
 import com.uiforge.state.ui.ProjectState
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioState
 import com.uiforge.ui.uistudio.model.PendingExportAction
+import com.uiforge.ui.uistudio.model.PendingExportWarningConfirm
 import com.uiforge.ui.uistudio.model.UIAssetLibrary
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.Toast
@@ -111,6 +116,7 @@ class GameExportDelegate(
                         exportConfig = action.exportConfig
                     )
                     PendingExportAction.RunPreview -> proj
+                    PendingExportAction.CompileExport -> proj
                 }
                 repo.saveTemplate(targetProj.projectId, targetProj, unloadedPageIds = state.unloadedPageIds)
                 viewport.saveViewportCache(targetProj.projectId)
@@ -131,6 +137,7 @@ class GameExportDelegate(
 
             when (action) {
                 PendingExportAction.RunPreview -> executeRunPreview(repo)
+                PendingExportAction.CompileExport -> executeCompileExport(repo)
                 is PendingExportAction.ExportAndPreview -> executeExportAndPreview(
                     targetDir = action.targetDir,
                     exportConfig = action.exportConfig,
@@ -151,6 +158,69 @@ class GameExportDelegate(
                 )
             }
         }
+    }
+
+    /**
+     * 用户取消忽略警告确认弹窗，放弃本次挂起的导出/预览操作。
+     */
+    fun cancelPendingExportWarning() {
+        state = state.copy(pendingExportWarningConfirm = null)
+    }
+
+    /**
+     * 用户确认忽略警告并继续导出：继续执行挂起的导出/构建/预览流水线（跳过警告校验）。
+     */
+    fun confirmPendingExportWithWarnings(repo: TemplateRepository) {
+        val pending = state.pendingExportWarningConfirm ?: return
+        state = state.copy(pendingExportWarningConfirm = null)
+        scope.launch {
+            when (val action = pending.action) {
+                PendingExportAction.RunPreview -> executeRunPreview(repo, skipWarningConfirm = true)
+                PendingExportAction.CompileExport -> executeCompileExport(repo, skipWarningConfirm = true)
+                is PendingExportAction.ExportAndPreview -> executeExportAndPreview(
+                    targetDir = action.targetDir,
+                    exportConfig = action.exportConfig,
+                    repo = repo,
+                    skipWarningConfirm = true
+                )
+                else -> return@launch
+            }
+        }
+    }
+
+    /**
+     * 导出前统一布局校验预检：
+     * 遍历各页面调用统一布局校验器；若存在任一 ERROR 则直接返回 (0, emptyList(), 0)（交由正式导出报错拦截）；
+     * 若仅存在 WARNING 则统计总数并最多收集前 200 条警告明细。
+     */
+    private fun collectExportLayoutWarnings(pages: List<UIStudioPage>): Triple<Int, List<String>, Int> {
+        val allPagesMap = pages.associateBy { it.id }
+        var totalWarnings = 0
+        val details = mutableListOf<String>()
+
+        for (page in pages) {
+            val pageJson = GameUiLayoutSerializer.serializePageToJson(
+                page = page,
+                assetNameMap = emptyMap(),
+                allPagesMap = allPagesMap
+            )
+            val report = GameUiLayoutValidator.validatePage(
+                pageId = page.id,
+                root = pageJson
+            )
+            if (!report.isValid) {
+                return Triple(0, emptyList(), 0)
+            }
+            val pageWarnings = report.warnings
+            totalWarnings += pageWarnings.size
+            for (w in pageWarnings) {
+                if (details.size < 200) {
+                    details.add("[${page.id}] ${w.format()}")
+                }
+            }
+        }
+        val foldedCount = (totalWarnings - details.size).coerceAtLeast(0)
+        return Triple(totalWarnings, details, foldedCount)
     }
 
     /**
@@ -221,7 +291,8 @@ class GameExportDelegate(
     private suspend fun executeExportAndPreview(
         targetDir: String,
         exportConfig: UIExportConfig,
-        repo: TemplateRepository
+        repo: TemplateRepository,
+        skipWarningConfirm: Boolean = false
     ) {
         val proj = state.project ?: return
         BackgroundTaskManager.startTask(
@@ -247,15 +318,43 @@ class GameExportDelegate(
                 ?: freshProj.studioPages.find { it.id.equals("Main", ignoreCase = true) }
                 ?: freshProj.studioPages.firstOrNull()
             if (exportPage != null) {
+                if (!skipWarningConfirm) {
+                    val (warnCount, warnDetails, foldedCount) = collectExportLayoutWarnings(freshProj.studioPages)
+                    if (warnCount > 0) {
+                        state = state.copy(
+                            pendingExportWarningConfirm = PendingExportWarningConfirm(
+                                action = PendingExportAction.ExportAndPreview(targetDir, exportConfig),
+                                warningCount = warnCount,
+                                warningDetails = warnDetails,
+                                foldedCount = foldedCount
+                            )
+                        )
+                        BackgroundTaskManager.cancelTask("gp_export_preview", "检测到 $warnCount 个布局警告，等待用户确认")
+                        return
+                    }
+                }
+
                 Toast.show("正在从磁盘重读源文件并导出 UI 资源...", ToastType.INFO)
                 BackgroundTaskManager.updateTask("gp_export_preview", detail = "正在导出 UI 资源...", progress = 0.35f)
+                var exportWarningCount = 0
+                var foundWarningSummary = false
                 val exportResult = scaffoldBridge.exportCurrentPageToGame(
                     gameRootDirPath = targetDir,
                     page = exportPage,
                     assetLibrary = freshAssets,
                     allPages = freshProj.studioPages,
                     viewFolders = freshProj.studioViewFolders,
-                    exportConfig = exportConfig
+                    exportConfig = exportConfig,
+                    onLog = { line ->
+                        BackgroundTaskManager.appendLog("gp_export_preview", line)
+                        val summaryWarnings = parseLayoutWarningsFromLog(line)
+                        if (summaryWarnings != null) {
+                            exportWarningCount = summaryWarnings
+                            foundWarningSummary = true
+                        } else if (!foundWarningSummary && line.contains("⚠️ [布局校验]")) {
+                            exportWarningCount++
+                        }
+                    }
                 )
                 if (exportResult.isFailure) {
                     val err = exportResult.exceptionOrNull()
@@ -266,8 +365,15 @@ class GameExportDelegate(
                     return
                 }
 
+                if (exportWarningCount > 0) {
+                    publishExportNotice("UI 资源导出完成，但存在 $exportWarningCount 个布局警告，请在后台任务查看明细", ToastType.WARNING)
+                }
+
                 BackgroundTaskManager.updateTask("gp_export_preview", detail = "正在编译游戏源码...", progress = 0.7f)
-                val compileResult = scaffoldBridge.compileGameSourceIfNeeded(targetDir)
+                val compileResult = scaffoldBridge.compileGameSourceIfNeeded(
+                    gameRootDirPath = targetDir,
+                    onLog = { line -> BackgroundTaskManager.appendLog("gp_export_preview", line) }
+                )
                 if (compileResult.isFailure) {
                     val err = compileResult.exceptionOrNull()
                     val msg = "源码编译失败: ${err?.message ?: "未知错误"}"
@@ -296,6 +402,7 @@ class GameExportDelegate(
             BackgroundTaskManager.cancelTask("gp_export_preview", "已取消")
             throw e
         } catch (e: Exception) {
+            Toast.show("导出预览异常: ${e.message ?: "未知错误"}", ToastType.ERROR)
             BackgroundTaskManager.failTask("gp_export_preview", e.message ?: "导出预览异常")
             throw e
         }
@@ -318,7 +425,7 @@ class GameExportDelegate(
         }
 
         if (scaffoldBridge.isGameProjectActivated(gamePath)) {
-            if (state.isRunningPreview) return
+            if (state.isRunningPreview || state.isCompilingExport) return
             if (state.hasUnsavedChanges) {
                 state = state.copy(pendingExportAction = PendingExportAction.RunPreview)
                 return
@@ -331,10 +438,13 @@ class GameExportDelegate(
         showGameActivationDialog()
     }
 
-    private suspend fun executeRunPreview(repo: TemplateRepository) {
+    private suspend fun executeRunPreview(
+        repo: TemplateRepository,
+        skipWarningConfirm: Boolean = false
+    ) {
         val proj = state.project ?: return
         val gamePath = proj.gameProjectPath ?: return
-        if (state.isRunningPreview) return
+        if (state.isRunningPreview || state.isCompilingExport) return
         state = state.copy(isRunningPreview = true)
         BackgroundTaskManager.startTask(
             id = "gp_run_preview",
@@ -353,6 +463,8 @@ class GameExportDelegate(
                 ?: allPages.firstOrNull()
 
             var didExport = false
+            var exportWarningCount = 0
+            var foundWarningSummary = false
             if (exportPage != null) {
                 val upToDate = scaffoldBridge.isExportUpToDate(
                     gameRootDirPath = gamePath,
@@ -362,6 +474,22 @@ class GameExportDelegate(
                     exportConfig = exportCfg
                 )
                 if (!upToDate) {
+                    if (!skipWarningConfirm) {
+                        val (warnCount, warnDetails, foldedCount) = collectExportLayoutWarnings(allPages)
+                        if (warnCount > 0) {
+                            state = state.copy(
+                                pendingExportWarningConfirm = PendingExportWarningConfirm(
+                                    action = PendingExportAction.RunPreview,
+                                    warningCount = warnCount,
+                                    warningDetails = warnDetails,
+                                    foldedCount = foldedCount
+                                )
+                            )
+                            BackgroundTaskManager.cancelTask("gp_run_preview", "检测到 $warnCount 个布局警告，等待用户确认")
+                            return
+                        }
+                    }
+
                     Toast.show("正在从磁盘读取最新源文件并导出 UI 资源...", ToastType.INFO)
                     BackgroundTaskManager.updateTask("gp_run_preview", detail = "正在导出 UI 资源...", progress = 0.4f)
                     val exportResult = scaffoldBridge.exportCurrentPageToGame(
@@ -370,7 +498,17 @@ class GameExportDelegate(
                         assetLibrary = freshAssets,
                         allPages = allPages,
                         viewFolders = freshProj.studioViewFolders,
-                        exportConfig = exportCfg
+                        exportConfig = exportCfg,
+                        onLog = { line ->
+                            BackgroundTaskManager.appendLog("gp_run_preview", line)
+                            val summaryWarnings = parseLayoutWarningsFromLog(line)
+                            if (summaryWarnings != null) {
+                                exportWarningCount = summaryWarnings
+                                foundWarningSummary = true
+                            } else if (!foundWarningSummary && line.contains("⚠️ [布局校验]")) {
+                                exportWarningCount++
+                            }
+                        }
                     )
                     if (exportResult.isFailure) {
                         val err = exportResult.exceptionOrNull()
@@ -381,11 +519,17 @@ class GameExportDelegate(
                         return
                     }
                     didExport = true
+                    if (exportWarningCount > 0) {
+                        publishExportNotice("UI 资源导出完成，但存在 $exportWarningCount 个布局警告，请在后台任务查看明细", ToastType.WARNING)
+                    }
                 }
             }
 
             BackgroundTaskManager.updateTask("gp_run_preview", detail = "正在校验并编译源码...", progress = 0.75f)
-            val compileResult = scaffoldBridge.compileGameSourceIfNeeded(gamePath)
+            val compileResult = scaffoldBridge.compileGameSourceIfNeeded(
+                gameRootDirPath = gamePath,
+                onLog = { line -> BackgroundTaskManager.appendLog("gp_run_preview", line) }
+            )
             if (compileResult.isFailure) {
                 val err = compileResult.exceptionOrNull()
                 val msg = "源码编译失败: ${err?.message ?: "未知错误"}"
@@ -417,10 +561,152 @@ class GameExportDelegate(
             BackgroundTaskManager.cancelTask("gp_run_preview", "已取消")
             throw e
         } catch (e: Exception) {
+            Toast.show("运行预览异常: ${e.message ?: "未知错误"}", ToastType.ERROR)
             BackgroundTaskManager.failTask("gp_run_preview", e.message ?: "运行预览异常")
             throw e
         } finally {
             state = state.copy(isRunningPreview = false)
+        }
+    }
+
+    /**
+     * 点击【强制全量编译导出】核心处理流程：
+     * 1. 检查关联路径与导出配置，若未配置则唤起激活向导；
+     * 2. 若工程已激活：防重入检查、未保存修改挂起确认或直接异步全量导出与编译；
+     * 3. 若未激活则唤起激活向导。
+     */
+    fun onCompileExportClicked(repo: TemplateRepository) {
+        val proj = state.project ?: return
+        val gamePath = proj.gameProjectPath
+
+        if (gamePath.isNullOrBlank() || proj.exportConfig == null) {
+            showGameActivationDialog()
+            return
+        }
+
+        if (scaffoldBridge.isGameProjectActivated(gamePath)) {
+            if (state.isRunningPreview || state.isCompilingExport) return
+            if (state.hasUnsavedChanges) {
+                state = state.copy(pendingExportAction = PendingExportAction.CompileExport)
+                return
+            }
+            scope.launch {
+                executeCompileExport(repo)
+            }
+            return
+        }
+        showGameActivationDialog()
+    }
+
+    private suspend fun executeCompileExport(
+        repo: TemplateRepository,
+        skipWarningConfirm: Boolean = false
+    ) {
+        val proj = state.project ?: return
+        val gamePath = proj.gameProjectPath ?: return
+        if (state.isRunningPreview || state.isCompilingExport) return
+        state = state.copy(isCompilingExport = true)
+        BackgroundTaskManager.startTask(
+            id = "gp_compile_export",
+            title = "强制全量编译导出",
+            detail = "正在从磁盘读取最新源文件...",
+            category = BackgroundTaskCategory.GAME_PROJECT,
+            progress = 0.15f
+        )
+
+        try {
+            val (freshProj, freshAssets) = resolveFreshProjectAndAssetsForExport(repo, proj)
+            val exportCfg = freshProj.exportConfig ?: UIExportConfig()
+            val allPages = freshProj.studioPages
+            val exportPage = allPages.find { it.id == state.currentViewId }
+                ?: allPages.find { it.id.equals("Main", ignoreCase = true) }
+                ?: allPages.firstOrNull()
+
+            if (exportPage == null) {
+                val msg = "当前工程中没有可导出的页面"
+                AppLogger.e("GameExportDelegate", "executeCompileExport 失败: $msg", null)
+                Toast.show(msg, ToastType.ERROR)
+                BackgroundTaskManager.failTask("gp_compile_export", msg)
+                return
+            }
+
+            if (!skipWarningConfirm) {
+                val (warnCount, warnDetails, foldedCount) = collectExportLayoutWarnings(allPages)
+                if (warnCount > 0) {
+                    state = state.copy(
+                        pendingExportWarningConfirm = PendingExportWarningConfirm(
+                            action = PendingExportAction.CompileExport,
+                            warningCount = warnCount,
+                            warningDetails = warnDetails,
+                            foldedCount = foldedCount
+                        )
+                    )
+                    BackgroundTaskManager.cancelTask("gp_compile_export", "检测到 $warnCount 个布局警告，等待用户确认")
+                    return
+                }
+            }
+
+            BackgroundTaskManager.updateTask("gp_compile_export", detail = "正在全量导出 UI 资源...", progress = 0.4f)
+            var exportWarningCount = 0
+            var foundWarningSummary = false
+            val exportResult = scaffoldBridge.exportCurrentPageToGame(
+                gameRootDirPath = gamePath,
+                page = exportPage,
+                assetLibrary = freshAssets,
+                allPages = allPages,
+                viewFolders = freshProj.studioViewFolders,
+                exportConfig = exportCfg,
+                onLog = { line ->
+                    BackgroundTaskManager.appendLog("gp_compile_export", line)
+                    val summaryWarnings = parseLayoutWarningsFromLog(line)
+                    if (summaryWarnings != null) {
+                        exportWarningCount = summaryWarnings
+                        foundWarningSummary = true
+                    } else if (!foundWarningSummary && line.contains("⚠️ [布局校验]")) {
+                        exportWarningCount++
+                    }
+                }
+            )
+            if (exportResult.isFailure) {
+                val err = exportResult.exceptionOrNull()
+                val msg = "UI 资源导出失败: ${err?.message ?: "未知错误"}"
+                AppLogger.e("GameExportDelegate", "executeCompileExport 导出 UI 资源失败 (gamePath=$gamePath): ${err?.message ?: "未知错误"}", err)
+                Toast.show(msg, ToastType.ERROR)
+                BackgroundTaskManager.failTask("gp_compile_export", msg)
+                return
+            }
+
+            if (exportWarningCount > 0) {
+                publishExportNotice("UI 资源导出完成，但存在 $exportWarningCount 个布局警告，请在后台任务查看明细", ToastType.WARNING)
+            }
+
+            BackgroundTaskManager.updateTask("gp_compile_export", detail = "正在校验并编译源码...", progress = 0.75f)
+            val compileResult = scaffoldBridge.compileGameSourceIfNeeded(
+                gameRootDirPath = gamePath,
+                onLog = { line -> BackgroundTaskManager.appendLog("gp_compile_export", line) }
+            )
+            if (compileResult.isFailure) {
+                val err = compileResult.exceptionOrNull()
+                val msg = "源码编译失败: ${err?.message ?: "未知错误"}"
+                AppLogger.e("GameExportDelegate", "executeCompileExport 源码编译失败 (gamePath=$gamePath): ${err?.message ?: "未知错误"}", err)
+                Toast.show(msg, ToastType.ERROR)
+                BackgroundTaskManager.failTask("gp_compile_export", msg)
+                return
+            }
+            val didCompile = compileResult.getOrDefault(false)
+
+            val successMsg = "已按 ${exportCfg.format.name} 格式强制全量覆盖导出" + (if (didCompile) "并完成源码编译" else "")
+            Toast.show(successMsg, ToastType.SUCCESS)
+            BackgroundTaskManager.completeTask("gp_compile_export", successMsg)
+        } catch (e: CancellationException) {
+            BackgroundTaskManager.cancelTask("gp_compile_export", "已取消")
+            throw e
+        } catch (e: Exception) {
+            Toast.show("编译导出异常: ${e.message ?: "未知错误"}", ToastType.ERROR)
+            BackgroundTaskManager.failTask("gp_compile_export", e.message ?: "编译导出异常")
+            throw e
+        } finally {
+            state = state.copy(isCompilingExport = false)
         }
     }
 
@@ -521,9 +807,7 @@ class GameExportDelegate(
                     )
                 },
                 onLog = { line ->
-                    state = state.copy(
-                        gameActivationLogs = state.gameActivationLogs + line
-                    )
+                    BackgroundTaskManager.appendLog("gp_activate", line)
                 }
             )
 
@@ -548,7 +832,8 @@ class GameExportDelegate(
                             assetLibrary = freshAssets,
                             allPages = updatedProj.studioPages,
                             viewFolders = updatedProj.studioViewFolders,
-                            exportConfig = exportConfig
+                            exportConfig = exportConfig,
+                            onLog = { line -> BackgroundTaskManager.appendLog("gp_activate", line) }
                         )
                         if (exportResult.isFailure) {
                             val err = exportResult.exceptionOrNull()
@@ -680,7 +965,8 @@ class GameExportDelegate(
                             assetLibrary = freshAssets,
                             allPages = updatedProj.studioPages,
                             viewFolders = updatedProj.studioViewFolders,
-                            exportConfig = exportConfig
+                            exportConfig = exportConfig,
+                            onLog = { line -> BackgroundTaskManager.appendLog("gp_bind_existing", line) }
                         )
                         if (exportResult.isFailure) {
                             val err = exportResult.exceptionOrNull()
@@ -693,7 +979,10 @@ class GameExportDelegate(
                     }
 
                     BackgroundTaskManager.updateTask("gp_bind_existing", detail = "正在校验并编译源码...", progress = 0.8f)
-                    val compileResult = scaffoldBridge.compileGameSourceIfNeeded(targetDir)
+                    val compileResult = scaffoldBridge.compileGameSourceIfNeeded(
+                        gameRootDirPath = targetDir,
+                        onLog = { line -> BackgroundTaskManager.appendLog("gp_bind_existing", line) }
+                    )
                     if (compileResult.isFailure) {
                         val err = compileResult.exceptionOrNull()
                         val msg = "源码编译失败: ${err?.message ?: "未知错误"}"
@@ -919,5 +1208,22 @@ class GameExportDelegate(
         )
         saveProject(repo)
         Toast.show("已清除项目关联的代码路径", ToastType.INFO)
+    }
+
+    private fun publishExportNotice(message: String, type: ToastType) {
+        NotificationManager.publish(
+            message = message,
+            type = type,
+            sourceLocation = "导出资源"
+        )
+    }
+
+    private fun parseLayoutWarningsFromLog(line: String): Int? {
+        val match = LAYOUT_WARNING_SUMMARY_REGEX.find(line) ?: return null
+        return match.groupValues.getOrNull(1)?.toIntOrNull()
+    }
+
+    companion object {
+        private val LAYOUT_WARNING_SUMMARY_REGEX = Regex("布局校验完成：\\d+\\s*个错误，(\\d+)\\s*个警告")
     }
 }

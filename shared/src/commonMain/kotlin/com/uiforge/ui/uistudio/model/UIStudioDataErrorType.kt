@@ -33,5 +33,15 @@ enum class UIStudioDataErrorType {
     /**
      * 页面根级 controllers/transitions 配置非法或动效 target 悬空
      */
-    ROOT_CONFIG_INVALID
+    ROOT_CONFIG_INVALID,
+
+    /**
+     * 统一布局校验器报告的 Schema/拓扑错误，ERROR 级
+     */
+    LAYOUT_SCHEMA_ERROR,
+
+    /**
+     * 统一布局校验器报告的布局警告，WARNING 级
+     */
+    LAYOUT_SCHEMA_WARNING
 }

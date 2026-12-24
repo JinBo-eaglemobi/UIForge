@@ -140,7 +140,7 @@
     <string name="update_checking">Checking for updates...</string>
     <string name="update_available_title">New version found: %1$s</string>
     <string name="update_action_now">Update Now</string>
-    <string name="update_downloading">Downloading update: %1$d%%</string>
+    <string name="update_downloading">Downloading update: %1$d%</string>
     <string name="update_dl_stats">%1$s / %2$s · %3$s/s · connections %4$d/%5$d</string>
     <string name="update_preparing">Update ready, preparing to install...</string>
     <string name="update_latest">Current version is up to date</string>
@@ -548,10 +548,13 @@
     <string name="ui_studio_tool_preview">Preview</string>
     <string name="ui_studio_tool_property">Properties</string>
     <string name="ui_studio_tool_ai_chat">AI Assistant</string>
+    <string name="ui_studio_tool_notifications">Notifications</string>
     <string name="ui_studio_tool_collapse_tip">Collapse Panel</string>
     <string name="ui_studio_tool_drag_hint">Drag to move to left/right sidebar</string>
     <string name="ui_studio_btn_run_preview">Run Preview</string>
     <string name="ui_studio_btn_run_preview_tip">Run and preview the game in browser</string>
+    <string name="ui_studio_btn_compile_export">Compile &amp; Export</string>
+    <string name="ui_studio_btn_compile_export_tip">Skip cache check and force re-export all UI resources in the current format</string>
     <string name="game_activation_dialog_title">Activate Game Project</string>
     <string name="game_activation_dialog_desc">Initialize scaffolding, environment, dependencies, and build pipeline for the game project.</string>
     <string name="game_activation_field_project_name">Game Project Name</string>
@@ -575,6 +578,10 @@
     <string name="game_activation_step_failed">Activation failed: %1$s</string>
     <string name="game_activation_console_copy_all">Copy All Logs</string>
     <string name="game_activation_console_copy_success">All terminal logs copied to clipboard</string>
+    <string name="bg_task_logs_expand">Expand Logs (%1$d)</string>
+    <string name="bg_task_logs_collapse">Collapse Logs</string>
+    <string name="bg_task_logs_copy_all">Copy All Logs</string>
+    <string name="bg_task_logs_copy_success">Task logs copied to clipboard</string>
     <string name="game_activation_console_fullscreen">Fullscreen Console</string>
     <string name="game_activation_console_exit_fullscreen">Exit Fullscreen</string>
     <string name="game_activation_btn_bind_existing">Directly Bind Existing (No Setup Needed)</string>
@@ -862,6 +869,11 @@
     <string name="uistudio_export_dirty_title">Unsaved Page Changes</string>
     <string name="uistudio_export_dirty_msg">Pages (%1$s) have unsaved changes. Continuing will automatically save all page data before exporting. Continue?</string>
     <string name="uistudio_export_dirty_generic_msg">Current project has unsaved changes. Continuing will automatically save page data before exporting. Continue?</string>
+    <string name="uistudio_export_warning_title">Layout Warnings Found (%1$d)</string>
+    <string name="uistudio_export_warning_msg">%1$d layout warning(s) were detected before export. Please review the details below and confirm whether to ignore them and continue exporting.</string>
+    <string name="uistudio_export_warning_folded">... and %1$d more warning(s) folded.</string>
+    <string name="uistudio_export_warning_confirm">Ignore &amp; Export</string>
+    <string name="uistudio_export_warning_cancel">Cancel Export</string>
     <string name="uistudio_action_save_and_export">Save &amp; Continue</string>
     <string name="settings_max_history_steps_title">Max Undo History Steps</string>
     <string name="settings_max_history_steps_subtitle">Set the maximum undo/redo steps retained in UI Studio (default 500, range 10–2000)</string>

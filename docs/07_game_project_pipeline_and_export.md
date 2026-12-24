@@ -127,8 +127,8 @@
 彻底废除将界面布局拼装为单个 TypeScript 源码类（`layoutConfig.ts`）的违规旧模式（对齐《UIFactory 指南》§九 铁律九：**UI 布局配置必须 100% 静态数据驱动，严禁在业务代码中动态拼装配置**）。确立标准的三维定制化纯静态资源导出体系：
 
 - **项目配置与导出控制中心 (`GameProjectActivationDialog`)**：
-  - **多合一高度集成**：将外部游戏工程物理保存路径配置（尚未绑定 `gameProjectPath` 时，默认以当前 UI 项目物理目录 `projectDir ?: GlobalAppEnv.resolveProjectDir(sanitized)` 作为初始保存目录，项目名称默认附加 `_Runtime` 后缀以避免与保存目录形成双层同名路径）、环境健康扫描、主界面入口选择、运行预览 URL 参数缓存与纯代码资源导出格式定制 100% 深度融合为一个统一弹窗（「项目配置」）；
-  - **顶栏常驻唤起手柄**：UI Studio 顶栏常驻配备「项目配置」图标按钮 (`Icons.Default.Tune`)，支持随时点击调整；
+  - **多合一高度集成与内容自适应**：将外部游戏工程物理保存路径配置（尚未绑定 `gameProjectPath` 时，默认以当前 UI 项目物理目录 `projectDir ?: GlobalAppEnv.resolveProjectDir(sanitized)` 作为初始保存目录，项目名称默认附加 `_Runtime` 后缀以避免与保存目录形成双层同名路径）、环境健康扫描、主界面入口选择、运行预览 URL 参数缓存与纯代码资源导出格式定制 100% 深度融合为一个统一弹窗（「项目配置」）。弹窗高度改为按内容自适应并设视口上限，彻底移除内嵌终端日志控制台，执行中保留全部操作按钮的禁用态以杜绝重复并发点击；
+  - **顶栏常驻唤起手柄与后台任务统管 (`BackgroundTasksDialog`)**：UI Studio 顶栏常驻配备「编译打包」图标按钮 (`Icons.Default.Build`)、「运行预览」按钮 (`Icons.Default.PlayArrow`) 与「项目配置」图标按钮 (`Icons.Default.Tune`)，形成「编译打包 → 运行预览 → 项目配置」的直观操作流水线。其中点击「编译打包」会跳过 `isExportUpToDate` 缓存判定，强制按当前设定格式全量覆盖重新导出全部 UI 资源并执行源码编译校验（不自动打开浏览器），并与「运行预览」通过 `isCompilingExport` / `isRunningPreview` 互斥防重入；后台任务弹窗（`BackgroundTasksDialog`）升级为宽屏自适应尺寸，统一收口初始化、导出与编译的完整指令日志，任务卡片默认折叠并简略显示最新一行文字，支持展开查阅、滚动与一键复制；
   - **主界面入口指定 (`UIExportConfig.mainPageId` / `MainPageConfigSection`)**：从当前 UI Studio 工程的现有页面（支持按所属文件夹分组展示，仅限根节点 `type == "panel"` 的界面）显式指定游戏启动加载的主界面入口，默认 `"Main"`；导出时校验所选主界面是否有效并精确计算其所属包路径 `mainBundleUrl` 与布局键 `mainLayoutKey`，写入 `build/config.js` 的 `window.__uiforgeExported`；
   - **运行预览参数缓存 (`UIExportConfig.previewParams` / `PreviewParamsConfigSection`)**：支持动态增删改及启停控制运行预览 URL 查询参数（`PreviewUrlParam(key, value, enabled)`），默认预置 `gameId=1001` 与 `demo=1`，随 `UIExportConfig` 原子持久化至 `template.json`；`GameExportDelegate` 全部预览/复用服务打开入口统一通过 `UIExportConfig.buildPreviewUrl(baseUrl)` 自动追加已启用的查询参数；
   - **工业流线信息指示卡 (Path Preview Banner)**：完整路径展示彻底剥离仿输入框表单外壳，升级为带有深色半透明底板、微弱细描边、目录层级拆解高亮（父路径中性中灰 + 目标工程名粗体高亮）以及一键快速复制图标按钮的只读信息提示条，杜绝输入框误导；
@@ -200,13 +200,19 @@
    - **本地 SSL 证书管理与跨平台环境探测**：通过 `LocalSslCertBridge` / `LocalSslCertManager`（`~/.uiforge/certs/`）与 `LocalSslCertEnvInstaller.kt` 管理本地 Root CA 与叶子证书（SAN + `serverAuth`，365 天）、`server.p12`。增强跨平台 `openssl` 探测能力（Windows 覆盖 PATH、ShiningLight OpenSSL 目录、Git 常见目录、Scoop/Chocolatey、`where.exe git` 动态推导；macOS/Linux 覆盖常见 bin 目录），并支持按需发布/回滚到 Windows `CurrentUser\Root`、JVM `cacerts`（变更前自动备份）与 Node.js `NODE_EXTRA_CA_CERTS`；证书未就绪时启用 HTTPS 自动安全回退 HTTP；
    - **干净机器启用 HTTPS 4 步闭环与自愈**：在干净机器上启用 HTTPS 预览时严格走 4 步进度流闭环（① 探测本机环境与证书状态 → ② 缺 `openssl` 时自动安装自愈 → ③ 签发 Root CA 与服务端叶子证书 → ④ 发布根证书到本地信任库）。自动安装在 Windows 下调用 `winget install ShiningLight.OpenSSL.Light`、macOS 调用 `brew install openssl`、Linux 调用 root 包管理器；
    - **缺失组件与失败手动指引明示**：当自动安装失败或系统缺少 `winget` / `brew` 时，严禁笼统报错，必须显式返回结构化错误信息（具体缺失组件名称、失败原因以及官方手动安装指引/命令）；若在发布阶段缺少 `keytool`（JDK）或 `certutil`（Windows 组件），亦须明确指出缺失组件与受影响的信任库（如提示安装 JDK 或配置 `JAVA_HOME`）；
-   - **项目配置弹窗（`GameProjectActivationDialog`）与证书管理弹窗（`LocalSslCertDialog`）交互**：表单内容区固定为视口高度 `0.80f`（钳位下限 `480.dp`，上限 `0.85f`），标题栏右上角提供关闭按钮并移除底部重复取消按钮；切换「启用 HTTPS 预览」为开启态时快速探测证书状态，若未签发或未受信任则弹出 `AppConfirmDialog` 引导确认——点击取消自动回退开关，点击确定后弹出不可关闭的 `CertInstallProgressDialog` 走上述 4 步闭环自动安装自愈并流式反馈实时进度，安装失败时自动回退开关并弹窗展示缺失组件与手动安装指引；同时在证书管理弹窗 `LocalSslCertDialog` 中，当探测到缺失 `openssl` 时提供醒目的缺失组件提示条与「自动安装 OpenSSL」快捷操作入口，同样在失败时明示缺失组件与手动指引；
+   - **项目配置弹窗（`GameProjectActivationDialog`）与证书管理弹窗（`LocalSslCertDialog`）交互**：项目配置弹窗高度改为按表单内容自适应并设视口高度上限（钳位下限 `480.dp`，上限 `0.85f`），彻底移除内嵌终端日志控制台（日志统归 `BackgroundTasksDialog`），标题栏右上角提供关闭按钮并移除底部重复取消按钮；切换「启用 HTTPS 预览」为开启态时快速探测证书状态，若未签发或未受信任则弹出 `AppConfirmDialog` 引导确认——点击取消自动回退开关，点击确定后弹出不可关闭的 `CertInstallProgressDialog` 走上述 4 步闭环自动安装自愈并流式反馈实时进度，安装失败时自动回退开关并弹窗展示缺失组件与手动安装指引；同时在证书管理弹窗 `LocalSslCertDialog` 中，当探测到缺失 `openssl` 时提供醒目的缺失组件提示条与「自动安装 OpenSSL」快捷操作入口，同样在失败时明示缺失组件与手动指引；
 2. **【单一终端编译校验红线】**：凡涉及命令行编译验证，一律且仅指定单一终端模块编译任务（如 `:desktopApp:compileKotlin`），严禁并列上游 `:shared` 任务；
 3. **【空路径阻断拦截】**：未指定 `rootDir` 或 `outputDir` 时，系统在弹窗层严格阻断并弹出 Toast 警示，杜绝将文件写到非法未定义路径；
 4. **【游戏工程私有缓存隔离红线】**：游戏项目的源码、依赖库与运行编译产物必须保存在用户显式指定的外部独立物理目录中，**绝对严禁**存放在程序自身私有缓存目录（如 `~/.uiforge/templates/...`）下；
 5. **【专属配置文件单一事实源红线 (forge-game.json)】**：未包含有效专属识别配置文件 `forge-game.json` 的目录，系统坚决不认定为有效游戏工程；运行预览时若项目已激活，自动判定界面资源时效性（无未保存变动且导出产物新于项目最后修改时间时跳过导出）与源码库变更状态（有变更则编译运行 JS 库后打开，无变更直接打开）；未激活则强制弹出向导弹窗完成环境就绪、脚手架写入与完整构建流水线校验；
 6. **【纯代码组件按 Type 严格分发与按钮点击变暗特效红线】**：导出配置时**必须 100% 严格依据图元强类型 `block.type`（`UIBlockType`）决定导出组件类型，禁止依据图元名称猜测**；凡 `UIBlockType.BUTTON` 导出为 `type: "button"` 时默认注入点击变暗特效（`downEffect: 1, downEffectValue: 0.8`）；
 7. **【真实鼠标自动化安全红线】**：凡在测试游戏工作台手势、Web 视口交互时涉及到真实接管物理鼠标设备（如 OS 真实光标移动、Win32 消息级点击）的操作，**必须先弹起置顶弹窗并触发 3 秒安全倒计时**，结束后方可执行；并在测试完毕后即时告知且在 3 秒后平滑自动关闭弹窗，坚决杜绝静默夺取物理鼠标控制权破坏用户工作流。
+8. **【统一布局校验器、AI 零容忍拦截与通知栏公告】**：
+   - `GameUiLayoutSerializer` 与 `GameUiLayoutValidator` 已统一下沉至 `shared/src/commonMain/kotlin/com/uiforge/service/game/`，作为导出、UI Studio 舞台数据健康横幅（`StudioDataDiagnostics`）以及 AI `edit_view_layout` 工具的**唯一校验源**；
+   - AI 调用 `edit_view_layout` 提交布局前强制执行全量校验，只要出现任意 `ERROR` 或 `WARNING` 均直接拒绝应用并逐条反馈明细供修正；
+   - `NotificationManager` 新增公开 `publish(message, type, sourceLocation)` 公告接口；`AppToast.kt` 补齐 `ToastType.WARNING` 枚举项与警告色/图标分支；导出完成若存在布局警告则在通知栏发布 `WARNING` 公告并引导至后台任务查看明细，同时 `BackgroundTasksDialog` 识别 `⚠️` / `警告` 日志并高亮为警告色。
+   - **导出前警告确认拦截（`ExportWarningConfirmDialog`）**：`GameExportDelegate` 在 `executeExportAndPreview`、`executeRunPreview`（需重导出时）与 `executeCompileExport` 写入目标目录之前先调用统一校验器预检；若无 `ERROR` 但存在 `WARNING`，则挂起至 `UIStudioState.pendingExportWarningConfirm` 并弹出可滚动的 `ExportWarningConfirmDialog`（宽 `spacing.dialogMediumWidth`、列表高上限 `viewportHeight * dialogListMaxHeightRatio`），禁止静默导出，需用户显式点击「忽略警告并继续导出」才继续写入。
+   - **通知中心右侧停靠工具窗（仅项目内生效）**：已移除底部状态栏右下角 `NotificationCapsule` 与 `App.kt` 全局抽屉（大厅及其他页面不可见）。通知中心正式作为 `UIStudioToolWindow.NOTIFICATIONS` 注册于 UI Studio 右侧工具条（与 `PROPERTY` / `AI_CHAT` 同级，支持点击切换、折叠、拖拽重排、上下分屏、百分比宽度自适应与未读数量角标），内容面板实现于 `UIStudioNotificationsPanel.kt`。
 
 ---
 

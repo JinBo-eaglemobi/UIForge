@@ -133,6 +133,10 @@ class DiagnoseViewDataTool(
                             "该图元为组件实例，其子组件必须在独立页面 [${err.targetPageId}] 中维护。若需修复并清理宿主冗余子图元，可使用 edit_view_layout 工具对该视图发起排版，保持 targetPageId 不变并将 children 设为空数组，或通过 PATCH 仅保留引用外壳。"
                         UIStudioDataErrorType.TARGET_PAGE_NOT_FOUND ->
                             "引用的独立页面 [${err.targetPageId}] 在工程中不存在。请检查页面 ID 是否拼写错误，或通过 edit_view_layout 的 REPLACE_PAGE 模式新建该页面，或修改 targetPageId 指向已有合法视图。"
+                        UIStudioDataErrorType.LAYOUT_SCHEMA_ERROR ->
+                            "统一布局校验器报告了 Schema/拓扑错误（ERROR），请严格依据报错字段路径与规则说明修正后重新提交 edit_view_layout。"
+                        UIStudioDataErrorType.LAYOUT_SCHEMA_WARNING ->
+                            "统一布局校验器报告了布局警告（WARNING），AI 应用布局时同样会拒绝含警告的提交；请按提示修正（如确保像素/字号为整数、移除 layout 与 x/y 冲突等）后重试。"
                     })
                 })
             }

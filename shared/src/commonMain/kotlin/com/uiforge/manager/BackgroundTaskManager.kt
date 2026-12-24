@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.update
  */
 object BackgroundTaskManager {
     private const val MAX_HISTORY_COUNT = 15
+    private const val MAX_LOG_LINES = 500
 
     private val _tasks = MutableStateFlow<List<BackgroundTaskItem>>(emptyList())
     val tasks: StateFlow<List<BackgroundTaskItem>> = _tasks.asStateFlow()
@@ -81,6 +82,37 @@ object BackgroundTaskManager {
                             progress != null -> progress.coerceIn(0f, 1f)
                             else -> item.progress
                         }
+                    )
+                } else {
+                    item
+                }
+            }
+        }
+    }
+
+    /**
+     * 向运行中任务追加一行指令或过程日志（单任务最多保留最近 [MAX_LOG_LINES] 条）。
+     *
+     * @param id 任务唯一标识
+     * @param line 日志行内容（空行会被忽略）
+     * @param updateDetail 是否同步将最新日志行更新为折叠态简略 [BackgroundTaskItem.detail]
+     */
+    fun appendLog(
+        id: String,
+        line: String,
+        updateDetail: Boolean = true
+    ) {
+        val trimmed = line.trimEnd()
+        if (trimmed.isBlank()) return
+        _tasks.update { current ->
+            current.map { item ->
+                if (item.id == id && item.status == BackgroundTaskStatus.RUNNING) {
+                    val updatedLogs = (item.logs + trimmed).let { logs ->
+                        if (logs.size > MAX_LOG_LINES) logs.takeLast(MAX_LOG_LINES) else logs
+                    }
+                    item.copy(
+                        detail = if (updateDetail) trimmed else item.detail,
+                        logs = updatedLogs
                     )
                 } else {
                     item

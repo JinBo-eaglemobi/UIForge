@@ -11,7 +11,7 @@ import com.uiforge.model.ui.UIStudioPage
  * UI Studio 静态布局 JSON 序列化协作者：
  * 专职将 [UIStudioPage] 与递归 [UIStudioBlock] 图元树转换为符合 `tsCore.UIFactory` 标准的配置 JSON。
  */
-internal object GameUiLayoutSerializer {
+object GameUiLayoutSerializer {
 
     /**
      * 将单个 [UIStudioPage] 页面序列化为符合 UIFactory 标准的 JsonObject (IPanelConfig)
