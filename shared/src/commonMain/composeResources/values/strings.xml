@@ -1526,6 +1526,10 @@
     <string name="project_config_preview_https_status_ready">Certificate Ready</string>
     <string name="project_config_preview_https_status_missing">Certificate Not Generated</string>
     <string name="project_config_preview_https_status_trusted">Ready &amp; Trusted</string>
+    <string name="project_config_preview_http_port_label">HTTP Port</string>
+    <string name="project_config_preview_https_port_label">HTTPS Port</string>
+    <string name="project_config_preview_port_placeholder">0 (Auto)</string>
+    <string name="project_config_preview_port_tip">Custom port (1024-65535). Enter 0 or leave blank for random port. Automatically falls back to a random port if occupied.</string>
     <string name="ssl_cert_dialog_title">Local SSL Certificate &amp; Trust Publish</string>
     <string name="ssl_cert_dialog_desc">Generate a local Root CA and server leaf certificate (SAN + serverAuth, 365 days) for trusted HTTPS preview in browsers and dev tools.</string>
     <string name="ssl_cert_tools_section">Environment &amp; Certificate Status</string>

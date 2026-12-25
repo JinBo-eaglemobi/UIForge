@@ -373,11 +373,8 @@ object UiStudioLayoutService {
 
             for (pageId in affectedIds) {
                 val page = allPagesMap[pageId] ?: continue
-                val pageJson = GameUiLayoutSerializer.serializePageToJson(
-                    page = page,
-                    assetNameMap = emptyMap(),
-                    allPagesMap = allPagesMap
-                )
+                // 单文件静态校验边界（对齐官方 layout-validator.js）：不内联展开 LIST 引用模板页
+                val pageJson = GameUiLayoutSerializer.serializePageToJson(page = page)
                 val report = GameUiLayoutValidator.validatePage(pageId = page.id, root = pageJson)
                 for (issue in report.issues) {
                     if (issue.severity == GameUiLayoutValidator.Severity.ERROR) {

@@ -1526,6 +1526,10 @@
     <string name="project_config_preview_https_status_ready">证书已就绪</string>
     <string name="project_config_preview_https_status_missing">证书未生成</string>
     <string name="project_config_preview_https_status_trusted">已就绪且受信任</string>
+    <string name="project_config_preview_http_port_label">HTTP 服务端口</string>
+    <string name="project_config_preview_https_port_label">HTTPS 服务端口</string>
+    <string name="project_config_preview_port_placeholder">0（自动随机）</string>
+    <string name="project_config_preview_port_tip">自定义端口（1024-65535），填 0 或留空为自动随机端口；启动时若被占用将自动回退为随机端口。</string>
     <string name="ssl_cert_dialog_title">本地 SSL 证书与信任发布</string>
     <string name="ssl_cert_dialog_desc">签发本地 Root CA 与服务端叶子证书（SAN + serverAuth，365 天），让浏览器与开发工具信任本地 HTTPS 预览。</string>
     <string name="ssl_cert_tools_section">环境工具与证书状态</string>

@@ -15,6 +15,7 @@ import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.service.mcp.McpInteractionBridge
 import com.uiforge.service.mcp.McpUiActionPipeline
+import com.uiforge.service.mcp.PreviewRuntimeRegistry
 import com.uiforge.service.mcp.UiRoadmapRegistry
 import com.uiforge.utils.LocalFileStorage
 
@@ -30,7 +31,7 @@ class GetRuntimeStatusTool(
     override val name: String = "get_runtime_status"
 
     override val description: String =
-        "Get current application runtime status: app version, active UI Studio workspace (project name, active view, selectedBlock bounds/children, activeContainer), masked API keys, and project counts."
+        "Get current application runtime status: app version, active UI Studio workspace (project name, active view, selectedBlock bounds/children, activeContainer), masked API keys, project counts, and active game preview URL if running."
 
     override val annotations: ToolAnnotations = ToolAnnotations(
         readOnlyHint = true,
@@ -158,6 +159,41 @@ class GetRuntimeStatusTool(
                 put("nanobananaKeyMasked", maskKey(nanobananaKey))
                 put("geminiBaseUrl", baseUrl)
             })
+
+            val previewSnapshot = PreviewRuntimeRegistry.current()
+            if (previewSnapshot.isRunning || !previewSnapshot.activePreviewUrl.isNullOrBlank() || previewSnapshot.mountedPreviews.isNotEmpty()) {
+                val activeGamePath = studioVm?.state?.project?.gameProjectPath?.replace('\\', '/')?.trimEnd('/')
+                val resolvedPreviewUrl = (if (!activeGamePath.isNullOrBlank()) previewSnapshot.mountedPreviews[activeGamePath]?.fullPreviewUrl else null)
+                    ?: previewSnapshot.activePreviewUrl
+                if (!resolvedPreviewUrl.isNullOrBlank()) {
+                    put("previewUrl", resolvedPreviewUrl)
+                }
+                put("previewServer", buildJsonObject {
+                    put("isRunning", previewSnapshot.isRunning)
+                    put("httpPort", previewSnapshot.httpPort)
+                    put("httpsPort", previewSnapshot.httpsPort)
+                    put("preferredHttpPort", previewSnapshot.preferredHttpPort)
+                    put("preferredHttpsPort", previewSnapshot.preferredHttpsPort)
+                    put("httpPortFallback", previewSnapshot.httpPortFallback)
+                    put("httpsPortFallback", previewSnapshot.httpsPortFallback)
+                    if (previewSnapshot.activePreviewUrl != null) {
+                        put("activePreviewUrl", previewSnapshot.activePreviewUrl)
+                    } else {
+                        put("activePreviewUrl", JsonNull)
+                    }
+                    put("mountedPreviews", buildJsonArray {
+                        previewSnapshot.mountedPreviews.values.forEach { entry ->
+                            add(buildJsonObject {
+                                put("gameRootDirPath", entry.gameRootDirPath)
+                                put("rootKey", entry.rootKey)
+                                put("rawUrl", entry.rawUrl)
+                                put("fullPreviewUrl", entry.fullPreviewUrl)
+                                put("useHttps", entry.useHttps)
+                            })
+                        }
+                    })
+                })
+            }
         }
 
         return ToolResult.success(resultJson.toString())

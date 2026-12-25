@@ -4,6 +4,7 @@ import kotlinx.serialization.json.*
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.ImageScaleMode
 import com.uiforge.model.ui.UIBlockType
+import com.uiforge.model.ui.UIPageExtensionType
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioPage
 
@@ -18,7 +19,7 @@ object GameUiLayoutSerializer {
      */
     fun serializePageToJson(
         page: UIStudioPage,
-        assetNameMap: Map<String, String>,
+        assetNameMap: Map<String, String> = emptyMap(),
         layoutDir: String = "res/layout",
         bundledPageIds: Set<String> = emptySet(),
         allPagesMap: Map<String, UIStudioPage> = emptyMap(),
@@ -27,6 +28,9 @@ object GameUiLayoutSerializer {
         assetDimensionsMap: Map<String, Pair<Int, Int>> = emptyMap()
     ): JsonObject = buildJsonObject {
         put("type", page.extensionType.exportType)
+        if (page.extensionType == UIPageExtensionType.BUTTON) {
+            put("opaque", true)
+        }
         put("id", page.id.ifBlank { "MainView" })
         put("name", page.id.ifBlank { "MainView" })
         put("x", 0)

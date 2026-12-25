@@ -18,6 +18,9 @@ import org.jetbrains.compose.resources.stringResource
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.selectedBackground
 
+private val TRAILING_RECOMMENDED_REGEX =
+    Regex("""\s*[（(]\s*(?:推荐|Recommended)\s*[）)]\s*$""", RegexOption.IGNORE_CASE)
+
 /**
  * 问询弹窗选项卡片：label + description 双行结构 + 推荐徽章 + 单选/多选指示器
  * 交互七态：Default / Hover（底色提亮）/ Pressed（ripple）/ Focus-visible / Disabled / Selected
@@ -31,6 +34,13 @@ fun QuestionOptionCard(
     recommended: Boolean = false,
     onClick: () -> Unit
 ) {
+    val displayLabel = remember(label, recommended) {
+        if (recommended) {
+            label.replace(TRAILING_RECOMMENDED_REGEX, "").ifBlank { label }
+        } else {
+            label
+        }
+    }
     val spacing = LocalAppSpacing.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -73,7 +83,7 @@ fun QuestionOptionCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = label,
+                        text = displayLabel,
                         style = MaterialTheme.typography.titleSmall,
                         color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
                         else MaterialTheme.colorScheme.onSurface

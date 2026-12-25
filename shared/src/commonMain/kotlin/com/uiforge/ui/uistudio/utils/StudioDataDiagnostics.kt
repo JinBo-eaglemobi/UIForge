@@ -27,7 +27,6 @@ object StudioDataDiagnostics {
 
         val pages = project.studioPages
         val pageIds = pages.map { it.id }.toSet()
-        val allPagesMap = pages.associateBy { it.id }
         val errors = mutableListOf<UIStudioDataError>()
 
         fun scanBlock(block: UIStudioBlock, page: UIStudioPage, parentPath: String) {
@@ -104,11 +103,8 @@ object StudioDataDiagnostics {
             }
 
             // 3. 统一布局校验器（Schema、拓扑结构、根配置与字段合法性，替代并覆盖原 checkPageRootConfigs）
-            val pageJson = GameUiLayoutSerializer.serializePageToJson(
-                page = page,
-                assetNameMap = emptyMap(),
-                allPagesMap = allPagesMap
-            )
+            // 单文件静态校验边界（对齐官方 layout-validator.js）：不内联展开 LIST 引用模板页
+            val pageJson = GameUiLayoutSerializer.serializePageToJson(page = page)
             val report = GameUiLayoutValidator.validatePage(
                 pageId = page.id,
                 root = pageJson

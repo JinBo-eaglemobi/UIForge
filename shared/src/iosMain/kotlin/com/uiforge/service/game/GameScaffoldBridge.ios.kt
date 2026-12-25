@@ -41,7 +41,12 @@ private object IosGameScaffoldBridge : GameScaffoldBridge {
     ): Result<ForgeGameProjectConfig> =
         Result.failure(UnsupportedOperationException("iOS does not support game scaffold activation"))
 
-    override fun getPreviewUrl(gameRootDirPath: String, useHttps: Boolean): String? = null
+    override fun getPreviewUrl(
+        gameRootDirPath: String,
+        useHttps: Boolean,
+        preferredHttpPort: Int,
+        preferredHttpsPort: Int
+    ): String? = null
 
     override suspend fun exportCurrentPageToGame(
         gameRootDirPath: String,

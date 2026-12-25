@@ -99,7 +99,12 @@ class JvmGameScaffoldBridge : GameScaffoldBridge {
             }
         )
 
-    override fun getPreviewUrl(gameRootDirPath: String, useHttps: Boolean): String? {
+    override fun getPreviewUrl(
+        gameRootDirPath: String,
+        useHttps: Boolean,
+        preferredHttpPort: Int,
+        preferredHttpsPort: Int
+    ): String? {
         val rootDir = File(gameRootDirPath)
         val config = GameScaffoldService.readForgeGameConfig(rootDir)
         val runDirName = config?.runDir ?: "build"
@@ -111,7 +116,9 @@ class JvmGameScaffoldBridge : GameScaffoldBridge {
         return LocalPreviewServer.ensureStartedAndGetUrl(
             htmlFile = htmlFile,
             rootDir = runDir,
-            useHttps = useHttps
+            useHttps = useHttps,
+            preferredHttpPort = preferredHttpPort,
+            preferredHttpsPort = preferredHttpsPort
         )
     }
 

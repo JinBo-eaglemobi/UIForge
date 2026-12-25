@@ -50,7 +50,7 @@ class AskUserQuestionTool : ToolDefinition {
                                 put("properties", buildJsonObject {
                                     put("label", buildJsonObject {
                                         put("type", "string")
-                                        put("description", "Required: Concise option label (1-5 words).")
+                                        put("description", "Required: Concise option label (1-5 words). Do not append '(Recommended)' or '（推荐）'; use the recommended boolean field instead.")
                                     })
                                     put("description", buildJsonObject {
                                         put("type", "string")

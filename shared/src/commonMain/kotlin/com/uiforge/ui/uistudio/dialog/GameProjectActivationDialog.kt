@@ -107,6 +107,8 @@ fun GameProjectActivationDialog(
     var followActivePage by remember { mutableStateOf(existingExportConfig.followActivePage) }
     var previewParams by remember { mutableStateOf(existingExportConfig.previewParams) }
     var useHttps by remember { mutableStateOf(existingExportConfig.useHttps) }
+    var previewPort by remember { mutableStateOf(existingExportConfig.previewPort) }
+    var previewHttpsPort by remember { mutableStateOf(existingExportConfig.previewHttpsPort) }
     var isCertDialogVisible by remember { mutableStateOf(false) }
     var certStatus by remember { mutableStateOf<LocalSslCertStatus?>(null) }
     val certBridge = remember { createLocalSslCertBridge() }
@@ -330,7 +332,11 @@ fun GameProjectActivationDialog(
                             }
                         },
                         certStatus = certStatus,
-                        onOpenCertDialog = { isCertDialogVisible = true }
+                        onOpenCertDialog = { isCertDialogVisible = true },
+                        previewPort = previewPort,
+                        onPreviewPortChange = { previewPort = it },
+                        previewHttpsPort = previewHttpsPort,
+                        onPreviewHttpsPortChange = { previewHttpsPort = it }
                     )
 
                     // 板块四：纯代码 UIFactory 资源导出格式定制
@@ -411,7 +417,9 @@ fun GameProjectActivationDialog(
                 mainPageId = mainPageId,
                 followActivePage = followActivePage,
                 previewParams = previewParams,
-                useHttps = useHttps
+                useHttps = useHttps,
+                previewPort = previewPort,
+                previewHttpsPort = previewHttpsPort
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.small)) {

@@ -31,7 +31,12 @@ class AndroidGameScaffoldBridge : GameScaffoldBridge {
         onProgress: (step: Int, total: Int, message: String) -> Unit,
         onLog: (String) -> Unit
     ): Result<ForgeGameProjectConfig> = Result.failure(UnsupportedOperationException("Android 不支持直接构建游戏脚手架"))
-    override fun getPreviewUrl(gameRootDirPath: String, useHttps: Boolean): String? = null
+    override fun getPreviewUrl(
+        gameRootDirPath: String,
+        useHttps: Boolean,
+        preferredHttpPort: Int,
+        preferredHttpsPort: Int
+    ): String? = null
     override suspend fun exportCurrentPageToGame(
         gameRootDirPath: String,
         page: UIStudioPage,

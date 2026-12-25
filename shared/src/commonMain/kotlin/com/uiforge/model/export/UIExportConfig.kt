@@ -20,6 +20,8 @@ import kotlinx.serialization.Serializable
  * @property followActivePage 为 true 表示主入口选择「无」，每次导出/预览使用当前正在编辑的页面并同步游戏画布尺寸
  * @property previewParams 运行预览时附加到 URL 的自定义查询参数列表（默认包含 gameId=1001 与 demo=1）
  * @property useHttps 导出/预览服务是否使用 HTTPS 协议（默认 false，保持向后兼容）
+ * @property previewPort 游戏 Web 预览 HTTP 自定义端口（0 表示自动随机端口，合法自定义范围 1024..65535，被占用时回退为随机端口）
+ * @property previewHttpsPort 游戏 Web 预览 HTTPS 自定义端口（0 表示自动随机端口，合法自定义范围 1024..65535，被占用时回退为随机端口）
  * @property binaryCompress 二进制导出是否启用 Raw Deflate 压缩（默认 true）
  * @property binaryEncrypt 二进制导出是否启用 AES-256-ECB 加密（默认 true）
  */
@@ -40,6 +42,10 @@ data class UIExportConfig(
     val followActivePage: Boolean = false,
     val previewParams: List<PreviewUrlParam> = defaultPreviewParams(),
     val useHttps: Boolean = false,
+    /** 游戏 Web 预览 HTTP 自定义端口（0 表示自动随机端口，合法自定义范围 1024..65535，被占用时回退为随机端口） */
+    val previewPort: Int = 0,
+    /** 游戏 Web 预览 HTTPS 自定义端口（0 表示自动随机端口，合法自定义范围 1024..65535，被占用时回退为随机端口） */
+    val previewHttpsPort: Int = 0,
     val binaryCompress: Boolean = true,
     val binaryEncrypt: Boolean = true
 ) {

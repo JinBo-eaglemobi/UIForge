@@ -6,9 +6,11 @@ import com.sun.net.httpserver.HttpsConfigurator
 import com.sun.net.httpserver.HttpsParameters
 import com.sun.net.httpserver.HttpsServer
 import com.uiforge.service.cert.LocalSslCertManager
+import com.uiforge.service.mcp.PreviewRuntimeRegistry
 import com.uiforge.utils.AppLogger
 import java.io.File
 import java.io.IOException
+import java.net.BindException
 import java.net.InetSocketAddress
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -45,6 +47,18 @@ object LocalPreviewServer {
     /** 动态绑定的 HTTPS 回环端口 */
     private var httpsPort: Int = 0
 
+    /** 偏好指定的 HTTP 回环端口（0 表示由系统分配随机端口） */
+    private var preferredHttpPort: Int = 0
+
+    /** 偏好指定的 HTTPS 回环端口（0 表示由系统分配随机端口） */
+    private var preferredHttpsPort: Int = 0
+
+    /** HTTP 端口是否因被占用而回退至随机端口 */
+    private var httpPortFallback: Boolean = false
+
+    /** HTTPS 端口是否因被占用而回退至随机端口 */
+    private var httpsPortFallback: Boolean = false
+
     /** 守护工作线程池 */
     private var executor: ExecutorService? = null
 
@@ -58,15 +72,28 @@ object LocalPreviewServer {
     private val mountedRoots = ConcurrentHashMap<String, File>()
 
     /**
+     * 规范化端口号，仅允许非特权范围 [1024..65535]，非法或 0 均返回 0（随机分配）。
+     */
+    private fun normalizePreferredPort(raw: Int): Int = if (raw in 1024..65535) raw else 0
+
+    /**
      * 确保服务已启动并挂载目标运行根目录，返回指定的 HTML 预览入口文件的本地 URL。
      *
      * @param htmlFile HTML 预览入口文件
      * @param rootDir 运行与资源根目录（htmlFile 必须在其内部）
      * @param useHttps 是否启用 HTTPS 双模预览（若证书未就绪则自动安全回退至 HTTP）
+     * @param preferredHttpPort 偏好 HTTP 端口（0 表示随机端口）
+     * @param preferredHttpsPort 偏好 HTTPS 端口（0 表示随机端口）
      * @return 完整预览 URL
      * @throws IllegalArgumentException 当 htmlFile 不在 rootDir 目录内时抛出
      */
-    fun ensureStartedAndGetUrl(htmlFile: File, rootDir: File, useHttps: Boolean = false): String {
+    fun ensureStartedAndGetUrl(
+        htmlFile: File,
+        rootDir: File,
+        useHttps: Boolean = false,
+        preferredHttpPort: Int = 0,
+        preferredHttpsPort: Int = 0
+    ): String {
         val canonicalRoot = rootDir.canonicalFile
         val canonicalHtml = htmlFile.canonicalFile
 
@@ -75,8 +102,16 @@ object LocalPreviewServer {
         }
 
         val (currentHttpPort, currentHttpsPort) = synchronized(lock) {
-            ensureStartedLocked()
-            val activeHttpsPort = if (useHttps) ensureHttpsStartedLocked() else 0
+            ensureStartedLocked(preferredHttpPort)
+            val activeHttpsPort = if (useHttps) ensureHttpsStartedLocked(preferredHttpsPort) else 0
+            PreviewRuntimeRegistry.updateServerState(
+                httpPort = port,
+                httpsPort = httpsPort,
+                preferredHttpPort = this.preferredHttpPort,
+                preferredHttpsPort = this.preferredHttpsPort,
+                httpPortFallback = httpPortFallback,
+                httpsPortFallback = httpsPortFallback
+            )
             port to activeHttpsPort
         }
 
@@ -90,7 +125,7 @@ object LocalPreviewServer {
                 URLEncoder.encode(seg, Charsets.UTF_8.name()).replace("+", "%20")
             }
 
-        return if (useHttps && currentHttpsPort > 0) {
+        val resultUrl = if (useHttps && currentHttpsPort > 0) {
             "https://127.0.0.1:$currentHttpsPort/preview/$rootKey/$encodedRelPath"
         } else {
             if (useHttps) {
@@ -98,12 +133,35 @@ object LocalPreviewServer {
             }
             "http://127.0.0.1:$currentHttpPort/preview/$rootKey/$encodedRelPath"
         }
+
+        PreviewRuntimeRegistry.recordMountedPreview(
+            gameRootDirPath = canonicalRoot.absolutePath,
+            rootKey = rootKey,
+            rawUrl = relPath,
+            fullPreviewUrl = resultUrl,
+            useHttps = useHttps && currentHttpsPort > 0
+        )
+
+        return resultUrl
     }
 
     /**
      * 锁保护下确保 HTTP 服务器已启动并注册 ShutdownHook。
      */
-    private fun ensureStartedLocked() {
+    private fun ensureStartedLocked(targetPort: Int = 0) {
+        val normalizedTarget = normalizePreferredPort(targetPort)
+
+        if (server != null && normalizedTarget > 0 && port != normalizedTarget && !(preferredHttpPort == normalizedTarget && httpPortFallback)) {
+            AppLogger.i(TAG, "检测到偏好 HTTP 端口变更 ($port -> $normalizedTarget)，正在重启 HTTP 预览服务...")
+            try {
+                server?.stop(0)
+            } catch (e: Throwable) {
+                AppLogger.w(TAG, "停止旧 HTTP 服务器异常: ${e.message}")
+            }
+            server = null
+            port = 0
+        }
+
         if (server != null) return
 
         val pool = executor ?: run {
@@ -115,8 +173,20 @@ object LocalPreviewServer {
             Executors.newCachedThreadPool(threadFactory).also { executor = it }
         }
 
-        val address = InetSocketAddress("127.0.0.1", 0)
-        val newServer = HttpServer.create(address, 0)
+        val (newServer, fallback) = if (normalizedTarget > 0) {
+            try {
+                HttpServer.create(InetSocketAddress("127.0.0.1", normalizedTarget), 0) to false
+            } catch (e: BindException) {
+                AppLogger.w(TAG, "偏好 HTTP 端口 $normalizedTarget 被占用 (${e.message})，自动回退至随机端口")
+                HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0) to true
+            } catch (e: Throwable) {
+                AppLogger.w(TAG, "偏好 HTTP 端口 $normalizedTarget 绑定异常 (${e.message})，自动回退至随机端口")
+                HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0) to true
+            }
+        } else {
+            HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0) to false
+        }
+
         newServer.executor = pool
         newServer.createContext("/preview/") { exchange ->
             handleRequest(exchange)
@@ -125,6 +195,8 @@ object LocalPreviewServer {
 
         server = newServer
         port = newServer.address.port
+        preferredHttpPort = normalizedTarget
+        httpPortFallback = fallback
         executor = pool
 
         if (!shutdownHookRegistered) {
@@ -144,7 +216,20 @@ object LocalPreviewServer {
     /**
      * 锁保护下确保 HTTPS 服务器已启动。
      */
-    private fun ensureHttpsStartedLocked(): Int {
+    private fun ensureHttpsStartedLocked(targetPort: Int = 0): Int {
+        val normalizedTarget = normalizePreferredPort(targetPort)
+
+        if (httpsServer != null && normalizedTarget > 0 && httpsPort != normalizedTarget && !(preferredHttpsPort == normalizedTarget && httpsPortFallback)) {
+            AppLogger.i(TAG, "检测到偏好 HTTPS 端口变更 ($httpsPort -> $normalizedTarget)，正在重启 HTTPS 预览服务...")
+            try {
+                httpsServer?.stop(0)
+            } catch (e: Throwable) {
+                AppLogger.w(TAG, "停止旧 HTTPS 服务器异常: ${e.message}")
+            }
+            httpsServer = null
+            httpsPort = 0
+        }
+
         if (httpsServer != null && httpsPort > 0) return httpsPort
 
         val sslContext = try {
@@ -169,8 +254,20 @@ object LocalPreviewServer {
         }
 
         return try {
-            val address = InetSocketAddress("127.0.0.1", 0)
-            val newHttpsServer = HttpsServer.create(address, 0)
+            val (newHttpsServer, fallback) = if (normalizedTarget > 0) {
+                try {
+                    HttpsServer.create(InetSocketAddress("127.0.0.1", normalizedTarget), 0) to false
+                } catch (e: BindException) {
+                    AppLogger.w(TAG, "偏好 HTTPS 端口 $normalizedTarget 被占用 (${e.message})，自动回退至随机端口")
+                    HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0) to true
+                } catch (e: Throwable) {
+                    AppLogger.w(TAG, "偏好 HTTPS 端口 $normalizedTarget 绑定异常 (${e.message})，自动回退至随机端口")
+                    HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0) to true
+                }
+            } else {
+                HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0) to false
+            }
+
             newHttpsServer.httpsConfigurator = object : HttpsConfigurator(sslContext) {
                 override fun configure(params: HttpsParameters) {
                     try {
@@ -194,6 +291,9 @@ object LocalPreviewServer {
 
             httpsServer = newHttpsServer
             httpsPort = newHttpsServer.address.port
+            preferredHttpsPort = normalizedTarget
+            httpsPortFallback = fallback
+            executor = pool
             AppLogger.i(TAG, "内置本地 Web HTTPS 预览服务已启动，监听地址: https://127.0.0.1:$httpsPort/preview/")
             httpsPort
         } catch (e: Throwable) {
@@ -218,7 +318,15 @@ object LocalPreviewServer {
                 }
                 httpsServer = null
                 httpsPort = 0
-                ensureHttpsStartedLocked()
+                ensureHttpsStartedLocked(preferredHttpsPort)
+                PreviewRuntimeRegistry.updateServerState(
+                    httpPort = port,
+                    httpsPort = httpsPort,
+                    preferredHttpPort = preferredHttpPort,
+                    preferredHttpsPort = preferredHttpsPort,
+                    httpPortFallback = httpPortFallback,
+                    httpsPortFallback = httpsPortFallback
+                )
             }
         }
     }
@@ -243,6 +351,12 @@ object LocalPreviewServer {
             }
             httpsServer = null
             httpsPort = 0
+
+            preferredHttpPort = 0
+            preferredHttpsPort = 0
+            httpPortFallback = false
+            httpsPortFallback = false
+            PreviewRuntimeRegistry.clear()
 
             mountedRoots.clear()
 

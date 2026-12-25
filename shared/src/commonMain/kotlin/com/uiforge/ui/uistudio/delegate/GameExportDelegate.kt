@@ -15,6 +15,7 @@ import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.service.game.GameScaffoldBridge
 import com.uiforge.service.game.GameUiLayoutSerializer
 import com.uiforge.service.game.GameUiLayoutValidator
+import com.uiforge.service.mcp.PreviewRuntimeRegistry
 import com.uiforge.state.ui.ProjectState
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioState
@@ -196,16 +197,12 @@ class GameExportDelegate(
      * 若仅存在 WARNING 则统计总数并最多收集前 200 条警告明细。
      */
     private fun collectExportLayoutWarnings(pages: List<UIStudioPage>): Triple<Int, List<String>, Int> {
-        val allPagesMap = pages.associateBy { it.id }
         var totalWarnings = 0
         val details = mutableListOf<String>()
 
         for (page in pages) {
-            val pageJson = GameUiLayoutSerializer.serializePageToJson(
-                page = page,
-                assetNameMap = emptyMap(),
-                allPagesMap = allPagesMap
-            )
+            // 单文件静态校验边界（对齐官方 layout-validator.js）：不内联展开 LIST 引用模板页
+            val pageJson = GameUiLayoutSerializer.serializePageToJson(page = page)
             val report = GameUiLayoutValidator.validatePage(
                 pageId = page.id,
                 root = pageJson
@@ -385,9 +382,23 @@ class GameExportDelegate(
                     return
                 }
 
-                val rawPreviewUrl = scaffoldBridge.getPreviewUrl(targetDir, useHttps = exportConfig.useHttps)
+                val rawPreviewUrl = scaffoldBridge.getPreviewUrl(
+                    targetDir,
+                    useHttps = exportConfig.useHttps,
+                    preferredHttpPort = exportConfig.previewPort,
+                    preferredHttpsPort = exportConfig.previewHttpsPort
+                )
                 val previewUrl = rawPreviewUrl?.let { exportConfig.buildPreviewUrl(it) }
                 if (!previewUrl.isNullOrBlank()) {
+                    val afterPreview = rawPreviewUrl.substringAfter("/preview/", "")
+                    val rootKey = if (afterPreview.contains('/')) afterPreview.substringBefore('/') else ""
+                    PreviewRuntimeRegistry.recordMountedPreview(
+                        gameRootDirPath = targetDir,
+                        rootKey = rootKey,
+                        rawUrl = rawPreviewUrl,
+                        fullPreviewUrl = previewUrl,
+                        useHttps = exportConfig.useHttps
+                    )
                     Toast.show("UI 资源已导出并同步最新源码，正在打开预览", ToastType.SUCCESS)
                     BackgroundTaskManager.completeTask("gp_export_preview", "导出并启动预览成功")
                     getPlatform().openInBrowser(previewUrl)
@@ -543,9 +554,23 @@ class GameExportDelegate(
             }
             val didCompile = compileResult.getOrDefault(false)
 
-            val rawPreviewUrl = scaffoldBridge.getPreviewUrl(gamePath, useHttps = exportCfg.useHttps)
+            val rawPreviewUrl = scaffoldBridge.getPreviewUrl(
+                gamePath,
+                useHttps = exportCfg.useHttps,
+                preferredHttpPort = exportCfg.previewPort,
+                preferredHttpsPort = exportCfg.previewHttpsPort
+            )
             val previewUrl = rawPreviewUrl?.let { exportCfg.buildPreviewUrl(it) }
             if (!previewUrl.isNullOrBlank()) {
+                val afterPreview = rawPreviewUrl.substringAfter("/preview/", "")
+                val rootKey = if (afterPreview.contains('/')) afterPreview.substringBefore('/') else ""
+                PreviewRuntimeRegistry.recordMountedPreview(
+                    gameRootDirPath = gamePath,
+                    rootKey = rootKey,
+                    rawUrl = rawPreviewUrl,
+                    fullPreviewUrl = previewUrl,
+                    useHttps = exportCfg.useHttps
+                )
                 val statusMsg = when {
                     didExport && didCompile -> "UI 资源已同步且源码编译完成，正在打开预览"
                     didCompile -> "源码编译完成，正在打开预览"
@@ -906,9 +931,23 @@ class GameExportDelegate(
                     Toast.show("游戏项目初始化与构建成功！", ToastType.SUCCESS)
                     BackgroundTaskManager.completeTask("gp_activate", "游戏项目初始化与构建成功")
 
-                    val rawPreviewUrl = scaffoldBridge.getPreviewUrl(targetDir, useHttps = exportConfig.useHttps)
+                    val rawPreviewUrl = scaffoldBridge.getPreviewUrl(
+                        targetDir,
+                        useHttps = exportConfig.useHttps,
+                        preferredHttpPort = exportConfig.previewPort,
+                        preferredHttpsPort = exportConfig.previewHttpsPort
+                    )
                     val previewUrl = rawPreviewUrl?.let { exportConfig.buildPreviewUrl(it) }
                     if (!previewUrl.isNullOrBlank()) {
+                        val afterPreview = rawPreviewUrl.substringAfter("/preview/", "")
+                        val rootKey = if (afterPreview.contains('/')) afterPreview.substringBefore('/') else ""
+                        PreviewRuntimeRegistry.recordMountedPreview(
+                            gameRootDirPath = targetDir,
+                            rootKey = rootKey,
+                            rawUrl = rawPreviewUrl,
+                            fullPreviewUrl = previewUrl,
+                            useHttps = exportConfig.useHttps
+                        )
                         getPlatform().openInBrowser(previewUrl)
                     } else {
                         AppLogger.e("GameExportDelegate", "executeActivateGameProject 未找到预览入口页面 (build/index.html, targetDir=$targetDir)", null)
@@ -1052,9 +1091,23 @@ class GameExportDelegate(
                     Toast.show("成功关联已有游戏工程并同步最新资源！", ToastType.SUCCESS)
                     BackgroundTaskManager.completeTask("gp_bind_existing", "成功关联已有游戏工程并同步资源")
 
-                    val rawPreviewUrl = scaffoldBridge.getPreviewUrl(targetDir, useHttps = exportConfig.useHttps)
+                    val rawPreviewUrl = scaffoldBridge.getPreviewUrl(
+                        targetDir,
+                        useHttps = exportConfig.useHttps,
+                        preferredHttpPort = exportConfig.previewPort,
+                        preferredHttpsPort = exportConfig.previewHttpsPort
+                    )
                     val previewUrl = rawPreviewUrl?.let { exportConfig.buildPreviewUrl(it) }
                     if (!previewUrl.isNullOrBlank()) {
+                        val afterPreview = rawPreviewUrl.substringAfter("/preview/", "")
+                        val rootKey = if (afterPreview.contains('/')) afterPreview.substringBefore('/') else ""
+                        PreviewRuntimeRegistry.recordMountedPreview(
+                            gameRootDirPath = targetDir,
+                            rootKey = rootKey,
+                            rawUrl = rawPreviewUrl,
+                            fullPreviewUrl = previewUrl,
+                            useHttps = exportConfig.useHttps
+                        )
                         getPlatform().openInBrowser(previewUrl)
                     } else {
                         AppLogger.e("GameExportDelegate", "executeBindExistingGameProject 未找到预览入口页面 (build/index.html, targetDir=$targetDir)", null)
