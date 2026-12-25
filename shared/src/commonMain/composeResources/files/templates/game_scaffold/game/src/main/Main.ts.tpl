@@ -54,8 +54,8 @@ export class Main extends EProxy {
 
         game.GameConfig.init()
         JSUtils.autoEscapeURL = false
-        SceneManager.inst.gameWidth = {{CANVAS_WIDTH}}
-        SceneManager.inst.gameHeight = {{CANVAS_HEIGHT}}
+        SceneManager.inst.gameWidth = window.gameConfig.gameWidth
+        SceneManager.inst.gameHeight = window.gameConfig.gameHeight
 
         game.DefineConfig.init()
         // @ts-ignore

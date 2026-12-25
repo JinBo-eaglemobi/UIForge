@@ -971,9 +971,9 @@ object GameUiLayoutSerializer {
     }
 
     /**
-     * 将图元中的 url / assetHash 统一换算为导出阶段的资源路径：
-     * 优先以 [blockUrl]（兼容旧 [propsUrl]）查 [assetHashToFileName] 转出 `assets/<fileName>`；
-     * 若未命中 hash 表但非空则原样导出；若均为空则回退至 [fallbackFileName]。
+     * 将图元中的 url / assetHash 统一换算为导出阶段的资源相对路径（相对于 `UIFactory.resBasePath`，不附加 `assets/` 前缀）：
+     * 优先以 [blockUrl]（兼容旧 [propsUrl]）查 [assetHashToFileName] 转出 `<fileName>`；
+     * 若未命中 hash 表但非空则剥离前导 `assets/` 后导出；若均为空则回退至 [fallbackFileName]。
      */
     private fun resolveExportAssetUrl(
         blockUrl: String?,
@@ -985,13 +985,13 @@ object GameUiLayoutSerializer {
         if (candidate != null) {
             val mappedFileName = assetHashToFileName[candidate]
             return if (mappedFileName != null) {
-                if (mappedFileName.startsWith("assets/")) mappedFileName else "assets/$mappedFileName"
+                mappedFileName.removePrefix("assets/")
             } else {
-                candidate
+                candidate.removePrefix("assets/")
             }
         }
         if (!fallbackFileName.isNullOrBlank()) {
-            return if (fallbackFileName.startsWith("assets/")) fallbackFileName else "assets/$fallbackFileName"
+            return fallbackFileName.removePrefix("assets/")
         }
         return ""
     }

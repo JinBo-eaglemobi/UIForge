@@ -316,9 +316,7 @@ class GameExportDelegate(
             repo.saveTemplate(updated.projectId, updated, unloadedPageIds = state.unloadedPageIds)
 
             val (freshProj, freshAssets) = resolveFreshProjectAndAssetsForExport(repo, updated)
-            val exportPage = freshProj.studioPages.find { it.id == state.currentViewId }
-                ?: freshProj.studioPages.find { it.id.equals("Main", ignoreCase = true) }
-                ?: freshProj.studioPages.firstOrNull()
+            val exportPage = resolveExportTargetPage(freshProj.studioPages, exportConfig, state.currentViewId)
             if (exportPage != null) {
                 if (!skipWarningConfirm) {
                     val (warnCount, warnDetails, foldedCount) = collectExportLayoutWarnings(freshProj.studioPages)
@@ -366,6 +364,8 @@ class GameExportDelegate(
                     BackgroundTaskManager.failTask("gp_export_preview", msg)
                     return
                 }
+
+                syncMainPageCacheIfNeeded(repo, freshProj, exportConfig, exportPage)
 
                 if (exportWarningCount > 0) {
                     publishExportNotice("UI 资源导出完成，但存在 $exportWarningCount 个布局警告，请在后台任务查看明细", ToastType.WARNING)
@@ -460,9 +460,7 @@ class GameExportDelegate(
             val (freshProj, freshAssets) = resolveFreshProjectAndAssetsForExport(repo, proj)
             val exportCfg = freshProj.exportConfig ?: UIExportConfig()
             val allPages = freshProj.studioPages
-            val exportPage = allPages.find { it.id == state.currentViewId }
-                ?: allPages.find { it.id.equals("Main", ignoreCase = true) }
-                ?: allPages.firstOrNull()
+            val exportPage = resolveExportTargetPage(allPages, exportCfg, state.currentViewId)
 
             var didExport = false
             var exportWarningCount = 0
@@ -473,7 +471,8 @@ class GameExportDelegate(
                     projectId = freshProj.projectId,
                     projectUpdatedAt = freshProj.updatedAt,
                     pages = allPages,
-                    exportConfig = exportCfg
+                    exportConfig = exportCfg,
+                    activePageId = exportPage.id
                 )
                 if (!upToDate) {
                     if (!skipWarningConfirm) {
@@ -521,6 +520,7 @@ class GameExportDelegate(
                         return
                     }
                     didExport = true
+                    syncMainPageCacheIfNeeded(repo, freshProj, exportCfg, exportPage)
                     if (exportWarningCount > 0) {
                         publishExportNotice("UI 资源导出完成，但存在 $exportWarningCount 个布局警告，请在后台任务查看明细", ToastType.WARNING)
                     }
@@ -621,9 +621,7 @@ class GameExportDelegate(
             val (freshProj, freshAssets) = resolveFreshProjectAndAssetsForExport(repo, proj)
             val exportCfg = freshProj.exportConfig ?: UIExportConfig()
             val allPages = freshProj.studioPages
-            val exportPage = allPages.find { it.id == state.currentViewId }
-                ?: allPages.find { it.id.equals("Main", ignoreCase = true) }
-                ?: allPages.firstOrNull()
+            val exportPage = resolveExportTargetPage(allPages, exportCfg, state.currentViewId)
 
             if (exportPage == null) {
                 val msg = "当前工程中没有可导出的页面"
@@ -678,6 +676,8 @@ class GameExportDelegate(
                 BackgroundTaskManager.failTask("gp_compile_export", msg)
                 return
             }
+
+            syncMainPageCacheIfNeeded(repo, freshProj, exportCfg, exportPage)
 
             if (exportWarningCount > 0) {
                 publishExportNotice("UI 资源导出完成，但存在 $exportWarningCount 个布局警告，请在后台任务查看明细", ToastType.WARNING)
@@ -822,9 +822,7 @@ class GameExportDelegate(
 
         try {
             val (freshProj, freshAssets) = resolveFreshProjectAndAssetsForExport(repo, proj)
-            val currentView = freshProj.studioPages.find { it.id == state.currentViewId }
-                ?: freshProj.studioPages.find { it.id.equals("Main", ignoreCase = true) }
-                ?: freshProj.studioPages.firstOrNull()
+            val currentView = resolveExportTargetPage(freshProj.studioPages, exportConfig, state.currentViewId)
             val currentW = currentView?.width?.toInt() ?: state.canvasWidth.toInt()
             val currentH = currentView?.height?.toInt() ?: state.canvasHeight.toInt()
 
@@ -839,8 +837,9 @@ class GameExportDelegate(
             } else {
                 exportConfig.outputAssetDir.trim().trimEnd('/') + "/"
             }
+            val mainPageId = currentView?.id
             val subPageKeys = freshProj.studioPages
-                .filter { !it.id.equals("Main", ignoreCase = true) }
+                .filter { it.id != mainPageId }
                 .map { it.id }
 
             val result = scaffoldBridge.activateGameProject(
@@ -901,6 +900,7 @@ class GameExportDelegate(
                             BackgroundTaskManager.failTask("gp_activate", msg)
                             return
                         }
+                        syncMainPageCacheIfNeeded(repo, updatedProj, exportConfig, currentView)
                     }
 
                     Toast.show("游戏项目初始化与构建成功！", ToastType.SUCCESS)
@@ -989,9 +989,7 @@ class GameExportDelegate(
 
         try {
             val (freshProj, freshAssets) = resolveFreshProjectAndAssetsForExport(repo, proj)
-            val currentView = freshProj.studioPages.find { it.id == state.currentViewId }
-                ?: freshProj.studioPages.find { it.id.equals("Main", ignoreCase = true) }
-                ?: freshProj.studioPages.firstOrNull()
+            val currentView = resolveExportTargetPage(freshProj.studioPages, exportConfig, state.currentViewId)
             val currentW = currentView?.width?.toInt() ?: state.canvasWidth.toInt()
             val currentH = currentView?.height?.toInt() ?: state.canvasHeight.toInt()
 
@@ -1034,6 +1032,7 @@ class GameExportDelegate(
                             BackgroundTaskManager.failTask("gp_bind_existing", msg)
                             return
                         }
+                        syncMainPageCacheIfNeeded(repo, updatedProj, exportConfig, currentView)
                     }
 
                     BackgroundTaskManager.updateTask("gp_bind_existing", detail = "正在校验并编译源码...", progress = 0.8f)
@@ -1279,6 +1278,59 @@ class GameExportDelegate(
     private fun parseLayoutWarningsFromLog(line: String): Int? {
         val match = LAYOUT_WARNING_SUMMARY_REGEX.find(line) ?: return null
         return match.groupValues.getOrNull(1)?.toIntOrNull()
+    }
+
+    /**
+     * 根据导出配置动态解析本次导出目标页面：
+     * - 当 [exportConfig.followActivePage] 为 true（无固定主界面模式）：优先导出当前激活页面，其次退回首个可用页面；
+     * - 否则：优先精确匹配 [exportConfig.mainPageId]；其次退回当前激活页面；最后退回首个可用页面。
+     * 严禁出现任何硬编码主界面名称字符串匹配。
+     */
+    private fun resolveExportTargetPage(
+        allPages: List<UIStudioPage>,
+        exportConfig: UIExportConfig,
+        currentViewId: String?
+    ): UIStudioPage? {
+        if (exportConfig.followActivePage) {
+            return allPages.find { it.id == currentViewId } ?: allPages.firstOrNull()
+        }
+        val mainPage = if (exportConfig.mainPageId.isNotBlank()) {
+            allPages.find { it.id == exportConfig.mainPageId }
+        } else {
+            null
+        }
+        return mainPage
+            ?: allPages.find { it.id == currentViewId }
+            ?: allPages.firstOrNull()
+    }
+
+    /**
+     * 当处于固定主界面模式且 [exportConfig.mainPageId] 为空或指向的页面已不存在时，
+     * 自动将实际导出的目标页面同步回内存与磁盘中的 template.json，保障配置始终自愈有效。
+     * 当处于 followActivePage = true 模式时，绝不回写 mainPageId，保持纯动态。
+     */
+    private suspend fun syncMainPageCacheIfNeeded(
+        repo: TemplateRepository,
+        project: ProjectState,
+        exportConfig: UIExportConfig,
+        exportedPage: UIStudioPage
+    ) {
+        if (exportConfig.followActivePage) return
+        val currentMainId = exportConfig.mainPageId
+        if (currentMainId.isBlank() || currentMainId != exportedPage.id) {
+            val pageNotExists = currentMainId.isBlank() || project.studioPages.none { it.id == currentMainId }
+            if (pageNotExists) {
+                val updatedExportConfig = exportConfig.copy(mainPageId = exportedPage.id)
+                val currentProj = state.project ?: project
+                val updatedProj = currentProj.copy(exportConfig = updatedExportConfig)
+                state = state.copy(project = updatedProj)
+                try {
+                    repo.saveTemplate(updatedProj.projectId, updatedProj, unloadedPageIds = state.unloadedPageIds)
+                } catch (e: Exception) {
+                    AppLogger.e("GameExportDelegate", "syncMainPageCacheIfNeeded 同步回写 mainPageId 失败", e)
+                }
+            }
+        }
     }
 
     companion object {

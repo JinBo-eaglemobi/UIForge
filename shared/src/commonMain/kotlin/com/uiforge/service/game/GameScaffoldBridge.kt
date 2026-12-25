@@ -1,6 +1,7 @@
 package com.uiforge.service.game
 
 import com.uiforge.model.export.ExportSrcDirectoryResult
+import com.uiforge.model.export.ExportSrcEntry
 import com.uiforge.model.export.UIExportConfig
 import com.uiforge.model.ui.UIViewFolder
 import com.uiforge.model.gameproject.ForgeGameProjectConfig
@@ -52,14 +53,17 @@ interface GameScaffoldBridge {
     fun getPreviewUrl(gameRootDirPath: String, useHttps: Boolean = false): String?
 
     /**
-     * 检查导出目录中是否已存在当前格式对应的完整导出资源，且其时间比当前项目最后修改时间更新
+     * 检查导出目录中是否已存在当前格式对应的完整导出资源，且其时间比当前项目最后修改时间更新。
+     *
+     * @param activePageId 当前激活的页面 ID（用于单页导出或特定界面的新鲜度校验）
      */
     suspend fun isExportUpToDate(
         gameRootDirPath: String,
         projectId: String,
         projectUpdatedAt: Long,
         pages: List<UIStudioPage>,
-        exportConfig: UIExportConfig
+        exportConfig: UIExportConfig,
+        activePageId: String = ""
     ): Boolean = false
 
     /**
@@ -96,6 +100,44 @@ interface GameScaffoldBridge {
      * 读取外部导出工程 `src` 目录下指定相对路径的源码文本（用于只读预览）
      */
     fun readExportSrcFile(gameRootDirPath: String, relativePath: String): String? = null
+
+    /**
+     * 安全扫描目标游戏工程根目录下的文件与目录列表（排除 `.git` 与 `node_modules`）。
+     * 供 AI 工具 (`list_game_project_files`) 调用。
+     */
+    fun listGameProjectFiles(
+        gameRootDirPath: String,
+        subPath: String = "",
+        maxDepth: Int = 4,
+        maxEntries: Int = 300
+    ): Result<List<ExportSrcEntry>> =
+        Result.failure(UnsupportedOperationException("当前平台暂不支持扫描游戏工程目录"))
+
+    /**
+     * 安全读取目标游戏工程内指定相对路径的文本文件（支持行号切片）。
+     */
+    fun readGameProjectFile(
+        gameRootDirPath: String,
+        relativePath: String,
+        offset: Int = 1,
+        limit: Int = 400
+    ): Result<String> =
+        Result.failure(UnsupportedOperationException("当前平台暂不支持读取游戏工程文件"))
+
+    /**
+     * 安全写入或局部精确编辑目标游戏工程内的文本文件。
+     * @param mode "write" 表示新建或整文件覆盖；"edit" 表示将 [oldText] 精确替换为 [newText]
+     */
+    fun writeGameProjectFile(
+        gameRootDirPath: String,
+        relativePath: String,
+        mode: String,
+        content: String = "",
+        oldText: String = "",
+        newText: String = "",
+        replaceAll: Boolean = false
+    ): Result<String> =
+        Result.failure(UnsupportedOperationException("当前平台暂不支持写入游戏工程文件"))
 
     /**
      * 检查当前环境（用户级 ~/.npmrc 或系统环境变量）是否已配置 GitHub Packages Token。

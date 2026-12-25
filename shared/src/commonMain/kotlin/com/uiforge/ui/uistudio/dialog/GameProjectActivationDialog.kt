@@ -104,6 +104,7 @@ fun GameProjectActivationDialog(
     var atlasMetadataFormat by remember { mutableStateOf(existingExportConfig.atlasMetadataFormat) }
     var atlasSingleMetadata by remember { mutableStateOf(existingExportConfig.atlasSingleMetadata) }
     var mainPageId by remember { mutableStateOf(existingExportConfig.mainPageId) }
+    var followActivePage by remember { mutableStateOf(existingExportConfig.followActivePage) }
     var previewParams by remember { mutableStateOf(existingExportConfig.previewParams) }
     var useHttps by remember { mutableStateOf(existingExportConfig.useHttps) }
     var isCertDialogVisible by remember { mutableStateOf(false) }
@@ -272,7 +273,11 @@ fun GameProjectActivationDialog(
                         pages = currentProject?.studioPages.orEmpty(),
                         folders = currentProject?.studioViewFolders.orEmpty(),
                         selectedMainPageId = mainPageId,
-                        onMainPageChange = { mainPageId = it },
+                        followActivePage = followActivePage,
+                        onMainPageChange = { newPageId, newFollowActive ->
+                            mainPageId = newPageId
+                            followActivePage = newFollowActive
+                        },
                         inspection = inspection
                     )
 
@@ -404,6 +409,7 @@ fun GameProjectActivationDialog(
                 atlasMetadataFormat = atlasMetadataFormat,
                 atlasSingleMetadata = atlasSingleMetadata,
                 mainPageId = mainPageId,
+                followActivePage = followActivePage,
                 previewParams = previewParams,
                 useHttps = useHttps
             )

@@ -129,7 +129,7 @@
 - **项目配置与导出控制中心 (`GameProjectActivationDialog`)**：
   - **多合一高度集成与内容自适应**：将外部游戏工程物理保存路径配置（尚未绑定 `gameProjectPath` 时，默认以当前 UI 项目物理目录 `projectDir ?: GlobalAppEnv.resolveProjectDir(sanitized)` 作为初始保存目录，项目名称默认附加 `_Runtime` 后缀以避免与保存目录形成双层同名路径）、环境健康扫描、主界面入口选择、运行预览 URL 参数缓存与纯代码资源导出格式定制 100% 深度融合为一个统一弹窗（「项目配置」）。弹窗高度改为按内容自适应并设视口上限，彻底移除内嵌终端日志控制台，执行中保留全部操作按钮的禁用态以杜绝重复并发点击；
   - **顶栏常驻唤起手柄与后台任务统管 (`BackgroundTasksDialog`)**：UI Studio 顶栏常驻配备「编译打包」图标按钮 (`Icons.Default.Build`)、「运行预览」按钮 (`Icons.Default.PlayArrow`) 与「项目配置」图标按钮 (`Icons.Default.Tune`)，形成「编译打包 → 运行预览 → 项目配置」的直观操作流水线。其中点击「编译打包」会跳过 `isExportUpToDate` 缓存判定，强制按当前设定格式全量覆盖重新导出全部 UI 资源并执行源码编译校验（不自动打开浏览器），并与「运行预览」通过 `isCompilingExport` / `isRunningPreview` 互斥防重入；后台任务弹窗（`BackgroundTasksDialog`）升级为宽屏自适应尺寸，统一收口初始化、导出与编译的完整指令日志，任务卡片默认折叠并简略显示最新一行文字，支持展开查阅、滚动与一键复制；
-  - **主界面入口指定 (`UIExportConfig.mainPageId` / `MainPageConfigSection`)**：从当前 UI Studio 工程的现有页面（支持按所属文件夹分组展示，仅限根节点 `type == "panel"` 的界面）显式指定游戏启动加载的主界面入口，默认 `"Main"`；导出时校验所选主界面是否有效并精确计算其所属包路径 `mainBundleUrl` 与布局键 `mainLayoutKey`，写入 `build/config.js` 的 `window.__uiforgeExported`；
+  - **主界面入口指定 (`UIExportConfig.mainPageId` / `followActivePage` / `MainPageConfigSection`)**：从当前 UI Studio 工程的现有页面（支持按所属文件夹分组展示，仅限根节点 `type == "panel"` 的界面）显式指定游戏启动加载的主界面入口，模型默认空字符串（严禁硬编码 `"Main"`）；下拉菜单顶部提供「无（跟随当前编辑页）」选项（`followActivePage = true`），选中时清空默认 `mainPageId`，每次导出/预览自动使用当前正在编辑的页面并同步游戏画布尺寸；在固定主界面模式下，每次导出成功后若缓存缺失或指向已删除页面，自动将真实导出页回写至 `template.json`；导出时校验所选主界面是否有效并精确计算其所属包路径 `mainBundleUrl` 与布局键 `mainLayoutKey`，同时同步更新 `forge-game.json` 的 `canvasWidth/canvasHeight` 与 `build/config.js` 的 `window.__uiforgeExported` 及 `window.gameConfig`（`gameWidth/gameHeight`）；
   - **运行预览参数缓存 (`UIExportConfig.previewParams` / `PreviewParamsConfigSection`)**：支持动态增删改及启停控制运行预览 URL 查询参数（`PreviewUrlParam(key, value, enabled)`），默认预置 `gameId=1001` 与 `demo=1`，随 `UIExportConfig` 原子持久化至 `template.json`；`GameExportDelegate` 全部预览/复用服务打开入口统一通过 `UIExportConfig.buildPreviewUrl(baseUrl)` 自动追加已启用的查询参数；
   - **工业流线信息指示卡 (Path Preview Banner)**：完整路径展示彻底剥离仿输入框表单外壳，升级为带有深色半透明底板、微弱细描边、目录层级拆解高亮（父路径中性中灰 + 目标工程名粗体高亮）以及一键快速复制图标按钮的只读信息提示条，杜绝输入框误导；
   - **低饱和工业流线单选卡片 (`ExportFormatCard`)**：单选卡片抽离为独立组件，摒弃高饱和深紫大色块，换用低饱和通透深灰底色（`8%` 强调色微光润染）、`1dp` 流光强调色高光边框、微胶囊标签与单选微圆点指示器（Radio Dot），呈现专业控制台美学；
@@ -149,7 +149,7 @@
     - 在 `GameProjectActivationDialog` 中集成「合并导出为图集 (Texture Atlas)」配置区块（`AtlasExportConfigSection`），默认关闭以保持散图导出向后兼容；
     - 开启后，基于 `commonMain` 纯 Kotlin 零依赖 `MaxRectsBinPacker` 算法与项目内置 `org.jetbrains.skia` 离屏合成引擎（`AtlasPackerService`），将页面引用的切片自动合成为透明 PNG 图集（`atlas_0.png` 等）与配套描述文件；
     - **单图集自动分页、可启用 NPOT 与双模式坐标配置**：预定导出为一个图集（默认单张上限 `2048 px`，超出单张上限时自动拆分为多张图集图片 `atlas_0.png`、`atlas_1.png` ...），切片间距默认 `0 px`；提供独立的「共用坐标配置 (`atlasSingleMetadata`)」开关（默认开启：所有图集图片共用单个坐标文件 `atlas.json` / `atlas.atlas`；关闭：每张图集图片各自生成独立坐标文件 `atlas_0.json` / `atlas_0.atlas`），以及独立的「启用 NPOT」开关控制图集是否采用非 2 的幂次方紧凑尺寸（关闭则对齐 2 的幂次方 POT），并支持切换单张上限（`1024 / 2048 / 4096 px`）、切片间距（`0 / 2 / 4 px`）及描述文件格式（`JSON` / `libGDX .atlas`），自动清理散图残留与同步写入 `res.js` 及 `UIExportManifest.atlasFiles`。
-  - **动态编译写入 `build/config.js` 防 404 按需加载**：每次导出完成后，自动将本次实际导出的 `mainPageId`、`mainBundleUrl`、`mainLayoutKey`、`standalonePages`、`folderBundles` 与 `init` 预加载项写入游戏工程 `build/config.js`，游戏端 `{Game}Starter` 与 `{Game}Scene` 启动时直接读取 `window.__uiforgeExported.mainBundleUrl` 与 `mainLayoutKey` 零猜测加载主场景，彻底杜绝回退误加载其他页面或未导出包导致的 404 报错。
+  - **动态编译写入 `build/config.js` 防 404 按需加载与尺寸同步**：每次导出完成后，自动将本次实际导出的 `mainPageId`、`mainBundleUrl`、`mainLayoutKey`、`standalonePages`、`folderBundles` 与 `init` 预加载项写入游戏工程 `build/config.js`（同时同步 `window.gameConfig` 的 `gameWidth`/`gameHeight` 及 `forge-game.json` 的 `canvasWidth`/`canvasHeight` 为当前有效主页面尺寸），游戏端 `{Game}Starter` 与 `{Game}Scene` 启动时直接读取 `window.__uiforgeExported.mainBundleUrl` 与 `mainLayoutKey` 零猜测加载主场景，彻底杜绝回退误加载其他页面或未导出包导致的 404 报错。
 - **游戏端入口纯数据驱动 (`Main.ts` & `GameScene.ts`)**：
   - 彻底废除 `import { layoutConfig } from "./ui/layoutConfig"` 与官方 `.fui` 二进制包（`UIPackage`、`//common/*`、`//gameCommon/*`、`ui://`、`bindView`、`insertExtUrl`、`createView`）硬编码；
   - 脚手架全面接入 GM 装饰器体系与自动模板扫描流水线：
@@ -213,6 +213,32 @@
    - `NotificationManager` 新增公开 `publish(message, type, sourceLocation)` 公告接口；`AppToast.kt` 补齐 `ToastType.WARNING` 枚举项与警告色/图标分支；导出完成若存在布局警告则在通知栏发布 `WARNING` 公告并引导至后台任务查看明细，同时 `BackgroundTasksDialog` 识别 `⚠️` / `警告` 日志并高亮为警告色。
    - **导出前警告确认拦截（`ExportWarningConfirmDialog`）**：`GameExportDelegate` 在 `executeExportAndPreview`、`executeRunPreview`（需重导出时）与 `executeCompileExport` 写入目标目录之前先调用统一校验器预检；若无 `ERROR` 但存在 `WARNING`，则挂起至 `UIStudioState.pendingExportWarningConfirm` 并弹出可滚动的 `ExportWarningConfirmDialog`（宽 `spacing.dialogMediumWidth`、列表高上限 `viewportHeight * dialogListMaxHeightRatio`），禁止静默导出，需用户显式点击「忽略警告并继续导出」才继续写入。
    - **通知中心右侧停靠工具窗（仅项目内生效）**：已移除底部状态栏右下角 `NotificationCapsule` 与 `App.kt` 全局抽屉（大厅及其他页面不可见）。通知中心正式作为 `UIStudioToolWindow.NOTIFICATIONS` 注册于 UI Studio 右侧工具条（与 `PROPERTY` / `AI_CHAT` 同级，支持点击切换、折叠、拖拽重排、上下分屏、百分比宽度自适应与未读数量角标），内容面板实现于 `UIStudioNotificationsPanel.kt`。
+
+---
+
+## 五、 跨品类游戏开发技能与 AI 工具链闭环
+
+在不耦合、不修改既有 `GameScaffoldService`（脚手架初始化/激活/编译）与 `GameUiExportService`（纯静态 UI 导出）底层实现的前提下，UIForge 新增了 **3 个正交独立的跨品类内置技能** 与 **6 个游戏工程 AI 专属工具**，打通“静态 UI → 交互绑定 → 通信与 Mock 数据 → 导出编译 → 运行日志自愈 → 发布上线”的完整链路：
+
+### 1. 内置跨品类通用技能（`builtin_skills.json`）
+- **`autonomous_game_pipeline`**（全自动一条龙游戏交付管线 / Autopilot 顶层编排器）：遵循“一次启动后全程零干预”模式，串联 `P1 输入分流 → P2 资产加工入库 → P3 UI 拼装与视觉自审 → P4 游戏工程初始化/绑定 → P5 静态 UI 导出 → P6 交互与通信编码 → P7 编译自愈（≤3 轮） → P8 本地预览与发布门禁报告`。
+- **`game_interaction_binding`**（游戏交互绑定与状态机规范）：将静态导出 UI 契约节点接入事件监听、状态机、防连点锁、表现队列与异常复位；可与 `slot_game_ui_spec` 等品类技能自然叠加。
+- **`game_network_and_data`**（游戏通信协议与 Mock 数据层规范）：建立 `Transport / Codec / Endpoint / SessionState / MockAdapter` 五件套通用抽象、错误码与断线重连规范。
+- **`game_build_and_release`**（游戏导出、编译自愈与发布上线规范）：编排工程激活核验、UI 静态导出、增量编译打包、分级日志回捞自愈（3 次熔断）与上线前门禁清单。
+
+### 2. 游戏工程 AI 专属工具（`service/tool/ai/exclusive/`，经 `discover_tools` 按需发现）
+| 工具名 | 分类 | 核心职责与安全边界 |
+| :--- | :--- | :--- |
+| `init_or_bind_game_project` | `template` | 智能探测目标外部目录（复用/无损绑定/脚手架初始化）并自动回写 `gameProjectPath`（禁止 `~/.uiforge/`） |
+| `list_game_project_files` | `template` | 扫描绑定的外部游戏工程目录树（自动排除 `.git` / `node_modules` / `.idea` / `.gradle`） |
+| `read_game_project_file` | `template` | 按 `offset/limit` 行号切片安全读取源码或配置（限制 `1MB`、禁止路径穿越） |
+| `write_game_project_file` | `template` | 支持 `edit`（局部精确替换，推荐）与 `write`（新建/覆写），拦截二进制扩展名与受保护目录 |
+| `export_ui_to_game_project` | `template` | 编排调用既有 `GameUiExportService.exportPageToGameProject` 执行纯静态 UI 导出 |
+| `build_game_project` | `runtime` | 编排调用既有 `GameScaffoldService.compileGameSourceIfNeeded`（支持 `force`）并采集日志 |
+| `get_game_preview_url` | `runtime` | 获取宿主内置 `LocalPreviewServer` 的可运行本地预览 URL（HTTP/HTTPS） |
+| `get_game_runtime_logs` | `runtime` | 按 `level` / `source` / `keyword` / `limit` 从 `GameRuntimeLogBuffer` 检索构建与预览运行日志 |
+
+- **统一日志环形缓冲区（`GameRuntimeLogBuffer`）**：最大保留 `1000` 条结构化条目（`GameRuntimeLogEntry`），同步收集 `GameScaffoldBridge.jvm.kt`（构建与导出输出）与 `GameProjectViewModel`（`appendLog` 构建日志与 `appendDebugLog` 预览调试日志）。
 
 ---
 

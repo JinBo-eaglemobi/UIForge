@@ -17,18 +17,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.zIndex
 import com.uiforge.ResizeHorizontalIcon
 import com.uiforge.ResizeVerticalIcon
 
@@ -91,32 +94,36 @@ fun AppDraggableDialog(
             }
         }
     } else {
-        val containerSize = LocalWindowInfo.current.containerSize
-        val vpW = containerSize.width
-        val vpH = containerSize.height
-        if (vpW > 0 && vpH > 0 && (state.viewportSize.width != vpW || state.viewportSize.height != vpH)) {
-            state.viewportSize = IntSize(vpW, vpH)
-            state.restoreFromCacheIfNeeded(density)
-        }
-
-        LaunchedEffect(state.cacheKey) {
-            if (state.cacheKey != null) {
-                DialogSizeCacheStore.ensureLoaded()
+        // 非模态无遮罩浮层：不使用 Dialog/Popup，避免透明拦截层阻断底层组件点击交互
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(100f),
+            contentAlignment = Alignment.Center
+        ) {
+            val vpW = constraints.maxWidth
+            val vpH = constraints.maxHeight
+            if (vpW > 0 && vpH > 0 && (state.viewportSize.width != vpW || state.viewportSize.height != vpH)) {
+                state.viewportSize = IntSize(vpW, vpH)
                 state.restoreFromCacheIfNeeded(density)
             }
-        }
 
-        Popup(
-            alignment = Alignment.Center,
-            onDismissRequest = onDismissRequest,
-            properties = PopupProperties(
-                focusable = true,
-                dismissOnBackPress = properties.dismissOnBackPress,
-                dismissOnClickOutside = properties.dismissOnClickOutside
-            )
-        ) {
+            LaunchedEffect(state.cacheKey) {
+                if (state.cacheKey != null) {
+                    DialogSizeCacheStore.ensureLoaded()
+                    state.restoreFromCacheIfNeeded(density)
+                }
+            }
+
             DraggableDialogBody(
-                modifier = modifier,
+                modifier = modifier.onPreviewKeyEvent { event ->
+                    if (properties.dismissOnBackPress && event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                        onDismissRequest()
+                        true
+                    } else {
+                        false
+                    }
+                },
                 state = state,
                 density = density,
                 vpW = vpW,

@@ -30,7 +30,14 @@ object AiToolRegistry {
         ReadProjectFileTool(),
         ListAssetsTool(),
         SearchSkillsTool(),
-        ReadSkillSpecTool()
+        ReadSkillSpecTool(),
+        // 游戏工程源码读写、导出、编译与日志回捞工具（通过 discover_tools 按需发现）
+        ListGameProjectFilesTool(),
+        ReadGameProjectFileTool(),
+        WriteGameProjectFileTool(),
+        ExportUiToGameProjectTool(),
+        BuildGameProjectTool(),
+        GetGameRuntimeLogsTool()
     )
 
     init {

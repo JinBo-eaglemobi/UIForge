@@ -16,7 +16,8 @@ import kotlinx.serialization.Serializable
  * @property atlasPowerOfTwo 是否将图集尺寸向上对齐至 2 的幂次方（默认 false，即默认启用紧凑 NPOT 尺寸）
  * @property atlasMetadataFormat 图集描述文件格式（默认 JSON）
  * @property atlasSingleMetadata 是否所有图集图片共用单个坐标配置文件（默认 true：1 个配置文件 + 多张图集图片；false：每张图集图片对应 1 个配置文件）
- * @property mainPageId 游戏启动时加载的主入口界面 ID（对应根节点 type == "panel" 的界面，默认 "Main"）
+ * @property mainPageId 游戏启动时加载的主入口界面 ID（对应根节点 type == "panel" 的界面，默认 ""）
+ * @property followActivePage 为 true 表示主入口选择「无」，每次导出/预览使用当前正在编辑的页面并同步游戏画布尺寸
  * @property previewParams 运行预览时附加到 URL 的自定义查询参数列表（默认包含 gameId=1001 与 demo=1）
  * @property useHttps 导出/预览服务是否使用 HTTPS 协议（默认 false，保持向后兼容）
  * @property binaryCompress 二进制导出是否启用 Raw Deflate 压缩（默认 true）
@@ -34,7 +35,9 @@ data class UIExportConfig(
     val atlasPowerOfTwo: Boolean = false,
     val atlasMetadataFormat: AtlasMetadataFormat = AtlasMetadataFormat.JSON,
     val atlasSingleMetadata: Boolean = true,
-    val mainPageId: String = "Main",
+    val mainPageId: String = "",
+    /** 为 true 表示主入口选择「无」，每次导出/预览使用当前正在编辑的页面并同步游戏画布尺寸 */
+    val followActivePage: Boolean = false,
     val previewParams: List<PreviewUrlParam> = defaultPreviewParams(),
     val useHttps: Boolean = false,
     val binaryCompress: Boolean = true,

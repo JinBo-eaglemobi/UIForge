@@ -538,6 +538,11 @@ class GameProjectViewModel(
     /** 追加一行流程日志（限长裁剪） */
     private fun appendLog(line: String) {
         cloneLogs = (cloneLogs + line).takeLast(MAX_LOG_LINES)
+        com.uiforge.service.game.GameRuntimeLogBuffer.append(
+            message = line,
+            source = com.uiforge.service.game.GameRuntimeLogBuffer.SOURCE_BUILD,
+            projectPath = pendingProjectInfo?.localPath.orEmpty()
+        )
     }
 
     /**
@@ -697,6 +702,11 @@ class GameProjectViewModel(
     private fun appendDebugLog(line: String) {
         if (line.isBlank()) return
         debugLogs = (debugLogs + line).takeLast(MAX_DEBUG_LOG_LINES)
+        com.uiforge.service.game.GameRuntimeLogBuffer.append(
+            message = line,
+            source = com.uiforge.service.game.GameRuntimeLogBuffer.SOURCE_PREVIEW,
+            projectPath = pendingProjectInfo?.localPath.orEmpty()
+        )
     }
 
     /** 清空控制台调试日志 */

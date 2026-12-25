@@ -1137,6 +1137,9 @@
     <string name="project_config_main_page_empty">No pages available in current project</string>
     <string name="project_config_main_page_root_folder">Root</string>
     <string name="project_config_main_page_panel_badge">panel</string>
+    <string name="project_config_main_page_none">None (Follow Active Page)</string>
+    <string name="project_config_main_page_none_desc">Clear default main page; export uses currently edited page &amp; syncs game size</string>
+    <string name="project_config_main_page_none_badge">Active</string>
     <string name="project_config_preview_params_title">Preview URL Query Parameters</string>
     <string name="project_config_preview_params_desc">Appended to the game preview URL automatically and cached with the project</string>
     <string name="project_config_preview_params_add">Add Parameter</string>

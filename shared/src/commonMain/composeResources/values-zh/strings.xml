@@ -1137,6 +1137,9 @@
     <string name="project_config_main_page_empty">当前工程暂无可用界面</string>
     <string name="project_config_main_page_root_folder">根目录</string>
     <string name="project_config_main_page_panel_badge">panel</string>
+    <string name="project_config_main_page_none">无</string>
+    <string name="project_config_main_page_none_desc">清空默认主页面，导出时使用当前编辑页面并适配游戏尺寸</string>
+    <string name="project_config_main_page_none_badge">跟随当前</string>
     <string name="project_config_preview_params_title">运行预览 URL 参数</string>
     <string name="project_config_preview_params_desc">运行预览时自动附加到浏览器地址末尾，并随项目配置持久化缓存</string>
     <string name="project_config_preview_params_add">添加参数</string>

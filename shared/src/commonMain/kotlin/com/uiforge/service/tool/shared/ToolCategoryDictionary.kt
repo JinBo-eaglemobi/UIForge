@@ -39,9 +39,9 @@ object ToolCategoryDictionary {
         return when (lower) {
             in setOf("asset", "assets", "素材", "资源", "图片", "image", "images", "切片", "抠图") -> CATEGORY_ASSET
             in setOf("view", "views", "layout", "layouts", "排版", "界面", "图元", "canvas", "block", "blocks", "画布") -> CATEGORY_VIEW
-            in setOf("template", "templates", "project", "projects", "工程", "项目", "模板") -> CATEGORY_TEMPLATE
+            in setOf("template", "templates", "project", "projects", "工程", "项目", "模板", "游戏", "game", "导出", "export") -> CATEGORY_TEMPLATE
             in setOf("discovery", "search", "元工具", "探索", "发现", "skill", "skills", "技能", "file", "spec", "tool", "tools") -> CATEGORY_DISCOVERY
-            in setOf("runtime", "system", "系统", "状态", "运行态", "视口", "截图", "status", "性能", "掉帧", "卡顿", "fps", "perf", "performance", "metrics") -> CATEGORY_RUNTIME
+            in setOf("runtime", "system", "系统", "状态", "运行态", "视口", "截图", "status", "性能", "掉帧", "卡顿", "fps", "perf", "performance", "metrics", "build", "compile", "编译", "构建", "日志", "log", "logs") -> CATEGORY_RUNTIME
             in setOf("interaction", "问询", "交互", "通知", "dialog", "choice", "confirm") -> CATEGORY_INTERACTION
             else -> lower
         }
@@ -64,7 +64,9 @@ object ToolCategoryDictionary {
             ) -> CATEGORY_VIEW
             in setOf(
                 "list_templates", "get_template", "create_template", "save_project",
-                "import_asset_sheet_pipeline"
+                "import_asset_sheet_pipeline",
+                "list_game_project_files", "read_game_project_file", "write_game_project_file",
+                "export_ui_to_game_project"
             ) -> CATEGORY_TEMPLATE
             in setOf(
                 "discover_tools", "search_skills",
@@ -75,7 +77,8 @@ object ToolCategoryDictionary {
                 "cancel_job", "list_chat_sessions", "get_traffic_record",
                 "invoke_ai_text", "compose_page_screenshot", "capture_ui_snapshot",
                 "get_ui_roadmap", "get_semantic_tree",
-                "set_project_generating_status"
+                "set_project_generating_status",
+                "build_game_project", "get_game_runtime_logs"
             ) -> CATEGORY_RUNTIME
             in setOf(
                 "ask_user_confirmation", "ask_user_choice", "ask_user_question",

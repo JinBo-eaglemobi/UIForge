@@ -49,7 +49,8 @@ fun MainPageConfigSection(
     pages: List<UIStudioPage>,
     folders: List<UIViewFolder>,
     selectedMainPageId: String,
-    onMainPageChange: (String) -> Unit,
+    followActivePage: Boolean = false,
+    onMainPageChange: (pageId: String, followActivePage: Boolean) -> Unit,
     inspection: GameProjectInspection? = null,
     modifier: Modifier = Modifier
 ) {
@@ -60,10 +61,12 @@ fun MainPageConfigSection(
     val selectorShape = RoundedCornerShape(spacing.extraSmall)
 
     val folderMap = remember(folders) { folders.associateBy { it.id } }
-    val selectedPage = remember(pages, selectedMainPageId) {
-        pages.find { it.id == selectedMainPageId }
-            ?: pages.find { it.id.equals("Main", ignoreCase = true) }
-            ?: pages.firstOrNull()
+    val selectedPage = remember(pages, selectedMainPageId, followActivePage) {
+        if (followActivePage) {
+            null
+        } else {
+            pages.find { it.id == selectedMainPageId }
+        }
     }
 
     var menuExpanded by remember { mutableStateOf(false) }
@@ -193,7 +196,7 @@ fun MainPageConfigSection(
             matchAnchorWidth = true,
             tier = AppMenuTier.WIDE,
             title = stringResource(Res.string.project_config_main_page_menu_title),
-            totalCount = pages.size,
+            totalCount = pages.size + 1,
             trigger = { _, _ ->
                 Row(
                     modifier = Modifier
@@ -203,12 +206,33 @@ fun MainPageConfigSection(
                         .background(theme.surface)
                         .border(1.dp, theme.outlineVariant.copy(alpha = 0.6f), selectorShape)
                         .tip(stringResource(Res.string.project_config_main_page_select_tip))
-                        .clickable(enabled = pages.isNotEmpty()) { menuExpanded = !menuExpanded }
+                        .clickable(enabled = true) { menuExpanded = !menuExpanded }
                         .padding(horizontal = spacing.small, vertical = spacing.extraSmall),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    if (selectedPage != null) {
+                    if (followActivePage) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.project_config_main_page_none),
+                                style = typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = theme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = stringResource(Res.string.project_config_main_page_none_badge),
+                                style = typography.bodySmall,
+                                color = theme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    } else if (selectedPage != null) {
                         Row(
                             modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
@@ -249,14 +273,25 @@ fun MainPageConfigSection(
                 }
             },
             menuContent = { dismiss ->
+                AppMenuItemRow(
+                    title = stringResource(Res.string.project_config_main_page_none),
+                    subtitle = stringResource(Res.string.project_config_main_page_none_desc),
+                    trailingBadge = stringResource(Res.string.project_config_main_page_none_badge),
+                    isSelected = followActivePage,
+                    onClick = {
+                        onMainPageChange("", true)
+                        dismiss()
+                    }
+                )
+                HorizontalDivider(color = theme.outlineVariant.copy(alpha = 0.25f))
                 pages.forEach { page ->
                     AppMenuItemRow(
                         title = page.id,
                         subtitle = resolveFolderLabel(page),
                         trailingBadge = panelBadgeLabel,
-                        isSelected = page.id == (selectedPage?.id ?: selectedMainPageId),
+                        isSelected = !followActivePage && page.id == selectedPage?.id,
                         onClick = {
-                            onMainPageChange(page.id)
+                            onMainPageChange(page.id, false)
                             dismiss()
                         }
                     )

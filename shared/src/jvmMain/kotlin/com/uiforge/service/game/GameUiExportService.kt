@@ -57,15 +57,27 @@ object GameUiExportService {
         projectId: String,
         projectUpdatedAt: Long,
         pages: List<UIStudioPage>,
-        exportConfig: UIExportConfig
+        exportConfig: UIExportConfig,
+        activePageId: String = ""
     ): Boolean {
         if (!gameRootDir.exists() || !gameRootDir.isDirectory || pages.isEmpty()) return false
 
-        // 1. 校验 forge-game.json 中记录的导出格式、主入口界面与图集模式是否与当前配置一致
+        // 1. 校验 forge-game.json 中记录的导出格式、主入口界面、主页面尺寸与图集模式是否与当前配置一致
         val config = GameScaffoldService.readForgeGameConfig(gameRootDir)
         if (config?.exportManifest?.format != exportConfig.format) return false
-        if (config.exportManifest?.mainPageId != exportConfig.mainPageId) return false
-        val hadAtlasFiles = config.exportManifest?.atlasFiles?.isNotEmpty() == true
+        val expectedMainPageId = if (exportConfig.followActivePage) {
+            activePageId.ifBlank { pages.firstOrNull()?.id.orEmpty() }
+        } else {
+            exportConfig.mainPageId.ifBlank { activePageId.ifBlank { pages.firstOrNull()?.id.orEmpty() } }
+        }
+        if (config?.exportManifest?.mainPageId != expectedMainPageId) return false
+        val expectedMainPage = pages.find { it.id == expectedMainPageId }
+        if (expectedMainPage != null) {
+            if (config?.canvasWidth != expectedMainPage.width.toInt() || config?.canvasHeight != expectedMainPage.height.toInt()) {
+                return false
+            }
+        }
+        val hadAtlasFiles = config?.exportManifest?.atlasFiles?.isNotEmpty() == true
         if (exportConfig.packAtlas != hadAtlasFiles) return false
 
         // 2. 校验当前格式对应的导出布局产物是否全部物理存在且非空
@@ -179,18 +191,19 @@ object GameUiExportService {
         }
 
         val pagesToExport = if (allPages.isNotEmpty()) allPages else listOf(page)
-        val mainPage = pagesToExport.find { it.id == exportConfig.mainPageId }
-            ?: pagesToExport.find { it.id.equals("Main", ignoreCase = true) }
-            ?: page
-        val mainPageId = mainPage.id
+        val effectiveMainPage = if (exportConfig.followActivePage) {
+            page
+        } else {
+            allPages.find { it.id == exportConfig.mainPageId } ?: page
+        }
+        val mainPageId = effectiveMainPage.id
         onLog("🚀 开始导出 UI Studio 静态界面资源 (格式: ${exportConfig.format.name}, 页面数: ${pagesToExport.size}, 主入口: $mainPageId)...")
 
         // 1. 解析有效导出目录（默认归入 build/assets/{gameDir}/ 与 res.js 同目录）
         val dirs = resolveEffectiveExportDirs(gameRootDir, exportConfig)
         val outputAssetDir = File(gameRootDir, "build/${dirs.assetDirRelToBuild}").apply { mkdirs() }
         val outputLayoutDir = File(gameRootDir, "build/${dirs.layoutDirRelToBuild}").apply { mkdirs() }
-        val userHome = System.getProperty("user.home") ?: ""
-        val appDataDir = File(userHome, ".uiforge")
+        val appDataDir = File(com.uiforge.utils.GlobalAppEnv.ensureInitialized())
 
         // 建立 Hash 到 UIAssetItem 的索引映射
         val assetHashMap = mutableMapOf<String, UIAssetItem>()
@@ -207,21 +220,27 @@ object GameUiExportService {
         fun syncAssetByHash(hash: String): String? {
             val assetItem = assetHashMap[hash] ?: return null
             val relativePath = assetItem.relativePath
-            val sourceFile = File(appDataDir, relativePath)
+            val remappedPath = com.uiforge.utils.GlobalAppEnv.remapTemplatePath(relativePath)
+            val sourceFile = if (remappedPath != null) File(remappedPath) else File(appDataDir, relativePath)
             val fileName = File(relativePath).name
             assetHashToFileName[hash] = fileName
 
+            if (!sourceFile.exists()) {
+                val warnMsg = "未找到切片源文件: $fileName (relativePath=$relativePath, resolved=${sourceFile.absolutePath})"
+                AppLogger.w(TAG, warnMsg)
+                onLog("⚠️ $warnMsg")
+                return fileName
+            }
+
             if (exportConfig.packAtlas) {
-                if (sourceFile.exists() && !atlasInputMap.containsKey(fileName)) {
+                if (!atlasInputMap.containsKey(fileName)) {
                     atlasInputMap[fileName] = sourceFile
                 }
             } else {
                 val targetFile = File(outputAssetDir, fileName)
-                if (sourceFile.exists() && (
-                        !targetFile.exists() ||
-                        targetFile.length() != sourceFile.length() ||
-                        sourceFile.lastModified() > targetFile.lastModified()
-                    )
+                if (!targetFile.exists() ||
+                    targetFile.length() != sourceFile.length() ||
+                    sourceFile.lastModified() > targetFile.lastModified()
                 ) {
                     sourceFile.copyTo(targetFile, overwrite = true)
                     copiedFiles.add(fileName)
@@ -489,6 +508,8 @@ object GameUiExportService {
             mainLayoutKey = mainLayoutKey,
             standalonePages = standalonePagePaths,
             folderBundles = folderBundlesMap,
+            canvasWidth = effectiveMainPage.width.toInt(),
+            canvasHeight = effectiveMainPage.height.toInt(),
             onLog = onLog
         )
 
@@ -534,7 +555,12 @@ object GameUiExportService {
         if (forgeGameFile.exists()) {
             try {
                 val oldConfig = jsonSerializer.decodeFromString<ForgeGameProjectConfig>(forgeGameFile.readText(Charsets.UTF_8))
-                val updatedConfig = oldConfig.copy(exportManifest = manifest, updatedAt = getCurrentTimeMillis())
+                val updatedConfig = oldConfig.copy(
+                    canvasWidth = effectiveMainPage.width.toInt(),
+                    canvasHeight = effectiveMainPage.height.toInt(),
+                    exportManifest = manifest,
+                    updatedAt = getCurrentTimeMillis()
+                )
                 forgeGameFile.writeText(jsonSerializer.encodeToString(updatedConfig), Charsets.UTF_8)
                 onLog("📋 导出清单与初始化代码已成功记录至工程根配置: forge-game.json")
             } catch (e: Exception) {
@@ -588,6 +614,8 @@ object GameUiExportService {
         mainLayoutKey: String,
         standalonePages: List<String>,
         folderBundles: Map<String, String>,
+        canvasWidth: Int? = null,
+        canvasHeight: Int? = null,
         onLog: (String) -> Unit
     ) {
         val configJsFile = File(gameRootDir, "build/config.js")
@@ -633,10 +661,20 @@ object GameUiExportService {
 
             val oldContent = configJsFile.readText(Charsets.UTF_8)
             val markerRegex = Regex("// __UIFORGE_EXPORT_BEGIN__[\\s\\S]*?// __UIFORGE_EXPORT_END__")
-            val newContent = if (markerRegex.containsMatchIn(oldContent)) {
+            var newContent = if (markerRegex.containsMatchIn(oldContent)) {
                 markerRegex.replace(oldContent, Regex.escapeReplacement(blockText))
             } else {
                 "$oldContent\n\n$blockText\n"
+            }
+            if (canvasWidth != null) {
+                newContent = Regex("""(gameWidth\s*:\s*)\d+""").replace(newContent) { matchResult ->
+                    "${matchResult.groupValues[1]}$canvasWidth"
+                }
+            }
+            if (canvasHeight != null) {
+                newContent = Regex("""(gameHeight\s*:\s*)\d+""").replace(newContent) { matchResult ->
+                    "${matchResult.groupValues[1]}$canvasHeight"
+                }
             }
             configJsFile.writeText(newContent, Charsets.UTF_8)
             onLog("📝 已动态更新 build/config.js 导出清单（防 404 按需加载配置同步完毕）")
@@ -726,7 +764,7 @@ object GameUiExportService {
      */
     fun generateInitCodeSnippet(
         format: UIExportFormat,
-        mainPageId: String = "Main",
+        mainPageId: String = "",
         layoutDir: String = "assets",
         assetDir: String = "assets/"
     ): String = when (format) {

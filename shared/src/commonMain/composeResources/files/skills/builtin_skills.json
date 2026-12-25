@@ -2,5 +2,8 @@
   "slot_game_ui_spec",
   "transparent_image_generation",
   "pure_code_ui_creation",
-  "reference_ui_reconstruction"
+  "reference_ui_reconstruction",
+  "game_interaction_binding",
+  "game_network_and_data",
+  "game_build_and_release"
 ]
