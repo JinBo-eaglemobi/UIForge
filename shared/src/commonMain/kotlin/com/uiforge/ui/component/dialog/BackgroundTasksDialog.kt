@@ -49,12 +49,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.uiforge.getCurrentTimeMillis
+import com.uiforge.getPlatform
 import com.uiforge.extend.rememberClipboardAction
 import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.model.app.BackgroundTaskStatus
@@ -65,9 +71,11 @@ import com.uiforge.ui.component.AppButtonVariant
 import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.component.AppIconButtonVariant
+import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.tip
 import com.uiforge.ui.theme.AppShapes
 import com.uiforge.ui.theme.LocalAppSpacing
+import com.uiforge.utils.Toast
 import com.uiforge.ui.theme.cardBackground
 import com.uiforge.ui.theme.success
 import com.uiforge.ui.theme.warning
@@ -388,6 +396,9 @@ fun BackgroundTasksDialog(
                                                         .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                                                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppShapes.small)
                                                 ) {
+                                                    val urlRegex = remember { Regex("""https?://[^\s)\]]+""") }
+                                                    val linkColor = MaterialTheme.colorScheme.primary
+
                                                     SelectionContainer(modifier = Modifier.fillMaxWidth()) {
                                                         LazyColumn(
                                                             state = logListState,
@@ -403,11 +414,52 @@ fun BackgroundTasksDialog(
                                                                     logLine.contains("WARN") || logLine.contains("⚠️") || logLine.contains("警告") -> MaterialTheme.colorScheme.warning
                                                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                                                 }
-                                                                Text(
-                                                                    text = logLine,
-                                                                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                                                    color = logColor
-                                                                )
+                                                                if (urlRegex.containsMatchIn(logLine)) {
+                                                                    val annotatedText = buildAnnotatedString {
+                                                                        var lastIndex = 0
+                                                                        for (match in urlRegex.findAll(logLine)) {
+                                                                            if (match.range.first > lastIndex) {
+                                                                                append(logLine.substring(lastIndex, match.range.first))
+                                                                            }
+                                                                            val url = match.value
+                                                                            pushLink(
+                                                                                LinkAnnotation.Url(
+                                                                                    url = url,
+                                                                                    styles = TextLinkStyles(
+                                                                                        style = SpanStyle(
+                                                                                            color = linkColor,
+                                                                                            textDecoration = TextDecoration.Underline,
+                                                                                            fontWeight = FontWeight.SemiBold
+                                                                                        )
+                                                                                    ),
+                                                                                    linkInteractionListener = {
+                                                                                        val opened = getPlatform().openInBrowser(url)
+                                                                                        if (!opened) {
+                                                                                            Toast.show("未能自动唤起系统浏览器，请手动复制预览地址打开", ToastType.WARNING)
+                                                                                        }
+                                                                                    }
+                                                                                )
+                                                                            )
+                                                                            append("$url ↗")
+                                                                            pop()
+                                                                            lastIndex = match.range.last + 1
+                                                                        }
+                                                                        if (lastIndex < logLine.length) {
+                                                                            append(logLine.substring(lastIndex))
+                                                                        }
+                                                                    }
+                                                                    Text(
+                                                                        text = annotatedText,
+                                                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                                                        color = logColor
+                                                                    )
+                                                                } else {
+                                                                    Text(
+                                                                        text = logLine,
+                                                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                                                        color = logColor
+                                                                    )
+                                                                }
                                                             }
                                                         }
                                                     }

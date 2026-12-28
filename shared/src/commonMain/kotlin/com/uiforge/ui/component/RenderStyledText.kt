@@ -3,6 +3,7 @@ package com.uiforge.ui.component
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -35,6 +36,21 @@ fun RenderStyledText(
         is BlockProperties.InputProperties -> textProperties.singleLine
         else -> true
     }
+    val isUbb = (textProperties as? BlockProperties.TextProperties)?.isUbb == true
+
+    val annotatedText = remember(textProperties.text, isUbb, baseScale, density, alpha, color) {
+        if (isUbb) {
+            UbbTextParser.parse(
+                raw = textProperties.text,
+                baseScale = baseScale,
+                density = density,
+                alpha = alpha,
+                defaultColor = color
+            )
+        } else {
+            null
+        }
+    }
 
     // 统一将设计逻辑像素 (.dp) 换算为 .sp，消除系统 fontScale 引起的画布文本与图元边界比例失真
     val fontSize = with(density) { (effectiveTextSize * baseScale).dp.toSp() }
@@ -64,7 +80,7 @@ fun RenderStyledText(
         if (textProperties.strokeColor.isNotEmpty() && textProperties.strokeWidth > 0f) {
             val sColor = parseHexColor(textProperties.strokeColor).copy(alpha = alpha)
             Text(
-                text = textProperties.text,
+                text = annotatedText?.text ?: textProperties.text,
                 color = sColor,
                 softWrap = !isSingleLine,
                 maxLines = if (isSingleLine) 1 else Int.MAX_VALUE,
@@ -74,12 +90,22 @@ fun RenderStyledText(
             )
         }
 
-        Text(
-            text = textProperties.text,
-            color = color,
-            softWrap = !isSingleLine,
-            maxLines = if (isSingleLine) 1 else Int.MAX_VALUE,
-            style = baseStyle
-        )
+        if (annotatedText != null) {
+            Text(
+                text = annotatedText,
+                color = color,
+                softWrap = !isSingleLine,
+                maxLines = if (isSingleLine) 1 else Int.MAX_VALUE,
+                style = baseStyle
+            )
+        } else {
+            Text(
+                text = textProperties.text,
+                color = color,
+                softWrap = !isSingleLine,
+                maxLines = if (isSingleLine) 1 else Int.MAX_VALUE,
+                style = baseStyle
+            )
+        }
     }
 }

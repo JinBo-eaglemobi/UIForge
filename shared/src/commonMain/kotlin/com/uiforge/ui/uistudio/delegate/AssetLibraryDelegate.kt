@@ -1724,4 +1724,48 @@ class AssetLibraryDelegate(
         state = state.copy(assetLibrary = updatedLibrary)
         saveAssetLibrary()
     }
+
+    /**
+     * 保存自定义图集分组配置，并批量级联更新已分配该图集分组的素材（支持分组重命名与删除回退）。
+     *
+     * @param groups 最新排布的图集分组名列表
+     * @param renamedMap 旧分组名到新分组名的映射（例如 A -> B）
+     * @param deletedGroups 被删除的分组名集合
+     */
+    fun saveCustomAtlasGroups(
+        groups: List<String>,
+        renamedMap: Map<String, String> = emptyMap(),
+        deletedGroups: Set<String> = emptySet()
+    ) {
+        val cleanedGroups = groups
+            .asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it != "0" }
+            .distinct()
+            .toList()
+
+        val currentLib = state.assetLibrary
+        val updatedItems = currentLib.items.map { item ->
+            if (item.atlasExportMode == AssetAtlasExportMode.ASSIGNED && item.atlasGroup in deletedGroups) {
+                item.copy(
+                    atlasExportMode = AssetAtlasExportMode.DEFAULT,
+                    atlasGroup = ""
+                )
+            } else if (item.atlasExportMode == AssetAtlasExportMode.ASSIGNED && renamedMap.containsKey(item.atlasGroup)) {
+                item.copy(
+                    atlasGroup = renamedMap[item.atlasGroup]!!
+                )
+            } else {
+                item
+            }
+        }
+
+        state = state.copy(
+            assetLibrary = currentLib.copy(
+                items = updatedItems,
+                customAtlasGroups = cleanedGroups
+            )
+        )
+        saveAssetLibrary()
+    }
 }

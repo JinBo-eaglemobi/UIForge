@@ -7,6 +7,8 @@ import com.uiforge.getCurrentTimeMillis
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.createDefaultPropertiesForType
 import com.uiforge.model.ui.DropPosition
+import com.uiforge.model.ui.ImageScaleMode
+import com.uiforge.model.ui.NinePatchConfig
 import com.uiforge.model.ui.SerialRect
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
@@ -425,6 +427,31 @@ class CanvasEditorDelegate(
             project = proj.copy(studioPages = updatedPages),
             dirtyPageIds = state.dirtyPageIds + viewId
         )
+    }
+
+    /**
+     * 更新指定 IMAGE 图元的缩放模式与九宫格边距配置。
+     * 若配置实际发生变化，推入撤销历史栈、更新图元属性并标脏当前页面。
+     */
+    fun updateBlockImageScaleConfig(
+        blockId: String,
+        scaleMode: ImageScaleMode,
+        ninePatchConfig: NinePatchConfig
+    ) {
+        val view = state.currentView ?: return
+        val existingBlock = view.blocks.findBlockById(blockId) as? UIStudioBlock ?: return
+        if (existingBlock.type != UIBlockType.IMAGE) return
+        val currentProps = (existingBlock.properties as? BlockProperties.ImageProperties)
+            ?: BlockProperties.ImageProperties()
+        if (currentProps.scaleMode == scaleMode && currentProps.ninePatchConfig == ninePatchConfig) return
+
+        saveSnapshot("修改图片缩放配置")
+        val newProps = currentProps.copy(scaleMode = scaleMode, ninePatchConfig = ninePatchConfig)
+        val updatedBlocks = updateBlockInTreeRecursively(view.blocks, blockId) { b ->
+            b.copy(properties = newProps)
+        }.bindParents()
+
+        updateViewBlocksAndSave(view.id, updatedBlocks)
     }
 
     /**

@@ -50,8 +50,8 @@ class AtlasPackerServiceTest {
         val sharedJson = result.sharedMetaContent
         assertNotNull(sharedJson)
         assertTrue(sharedJson.contains("\"textures\""))
-        assertTrue(sharedJson.contains("\"atlas_0.png\""))
         assertTrue(sharedJson.contains("\"atlas_1.png\""))
+        assertTrue(sharedJson.contains("\"atlas_2.png\""))
         assertTrue(sharedJson.contains("\"a.png\""))
         assertTrue(sharedJson.contains("\"c.png\""))
         result.pages.forEach { page ->
@@ -208,8 +208,8 @@ class AtlasPackerServiceTest {
         assertEquals("atlas.atlas", result.sharedMetaFileName)
         val sharedAtlas = result.sharedMetaContent
         assertNotNull(sharedAtlas)
-        assertTrue(sharedAtlas.contains("atlas_0.png"))
         assertTrue(sharedAtlas.contains("atlas_1.png"))
+        assertTrue(sharedAtlas.contains("atlas_2.png"))
         assertTrue(sharedAtlas.contains("btn_ok"))
         assertTrue(sharedAtlas.contains("btn_cancel"))
     }
@@ -233,9 +233,9 @@ class AtlasPackerServiceTest {
         assertEquals(2, result.pages.size)
         assertNull(result.sharedMetaFileName)
         assertNull(result.sharedMetaContent)
-        assertEquals("atlas_0.json", result.pages[0].metaFileName)
-        assertEquals("atlas_1.json", result.pages[1].metaFileName)
-        assertTrue(result.pages[0].metaContent.contains("\"atlas_0.png\""))
-        assertTrue(result.pages[1].metaContent.contains("\"atlas_1.png\""))
+        assertEquals("atlas_1.json", result.pages[0].metaFileName)
+        assertEquals("atlas_2.json", result.pages[1].metaFileName)
+        assertTrue(result.pages[0].metaContent.contains("\"atlas_1.png\""))
+        assertTrue(result.pages[1].metaContent.contains("\"atlas_2.png\""))
     }
 }

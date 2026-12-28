@@ -289,19 +289,49 @@ object GameUiExportService {
 
         // 写出所有 STANDALONE / STANDALONE_NPOT 独立图片文件
         val standaloneAssetFiles = mutableSetOf<String>()
+        val oldToNewStandaloneNames = mutableMapOf<String, String>()
+        val updatedStandaloneAssets = linkedMapOf<String, Pair<File, UIAssetItem>>()
         for ((fileName, pair) in standaloneAssets) {
             val (sourceFile, item) = pair
-            val targetFile = File(outputAssetDir, fileName)
-            sourceFile.copyTo(targetFile, overwrite = true)
-            standaloneAssetFiles.add(fileName)
-            onLog("📦 独立切片导出: $fileName (${item.width}x${item.height}, 模式: ${item.atlasExportMode.name})")
+            val bytes = if (sourceFile.exists()) sourceFile.readBytes() else ByteArray(0)
+            val crc = CRC32()
+            crc.update(bytes)
+            val crc8 = "%08x".format(crc.value)
+            val ext = sourceFile.extension
+                .ifBlank { item.relativePath.substringAfterLast('.', "") }
+                .ifBlank { "png" }
+                .lowercase()
+            val newFileName = "atlas_${crc8}.$ext"
+            val targetFile = File(outputAssetDir, newFileName)
+            if (sourceFile.exists()) {
+                sourceFile.copyTo(targetFile, overwrite = true)
+            }
+            standaloneAssetFiles.add(newFileName)
+            exportedAtlasFiles.add("${dirs.assetDirRelToBuild}/$newFileName")
+            oldToNewStandaloneNames[fileName] = newFileName
+            updatedStandaloneAssets[newFileName] = pair
+            onLog("📦 独立切片导出: $newFileName (原名: $fileName, ${item.width}x${item.height}, 模式: ${item.atlasExportMode.name})")
+        }
+        standaloneAssets.clear()
+        standaloneAssets.putAll(updatedStandaloneAssets)
+
+        // 同步更新导出包内对该独立资源的路径/纹理引用（图元引用与列表项图标）
+        for ((blockId, oldName) in blockAssetNames.entries.toList()) {
+            oldToNewStandaloneNames[oldName]?.let { newName ->
+                blockAssetNames[blockId] = newName
+            }
+        }
+        for ((hash, oldName) in assetHashToFileName.entries.toList()) {
+            oldToNewStandaloneNames[oldName]?.let { newName ->
+                assetHashToFileName[hash] = newName
+            }
         }
 
         // 对 atlasGroupsMap 每个分组分别调用 AtlasPackerService.packBundle(...) 打包图集
         val allGroupPages = mutableListOf<AtlasPageResult>()
         for ((groupKey, fileMap) in atlasGroupsMap) {
             if (fileMap.isEmpty()) continue
-            val groupBaseName = if (groupKey == "0") "atlas" else "atlas_$groupKey"
+            val groupBaseName = "atlas_$groupKey"
             val spriteInputs = fileMap.map { (name, file) ->
                 AtlasSpriteInput(name = name, bytes = file.readBytes())
             }

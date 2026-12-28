@@ -175,7 +175,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
     9. **`SPINE` (骨骼动画)**：配置动作名 `animationName`、皮肤名 `skinName`、循环播放与速度；
     10. **`SCROLL_BAR` (滚动条)**：配置固定滑块尺寸与微调箭头；
     11. **`COMPONENT` (容器组件)**：配置一维流式排版模型（vertical/horizontal/none）、流间距 `gap`、折行 `flexWrap`、交叉轴/主轴对齐约束、滚动与背景色；
-    12. **`IMAGE` (图片图元)**：配置独立缩放模式 `scaleMode`（`NONE` 无[默认] / `NINE_PATCH` 九宫格 / `TILED` 平铺）、九宫格切边拉伸数据（`ninePatchConfig` 四周固定边距，仅九宫格模式显示）、乘性染色 `color` 与亮度 `brightness`、镜像翻转 `flip`、进度填充（`fillMethod` / `fillOrigin` / `fillClockwise` / `fillAmount`），以及全组件通用的可见性 `visible`、混合模式 `blendMode`、颜色滤镜 `colorFilter` 与自定义数据 `data`（在「其它」分组采用独立标签行 + 3~6 行多行 `SelectAllOutlinedTextField` 垂直排布，支持回车换行与失焦确认）；当图元绑定了 `assetHash` 时，紧邻「引用视图」按钮下方展示同款 `OutlinedButton` 图片引用入口——资源存在时显示 `引用图片 (<relativePath>)` 并点击调用 `revealAssetInExplorer` 弹出原始所在目录；资源缺失或填错时以红色警示样式显示 `缺失引用图片 (<assetHash>)` 并点击复制引用值（无 `assetHash` 时不展示占位）。
+    12. **`IMAGE` (图片图元)**：乘性染色 `color` 与亮度 `brightness`、镜像翻转 `flip`、进度填充（`fillMethod` / `fillOrigin` / `fillClockwise` / `fillAmount`），以及全组件通用的可见性 `visible`、混合模式 `blendMode`、颜色滤镜 `colorFilter` 与自定义数据 `data`（在「其它」分组采用独立标签行 + 3~6 行多行 `SelectAllOutlinedTextField` 垂直排布，支持回车换行与失焦确认；注：独立缩放模式 `scaleMode` 与九宫格拉伸切边 `ninePatchConfig` 已迁入「图像高级编辑器」右侧面板统一维护，双击图元或通过引用图片入口即可打开配置）；当图元绑定了 `assetHash` 时，紧邻「引用视图」按钮下方展示同款 `OutlinedButton` 图片引用入口——资源存在时显示 `引用图片 (<relativePath>)` 并点击调用 `revealAssetInExplorer` 弹出原始所在目录；资源缺失或填错时以红色警示样式显示 `缺失引用图片 (<assetHash>)` 并点击复制引用值（无 `assetHash` 时不展示占位）。
 - **组件类型无损切换缓存与画布差异化实时渲染 (`BlockPropertyConverter` & `unsavedTypeCache`)**：
   - **跨类型属性智能迁移**：在属性检查器切换组件类型时，自动通过 `BlockPropertyConverter` 尽量迁移同名或等价属性（如 `IMAGE` ➔ `LOADER` 自动从工程素材库解析当前切片文件名并写入 `LoaderProperties.url`、默认 `fill = "scalefree"`；`TEXT` ↔ `INPUT` ↔ `BUTTON` 迁移文本/字号/颜色/对齐；`PROGRESS_BAR` ↔ `SLIDER` 迁移 `value`/`max`；`COMPONENT` ↔ `LIST` 迁移 `gap`/`layout`/`overflow`），不支持的字段自动使用目标类型默认值；
   - **未保存前无损缓存**：在 `CanvasEditorDelegate` 维护会话级 `unsavedTypeCache`（按 `(pageId, blockId, UIBlockType)` 存储快照）。未保存前在任意类型间反复切换时，原始类型与原始数据（含 `assetHash`/`properties`/`text`/`targetPageId`/`children`）无损保留，切回原类型即刻 1:1 还原，且全程接入撤销重做快照栈；仅当工程通过 `saveProject` 成功持久化落盘或重新加载新工程（`loadProject`）时才清空缓存；
@@ -216,9 +216,11 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
 - **历史步骤快速回溯与 500 步可配置上限 (`UIStudioHistoryDialog`)**：
   - 点击顶栏历史步骤图标按钮即可唤出 `UIStudioHistoryDialog`，集中展示重做栈（Redo）、当前节点与撤销栈（Undo）快照列表；弹窗打开时自动滚动定位至当前渲染状态位置（`current_active_marker`），存在多次撤销时直接高亮呈现当前所处节点；支持点击任意步骤一键跳转到目标历史状态（`jumpToHistory`）或一键还原至初始状态（`resetToInitialHistory`）；
   - 画布与页面历史记录最大步数默认提升至 **500 步**，并在全局通用设置（`GeneralSettings`）中提供 `10..2000` 步区间持久化配置（`CANVAS_MAX_HISTORY_STEPS`），实时同步至 `UIStudioViewModel`。
-- **素材库切片与 IMAGE 图元双击图片编辑器 (`UIStudioImageEditorDialog`)**：
-  - 双击左侧素材库切片项（`UIStudioAssetTreeLeafItem`）或中间画布中的 `UIBlockType.IMAGE` 图元，直接唤出次级大窗规格（`dialogLargeWidth`）的 `UIStudioImageEditorDialog`（`ImageEditorDialog` 将右侧面板合并为单页分段切换「查看 / 裁剪 / 烘焙」，**默认打开即为纯「查看」等比缩放预览模式，不自动启动切割框**，仅按需切换至裁剪或离线物理烘焙模式）；
-  - 编辑器离线物理烘焙枚举 `ImageResizeMode` 与画布图元渲染枚举 `ImageScaleMode` 彻底解耦：编辑保存时弹出明确操作选择：**覆盖原资产**（原位写回磁盘并同步更新引用旧 Hash 的 `IMAGE` 图元）或 **另存为新资产**（在同目录生成独立切片入库，若由画布图元触发则同步将该图元切换绑定至新资产），保存过程完整保留图元原有 `ImageProperties`（不串改 `scaleMode`）。
+- **素材库切片与 IMAGE 图元高级图像编辑器 (`UIStudioImageEditorDialog`)**：
+  - 双击左侧素材库切片项（`UIStudioAssetTreeLeafItem`）或中间画布中的 `UIBlockType.IMAGE` 图元，直接唤出大窗规格的 `UIStudioImageEditorDialog`。编辑器配备独立顶部通栏标题栏（包含标题、透明底棋盘格默认勾选开关、顶部裁剪工具激活开关与保存操作按钮），删除右下角冗余的取消按钮，直接通过右上角关闭；
+  - **视口与裁剪交互优化**：画面支持鼠标滚轮缩放与拖拽平移，默认开启透明底棋盘格背景；右侧完全移除冗余独立的裁剪与烘焙页面，裁剪功能作为顶部工具栏轻量激活开关直接在主画布开启/关闭交互框；保存时若裁剪框处于激活状态，自动应用当前裁剪并弹出二次确认弹窗（`AppConfirmDialog`）保障资产安全；
+  - **缩放模式与九宫格拖拽切线迁移**：将原属性面板的缩放模式 `scaleMode`（无 / 九宫格 / 平铺）与 `ninePatchConfig` 完整迁入图像编辑器右侧面板（从画布图元打开时可编辑，从纯素材库打开时提示图元上下文约束）；在九宫格模式下支持直接在主视口可视化拖拽上下左右 4 条参考切线或在右侧数值框精确调整；
+  - **纹理集配置与管理弹窗**：右侧面板提供纹理集快捷选择（默认 / 单独 / 单独(NPOT) / 自定义图集）及「管理」按钮，点击弹出宽屏双栏「纹理集管理」弹窗（`TextureSetManagerDialog`），支持自定义索引增删移与排序，内置「0: 默认」图集锁定防误删，删除被引用纹理集时提供引用数警示与降级确认。
 
 ### 10. 游戏项目激活脚手架与全自动构建运行闭环 (Game Project Activation & Build Lifecycle)
 - **TopBar 【▶ 运行预览】交互入口与智能增量闭环**：

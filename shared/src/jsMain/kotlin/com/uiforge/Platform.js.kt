@@ -2,8 +2,8 @@ package com.uiforge
 
 class JsPlatform : Platform {
     override val name: String = "Web with Kotlin/JS"
-    override fun openInBrowser(url: String) {
-        kotlinx.browser.window.open(url)
+    override fun openInBrowser(url: String): Boolean {
+        return kotlinx.browser.window.open(url) != null
     }
 
     override fun openInFileExplorer(path: String) {

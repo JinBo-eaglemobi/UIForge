@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.uiforge.model.ui.BlockProperties
-import com.uiforge.model.ui.ImageScaleMode
 import com.uiforge.ui.component.ColorPickerField
 import com.uiforge.ui.component.DropdownInputField
 import com.uiforge.ui.component.InspectorPropRow
@@ -23,7 +22,7 @@ import uiforge.composeapp.generated.resources.*
  * 图片组件 (IMAGE) 专属属性配置面板。
  *
  * 依据 FairyGUI / UI Studio 规范实现：
- * 1. 缩放模式与九宫格切边拉伸配置；
+ * 1. 绑定资源信息展示；
  * 2. 颜色选择器与亮度联动控制 (0~255)；
  * 3. 翻转：水平与垂直位运算；
  * 4. 填充方法、填充原点、顺时针方向与填充比例 (0~100%)。
@@ -71,79 +70,7 @@ fun ImagePropertiesSection(
             }
         }
 
-        // 1. 缩放拉伸模式 (scaleMode)
-        val scaleModeLabels = mapOf(
-            ImageScaleMode.NONE to stringResource(Res.string.prop_image_scale_none),
-            ImageScaleMode.NINE_PATCH to stringResource(Res.string.prop_image_scale_nine_patch),
-            ImageScaleMode.TILED to stringResource(Res.string.prop_image_scale_tiled)
-        )
-        val modeOptions = ImageScaleMode.entries.map { mode ->
-            mode to (scaleModeLabels[mode] ?: mode.name)
-        }
-        InspectorPropRow(label = "缩放模式") {
-            val currentModeLabel = scaleModeLabels[properties.scaleMode] ?: properties.scaleMode.name
-            DropdownInputField(
-                value = currentModeLabel,
-                onValueChange = {},
-                items = modeOptions,
-                onItemSelected = { (newMode, _) -> onPropertiesChanged(properties.copy(scaleMode = newMode)) },
-                itemLabel = { it.second },
-                isSelected = { it.first == properties.scaleMode },
-                readOnly = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        // 2. 若选择九宫格模式，展示四周不拉伸边距
-        if (properties.scaleMode == ImageScaleMode.NINE_PATCH) {
-            InspectorPropRow(label = "横向九宫") {
-                NumberOutlinedTextField(
-                    value = properties.ninePatchConfig.left.toString(),
-                    onValueChange = {
-                        val v = it.toIntOrNull() ?: 0
-                        onPropertiesChanged(properties.copy(ninePatchConfig = properties.ninePatchConfig.copy(left = v)))
-                    },
-                    prefixTag = "左",
-                    isFloat = false,
-                    modifier = Modifier.weight(1f).tip("左侧固定像素边距")
-                )
-                NumberOutlinedTextField(
-                    value = properties.ninePatchConfig.right.toString(),
-                    onValueChange = {
-                        val v = it.toIntOrNull() ?: 0
-                        onPropertiesChanged(properties.copy(ninePatchConfig = properties.ninePatchConfig.copy(right = v)))
-                    },
-                    prefixTag = "右",
-                    isFloat = false,
-                    modifier = Modifier.weight(1f).tip("右侧固定像素边距")
-                )
-            }
-
-            InspectorPropRow(label = "纵向九宫") {
-                NumberOutlinedTextField(
-                    value = properties.ninePatchConfig.top.toString(),
-                    onValueChange = {
-                        val v = it.toIntOrNull() ?: 0
-                        onPropertiesChanged(properties.copy(ninePatchConfig = properties.ninePatchConfig.copy(top = v)))
-                    },
-                    prefixTag = "顶",
-                    isFloat = false,
-                    modifier = Modifier.weight(1f).tip("顶部固定像素边距")
-                )
-                NumberOutlinedTextField(
-                    value = properties.ninePatchConfig.bottom.toString(),
-                    onValueChange = {
-                        val v = it.toIntOrNull() ?: 0
-                        onPropertiesChanged(properties.copy(ninePatchConfig = properties.ninePatchConfig.copy(bottom = v)))
-                    },
-                    prefixTag = "底",
-                    isFloat = false,
-                    modifier = Modifier.weight(1f).tip("底部固定像素边距")
-                )
-            }
-        }
-
-        // 3. 颜色与亮度 (0~255 双向联动)
+        // 1. 颜色与亮度 (0~255 双向联动)
         InspectorPropRow(label = stringResource(Res.string.color_prop)) {
             val hex = properties.color.ifBlank { "#FFFFFF" }
             ColorPickerField(
@@ -181,7 +108,7 @@ fun ImagePropertiesSection(
             )
         }
 
-        // 4. 翻转：左右 (Checkbox + Text)、上下 (Checkbox + Text)
+        // 2. 翻转：左右 (Checkbox + Text)、上下 (Checkbox + Text)
         val isFlipH = (properties.flip and 1) != 0
         val isFlipV = (properties.flip and 2) != 0
         InspectorPropRow(label = stringResource(Res.string.flip)) {
@@ -234,7 +161,7 @@ fun ImagePropertiesSection(
             }
         }
 
-        // 5. 填充方法 (0: 无, 1: 水平, 2: 垂直, 3: 90度扇形, 4: 180度扇形, 5: 360度扇形)
+        // 3. 填充方法 (0: 无, 1: 水平, 2: 垂直, 3: 90度扇形, 4: 180度扇形, 5: 360度扇形)
         val fillMethods = listOf(
             0 to stringResource(Res.string.fill_method_none),
             1 to stringResource(Res.string.fill_method_horizontal),
@@ -262,7 +189,7 @@ fun ImagePropertiesSection(
             )
         }
 
-        // 6. 填充原点 (根据填充方法动态友好展示)
+        // 4. 填充原点 (根据填充方法动态友好展示)
         if (properties.fillMethod != 0) {
             val originOptions = getOriginOptionsForMethod(properties.fillMethod)
             InspectorPropRow(label = stringResource(Res.string.fill_origin)) {
@@ -282,7 +209,7 @@ fun ImagePropertiesSection(
                 )
             }
 
-            // 7. 顺时针方向 (扇形与通用填充)
+            // 5. 顺时针方向 (扇形与通用填充)
             InspectorPropRow(label = stringResource(Res.string.fill_clockwise)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -305,7 +232,7 @@ fun ImagePropertiesSection(
                 }
             }
 
-            // 8. 填充比例 (0 ~ 100%)
+            // 6. 填充比例 (0 ~ 100%)
             val fillPercent = (properties.fillAmount * 100f).coerceIn(0f, 100f).toInt()
             InspectorPropRow(label = stringResource(Res.string.fill_amount)) {
                 NumberOutlinedTextField(

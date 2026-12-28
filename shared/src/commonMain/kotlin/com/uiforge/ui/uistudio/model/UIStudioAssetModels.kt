@@ -64,7 +64,8 @@ data class UIAssetFolder(
 @Serializable
 data class UIAssetLibrary(
     val folders: List<UIAssetFolder> = emptyList(),
-    val items: List<UIAssetItem> = emptyList()
+    val items: List<UIAssetItem> = emptyList(),
+    val customAtlasGroups: List<String> = emptyList()
 ) {
     /**
      * 获取指定文件夹下的直接子素材列表（folderId 为 null 时表示根目录素材）。
@@ -171,19 +172,30 @@ data class UIAssetLibrary(
     /**
      * 收集素材库中已配置的所有自定义图集分组名（排除 "0" 默认图集后去重自然排序）。
      *
-     * 收集规则：过滤所有 [UIAssetItem.atlasExportMode] 为 [AssetAtlasExportMode.ASSIGNED]
-     * 或非空 [UIAssetItem.atlasGroup] 的分组名，经 [String.trim] 清理与去重，
-     * 排除默认图集标号 `"0"` 后按照自然顺序排序返回（`"0"` 作为默认图集始终在 UI 中固定展示为 `0: 默认`）。
+     * 收集规则：优先按 [customAtlasGroups] 顺序去重收集（trim 后非空且 != "0"），
+     * 再补充 [items] 中存在（[UIAssetItem.atlasExportMode] 为 [AssetAtlasExportMode.ASSIGNED]
+     * 或非空 [UIAssetItem.atlasGroup]）但未在 [customAtlasGroups] 中出现的分组（排除 "0"，
+     * 经 [compareNaturalAssetName] 自然排序）。
      */
     fun collectExistingAtlasGroups(): List<String> {
-        return items
+        val configuredGroups = customAtlasGroups
+            .asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it != "0" }
+            .distinct()
+            .toList()
+        val configuredSet = configuredGroups.toSet()
+
+        val extraGroups = items
             .asSequence()
             .filter { it.atlasExportMode == AssetAtlasExportMode.ASSIGNED || it.atlasGroup.isNotBlank() }
             .map { it.atlasGroup.trim() }
-            .filter { it.isNotEmpty() && it != "0" }
+            .filter { it.isNotEmpty() && it != "0" && it !in configuredSet }
             .distinct()
             .sortedWith { a, b -> compareNaturalAssetName(a, b) }
             .toList()
+
+        return configuredGroups + extraGroups
     }
 }
 

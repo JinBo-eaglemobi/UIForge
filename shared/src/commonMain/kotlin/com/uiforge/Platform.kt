@@ -13,8 +13,12 @@ import kotlin.time.Instant
 interface Platform {
     /** 平台名称描述（例如 "Android", "iOS", "JVM" 等） */
     val name: String
-    /** 在浏览器中打开指定的 URL 链接 */
-    fun openInBrowser(url: String)
+    /**
+     * 在浏览器中打开指定的 URL 链接
+     * @param url 待打开的 Web 链接地址
+     * @return 是否成功唤起外部浏览器打开链接
+     */
+    fun openInBrowser(url: String): Boolean
     /** 在系统文件管理器中打开指定路径 */
     fun openInFileExplorer(path: String)
     /** 打开系统的凭据存储管理界面（如 Windows 凭据管理器 / macOS 钥匙串访问）；平台不支持时为空操作 */

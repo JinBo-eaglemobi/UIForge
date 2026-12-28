@@ -5,6 +5,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.uiforge.ui.theme.destructiveContent
 
 /**
@@ -52,11 +53,17 @@ fun resolveButtonColors(
     return when (variant) {
         AppButtonVariant.PRIMARY -> {
             val bg = customColor ?: theme.onSurface
+            val fg = when {
+                customColor == null -> theme.surface
+                customColor == theme.primary -> theme.onPrimary
+                bg.luminance() > 0.55f -> Color.Black
+                else -> theme.onPrimary
+            }
             ButtonDefaults.buttonColors(
                 containerColor = bg,
-                contentColor = theme.surface,
+                contentColor = fg,
                 disabledContainerColor = bg.copy(alpha = 0.35f),
-                disabledContentColor = theme.surface.copy(alpha = 0.5f)
+                disabledContentColor = fg.copy(alpha = 0.5f)
             )
         }
         AppButtonVariant.TONAL -> {

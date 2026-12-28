@@ -10,6 +10,8 @@ import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.model.app.AppScreen
 import com.uiforge.model.assetsheet.NormalizedAssetItem
 import com.uiforge.model.ui.BlockProperties
+import com.uiforge.model.ui.ImageScaleMode
+import com.uiforge.model.ui.NinePatchConfig
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.ui.component.AppButton
 import com.uiforge.ui.component.AppButtonTier
@@ -26,6 +28,7 @@ import com.uiforge.ui.uistudio.model.AiGeneratedAssetEntry
 import com.uiforge.ui.uistudio.model.AssetAtlasExportMode
 import com.uiforge.ui.uistudio.verify.AssetSliceVerifyDialog
 import com.uiforge.utils.deleteLocalFile
+import com.uiforge.utils.findBlockById
 import com.uiforge.utils.readLocalFileBytes
 import com.uiforge.viewmodel.AppViewModel
 import kotlinx.coroutines.launch
@@ -338,27 +341,53 @@ fun UIStudioDialogHost(
             state.assetLibrary.collectExistingAtlasGroups()
         }
 
+        val targetBlock = if (imageEditTarget.blockId != null) {
+            state.project?.studioPages?.firstNotNullOfOrNull { page ->
+                page.blocks.findBlockById(imageEditTarget.blockId) as? UIStudioBlock
+            } ?: (state.currentView?.blocks?.findBlockById(imageEditTarget.blockId) as? UIStudioBlock)
+        } else null
+        val imageProps = targetBlock?.properties as? BlockProperties.ImageProperties
+        val initialScaleMode = imageProps?.scaleMode ?: ImageScaleMode.NONE
+        val initialNinePatchConfig = imageProps?.ninePatchConfig ?: NinePatchConfig()
+
         UIStudioImageEditorDialog(
             target = imageEditTarget,
             atlasExportMode = atlasExportMode,
             atlasGroup = atlasGroup,
             existingAtlasGroups = existingAtlasGroups,
+            allAssets = state.assetLibrary.items,
+            initialScaleMode = initialScaleMode,
+            initialNinePatchConfig = initialNinePatchConfig,
             onTextureSetChange = { mode, group ->
                 imageEditTarget.assetHash?.let { hash ->
                     viewModel.assetLibrary.updateAssetTextureSet(hash, mode, group, templateRepository)
                 }
             },
+            onSaveCustomAtlasGroups = { groups, renamed, deleted ->
+                viewModel.assetLibrary.saveCustomAtlasGroups(groups, renamed, deleted)
+            },
             onDismiss = { viewModel.assetLibrary.closeImageEditor() },
-            onApplyResult = { editedBytes, overwriteOriginal ->
-                viewModel.assetLibrary.applyEditedImage(
-                    target = imageEditTarget,
-                    editedBytes = editedBytes,
-                    overwriteOriginal = overwriteOriginal,
-                    repo = templateRepository,
-                    onBlockUpdated = { blockId, newHash ->
-                        viewModel.canvasEditor.updateBlockImageBinding(blockId, newHash)
-                    }
-                )
+            onApplyResult = { editedBytes, overwriteOriginal, scaleMode, ninePatchConfig ->
+                if (imageEditTarget.blockId != null) {
+                    viewModel.canvasEditor.updateBlockImageScaleConfig(
+                        imageEditTarget.blockId,
+                        scaleMode,
+                        ninePatchConfig
+                    )
+                }
+                if (editedBytes != null) {
+                    viewModel.assetLibrary.applyEditedImage(
+                        target = imageEditTarget,
+                        editedBytes = editedBytes,
+                        overwriteOriginal = overwriteOriginal,
+                        repo = templateRepository,
+                        onBlockUpdated = { blockId, newHash ->
+                            viewModel.canvasEditor.updateBlockImageBinding(blockId, newHash)
+                        }
+                    )
+                } else {
+                    viewModel.assetLibrary.closeImageEditor()
+                }
             }
         )
     }

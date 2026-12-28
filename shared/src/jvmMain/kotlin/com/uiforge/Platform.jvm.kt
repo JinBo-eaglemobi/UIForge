@@ -6,18 +6,84 @@ import java.awt.Cursor
 import java.awt.Desktop
 import java.io.File
 import java.lang.management.ManagementFactory
+import java.net.URI
 import kotlin.system.exitProcess
 import com.uiforge.service.FrameDropStackSampler
+import com.uiforge.utils.AppLogger
+import com.uiforge.utils.CommandLogger
 
 class JVMPlatform : Platform {
     override val name: String = "Java ${System.getProperty("java.version")}"
     
-    override fun openInBrowser(url: String) {
-        try {
-            java.awt.Desktop.getDesktop().browse(java.net.URI(url))
-        } catch (e: Exception) {
-            e.printStackTrace()
+    /**
+     * 在外部浏览器中打开指定的 URL 链接
+     * @param url 待打开的 Web 链接地址
+     * @return 是否成功唤起外部浏览器打开链接
+     */
+    override fun openInBrowser(url: String): Boolean {
+        if (url.isBlank()) {
+            AppLogger.e("JVMPlatform", "打开外部浏览器失败：URL 为空")
+            return false
         }
+        val uri = try {
+            URI(url)
+        } catch (e: Exception) {
+            AppLogger.e("JVMPlatform", "打开外部浏览器失败：URL 格式非法: $url", e)
+            return false
+        }
+
+        // 优先策略：检测系统桌面环境与 BROWSE 动作支持
+        if (Desktop.isDesktopSupported()) {
+            try {
+                val desktop = Desktop.getDesktop()
+                if (desktop.isSupported(Desktop.Action.BROWSE)) {
+                    desktop.browse(uri)
+                    return true
+                }
+            } catch (e: Exception) {
+                AppLogger.w("JVMPlatform", "Desktop.browse 启动失败，将尝试系统命令行兜底: $url", e)
+            }
+        }
+
+        // 兜底策略：使用系统命令行直接拉起外部浏览器
+        fun tryRunCommand(cmd: List<String>): Boolean {
+            return try {
+                ProcessBuilder(cmd).start()
+                CommandLogger.logLaunch("JVMPlatform", cmd)
+                true
+            } catch (e: Exception) {
+                CommandLogger.logLaunch("JVMPlatform", cmd, error = e)
+                false
+            }
+        }
+
+        val launched = when {
+            // Windows：首选 rundll32 FileProtocolHandler，避免 cmd 截断 '&'、'%' 等查询参数；次选 cmd /c start
+            hostOs.isWindows -> {
+                val primaryCmd = listOf("rundll32", "url.dll,FileProtocolHandler", url)
+                if (tryRunCommand(primaryCmd)) {
+                    true
+                } else {
+                    val fallbackCmd = listOf("cmd", "/c", "start", "", url)
+                    tryRunCommand(fallbackCmd)
+                }
+            }
+            // macOS：使用 open 命令
+            hostOs.isMacOS -> {
+                val cmd = listOf("open", url)
+                tryRunCommand(cmd)
+            }
+            // 其他 (Linux)：使用 xdg-open 命令
+            else -> {
+                val cmd = listOf("xdg-open", url)
+                tryRunCommand(cmd)
+            }
+        }
+
+        if (!launched) {
+            AppLogger.e("JVMPlatform", "打开外部浏览器全部策略均失败: $url")
+        }
+        return launched
     }
 
     override fun openInFileExplorer(path: String) {

@@ -21,8 +21,12 @@ fun initAndroidContext(context: Context) {
 class AndroidPlatform : Platform {
     override val name: String = "Android ${android.os.Build.VERSION.SDK_INT}"
 
-    override fun openInBrowser(url: String) {
+    /**
+     * 在浏览器中打开指定链接（Android 端待适配 Intent 唤起系统浏览器）
+     */
+    override fun openInBrowser(url: String): Boolean {
         AppLogger.d("AndroidPlatform", "Attempting to open URL: $url")
+        return false
     }
 
     override fun openInFileExplorer(path: String) {

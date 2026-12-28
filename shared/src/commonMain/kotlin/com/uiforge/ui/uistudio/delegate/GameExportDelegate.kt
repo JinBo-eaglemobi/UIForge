@@ -399,9 +399,12 @@ class GameExportDelegate(
                         fullPreviewUrl = previewUrl,
                         useHttps = exportConfig.useHttps
                     )
-                    Toast.show("UI 资源已导出并同步最新源码，正在打开预览", ToastType.SUCCESS)
-                    BackgroundTaskManager.completeTask("gp_export_preview", "导出并启动预览成功")
-                    getPlatform().openInBrowser(previewUrl)
+                    openPreviewAndRecordLog(
+                        taskId = "gp_export_preview",
+                        previewUrl = previewUrl,
+                        successToast = "UI 资源已导出并同步最新源码，正在打开预览",
+                        successDetail = "导出并启动预览成功"
+                    )
                 } else {
                     AppLogger.e("GameExportDelegate", "executeExportAndPreview 未找到预览入口页面 (build/index.html, targetDir=$targetDir)", null)
                     Toast.show("未找到预览入口页面 (build/index.html)", ToastType.ERROR)
@@ -577,9 +580,12 @@ class GameExportDelegate(
                     didExport -> "UI 资源已同步，正在打开预览"
                     else -> "资源与源码均为最新，已打开预览"
                 }
-                Toast.show(statusMsg, ToastType.SUCCESS)
-                BackgroundTaskManager.completeTask("gp_run_preview", statusMsg)
-                getPlatform().openInBrowser(previewUrl)
+                openPreviewAndRecordLog(
+                    taskId = "gp_run_preview",
+                    previewUrl = previewUrl,
+                    successToast = statusMsg,
+                    successDetail = statusMsg
+                )
             } else {
                 AppLogger.e("GameExportDelegate", "executeRunPreview 未找到预览入口页面 (build/index.html, gamePath=$gamePath)", null)
                 Toast.show("未找到预览入口页面 (build/index.html)", ToastType.ERROR)
@@ -928,9 +934,6 @@ class GameExportDelegate(
                         syncMainPageCacheIfNeeded(repo, updatedProj, exportConfig, currentView)
                     }
 
-                    Toast.show("游戏项目初始化与构建成功！", ToastType.SUCCESS)
-                    BackgroundTaskManager.completeTask("gp_activate", "游戏项目初始化与构建成功")
-
                     val rawPreviewUrl = scaffoldBridge.getPreviewUrl(
                         targetDir,
                         useHttps = exportConfig.useHttps,
@@ -948,8 +951,15 @@ class GameExportDelegate(
                             fullPreviewUrl = previewUrl,
                             useHttps = exportConfig.useHttps
                         )
-                        getPlatform().openInBrowser(previewUrl)
+                        openPreviewAndRecordLog(
+                            taskId = "gp_activate",
+                            previewUrl = previewUrl,
+                            successToast = "游戏项目初始化与构建成功！",
+                            successDetail = "游戏项目初始化与构建成功"
+                        )
                     } else {
+                        Toast.show("游戏项目初始化与构建成功！", ToastType.SUCCESS)
+                        BackgroundTaskManager.completeTask("gp_activate", "游戏项目初始化与构建成功")
                         AppLogger.e("GameExportDelegate", "executeActivateGameProject 未找到预览入口页面 (build/index.html, targetDir=$targetDir)", null)
                     }
                 },
@@ -1088,9 +1098,6 @@ class GameExportDelegate(
                         return
                     }
 
-                    Toast.show("成功关联已有游戏工程并同步最新资源！", ToastType.SUCCESS)
-                    BackgroundTaskManager.completeTask("gp_bind_existing", "成功关联已有游戏工程并同步资源")
-
                     val rawPreviewUrl = scaffoldBridge.getPreviewUrl(
                         targetDir,
                         useHttps = exportConfig.useHttps,
@@ -1108,8 +1115,15 @@ class GameExportDelegate(
                             fullPreviewUrl = previewUrl,
                             useHttps = exportConfig.useHttps
                         )
-                        getPlatform().openInBrowser(previewUrl)
+                        openPreviewAndRecordLog(
+                            taskId = "gp_bind_existing",
+                            previewUrl = previewUrl,
+                            successToast = "成功关联已有游戏工程并同步最新资源！",
+                            successDetail = "成功关联已有游戏工程并同步资源"
+                        )
                     } else {
+                        Toast.show("成功关联已有游戏工程并同步最新资源！", ToastType.SUCCESS)
+                        BackgroundTaskManager.completeTask("gp_bind_existing", "成功关联已有游戏工程并同步资源")
                         AppLogger.e("GameExportDelegate", "executeBindExistingGameProject 未找到预览入口页面 (build/index.html, targetDir=$targetDir)", null)
                     }
                 },
@@ -1318,6 +1332,34 @@ class GameExportDelegate(
         )
         saveProject(repo)
         Toast.show("已清除项目关联的代码路径", ToastType.INFO)
+    }
+
+    private fun openPreviewAndRecordLog(
+        taskId: String,
+        previewUrl: String,
+        successToast: String,
+        successDetail: String
+    ) {
+        BackgroundTaskManager.appendLog(taskId, "预览地址: $previewUrl", updateDetail = false)
+        val opened = getPlatform().openInBrowser(previewUrl)
+        if (opened) {
+            Toast.show(successToast, ToastType.SUCCESS)
+            BackgroundTaskManager.completeTask(taskId, successDetail)
+        } else {
+            BackgroundTaskManager.appendLog(
+                taskId,
+                "⚠️ 未能自动唤起系统默认浏览器，请点击上方预览地址手动打开",
+                updateDetail = false
+            )
+            Toast.show(
+                "预览服务已就绪，但未能自动唤起浏览器，可在后台任务中点击链接打开",
+                ToastType.WARNING
+            )
+            BackgroundTaskManager.completeTask(
+                taskId,
+                "预览已就绪（浏览器未自动唤起，请展开日志点击链接）"
+            )
+        }
     }
 
     private fun publishExportNotice(message: String, type: ToastType) {

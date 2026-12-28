@@ -127,7 +127,7 @@ object AtlasPackerService {
             if (singleMetadata) {
                 val sharedMetaFileName = "$baseName.$metaExt"
                 val pages = pageLayouts.mapIndexed { index, layout ->
-                    val imageFileName = "${baseName}_$index.png"
+                    val imageFileName = "${baseName}_${index + 1}.png"
                     val pngBytes = renderAtlasPng(layout, decodedMap)
                     AtlasPageResult(
                         pageIndex = index,
@@ -153,8 +153,8 @@ object AtlasPackerService {
                 )
             } else {
                 val pages = pageLayouts.mapIndexed { index, layout ->
-                    val imageFileName = "${baseName}_$index.png"
-                    val metaFileName = "${baseName}_$index.$metaExt"
+                    val imageFileName = "${baseName}_${index + 1}.png"
+                    val metaFileName = "${baseName}_${index + 1}.$metaExt"
                     val pngBytes = renderAtlasPng(layout, decodedMap)
                     val metaContent = when (metadataFormat) {
                         AtlasMetadataFormat.JSON -> buildTexturePackerJson(imageFileName, layout)

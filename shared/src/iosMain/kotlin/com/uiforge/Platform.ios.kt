@@ -11,10 +11,13 @@ import platform.Foundation.NSURL
 class IOSPlatform: Platform {
     override val name: String = UIDevice.currentDevice.systemName() + " " + UIDevice.currentDevice.systemVersion
     
-    override fun openInBrowser(url: String) {
+    override fun openInBrowser(url: String): Boolean {
         val nsUrl = NSURL.URLWithString(url)
-        if (nsUrl != null) {
+        return if (nsUrl != null) {
             UIApplication.sharedApplication.openURL(nsUrl)
+            true
+        } else {
+            false
         }
     }
 
