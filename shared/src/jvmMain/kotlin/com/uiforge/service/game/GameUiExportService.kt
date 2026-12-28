@@ -13,7 +13,9 @@ import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.model.ui.UIViewFolder
 import com.uiforge.service.atlas.AtlasPackerService
+import com.uiforge.service.atlas.AtlasPageResult
 import com.uiforge.service.atlas.AtlasSpriteInput
+import com.uiforge.ui.uistudio.model.AssetAtlasExportMode
 import com.uiforge.ui.uistudio.model.UIAssetItem
 import com.uiforge.ui.uistudio.model.UIAssetLibrary
 import com.uiforge.utils.AppLogger
@@ -64,22 +66,19 @@ object GameUiExportService {
 
         // 1. 校验 forge-game.json 中记录的导出格式、主入口界面、主页面尺寸与图集模式是否与当前配置一致
         val config = GameScaffoldService.readForgeGameConfig(gameRootDir)
-        if (config?.exportManifest?.format != exportConfig.format) return false
+        if (config == null || config.exportManifest?.format != exportConfig.format) return false
         val expectedMainPageId = if (exportConfig.followActivePage) {
             activePageId.ifBlank { pages.firstOrNull()?.id.orEmpty() }
         } else {
             exportConfig.mainPageId.ifBlank { activePageId.ifBlank { pages.firstOrNull()?.id.orEmpty() } }
         }
-        if (config?.exportManifest?.mainPageId != expectedMainPageId) return false
+        if (config.exportManifest.mainPageId != expectedMainPageId) return false
         val expectedMainPage = pages.find { it.id == expectedMainPageId }
         if (expectedMainPage != null) {
-            if (config?.canvasWidth != expectedMainPage.width.toInt() || config?.canvasHeight != expectedMainPage.height.toInt()) {
+            if (config.canvasWidth != expectedMainPage.width.toInt() || config.canvasHeight != expectedMainPage.height.toInt()) {
                 return false
             }
         }
-        val hadAtlasFiles = config?.exportManifest?.atlasFiles?.isNotEmpty() == true
-        if (exportConfig.packAtlas != hadAtlasFiles) return false
-
         // 2. 校验当前格式对应的导出布局产物是否全部物理存在且非空
         val dirs = resolveEffectiveExportDirs(gameRootDir, exportConfig)
         val outputLayoutDir = File(gameRootDir, "build/${dirs.layoutDirRelToBuild}")
@@ -89,16 +88,10 @@ object GameUiExportService {
         if (expectedFiles.isEmpty() || expectedFiles.any { it.length() <= 0L }) {
             return false
         }
-        if (exportConfig.packAtlas) {
+        if (config.exportManifest.atlasFiles.isNotEmpty()) {
             val outputAssetDir = File(gameRootDir, "build/${dirs.assetDirRelToBuild}")
             val hasAtlasPng = outputAssetDir.listFiles()?.any { it.isFile && it.name.startsWith("atlas_") && it.extension.equals("png", ignoreCase = true) } == true
-            val metaExt = if (exportConfig.atlasMetadataFormat == AtlasMetadataFormat.LIBGDX_ATLAS) "atlas" else "json"
-            val hasAtlasMeta = if (exportConfig.atlasSingleMetadata) {
-                File(outputAssetDir, "atlas.$metaExt").isFile
-            } else {
-                outputAssetDir.listFiles()?.any { it.isFile && it.name.startsWith("atlas_") && it.extension.equals(metaExt, ignoreCase = true) } == true
-            }
-            if (!hasAtlasPng || !hasAtlasMeta) return false
+            if (!hasAtlasPng) return false
         }
 
         // 2.5 校验 build/config.js 是否已注入导出清单标记（防止初始化脚手架覆盖后缺失按需加载清单）
@@ -183,6 +176,7 @@ object GameUiExportService {
         allPages: List<UIStudioPage> = listOf(page),
         viewFolders: List<UIViewFolder> = emptyList(),
         exportConfig: UIExportConfig = UIExportConfig(),
+        projectName: String = "",
         onLog: (String) -> Unit = {}
     ): Result<Unit> = runCatching {
         AppLogger.i(TAG, "开始导出 UI 静态资源: gameRoot=${gameRootDir.absolutePath}, pageId=${page.id}, totalPages=${allPages.size}, format=${exportConfig.format.name}")
@@ -209,12 +203,12 @@ object GameUiExportService {
         val assetHashMap = mutableMapOf<String, UIAssetItem>()
         assetLibrary?.let { collectAssetItems(it, assetHashMap) }
 
-        // 2. 扫描图元并同步切片图片资源（散图拷贝 vs 合并图集打包）
-        val copiedFiles = mutableSetOf<String>()
+        // 2. 扫描图元并按模式分流切片图片资源（独立单图 STANDALONE/STANDALONE_NPOT vs 分组图集 DEFAULT/ASSIGNED）
         val blockAssetNames = mutableMapOf<String, String>() // block.id -> fileName
         val blockAssetDimensions = mutableMapOf<String, Pair<Int, Int>>() // block.id -> (width, height)
         val assetHashToFileName = mutableMapOf<String, String>() // assetHash -> fileName
-        val atlasInputMap = linkedMapOf<String, File>() // fileName -> sourceFile
+        val standaloneAssets = linkedMapOf<String, Pair<File, UIAssetItem>>() // fileName -> (sourceFile, assetItem)
+        val atlasGroupsMap = linkedMapOf<String, LinkedHashMap<String, File>>() // groupKey -> (fileName -> sourceFile)
         val exportedAtlasFiles = mutableListOf<String>()
 
         fun syncAssetByHash(hash: String): String? {
@@ -232,19 +226,20 @@ object GameUiExportService {
                 return fileName
             }
 
-            if (exportConfig.packAtlas) {
-                if (!atlasInputMap.containsKey(fileName)) {
-                    atlasInputMap[fileName] = sourceFile
+            val mode = assetItem.atlasExportMode
+            if (mode == AssetAtlasExportMode.STANDALONE || mode == AssetAtlasExportMode.STANDALONE_NPOT) {
+                if (!standaloneAssets.containsKey(fileName)) {
+                    standaloneAssets[fileName] = sourceFile to assetItem
                 }
             } else {
-                val targetFile = File(outputAssetDir, fileName)
-                if (!targetFile.exists() ||
-                    targetFile.length() != sourceFile.length() ||
-                    sourceFile.lastModified() > targetFile.lastModified()
-                ) {
-                    sourceFile.copyTo(targetFile, overwrite = true)
-                    copiedFiles.add(fileName)
-                    onLog("📦 同步切片: $fileName (${assetItem.width}x${assetItem.height})")
+                val groupKey = if (mode == AssetAtlasExportMode.ASSIGNED && assetItem.atlasGroup.isNotBlank() && assetItem.atlasGroup.trim() != "0") {
+                    assetItem.atlasGroup.trim()
+                } else {
+                    "0"
+                }
+                val groupMap = atlasGroupsMap.getOrPut(groupKey) { linkedMapOf() }
+                if (!groupMap.containsKey(fileName)) {
+                    groupMap[fileName] = sourceFile
                 }
             }
             return fileName
@@ -279,69 +274,101 @@ object GameUiExportService {
             }
         }
 
-        if (exportConfig.packAtlas) {
-            // 清理旧的散图与历史图集文件，确保图集目录纯净不残留
-            outputAssetDir.listFiles()?.forEach { file ->
-                if (file.isFile && (
-                        file.extension.lowercase() in setOf("png", "webp", "jpg", "jpeg", "atlas") ||
-                        ((file.name == "atlas.json" || file.name.startsWith("atlas_")) && file.extension.equals("json", ignoreCase = true))
-                    )
-                ) {
-                    file.delete()
-                }
-            }
-
-            if (atlasInputMap.isNotEmpty()) {
-                val spriteInputs = atlasInputMap.map { (name, file) ->
-                    AtlasSpriteInput(name = name, bytes = file.readBytes())
-                }
-                val packResult = AtlasPackerService.packBundle(
-                    inputs = spriteInputs,
-                    maxSize = exportConfig.atlasMaxSize.takeIf { it > 0 } ?: 2048,
-                    padding = exportConfig.atlasPadding,
-                    powerOfTwo = exportConfig.atlasPowerOfTwo,
-                    metadataFormat = exportConfig.atlasMetadataFormat,
-                    singleMetadata = exportConfig.atlasSingleMetadata
+        // 先清理 outputAssetDir 下的旧图片与旧独立 atlas.json/atlas.atlas/atlas_*.json/atlas_*.atlas 文件
+        outputAssetDir.listFiles()?.forEach { file ->
+            if (file.isFile && (
+                    file.extension.lowercase() in setOf("png", "webp", "jpg", "jpeg") ||
+                    file.name == "atlas.json" ||
+                    file.name == "atlas.atlas" ||
+                    (file.name.startsWith("atlas_") && file.extension.lowercase() in setOf("json", "atlas", "png"))
                 )
-                for (atlasPage in packResult.pages) {
-                    val imgFile = File(outputAssetDir, atlasPage.imageFileName)
-                    imgFile.writeBytes(atlasPage.pngBytes)
-                    exportedAtlasFiles.add("${dirs.assetDirRelToBuild}/${atlasPage.imageFileName}")
-                    if (packResult.sharedMetaFileName == null) {
-                        val metaFile = File(outputAssetDir, atlasPage.metaFileName)
-                        metaFile.writeText(atlasPage.metaContent, Charsets.UTF_8)
-                        exportedAtlasFiles.add("${dirs.assetDirRelToBuild}/${atlasPage.metaFileName}")
-                        onLog("🧩 生成图集: ${atlasPage.imageFileName} (${atlasPage.width}x${atlasPage.height}, 含 ${atlasPage.frames.size} 张切片) + ${atlasPage.metaFileName}")
-                    } else {
-                        onLog("🧩 生成图集图片: ${atlasPage.imageFileName} (${atlasPage.width}x${atlasPage.height}, 含 ${atlasPage.frames.size} 张切片)")
+            ) {
+                file.delete()
+            }
+        }
+
+        // 写出所有 STANDALONE / STANDALONE_NPOT 独立图片文件
+        val standaloneAssetFiles = mutableSetOf<String>()
+        for ((fileName, pair) in standaloneAssets) {
+            val (sourceFile, item) = pair
+            val targetFile = File(outputAssetDir, fileName)
+            sourceFile.copyTo(targetFile, overwrite = true)
+            standaloneAssetFiles.add(fileName)
+            onLog("📦 独立切片导出: $fileName (${item.width}x${item.height}, 模式: ${item.atlasExportMode.name})")
+        }
+
+        // 对 atlasGroupsMap 每个分组分别调用 AtlasPackerService.packBundle(...) 打包图集
+        val allGroupPages = mutableListOf<AtlasPageResult>()
+        for ((groupKey, fileMap) in atlasGroupsMap) {
+            if (fileMap.isEmpty()) continue
+            val groupBaseName = if (groupKey == "0") "atlas" else "atlas_$groupKey"
+            val spriteInputs = fileMap.map { (name, file) ->
+                AtlasSpriteInput(name = name, bytes = file.readBytes())
+            }
+            val packResult = AtlasPackerService.packBundle(
+                inputs = spriteInputs,
+                baseName = groupBaseName,
+                maxSize = exportConfig.atlasMaxSize.takeIf { it > 0 } ?: 2048,
+                padding = exportConfig.atlasPadding,
+                powerOfTwo = exportConfig.atlasPowerOfTwo,
+                autoPage = exportConfig.atlasAutoPage,
+                forceSquare = exportConfig.atlasForceSquare,
+                allowRotation = exportConfig.atlasAllowRotation,
+                trimTransparent = exportConfig.atlasTrimTransparent,
+                metadataFormat = exportConfig.atlasMetadataFormat,
+                singleMetadata = exportConfig.atlasSingleMetadata
+            )
+            for (atlasPage in packResult.pages) {
+                val imgFile = File(outputAssetDir, atlasPage.imageFileName)
+                imgFile.writeBytes(atlasPage.pngBytes)
+                exportedAtlasFiles.add("${dirs.assetDirRelToBuild}/${atlasPage.imageFileName}")
+                allGroupPages.add(atlasPage)
+                onLog("🧩 生成图集图片 [$groupKey]: ${atlasPage.imageFileName} (${atlasPage.width}x${atlasPage.height}, 含 ${atlasPage.frames.size} 张切片)")
+            }
+        }
+
+        val embeddedAtlasJson: JsonObject? = if (allGroupPages.isNotEmpty()) {
+            buildJsonObject {
+                for (atlasPage in allGroupPages) {
+                    val pageKey = atlasPage.imageFileName
+                    putJsonObject(pageKey) {
+                        for (frame in atlasPage.frames) {
+                            val frameKey = frame.name
+                            putJsonObject(frameKey) {
+                                put("frame", buildJsonObject {
+                                    put("x", frame.x)
+                                    put("y", frame.y)
+                                    put("w", frame.width)
+                                    put("h", frame.height)
+                                })
+                                if (frame.rotated) {
+                                    put("rotated", true)
+                                }
+                                if (frame.trimmed) {
+                                    put("trimmed", true)
+                                    put("spriteSourceSize", buildJsonObject {
+                                        put("x", frame.offsetX)
+                                        put("y", frame.offsetY)
+                                        put("w", frame.width)
+                                        put("h", frame.height)
+                                    })
+                                    put("sourceSize", buildJsonObject {
+                                        put("w", frame.origWidth)
+                                        put("h", frame.origHeight)
+                                    })
+                                }
+                            }
+                        }
                     }
                 }
-                val sharedMetaName = packResult.sharedMetaFileName
-                val sharedMetaText = packResult.sharedMetaContent
-                if (sharedMetaName != null && sharedMetaText != null) {
-                    val sharedMetaFile = File(outputAssetDir, sharedMetaName)
-                    sharedMetaFile.writeText(sharedMetaText, Charsets.UTF_8)
-                    exportedAtlasFiles.add("${dirs.assetDirRelToBuild}/$sharedMetaName")
-                    onLog("📄 生成共用坐标配置: $sharedMetaName（关联 ${packResult.pages.size} 张图集图片）")
-                }
-            } else {
-                onLog("ℹ️ 未检测到需打包的切片资源，跳过图集生成")
+            }.also {
+                onLog("🗺️ 图集坐标已内嵌至导出资源根节点 atlas 字段 (共 ${allGroupPages.size} 页)")
             }
         } else {
-            // 散图模式下自动清理遗留的图集文件
-            outputAssetDir.listFiles()?.forEach { file ->
-                if (file.isFile &&
-                    (file.name.startsWith("atlas_") || file.name == "atlas.json" || file.name == "atlas.atlas") &&
-                    file.extension.lowercase() in setOf("png", "json", "atlas")
-                ) {
-                    file.delete()
-                }
+            if (atlasGroupsMap.isNotEmpty()) {
+                onLog("ℹ️ 未检测到需打包的切片资源，跳过图集生成")
             }
-            if (copiedFiles.isNotEmpty()) {
-                onLog("✅ 本次共同步 ${copiedFiles.size} 个切片资源至 build/${dirs.assetDirRelToBuild}/")
-            } else {
-                onLog("ℹ️ 切片资源无需更新或已与磁盘保持一致")
-            }
+            null
         }
 
         // 3. 目标目录前置定点物理清理 (格式互斥输出，彻底清除异构历史产物与旧版 build/res)
@@ -360,10 +387,7 @@ object GameUiExportService {
         val jsonSerializer = Json { prettyPrint = true; encodeDefaults = true }
 
         val folderMap = viewFolders.associateBy { it.id }
-        val bundledPageIds: Set<String> = pagesToExport
-            .filter { resolveRootViewFolder(it.folderId, folderMap) != null }
-            .map { it.id }
-            .toSet()
+        val bundledPageIds: Set<String> = pagesToExport.map { it.id }.toSet()
 
         val allPagesMap = pagesToExport.associateBy { it.id }
         for (p in pagesToExport) {
@@ -421,7 +445,7 @@ object GameUiExportService {
             onLog("✅ 布局校验通过：${pagesToExport.size} 个页面全部符合 UIFactory Schema 规范")
         }
 
-        // 5. 按逻辑文件夹规则分流（根目录独立单包；同根文件夹含子文件夹强制合包），再按明文/二进制编码输出
+        // 5. 按逻辑文件夹规则分流合包（根节点页面统一合并为工程包；同根文件夹含子文件夹强制合包），再按明文/二进制编码输出
         val standalonePagePaths = mutableListOf<String>()
         val folderBundlesMap = mutableMapOf<String, String>()
         val exportedPagePaths = mutableListOf<String>()
@@ -442,27 +466,45 @@ object GameUiExportService {
             }
         }
 
-        // 5.1 根目录视图：强制独立导出为单个包（.json 或 .bin），绝不合并
-        for (p in rootPages) {
-            val pageJson = layoutMap["${dirs.layoutDirRelToBuild}/${p.id}.json"] ?: continue
-            val outFile = File(outputLayoutDir, "${p.id}.$ext")
-            val relPath = "${dirs.layoutDirRelToBuild}/${p.id}.$ext"
+        // 5.1 直接位于根节点（folderId == null）的全部页面：合并为同一个工程包 ($safeProjectName.$ext)，不再逐页独立输出
+        if (rootPages.isNotEmpty()) {
+            val safeProjectName = projectName.ifBlank { gameRootDir.name }
+                .trim()
+                .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                .ifBlank { "project" }
+            val rootLayouts = buildJsonObject {
+                for (rp in rootPages) {
+                    val pageJson = layoutMap["${dirs.layoutDirRelToBuild}/${rp.id}.json"] ?: continue
+                    put(rp.id, pageJson)
+                }
+            }
+            val rootPackageBundle = buildJsonObject {
+                put("version", "1.0.0")
+                put("package", safeProjectName)
+                put("timestamp", getCurrentTimeMillis())
+                put("layouts", rootLayouts)
+                if (embeddedAtlasJson != null && embeddedAtlasJson.isNotEmpty()) {
+                    put("atlas", embeddedAtlasJson)
+                }
+            }
+            val outFile = File(outputLayoutDir, "$safeProjectName.$ext")
+            val relPath = "${dirs.layoutDirRelToBuild}/$safeProjectName.$ext"
             if (isBinary) {
-                val rawBytes = pageJson.toString().toByteArray(Charsets.UTF_8)
+                val rawBytes = rootPackageBundle.toString().toByteArray(Charsets.UTF_8)
                 outFile.writeBytes(packBinaryBundle(rawBytes, compress = exportConfig.binaryCompress, encrypt = exportConfig.binaryEncrypt))
             } else {
-                outFile.writeText(jsonSerializer.encodeToString(pageJson), Charsets.UTF_8)
+                outFile.writeText(jsonSerializer.encodeToString(rootPackageBundle), Charsets.UTF_8)
             }
-            standalonePagePaths.add(relPath)
+            folderBundlesMap[safeProjectName] = relPath
             exportedPagePaths.add(relPath)
-            if (p.id == mainPageId) {
+            if (rootPages.any { it.id == mainPageId }) {
                 mainBundleUrl = relPath
-                mainLayoutKey = relPath
+                mainLayoutKey = mainPageId
             }
-            onLog("📄 [根目录独立单页] 生成布局 ($ext): build/$relPath")
+            onLog("📦 [根节点合包] $safeProjectName (${rootPages.size} 个视图, $ext) -> build/$relPath")
         }
 
-        // 5.2 逻辑文件夹（含子文件夹）视图：强制合并导出为同一个 {rootFolderName}.{json|bin}
+        // 5.2 逻辑根文件夹（含子文件夹）视图：强制合并导出为同一个 {rootFolderName}.{json|bin}
         for ((rootFolder, groupPages) in groupedByRootFolder) {
             val safeFolderName = rootFolder.name.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { rootFolder.id }
             val groupLayouts = buildJsonObject {
@@ -476,6 +518,9 @@ object GameUiExportService {
                 put("package", safeFolderName)
                 put("timestamp", getCurrentTimeMillis())
                 put("layouts", groupLayouts)
+                if (embeddedAtlasJson != null && embeddedAtlasJson.isNotEmpty()) {
+                    put("atlas", embeddedAtlasJson)
+                }
             }
             val outFile = File(outputLayoutDir, "$safeFolderName.$ext")
             val relPath = "${dirs.layoutDirRelToBuild}/$safeFolderName.$ext"
@@ -494,7 +539,20 @@ object GameUiExportService {
             onLog("📦 [文件夹强制合包] ${rootFolder.name} (${groupPages.size} 个视图, $ext) -> build/$relPath")
         }
 
-        onLog("✨ 导出完成 [${exportConfig.format.name}]：独立单页 ${standalonePagePaths.size} 个，文件夹合包 ${folderBundlesMap.size} 个。")
+        // 5.2.5 为避免混淆，清理 outputLayoutDir 中不在本次 exportedPagePaths 集合内的旧 .json/.bin 布局文件（保护 atlas.json/atlas_*.json）
+        val exportedFileNames = exportedPagePaths.map { File(it).name }.toSet()
+        outputLayoutDir.listFiles()?.forEach { file ->
+            if (file.isFile && (file.extension.equals("json", ignoreCase = true) || file.extension.equals("bin", ignoreCase = true))) {
+                val isAtlasMeta = file.extension.equals("json", ignoreCase = true) &&
+                    (file.name.equals("atlas.json", ignoreCase = true) || file.name.startsWith("atlas_", ignoreCase = true))
+                if (!isAtlasMeta && file.name !in exportedFileNames) {
+                    file.delete()
+                    onLog("🧹 清理未使用的旧布局文件: ${file.name}")
+                }
+            }
+        }
+
+        onLog("✨ 导出完成 [${exportConfig.format.name}]：合并包 ${folderBundlesMap.size} 个。")
 
         // 5.3 动态编译写入 build/config.js 导出清单，供游戏端上线按实际存在情况加载防 404
         syncExportStateToConfigJs(
@@ -914,10 +972,13 @@ if (mainPanel && fgui.GRoot && fgui.GRoot.inst) {
         val obsoleteExt = if (currentFormat == UIExportFormat.BINARY) "json" else "bin"
         val layoutFiles = outputLayoutDir.listFiles() ?: emptyArray()
         for (f in layoutFiles) {
-            if (f.isFile && f.extension.equals(obsoleteExt, ignoreCase = true)) {
-                f.delete()
-                purgedCount++
-            }
+            if (!f.isFile || !f.extension.equals(obsoleteExt, ignoreCase = true)) continue
+            // 保护刚刚生成的图集坐标描述文件（atlas.json / atlas_*.json），避免在 BINARY 模式下被当成旧布局 JSON 误删
+            val isAtlasMeta = obsoleteExt == "json" &&
+                (f.name.equals("atlas.json", ignoreCase = true) || f.name.startsWith("atlas_", ignoreCase = true))
+            if (isAtlasMeta) continue
+            f.delete()
+            purgedCount++
         }
         if (purgedCount > 0) {
             onLog("🧹 [格式切换自动净化] 已自动清理 $purgedCount 个旧格式历史导出产物")

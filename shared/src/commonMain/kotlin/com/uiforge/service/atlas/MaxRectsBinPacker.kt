@@ -25,6 +25,9 @@ object MaxRectsBinPacker {
      * @param maxHeight 单张图集最大高度限制（`<= 0` 表示不限制，自动扩展将全部图片打包进单个图集）
      * @param padding 切片之间的像素间距（默认 0）
      * @param powerOfTwo 是否将每页输出宽高向上取整到 2 的幂次方（默认 false，即 NPOT）
+     * @param autoPage 超出单张图集最大尺寸时是否自动分页（默认 true，若为 false 且放不下则抛出异常）
+     * @param forceSquare 是否强制图集宽高相等为正方形（默认 false）
+     * @param allowRotation 是否允许切片旋转 90 度以获得更高利用率（默认 false）
      * @return 分页后的装箱布局结果列表
      */
     fun pack(
@@ -32,7 +35,10 @@ object MaxRectsBinPacker {
         maxWidth: Int = 2048,
         maxHeight: Int = 2048,
         padding: Int = 0,
-        powerOfTwo: Boolean = false
+        powerOfTwo: Boolean = false,
+        autoPage: Boolean = true,
+        forceSquare: Boolean = false,
+        allowRotation: Boolean = false
     ): List<AtlasPageLayout> {
         if (items.isEmpty()) return emptyList()
 
@@ -47,7 +53,7 @@ object MaxRectsBinPacker {
 
         // 单图集无上限模式：动态扩展画布边界，确保所有图片打包到同一个图集中
         if (maxWidth <= 0 || maxHeight <= 0) {
-            return listOf(packAllIntoSinglePage(sortedItems, safePadding, powerOfTwo))
+            return listOf(packAllIntoSinglePage(sortedItems, safePadding, powerOfTwo, forceSquare, allowRotation))
         }
 
         val safeMaxW = max(1, maxWidth)
@@ -57,15 +63,26 @@ object MaxRectsBinPacker {
 
         while (remaining.isNotEmpty()) {
             val first = remaining.first()
-            // 若单张图片自身已超过最大图集限制，则独立成页，避免死循环或直接报错中断导出
-            if (first.width > safeMaxW || first.height > safeMaxH) {
+            val normalFits = first.width <= safeMaxW && first.height <= safeMaxH
+            val rotatedFits = allowRotation && (first.height <= safeMaxW && first.width <= safeMaxH)
+
+            // 若单张图片自身超限（正常放不下，且允许旋转时旋转后也放不下）
+            if (!normalFits && !rotatedFits) {
+                if (!autoPage) {
+                    throw IllegalStateException("图集单页尺寸超出上限 ${safeMaxW}px，且未开启「超出后自动分页」，请增大最大尺寸或勾选自动分页")
+                }
                 remaining.removeAt(0)
-                val w = if (powerOfTwo) nextPowerOfTwo(first.width) else first.width
-                val h = if (powerOfTwo) nextPowerOfTwo(first.height) else first.height
+                var w = if (powerOfTwo) nextPowerOfTwo(first.width) else first.width
+                var h = if (powerOfTwo) nextPowerOfTwo(first.height) else first.height
+                if (forceSquare) {
+                    val side = max(w, h)
+                    w = side
+                    h = side
+                }
                 pages.add(
                     AtlasPageLayout(
-                        width = w,
-                        height = h,
+                        width = max(1, w),
+                        height = max(1, h),
                         frames = listOf(
                             AtlasPackedFrame(
                                 name = first.name,
@@ -73,7 +90,12 @@ object MaxRectsBinPacker {
                                 y = 0,
                                 width = first.width,
                                 height = first.height,
-                                rotated = false
+                                rotated = false,
+                                trimmed = first.trimmed,
+                                offsetX = first.offsetX,
+                                offsetY = first.offsetY,
+                                origWidth = first.origWidth,
+                                origHeight = first.origHeight
                             )
                         )
                     )
@@ -86,9 +108,15 @@ object MaxRectsBinPacker {
                 maxWidth = safeMaxW,
                 maxHeight = safeMaxH,
                 padding = safePadding,
-                powerOfTwo = powerOfTwo
+                powerOfTwo = powerOfTwo,
+                forceSquare = forceSquare,
+                allowRotation = allowRotation
             )
             pages.add(pageResult)
+
+            if (!autoPage && remaining.isNotEmpty()) {
+                throw IllegalStateException("图集单页尺寸超出上限 ${safeMaxW}px，且未开启「超出后自动分页」，请增大最大尺寸或勾选自动分页")
+            }
         }
 
         return pages
@@ -100,7 +128,9 @@ object MaxRectsBinPacker {
     private fun packAllIntoSinglePage(
         sortedItems: List<AtlasSizeItem>,
         padding: Int,
-        powerOfTwo: Boolean
+        powerOfTwo: Boolean,
+        forceSquare: Boolean,
+        allowRotation: Boolean
     ): AtlasPageLayout {
         val totalArea = sortedItems.sumOf {
             (it.width + padding).toLong() * (it.height + padding).toLong()
@@ -116,7 +146,9 @@ object MaxRectsBinPacker {
                 maxWidth = max(side, minW),
                 maxHeight = max(side, minH),
                 padding = padding,
-                powerOfTwo = powerOfTwo
+                powerOfTwo = powerOfTwo,
+                forceSquare = forceSquare,
+                allowRotation = allowRotation
             )
             if (attempt.isEmpty()) {
                 return layout
@@ -133,7 +165,9 @@ object MaxRectsBinPacker {
         maxWidth: Int,
         maxHeight: Int,
         padding: Int,
-        powerOfTwo: Boolean
+        powerOfTwo: Boolean,
+        forceSquare: Boolean,
+        allowRotation: Boolean
     ): AtlasPageLayout {
         // 初始空闲矩形覆盖整个可用画布
         val freeRects = mutableListOf(IntRect(0, 0, maxWidth, maxHeight))
@@ -142,39 +176,40 @@ object MaxRectsBinPacker {
         while (candidates.isNotEmpty()) {
             var bestCandidateIndex = -1
             var bestNode: IntRect? = null
+            var bestRotated = false
             var bestShortSideFit = Int.MAX_VALUE
             var bestLongSideFit = Int.MAX_VALUE
 
             for (i in candidates.indices) {
                 val item = candidates[i]
-                // 内部占位尺寸：若原图加 padding 刚好超 max，但原图本身能放下，则允许贴边放置
-                val tryW = if (item.width + padding <= maxWidth) item.width + padding else item.width
-                val tryH = if (item.height + padding <= maxHeight) item.height + padding else item.height
 
-                var itemBestRect: IntRect? = null
-                var itemBestShort = Int.MAX_VALUE
-                var itemBestLong = Int.MAX_VALUE
+                val canRotate = allowRotation && (item.width != item.height)
+                val orientations = if (canRotate) listOf(false, true) else listOf(false)
 
-                for (free in freeRects) {
-                    if (free.width >= tryW && free.height >= tryH) {
-                        val leftoverH = abs(free.width - tryW)
-                        val leftoverV = abs(free.height - tryH)
-                        val shortSide = min(leftoverH, leftoverV)
-                        val longSide = max(leftoverH, leftoverV)
-                        if (shortSide < itemBestShort || (shortSide == itemBestShort && longSide < itemBestLong)) {
-                            itemBestRect = IntRect(free.x, free.y, tryW, tryH)
-                            itemBestShort = shortSide
-                            itemBestLong = longSide
+                for (tryRotated in orientations) {
+                    val itemW = if (tryRotated) item.height else item.width
+                    val itemH = if (tryRotated) item.width else item.height
+
+                    // 内部占位尺寸：若原图加 padding 刚好超 max，但原图本身能放下，则允许贴边放置
+                    val tryW = if (itemW + padding <= maxWidth) itemW + padding else itemW
+                    val tryH = if (itemH + padding <= maxHeight) itemH + padding else itemH
+
+                    if (tryW > maxWidth || tryH > maxHeight) continue
+
+                    for (free in freeRects) {
+                        if (free.width >= tryW && free.height >= tryH) {
+                            val leftoverH = abs(free.width - tryW)
+                            val leftoverV = abs(free.height - tryH)
+                            val shortSide = min(leftoverH, leftoverV)
+                            val longSide = max(leftoverH, leftoverV)
+                            if (shortSide < bestShortSideFit || (shortSide == bestShortSideFit && longSide < bestLongSideFit)) {
+                                bestCandidateIndex = i
+                                bestNode = IntRect(free.x, free.y, tryW, tryH)
+                                bestRotated = tryRotated
+                                bestShortSideFit = shortSide
+                                bestLongSideFit = longSide
+                            }
                         }
-                    }
-                }
-
-                if (itemBestRect != null) {
-                    if (itemBestShort < bestShortSideFit || (itemBestShort == bestShortSideFit && itemBestLong < bestLongSideFit)) {
-                        bestCandidateIndex = i
-                        bestNode = itemBestRect
-                        bestShortSideFit = itemBestShort
-                        bestLongSideFit = itemBestLong
                     }
                 }
             }
@@ -192,7 +227,12 @@ object MaxRectsBinPacker {
                     y = bestNode.y,
                     width = placedItem.width,
                     height = placedItem.height,
-                    rotated = false
+                    rotated = bestRotated,
+                    trimmed = placedItem.trimmed,
+                    offsetX = placedItem.offsetX,
+                    offsetY = placedItem.offsetY,
+                    origWidth = placedItem.origWidth,
+                    origHeight = placedItem.origHeight
                 )
             )
 
@@ -208,10 +248,22 @@ object MaxRectsBinPacker {
             pruneFreeList(freeRects)
         }
 
-        val usedWidth = placedFrames.maxOfOrNull { it.x + it.width } ?: 1
-        val usedHeight = placedFrames.maxOfOrNull { it.y + it.height } ?: 1
-        val finalWidth = if (powerOfTwo) nextPowerOfTwo(usedWidth) else usedWidth
-        val finalHeight = if (powerOfTwo) nextPowerOfTwo(usedHeight) else usedHeight
+        val usedWidth = placedFrames.maxOfOrNull { frame ->
+            val frameW = if (frame.rotated) frame.height else frame.width
+            frame.x + frameW
+        } ?: 1
+        val usedHeight = placedFrames.maxOfOrNull { frame ->
+            val frameH = if (frame.rotated) frame.width else frame.height
+            frame.y + frameH
+        } ?: 1
+
+        var finalWidth = if (powerOfTwo) nextPowerOfTwo(usedWidth) else usedWidth
+        var finalHeight = if (powerOfTwo) nextPowerOfTwo(usedHeight) else usedHeight
+        if (forceSquare) {
+            val side = max(finalWidth, finalHeight)
+            finalWidth = side
+            finalHeight = side
+        }
 
         return AtlasPageLayout(
             width = max(1, finalWidth),

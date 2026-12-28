@@ -157,7 +157,7 @@ class GenerateImageTool(
         val activeProject = McpUiActionPipeline.getActiveUiStudioViewModel()?.state?.project?.projectId?.takeIf { it.isNotBlank() }
         val projectName = explicitProject?.takeIf { it.isNotBlank() } ?: activeProject ?: "_common"
 
-        val aspectRatio = arguments["aspectRatio"]?.jsonPrimitive?.contentOrNull ?: "1:1"
+        val explicitAspectRatio = arguments["aspectRatio"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
         val isPng = arguments["isPng"]?.jsonPrimitive?.booleanOrNull ?: false
 
         // 可选：调用方显式指定的精确像素尺寸（成对提供且宽高比在物理夹具范围内时优先于枚举比例）
@@ -185,6 +185,9 @@ class GenerateImageTool(
         val explicitRatioValid = explicitWidth != null && explicitHeight != null &&
             explicitWidth > 0f && explicitHeight > 0f &&
             (explicitWidth / explicitHeight) in 0.05f..20f
+
+        // 未显式指定 aspectRatio 且成对提供了合法目标宽高时，使用 "auto" 由目标宽高推导比例，避免默认 "1:1" 覆盖
+        val aspectRatio = explicitAspectRatio ?: if (explicitRatioValid) "auto" else "1:1"
 
         val (targetWidth, targetHeight) = if (explicitRatioValid) {
             explicitWidth!! to explicitHeight!!
@@ -267,6 +270,7 @@ class GenerateImageTool(
             aspectRatio = aspectRatio,
             targetWidth = targetWidth,
             targetHeight = targetHeight,
+            hasExplicitTargetSize = explicitRatioValid,
             isPng = isPng,
             targetModel = targetModel,
             effectiveModelName = effectiveModelName,

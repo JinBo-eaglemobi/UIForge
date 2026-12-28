@@ -67,6 +67,7 @@ private enum class EditorMode {
  * @param initialImageUri 初始加载的图片 URI。
  * @param targetWidth 目标的预期宽度。
  * @param targetHeight 目标的预期高度。
+ * @param textureSetSection 纹理集/导出配置插槽（展示在查看模式右侧面板）。
  * @param onDismiss 点击取消时的回调。
  * @param onConfirm 确认应用编辑时的回调，返回处理后的图片字节流与可选的原始裁剪图字节流。
  */
@@ -75,6 +76,7 @@ fun ImageEditorDialog(
     initialImageUri: String? = null,
     targetWidth: Float? = null,
     targetHeight: Float? = null,
+    textureSetSection: (@Composable () -> Unit)? = null,
     onDismiss: () -> Unit,
     onConfirm: (ByteArray, ByteArray?) -> Unit
 ) {
@@ -563,6 +565,10 @@ fun ImageEditorDialog(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.padding(12.dp)
                                             )
+                                        }
+                                        if (textureSetSection != null) {
+                                            Spacer(Modifier.height(16.dp))
+                                            textureSetSection()
                                         }
                                     }
 

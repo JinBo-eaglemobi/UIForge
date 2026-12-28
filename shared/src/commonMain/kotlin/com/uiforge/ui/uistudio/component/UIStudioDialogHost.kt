@@ -23,6 +23,7 @@ import com.uiforge.ui.uistudio.component.property.ListDataEditorDialog
 import com.uiforge.ui.uistudio.dialog.*
 import com.uiforge.ui.uistudio.dialog.ExportWarningConfirmDialog
 import com.uiforge.ui.uistudio.model.AiGeneratedAssetEntry
+import com.uiforge.ui.uistudio.model.AssetAtlasExportMode
 import com.uiforge.ui.uistudio.verify.AssetSliceVerifyDialog
 import com.uiforge.utils.deleteLocalFile
 import com.uiforge.utils.readLocalFileBytes
@@ -330,8 +331,23 @@ fun UIStudioDialogHost(
     // 图片编辑器弹窗 (双击素材库图片或画布 IMAGE 图元触发)
     val imageEditTarget = state.editingImageTarget
     if (imageEditTarget != null) {
+        val currentAsset = state.assetLibrary.items.firstOrNull { it.hash == imageEditTarget.assetHash }
+        val atlasExportMode = currentAsset?.atlasExportMode ?: AssetAtlasExportMode.DEFAULT
+        val atlasGroup = currentAsset?.atlasGroup.orEmpty()
+        val existingAtlasGroups = remember(state.assetLibrary.items) {
+            state.assetLibrary.collectExistingAtlasGroups()
+        }
+
         UIStudioImageEditorDialog(
             target = imageEditTarget,
+            atlasExportMode = atlasExportMode,
+            atlasGroup = atlasGroup,
+            existingAtlasGroups = existingAtlasGroups,
+            onTextureSetChange = { mode, group ->
+                imageEditTarget.assetHash?.let { hash ->
+                    viewModel.assetLibrary.updateAssetTextureSet(hash, mode, group, templateRepository)
+                }
+            },
             onDismiss = { viewModel.assetLibrary.closeImageEditor() },
             onApplyResult = { editedBytes, overwriteOriginal ->
                 viewModel.assetLibrary.applyEditedImage(

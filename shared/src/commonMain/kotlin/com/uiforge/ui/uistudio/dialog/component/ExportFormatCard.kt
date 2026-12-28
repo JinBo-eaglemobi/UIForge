@@ -49,7 +49,8 @@ fun ExportFormatCard(
 ) {
     val theme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    val cardShape = RoundedCornerShape(8.dp)
+    val spacing = LocalAppSpacing.current
+    val cardShape = RoundedCornerShape(spacing.extraSmall + 2.dp)
 
     // Unity 3D / Figma 纯正工业流线中性冷炭灰美学 (100% 消费 ColorScheme 及其扩展)
     val borderColor = if (isSelected) theme.selectedBorder
@@ -63,9 +64,9 @@ fun ExportFormatCard(
             .background(bgColor)
             .border(1.dp, borderColor, cardShape)
             .clickable(onClick = onClick)
-            .padding(12.dp)
+            .padding(horizontal = spacing.small, vertical = spacing.small)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
             // 顶部：图标、标题、标签与单选微点
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -81,11 +82,11 @@ fun ExportFormatCard(
                         imageVector = icon,
                         contentDescription = null,
                         tint = if (isSelected) theme.onSurface else theme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(spacing.iconCompactSize)
                     )
                     Text(
                         text = title,
-                        style = typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        style = typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = if (isSelected) theme.onSurface else theme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -111,14 +112,14 @@ fun ExportFormatCard(
                             text = tag,
                             style = typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                             color = if (isSelected) theme.onSurface else theme.badgeContent,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                         )
                     }
 
                     // 中性单选微圆点指示器
                     Box(
                         modifier = Modifier
-                            .size(14.dp)
+                            .size(12.dp)
                             .clip(CircleShape)
                             .border(
                                 1.dp,
@@ -130,7 +131,7 @@ fun ExportFormatCard(
                         if (isSelected) {
                             Box(
                                 modifier = Modifier
-                                    .size(6.dp)
+                                    .size(5.dp)
                                     .clip(CircleShape)
                                     .background(theme.onSurface)
                             )
@@ -139,12 +140,12 @@ fun ExportFormatCard(
                 }
             }
 
-            // 描述技术文本（对齐 bodySmall 11sp 字阶）
+            // 描述技术文本（对齐 labelSmall 10sp 字阶）
             Text(
                 text = description,
-                style = typography.bodySmall,
+                style = typography.labelSmall,
                 color = if (isSelected) theme.onSurface.copy(alpha = 0.85f) else theme.onSurfaceVariant,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

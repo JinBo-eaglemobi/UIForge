@@ -7,8 +7,12 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.ColorAlphaType
+import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
+import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
@@ -32,6 +36,10 @@ object AtlasPackerService {
      * @param maxSize 单张图集最大宽高限制（像素）
      * @param padding 切片间安全像素间距
      * @param powerOfTwo 是否强制 2 的幂次方尺寸（默认 false，使用紧凑 NPOT 尺寸）
+     * @param autoPage 超出单张图集最大尺寸时是否自动分页（默认 true）
+     * @param forceSquare 是否强制图集宽高相等为正方形（默认 false）
+     * @param allowRotation 是否允许切片旋转 90 度以获得更高利用率（默认 false）
+     * @param trimTransparent 是否裁切切片周边的纯透明像素空白（默认 true）
      * @param metadataFormat 图集描述文件格式（JSON 或 libGDX/Spine `.atlas`）
      * @param singleMetadata 是否所有图集图片共用单个坐标配置文件（默认 true）
      * @param baseName 输出图集文件名前缀（默认 `"atlas"`）
@@ -42,13 +50,17 @@ object AtlasPackerService {
         maxSize: Int = 2048,
         padding: Int = 0,
         powerOfTwo: Boolean = false,
+        autoPage: Boolean = true,
+        forceSquare: Boolean = false,
+        allowRotation: Boolean = false,
+        trimTransparent: Boolean = true,
         metadataFormat: AtlasMetadataFormat = AtlasMetadataFormat.JSON,
         singleMetadata: Boolean = true,
         baseName: String = "atlas"
     ): AtlasPackResult {
         if (inputs.isEmpty()) return AtlasPackResult(emptyList())
 
-        // 1. 使用 Skia 解码所有有效切片并记录尺寸
+        // 1. 使用 Skia 解码所有有效切片并记录尺寸（可选透明裁剪）
         val decodedMap = LinkedHashMap<String, Image>(inputs.size)
         val sizeItems = ArrayList<AtlasSizeItem>(inputs.size)
 
@@ -61,7 +73,35 @@ object AtlasPackerService {
                     continue
                 }
                 decodedMap[input.name] = img
-                sizeItems.add(AtlasSizeItem(name = input.name, width = img.width, height = img.height))
+
+                if (trimTransparent) {
+                    val trim = computeTrimBounds(img)
+                    sizeItems.add(
+                        AtlasSizeItem(
+                            name = input.name,
+                            width = trim.width,
+                            height = trim.height,
+                            trimmed = trim.trimmed,
+                            offsetX = trim.x,
+                            offsetY = trim.y,
+                            origWidth = img.width,
+                            origHeight = img.height
+                        )
+                    )
+                } else {
+                    sizeItems.add(
+                        AtlasSizeItem(
+                            name = input.name,
+                            width = img.width,
+                            height = img.height,
+                            trimmed = false,
+                            offsetX = 0,
+                            offsetY = 0,
+                            origWidth = img.width,
+                            origHeight = img.height
+                        )
+                    )
+                }
             }
 
             if (sizeItems.isEmpty()) return AtlasPackResult(emptyList())
@@ -72,7 +112,10 @@ object AtlasPackerService {
                 maxWidth = maxSize,
                 maxHeight = maxSize,
                 padding = padding,
-                powerOfTwo = powerOfTwo
+                powerOfTwo = powerOfTwo,
+                autoPage = autoPage,
+                forceSquare = forceSquare,
+                allowRotation = allowRotation
             )
 
             val metaExt = when (metadataFormat) {
@@ -144,6 +187,10 @@ object AtlasPackerService {
         maxSize: Int = 2048,
         padding: Int = 0,
         powerOfTwo: Boolean = false,
+        autoPage: Boolean = true,
+        forceSquare: Boolean = false,
+        allowRotation: Boolean = false,
+        trimTransparent: Boolean = true,
         metadataFormat: AtlasMetadataFormat = AtlasMetadataFormat.JSON,
         baseName: String = "atlas"
     ): List<AtlasPageResult> = packBundle(
@@ -151,10 +198,84 @@ object AtlasPackerService {
         maxSize = maxSize,
         padding = padding,
         powerOfTwo = powerOfTwo,
+        autoPage = autoPage,
+        forceSquare = forceSquare,
+        allowRotation = allowRotation,
+        trimTransparent = trimTransparent,
         metadataFormat = metadataFormat,
         singleMetadata = false,
         baseName = baseName
     ).pages
+
+    private data class TrimBounds(
+        val x: Int,
+        val y: Int,
+        val width: Int,
+        val height: Int,
+        val trimmed: Boolean
+    )
+
+    /**
+     * 读取图像像素以分析非透明边界，计算裁剪区域。
+     */
+    private fun computeTrimBounds(image: Image): TrimBounds {
+        val w = image.width
+        val h = image.height
+        if (w <= 0 || h <= 0) return TrimBounds(0, 0, 1, 1, trimmed = false)
+
+        val info = ImageInfo(w, h, ColorType.RGBA_8888, ColorAlphaType.PREMUL)
+        val bitmap = Bitmap().apply { allocPixels(info) }
+        val bytes = try {
+            val success = image.readPixels(bitmap, 0, 0)
+            if (success) {
+                bitmap.readPixels(info, w * 4, 0, 0)
+            } else {
+                null
+            }
+        } finally {
+            bitmap.close()
+        }
+
+        if (bytes == null || bytes.isEmpty()) {
+            return TrimBounds(0, 0, w, h, trimmed = false)
+        }
+
+        var minX = w
+        var minY = h
+        var maxX = -1
+        var maxY = -1
+
+        for (y in 0 until h) {
+            val rowOffset = y * w * 4
+            for (x in 0 until w) {
+                val alpha = bytes[rowOffset + x * 4 + 3].toInt() and 0xFF
+                if (alpha > 0) {
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                    if (y < minY) minY = y
+                    if (y > maxY) maxY = y
+                }
+            }
+        }
+
+        // 若整张全透明，返回 TrimBounds(0, 0, 1, 1, trimmed = true)
+        if (maxX < 0 || maxY < 0) {
+            return TrimBounds(0, 0, 1, 1, trimmed = true)
+        }
+
+        // 若 minX == 0 && minY == 0 && maxX == w - 1 && maxY == h - 1，trimmed = false；否则 trimmed = true，cropW = maxX - minX + 1，cropH = maxY - minY + 1
+        return if (minX == 0 && minY == 0 && maxX == w - 1 && maxY == h - 1) {
+            TrimBounds(0, 0, w, h, trimmed = false)
+        } else {
+            TrimBounds(
+                x = minX,
+                y = minY,
+                width = maxX - minX + 1,
+                height = maxY - minY + 1,
+                trimmed = true
+            )
+        }
+    }
 
     /**
      * 使用 Skia 光栅化离屏画布将所有已分配坐标的切片合成为透明底 PNG 字节流。
@@ -168,14 +289,34 @@ object AtlasPackerService {
                 paint.isAntiAlias = false
                 for (frame in layout.frames) {
                     val srcImage = images[frame.name] ?: continue
-                    val srcRect = Rect.makeWH(srcImage.width.toFloat(), srcImage.height.toFloat())
-                    val dstRect = Rect.makeXYWH(
-                        frame.x.toFloat(),
-                        frame.y.toFloat(),
+                    val srcRect = Rect.makeXYWH(
+                        frame.offsetX.toFloat(),
+                        frame.offsetY.toFloat(),
                         frame.width.toFloat(),
                         frame.height.toFloat()
                     )
-                    canvas.drawImageRect(srcImage, srcRect, dstRect, SamplingMode.DEFAULT, paint, true)
+                    if (!frame.rotated) {
+                        val dstRect = Rect.makeXYWH(
+                            frame.x.toFloat(),
+                            frame.y.toFloat(),
+                            frame.width.toFloat(),
+                            frame.height.toFloat()
+                        )
+                        canvas.drawImageRect(srcImage, srcRect, dstRect, SamplingMode.DEFAULT, paint, true)
+                    } else {
+                        canvas.save()
+                        canvas.translate((frame.x + frame.height).toFloat(), frame.y.toFloat())
+                        canvas.rotate(90f)
+                        canvas.drawImageRect(
+                            srcImage,
+                            srcRect,
+                            Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()),
+                            SamplingMode.DEFAULT,
+                            paint,
+                            true
+                        )
+                        canvas.restore()
+                    }
                 }
             }
             surface.makeImageSnapshot().use { snapshot ->
@@ -216,16 +357,16 @@ object AtlasPackerService {
                                         put("h", f.height)
                                     }
                                     put("rotated", f.rotated)
-                                    put("trimmed", false)
+                                    put("trimmed", f.trimmed)
                                     putJsonObject("spriteSourceSize") {
-                                        put("x", 0)
-                                        put("y", 0)
+                                        put("x", f.offsetX)
+                                        put("y", f.offsetY)
                                         put("w", f.width)
                                         put("h", f.height)
                                     }
                                     putJsonObject("sourceSize") {
-                                        put("w", f.width)
-                                        put("h", f.height)
+                                        put("w", f.origWidth)
+                                        put("h", f.origHeight)
                                     }
                                 }
                             }
@@ -256,16 +397,16 @@ object AtlasPackerService {
                             put("h", f.height)
                         }
                         put("rotated", f.rotated)
-                        put("trimmed", false)
+                        put("trimmed", f.trimmed)
                         putJsonObject("spriteSourceSize") {
-                            put("x", 0)
-                            put("y", 0)
+                            put("x", f.offsetX)
+                            put("y", f.offsetY)
                             put("w", f.width)
                             put("h", f.height)
                         }
                         putJsonObject("sourceSize") {
-                            put("w", f.width)
-                            put("h", f.height)
+                            put("w", f.origWidth)
+                            put("h", f.origHeight)
                         }
                     }
                 }
@@ -301,8 +442,8 @@ object AtlasPackerService {
             sb.appendLine("  rotate: ${f.rotated}")
             sb.appendLine("  xy: ${f.x}, ${f.y}")
             sb.appendLine("  size: ${f.width}, ${f.height}")
-            sb.appendLine("  orig: ${f.width}, ${f.height}")
-            sb.appendLine("  offset: 0, 0")
+            sb.appendLine("  orig: ${f.origWidth}, ${f.origHeight}")
+            sb.appendLine("  offset: ${f.offsetX}, ${f.origHeight - f.offsetY - f.height}")
             sb.appendLine("  index: -1")
         }
         return sb.toString()

@@ -1,6 +1,9 @@
 package com.uiforge.ui.uistudio.dialog
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -34,10 +38,11 @@ import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.dialog.AppDraggableAlertDialog
 import com.uiforge.ui.dialog.system.AppConfirmDialog
 import com.uiforge.ui.theme.LocalAppSpacing
+import com.uiforge.ui.theme.selectedBackground
+import com.uiforge.ui.theme.selectedBorder
 import com.uiforge.ui.uistudio.UIStudioViewModel
 import com.uiforge.ui.uistudio.dialog.component.ActivationProjectSection
 import com.uiforge.ui.uistudio.dialog.component.AtlasExportConfigSection
-import com.uiforge.ui.uistudio.dialog.component.ExportFormatCard
 import com.uiforge.ui.uistudio.dialog.component.GithubTokenConfigSection
 import com.uiforge.ui.uistudio.dialog.component.MainPageConfigSection
 import com.uiforge.ui.uistudio.dialog.component.PreviewHttpsConfigSection
@@ -97,10 +102,13 @@ fun GameProjectActivationDialog(
     // 导出格式与图集打包选择状态 (从工程持久化配置中恢复默认值)
     val existingExportConfig = currentProject?.exportConfig ?: UIExportConfig()
     var selectedFormat by remember { mutableStateOf(existingExportConfig.format) }
-    var packAtlas by remember { mutableStateOf(existingExportConfig.packAtlas) }
     var atlasMaxSize by remember { mutableStateOf(existingExportConfig.atlasMaxSize.takeIf { it > 0 } ?: 2048) }
     var atlasPadding by remember { mutableStateOf(existingExportConfig.atlasPadding) }
     var atlasPowerOfTwo by remember { mutableStateOf(existingExportConfig.atlasPowerOfTwo) }
+    var atlasAutoPage by remember { mutableStateOf(existingExportConfig.atlasAutoPage) }
+    var atlasForceSquare by remember { mutableStateOf(existingExportConfig.atlasForceSquare) }
+    var atlasAllowRotation by remember { mutableStateOf(existingExportConfig.atlasAllowRotation) }
+    var atlasTrimTransparent by remember { mutableStateOf(existingExportConfig.atlasTrimTransparent) }
     var atlasMetadataFormat by remember { mutableStateOf(existingExportConfig.atlasMetadataFormat) }
     var atlasSingleMetadata by remember { mutableStateOf(existingExportConfig.atlasSingleMetadata) }
     var mainPageId by remember { mutableStateOf(existingExportConfig.mainPageId) }
@@ -243,22 +251,6 @@ fun GameProjectActivationDialog(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(spacing.medium)
                 ) {
-                    // 顶部说明提示条（Unity / Figma 工业中性深炭灰风格）
-                    Surface(
-                        shape = RoundedCornerShape(spacing.small),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(spacing.small),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(spacing.small)
-                        ) {
-                            Icon(Icons.Default.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(spacing.iconStandardSize))
-                            Text(stringResource(Res.string.game_activation_dialog_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-
                     // 板块一：游戏工程关联物理路径与智能特征探测
                     ActivationProjectSection(
                         inputProjectName = inputProjectName, onProjectNameChange = { inputProjectName = it },
@@ -340,46 +332,72 @@ fun GameProjectActivationDialog(
                     )
 
                     // 板块四：纯代码 UIFactory 资源导出格式定制
-                    Text(
-                        text = stringResource(Res.string.export_settings_format_section),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
-                        ExportFormatCard(
-                            title = stringResource(Res.string.export_format_plain_title),
-                            description = stringResource(Res.string.export_format_plain_desc),
-                            icon = Icons.Default.Description,
-                            tag = stringResource(Res.string.export_format_plain_tag),
-                            isSelected = selectedFormat == UIExportFormat.PLAIN_JSON,
-                            onClick = { selectedFormat = UIExportFormat.PLAIN_JSON },
-                            modifier = Modifier.weight(1f)
+                    val formatChipShape = RoundedCornerShape(spacing.extraSmall + 2.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.export_settings_format_section),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        ExportFormatCard(
-                            title = stringResource(Res.string.export_format_binary_title),
-                            description = stringResource(Res.string.export_format_binary_desc),
-                            icon = Icons.Default.Bolt,
-                            tag = stringResource(Res.string.export_format_binary_tag),
-                            isSelected = selectedFormat == UIExportFormat.BINARY,
-                            onClick = { selectedFormat = UIExportFormat.BINARY },
-                            modifier = Modifier.weight(1f)
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(spacing.inspectorControlGap),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(
+                                UIExportFormat.PLAIN_JSON to Res.string.export_format_plain_short,
+                                UIExportFormat.BINARY to Res.string.export_format_binary_short
+                            ).forEach { (format, labelRes) ->
+                                val selected = selectedFormat == format
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = spacing.inspectorChipHeight)
+                                        .clip(formatChipShape)
+                                        .background(
+                                            if (selected) MaterialTheme.colorScheme.selectedBackground
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (selected) MaterialTheme.colorScheme.selectedBorder
+                                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                            shape = formatChipShape
+                                        )
+                                        .clickable { selectedFormat = format }
+                                        .padding(horizontal = spacing.small, vertical = spacing.extraSmall),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(labelRes),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                        ),
+                                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     // 板块五：图集打包导出选项
                     AtlasExportConfigSection(
-                        packAtlas = packAtlas,
-                        onPackAtlasChange = { packAtlas = it },
                         atlasMaxSize = atlasMaxSize,
                         onAtlasMaxSizeChange = { atlasMaxSize = it },
                         atlasPadding = atlasPadding,
                         onAtlasPaddingChange = { atlasPadding = it },
                         atlasPowerOfTwo = atlasPowerOfTwo,
                         onAtlasPowerOfTwoChange = { atlasPowerOfTwo = it },
-                        atlasMetadataFormat = atlasMetadataFormat,
-                        onAtlasMetadataFormatChange = { atlasMetadataFormat = it },
-                        atlasSingleMetadata = atlasSingleMetadata,
-                        onAtlasSingleMetadataChange = { atlasSingleMetadata = it }
+                        atlasAutoPage = atlasAutoPage,
+                        onAtlasAutoPageChange = { atlasAutoPage = it },
+                        atlasForceSquare = atlasForceSquare,
+                        onAtlasForceSquareChange = { atlasForceSquare = it },
+                        atlasAllowRotation = atlasAllowRotation,
+                        onAtlasAllowRotationChange = { atlasAllowRotation = it },
+                        atlasTrimTransparent = atlasTrimTransparent,
+                        onAtlasTrimTransparentChange = { atlasTrimTransparent = it }
                     )
                 }
 
@@ -408,10 +426,13 @@ fun GameProjectActivationDialog(
 
             val updatedExportConfig = existingExportConfig.copy(
                 format = selectedFormat,
-                packAtlas = packAtlas,
                 atlasMaxSize = atlasMaxSize,
                 atlasPadding = atlasPadding,
                 atlasPowerOfTwo = atlasPowerOfTwo,
+                atlasAutoPage = atlasAutoPage,
+                atlasForceSquare = atlasForceSquare,
+                atlasAllowRotation = atlasAllowRotation,
+                atlasTrimTransparent = atlasTrimTransparent,
                 atlasMetadataFormat = atlasMetadataFormat,
                 atlasSingleMetadata = atlasSingleMetadata,
                 mainPageId = mainPageId,

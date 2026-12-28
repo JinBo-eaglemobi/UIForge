@@ -118,6 +118,22 @@ suspend fun getImageSize(uri: String): Pair<Int, Int>? {
     }
 }
 
+/**
+ * 从图像字节数组中解码真实物理像素尺寸。
+ *
+ * @param imageBytes 原始图像字节数组。
+ * @return 包含 (宽度, 高度) 的 [Pair]，若空数据或解码失败则返回 null。
+ */
+fun decodeImageSize(imageBytes: ByteArray): Pair<Int, Int>? {
+    if (imageBytes.isEmpty()) return null
+    return try {
+        val image = Image.makeFromEncoded(imageBytes)
+        Pair(image.width, image.height)
+    } catch (_: Exception) {
+        null
+    }
+}
+
 /** 
  * [TemplateFile] 的扩展方法：获取模板文件的图片像素尺寸。
  * 
@@ -250,18 +266,20 @@ suspend fun bakeNinePatchImage(
 }
 
 /**
- * 将图像按指定的物理目标宽高进行高质量重采样缩放并输出 PNG 字节。
+ * 将图像按指定的物理目标宽高进行高质量重采样缩放并输出图像字节（支持 PNG / JPEG）。
  * 用于生图校验后按当前缩放大小的实际宽高物理落盘保存图片。
  *
  * @param imageBytes 原始图像字节
  * @param targetWidth 目标物理宽度（像素）
  * @param targetHeight 目标物理高度（像素）
- * @return 缩放后的 PNG 字节数组，失败返回 null。
+ * @param isPng 是否输出为 PNG 格式（默认 true，若 false 则尝试输出质量 92 的 JPEG，失败回退 PNG）
+ * @return 缩放后的图像字节数组，失败返回 null。
  */
 fun rescaleImageBytes(
     imageBytes: ByteArray,
     targetWidth: Int,
-    targetHeight: Int
+    targetHeight: Int,
+    isPng: Boolean = true
 ): ByteArray? {
     if (targetWidth <= 0 || targetHeight <= 0) return null
     return try {
@@ -282,7 +300,13 @@ fun rescaleImageBytes(
             paint,
             true
         )
-        surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)?.bytes
+        val snapshot = surface.makeImageSnapshot()
+        if (isPng) {
+            snapshot.encodeToData(EncodedImageFormat.PNG)?.bytes
+        } else {
+            snapshot.encodeToData(EncodedImageFormat.JPEG, 92)?.bytes
+                ?: snapshot.encodeToData(EncodedImageFormat.PNG)?.bytes
+        }
     } catch (e: Exception) {
         AppLogger.e("ImageUtils", "❌ 缩放图像失败: ${e.message}")
         null

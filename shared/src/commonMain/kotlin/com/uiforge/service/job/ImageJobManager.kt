@@ -19,9 +19,14 @@ import com.uiforge.service.mcp.McpUiActionPipeline
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.LocalFileStorage
 import com.uiforge.utils.SecretRedactor
+import com.uiforge.utils.decodeImageSize
+import com.uiforge.utils.getImageSize
 import com.uiforge.utils.readLocalFileBytes
+import com.uiforge.utils.rescaleImageBytes
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
@@ -59,7 +64,8 @@ object ImageJobManager {
         imageSize: String = "1k",
         style: String = "",
         editMode: String? = null,
-        previousInteractionId: String? = null
+        previousInteractionId: String? = null,
+        hasExplicitTargetSize: Boolean = false
     ): String {
         val randomSuffix = Random.nextInt(100000, 999999)
         val jobId = "img_job_${getCurrentTimeMillis()}_$randomSuffix"
@@ -100,7 +106,8 @@ object ImageJobManager {
                 imageSize = imageSize,
                 style = style,
                 editMode = editMode,
-                previousInteractionId = previousInteractionId
+                previousInteractionId = previousInteractionId,
+                hasExplicitTargetSize = hasExplicitTargetSize
             )
         }
 
@@ -197,7 +204,8 @@ object ImageJobManager {
         imageSize: String = "1k",
         style: String = "",
         editMode: String? = null,
-        previousInteractionId: String? = null
+        previousInteractionId: String? = null,
+        hasExplicitTargetSize: Boolean = false
     ) {
         val configManager = ConfigManager()
         val cloudAssetManager = CloudAssetManager(configManager)
@@ -318,6 +326,18 @@ object ImageJobManager {
                 return
             }
 
+            val normalizedBytes = normalizeGeneratedImageSize(
+                initialBytes = initialBytes,
+                referenceImagePaths = referenceImagePaths,
+                targetWidth = targetWidth,
+                targetHeight = targetHeight,
+                hasExplicitTargetSize = hasExplicitTargetSize,
+                editMode = editMode,
+                isPng = isPng,
+                jobId = jobId,
+                bgTaskId = bgTaskId
+            )
+
             val processedBytes = if (isPng) {
                 updateJob(jobId) {
                     it.copy(progress = 0.75f, statusMessage = "正在执行本地 AI 透明抠图去背...")
@@ -328,13 +348,13 @@ object ImageJobManager {
                     progress = 0.75f
                 )
                 try {
-                    mattingService.removeBackground(initialBytes) ?: initialBytes
+                    mattingService.removeBackground(normalizedBytes) ?: normalizedBytes
                 } catch (e: Throwable) {
                     AppLogger.w(TAG, "透明抠图去背失败，保留原始图片, jobId=$jobId", e)
-                    initialBytes
+                    normalizedBytes
                 }
             } else {
-                initialBytes
+                normalizedBytes
             }
 
             val ext = if (isPng) "png" else "jpg"
@@ -398,6 +418,7 @@ object ImageJobManager {
             val returnBase64 = Base64.encode(processedBytes)
             val mimeType = if (isPng) "image/png" else "image/jpeg"
             val dataUri = "data:$mimeType;base64,$returnBase64"
+            val finalSize = decodeImageSize(processedBytes) ?: decodeImageSize(normalizedBytes)
 
             updateJob(jobId) {
                 it.copy(
@@ -408,6 +429,8 @@ object ImageJobManager {
                     mimeType = mimeType,
                     imageUri = dataUri,
                     savedRelativePath = savedRelativePath,
+                    width = finalSize?.first?.toFloat() ?: it.width,
+                    height = finalSize?.second?.toFloat() ?: it.height,
                     interactionId = capturedInteractionId,
                     completedAt = getCurrentTimeMillis()
                 )
@@ -425,6 +448,112 @@ object ImageJobManager {
             if (!bgTaskTerminalReported) {
                 BackgroundTaskManager.failTask(id = bgTaskId, errorDetail = "生图任务意外终止")
             }
+        }
+    }
+
+    /**
+     * 规范化生图产物尺寸
+     *
+     * 依据显式目标尺寸、EDIT整图编辑参考图或普通模式参考图三级策略对大模型输出的高清大图进行自适应限幅或等比适配。
+     */
+    private suspend fun normalizeGeneratedImageSize(
+        initialBytes: ByteArray,
+        referenceImagePaths: List<String>,
+        targetWidth: Float,
+        targetHeight: Float,
+        hasExplicitTargetSize: Boolean,
+        editMode: String?,
+        isPng: Boolean,
+        jobId: String,
+        bgTaskId: String
+    ): ByteArray {
+        val (genW, genH) = decodeImageSize(initialBytes) ?: return initialBytes
+        if (genW <= 0 || genH <= 0) return initialBytes
+
+        var outW = genW
+        var outH = genH
+        var reason = ""
+
+        if (hasExplicitTargetSize && targetWidth > 0f && targetHeight > 0f) {
+            val genAspect = genW.toFloat() / genH
+            val targetAspect = targetWidth / targetHeight
+            if (abs(genAspect / targetAspect - 1f) <= 0.05f) {
+                outW = targetWidth.roundToInt().coerceAtLeast(1)
+                outH = targetHeight.roundToInt().coerceAtLeast(1)
+                reason = "显式目标尺寸对齐"
+            } else {
+                val scale = minOf(targetWidth / genW, targetHeight / genH)
+                outW = (genW * scale).roundToInt().coerceAtLeast(1)
+                outH = (genH * scale).roundToInt().coerceAtLeast(1)
+                reason = "显式目标框等比适配"
+            }
+        } else if (editMode?.trim()?.equals("EDIT", ignoreCase = true) == true && referenceImagePaths.isNotEmpty()) {
+            val refSize = try {
+                getImageSize(referenceImagePaths.first())
+            } catch (e: Throwable) {
+                AppLogger.w(TAG, "读取参考图尺寸失败, jobId=$jobId", e)
+                null
+            }
+            if (refSize != null && refSize.first > 0 && refSize.second > 0) {
+                val (refW, refH) = refSize
+                val genAspect = genW.toFloat() / genH
+                val refAspect = refW.toFloat() / refH
+                if (abs(genAspect / refAspect - 1f) <= 0.05f) {
+                    outW = refW
+                    outH = refH
+                    reason = "EDIT参考图对齐"
+                } else {
+                    val scale = minOf(refW.toFloat() / genW, refH.toFloat() / genH)
+                    outW = (genW * scale).roundToInt().coerceAtLeast(1)
+                    outH = (genH * scale).roundToInt().coerceAtLeast(1)
+                    reason = "EDIT参考框等比适配"
+                }
+            } else {
+                return initialBytes
+            }
+        } else if (referenceImagePaths.isNotEmpty()) {
+            val refSize = try {
+                getImageSize(referenceImagePaths.first())
+            } catch (e: Throwable) {
+                AppLogger.w(TAG, "读取参考图尺寸失败, jobId=$jobId", e)
+                null
+            }
+            if (refSize != null && refSize.first > 0 && refSize.second > 0) {
+                val (refW, refH) = refSize
+                val scale = minOf(refW.toFloat() / genW, refH.toFloat() / genH, 1.0f)
+                if (scale < 1.0f) {
+                    outW = (genW * scale).roundToInt().coerceAtLeast(1)
+                    outH = (genH * scale).roundToInt().coerceAtLeast(1)
+                    reason = "参考图等比限幅"
+                } else {
+                    return initialBytes
+                }
+            } else {
+                return initialBytes
+            }
+        } else {
+            return initialBytes
+        }
+
+        if (outW == genW && outH == genH) {
+            return initialBytes
+        }
+
+        return try {
+            val rescaledBytes = rescaleImageBytes(initialBytes, outW, outH, isPng = isPng)
+            if (rescaledBytes != null) {
+                val msg = "正在规范化生图尺寸: ${genW}×${genH} -> ${outW}×${outH} ($reason)..."
+                updateJob(jobId) { it.copy(statusMessage = msg) }
+                BackgroundTaskManager.updateTask(id = bgTaskId, detail = msg)
+                AppLogger.i(TAG, "📐 已将生图尺寸由 ${genW}×${genH} 规范化为 ${outW}×${outH} (模式: ${editMode ?: "GENERATE"}, 策略: $reason), jobId=$jobId")
+                rescaledBytes
+            } else {
+                AppLogger.w(TAG, "rescaleImageBytes 返回 null，保留原始图片, jobId=$jobId")
+                initialBytes
+            }
+        } catch (e: Throwable) {
+            AppLogger.w(TAG, "缩放图片失败，保留原始图片, jobId=$jobId", e)
+            initialBytes
         }
     }
 

@@ -21,6 +21,7 @@ import com.uiforge.ui.uistudio.UIStudioToolWindow
 import com.uiforge.ui.uistudio.component.SYSTEM_ASSETS_FOLDER_ID
 import com.uiforge.ui.uistudio.component.SYSTEM_SRC_FOLDER_ID
 import com.uiforge.ui.uistudio.component.SYSTEM_VIEWS_FOLDER_ID
+import com.uiforge.ui.uistudio.model.AssetAtlasExportMode
 import com.uiforge.ui.uistudio.model.AssetHashRemapper
 import com.uiforge.ui.uistudio.model.AssetHashRevalidateResult
 import com.uiforge.ui.uistudio.model.UIAssetFolder
@@ -1698,5 +1699,29 @@ class AssetLibraryDelegate(
             Toast.show("去背景失败: ${e.message}", ToastType.ERROR)
             null
         }
+    }
+
+    /**
+     * 更新指定素材的纹理集（图集）导出策略与分组，并持久化素材库账本。
+     */
+    fun updateAssetTextureSet(
+        assetHash: String,
+        mode: AssetAtlasExportMode,
+        group: String,
+        repo: TemplateRepository = TemplateRepository()
+    ) {
+        val currentLib = state.assetLibrary
+        val item = currentLib.items.firstOrNull { it.hash == assetHash } ?: return
+        val updatedGroup = if (mode == AssetAtlasExportMode.ASSIGNED) group.trim() else ""
+        val updatedItem = item.copy(
+            atlasExportMode = mode,
+            atlasGroup = updatedGroup
+        )
+        val updatedItems = currentLib.items.map {
+            if (it.hash == assetHash) updatedItem else it
+        }
+        val updatedLibrary = currentLib.copy(items = updatedItems)
+        state = state.copy(assetLibrary = updatedLibrary)
+        saveAssetLibrary()
     }
 }

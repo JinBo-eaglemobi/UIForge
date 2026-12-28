@@ -18,6 +18,8 @@ import com.uiforge.service.ai.AiModelRegistry
  * @property category 业务分类标签（如 "button", "symbol", "icon" 等）
  * @property folderId 所属文件夹 ID，为 null 时表示归属于根目录
  * @property updatedAt 最近一次修改/更新时间戳，用于 UI 内存图片缓存击穿与版本感知
+ * @property atlasExportMode 纹理集导出策略模式（默认 [AssetAtlasExportMode.DEFAULT]，打入工程默认图集）
+ * @property atlasGroup 当 [atlasExportMode] 为 [AssetAtlasExportMode.ASSIGNED] 时绑定的目标图集分组名称
  */
 @Serializable
 data class UIAssetItem(
@@ -27,7 +29,9 @@ data class UIAssetItem(
     val height: Int,
     val category: String = "default",
     val folderId: String? = null,
-    val updatedAt: Long = 0L
+    val updatedAt: Long = 0L,
+    val atlasExportMode: AssetAtlasExportMode = AssetAtlasExportMode.DEFAULT,
+    val atlasGroup: String = ""
 ) {
     /**
      * 素材显示名称（不参与序列化，只读计算属性）。
@@ -162,6 +166,24 @@ data class UIAssetLibrary(
         }
 
         return result
+    }
+
+    /**
+     * 收集素材库中已配置的所有自定义图集分组名（排除 "0" 默认图集后去重自然排序）。
+     *
+     * 收集规则：过滤所有 [UIAssetItem.atlasExportMode] 为 [AssetAtlasExportMode.ASSIGNED]
+     * 或非空 [UIAssetItem.atlasGroup] 的分组名，经 [String.trim] 清理与去重，
+     * 排除默认图集标号 `"0"` 后按照自然顺序排序返回（`"0"` 作为默认图集始终在 UI 中固定展示为 `0: 默认`）。
+     */
+    fun collectExistingAtlasGroups(): List<String> {
+        return items
+            .asSequence()
+            .filter { it.atlasExportMode == AssetAtlasExportMode.ASSIGNED || it.atlasGroup.isNotBlank() }
+            .map { it.atlasGroup.trim() }
+            .filter { it.isNotEmpty() && it != "0" }
+            .distinct()
+            .sortedWith { a, b -> compareNaturalAssetName(a, b) }
+            .toList()
     }
 }
 

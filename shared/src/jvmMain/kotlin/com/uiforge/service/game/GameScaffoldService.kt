@@ -13,6 +13,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.net.JarURLConnection
+import java.security.MessageDigest
 import java.util.jar.JarFile
 
 /**
@@ -23,6 +24,7 @@ object GameScaffoldService {
 
     private const val TAG = "GameScaffoldService"
     const val FORGE_GAME_CONFIG_FILE = "forge-game.json"
+    private const val PACKAGE_HASH_MARKER_FILE = ".uiforge-package.sha256"
     private val PLACEHOLDER_REGEX = Regex("\\{\\{([A-Z0-9_]+)\\}\\}")
 
     /**
@@ -268,13 +270,15 @@ object GameScaffoldService {
         }
 
         // Step 4: 执行 pnpm install
-        val nodeModulesDir = File(gameRootDir, "node_modules")
-        if (nodeModulesDir.isDirectory && nodeModulesDir.listFiles()?.isNotEmpty() == true) {
-            onProgress(3, 6, "检测到已存在 node_modules，跳过重复依赖安装...")
-            onLog("\n[步骤 3/6] ✅ 检测到已有 node_modules 目录，跳过重复依赖安装")
+        val (shouldInstallScaffoldDeps, scaffoldPkgHash, scaffoldInstallReason) = shouldInstallDependencies(gameRootDir)
+        if (!shouldInstallScaffoldDeps) {
+            recordPackageHash(gameRootDir, scaffoldPkgHash)
+            onProgress(3, 6, "检测到依赖已安装且未变更，跳过重复依赖安装...")
+            onLog("\n[步骤 3/6] ✅ 检测到已有 node_modules 且 package.json 未变更，跳过重复依赖安装")
         } else {
-            onProgress(3, 6, "执行 pnpm install (安装 game-lib 依赖)...")
-            onLog("\n[步骤 3/6] 执行 pnpm install (安装 game-lib 依赖)...")
+            val reasonText = scaffoldInstallReason ?: "需要安装依赖"
+            onProgress(3, 6, "$reasonText，执行 pnpm install...")
+            onLog("\n[步骤 3/6] $reasonText，执行 pnpm install...")
             val pnpmInstallCmd = if (hostOs.isWindows) {
                 listOf("cmd", "/c", "pnpm", "install")
             } else {
@@ -299,6 +303,7 @@ object GameScaffoldService {
                 onLog("❌ $msg: $pnpmMsg")
                 return@withContext Result.failure(IllegalStateException(msg))
             }
+            recordPackageHash(gameRootDir, scaffoldPkgHash)
             onLog("✅ pnpm install 依赖安装完成")
         }
 
@@ -403,11 +408,12 @@ object GameScaffoldService {
             return@withContext Result.failure(IllegalStateException(msg))
         }
 
-        val nodeModulesDir = File(gameRootDir, "node_modules")
-        val packageJsonFile = File(gameRootDir, "package.json")
-        val needsInstall = packageJsonFile.isFile && (
-            !nodeModulesDir.exists() || !nodeModulesDir.isDirectory || nodeModulesDir.list().isNullOrEmpty()
-        )
+        val (needsInstall, packageHash, installReason) = shouldInstallDependencies(gameRootDir)
+        val hasPackageJson = File(gameRootDir, "package.json").isFile
+        val effectiveNeedsInstall = needsInstall || (force && hasPackageJson)
+        if (!effectiveNeedsInstall) {
+            recordPackageHash(gameRootDir, packageHash)
+        }
 
         val config = readForgeGameConfig(gameRootDir)
         val sourceDirRel = config?.sourceDir?.takeIf { it.isNotBlank() }
@@ -469,7 +475,7 @@ object GameScaffoldService {
 
         when {
             force -> onLog("🔨 收到强制编译指令，开始重新构建运行 JS 库...")
-            needsInstall -> onLog("🔨 检测到依赖缺失，将先安装依赖并编译运行 JS 库...")
+            needsInstall -> onLog("🔨 ${installReason ?: "检测到依赖需更新"}，将先执行 pnpm install 并重新编译运行 JS 库...")
             else -> onLog("🔨 检测到源码库有更新或运行产物缺失，开始编译运行 JS 库...")
         }
 
@@ -480,16 +486,23 @@ object GameScaffoldService {
             return@withContext Result.failure(IllegalStateException("Node.js 运行环境未就绪，无法编译源码"))
         }
 
-        if (needsInstall) {
-            onLog("📦 检测到 node_modules 缺失或为空，正在执行 pnpm install 安装依赖...")
+        if (effectiveNeedsInstall) {
+            onLog("📦 ${installReason ?: if (force) "收到强制编译指令" else "检测到依赖需更新"}，正在执行 pnpm install...")
             val pnpmInstallCmd = if (hostOs.isWindows) {
                 listOf("cmd", "/c", "pnpm", "install")
             } else {
                 listOf("pnpm", "install")
             }
+            val effectiveToken = System.getenv("GITHUB_PACKAGES_TOKEN")?.trim()?.ifBlank { null }
+            val extraEnv = if (effectiveToken != null) {
+                mapOf("GITHUB_PACKAGES_TOKEN" to effectiveToken)
+            } else {
+                emptyMap()
+            }
             val (installOk, installMsg) = GameEnvironmentManager.runProcess(
                 workDir = gameRootDir,
                 command = pnpmInstallCmd,
+                extraEnv = extraEnv,
                 timeoutMinutes = 10,
                 onLog = onLog
             )
@@ -497,7 +510,29 @@ object GameScaffoldService {
                 AppLogger.e(TAG, "pnpm install 依赖安装失败 (gameRoot=${gameRootDir.absolutePath}): $installMsg")
                 return@withContext Result.failure(IllegalStateException("pnpm install 依赖安装失败: $installMsg"))
             }
-            onLog("✅ 依赖安装完成")
+            recordPackageHash(gameRootDir, packageHash)
+            onLog("✅ 依赖安装/更新完成")
+
+            // 依赖更新后重新分发 game-lib/dist 静态库（如 tsCore.min.js / gameLib.min.js）至 build/
+            if (File(gameRootDir, "copyFiles.js").isFile) {
+                onLog("📋 正在执行 node copyFiles.js 同步最新运行库至 build/...")
+                val copyCmd = if (hostOs.isWindows) {
+                    listOf("cmd", "/c", "node", "copyFiles.js")
+                } else {
+                    listOf("node", "copyFiles.js")
+                }
+                val (copyOk, copyMsg) = GameEnvironmentManager.runProcess(
+                    workDir = gameRootDir,
+                    command = copyCmd,
+                    timeoutMinutes = 2,
+                    onLog = onLog
+                )
+                if (!copyOk) {
+                    AppLogger.e(TAG, "node copyFiles.js 执行失败 (gameRoot=${gameRootDir.absolutePath}): $copyMsg")
+                    return@withContext Result.failure(IllegalStateException("node copyFiles.js 执行失败: $copyMsg"))
+                }
+                onLog("✅ copyFiles.js 静态库同步完成")
+            }
         }
 
         val compileCmd = if (buildScriptFile.isFile) {
@@ -527,6 +562,70 @@ object GameScaffoldService {
         onLog("✅ 源码编译完成: $mainBundleRel")
         Result.success(true)
     }
+
+    /**
+     * 判断目标游戏工程是否需要执行 `pnpm install`（缺失/空 `node_modules` 或 `package.json` 发生变更）。
+     * 返回 Triple(是否需要安装, 当前 package.json SHA-256 哈希, 触发原因)。
+     */
+    private fun shouldInstallDependencies(gameRootDir: File): Triple<Boolean, String?, String?> {
+        val packageJsonFile = File(gameRootDir, "package.json")
+        if (!packageJsonFile.isFile) return Triple(false, null, null)
+
+        val nodeModulesDir = File(gameRootDir, "node_modules")
+        val isNodeModulesMissing = !nodeModulesDir.exists() ||
+            !nodeModulesDir.isDirectory ||
+            nodeModulesDir.list().isNullOrEmpty()
+        val currentHash = computeFileSha256(packageJsonFile)
+
+        if (isNodeModulesMissing) {
+            return Triple(true, currentHash, "node_modules 缺失或为空")
+        }
+
+        val markerFile = File(nodeModulesDir, PACKAGE_HASH_MARKER_FILE)
+        val recordedHash = if (markerFile.isFile) {
+            runCatching { markerFile.readText(Charsets.UTF_8).trim() }.getOrNull()
+        } else {
+            null
+        }
+        if (currentHash != null && recordedHash != null && currentHash != recordedHash) {
+            return Triple(true, currentHash, "检测到 package.json 依赖定义已变更")
+        }
+
+        val lockFile = File(gameRootDir, "pnpm-lock.yaml")
+        if (recordedHash == null && lockFile.isFile && packageJsonFile.lastModified() > lockFile.lastModified()) {
+            return Triple(true, currentHash, "检测到 package.json 新于 pnpm-lock.yaml")
+        }
+
+        return Triple(false, currentHash, null)
+    }
+
+    /**
+     * 在 `node_modules/.uiforge-package.sha256` 中记录最近一次与当前 `node_modules` 同步的 `package.json` 哈希。
+     */
+    private fun recordPackageHash(gameRootDir: File, packageHash: String?) {
+        if (packageHash.isNullOrBlank()) return
+        val nodeModulesDir = File(gameRootDir, "node_modules")
+        if (!nodeModulesDir.isDirectory) return
+        runCatching {
+            File(nodeModulesDir, PACKAGE_HASH_MARKER_FILE).writeText(packageHash, Charsets.UTF_8)
+        }
+    }
+
+    /**
+     * 计算文件内容的 SHA-256 十六进制摘要。
+     */
+    private fun computeFileSha256(file: File): String? = runCatching {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(8192)
+            var read = input.read(buffer)
+            while (read >= 0) {
+                if (read > 0) digest.update(buffer, 0, read)
+                read = input.read(buffer)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
 
     /**
      * 实时打开脚手架模板输入流（严禁内存缓存，零 ClassLoader 缓存）：

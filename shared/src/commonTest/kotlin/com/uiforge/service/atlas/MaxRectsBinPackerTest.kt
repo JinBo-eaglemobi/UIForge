@@ -2,6 +2,7 @@ package com.uiforge.service.atlas
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
@@ -89,6 +90,106 @@ class MaxRectsBinPackerTest {
         assertNoOverlaps(page.frames, padding = 0)
     }
 
+    @Test
+    fun `forceSquare true forces width and height to be equal`() {
+        val items = listOf(
+            AtlasSizeItem("a", 120, 60),
+            AtlasSizeItem("b", 80, 40)
+        )
+        val pages = MaxRectsBinPacker.pack(
+            items = items,
+            maxWidth = 512,
+            maxHeight = 512,
+            padding = 2,
+            powerOfTwo = false,
+            forceSquare = true
+        )
+        assertEquals(1, pages.size)
+        val page = pages.first()
+        assertEquals(page.width, page.height, "forceSquare=true 时每页宽高必须相等")
+        assertNoOverlaps(page.frames, padding = 2)
+    }
+
+    @Test
+    fun `autoPage false throws IllegalStateException when exceeding max dimensions`() {
+        val items = listOf(
+            AtlasSizeItem("big_1", 200, 200),
+            AtlasSizeItem("big_2", 200, 200)
+        )
+        assertFailsWith<IllegalStateException> {
+            MaxRectsBinPacker.pack(
+                items = items,
+                maxWidth = 250,
+                maxHeight = 250,
+                padding = 0,
+                autoPage = false
+            )
+        }
+    }
+
+    @Test
+    fun `allowRotation true enables rotated frames without overlapping or out of bounds`() {
+        val items = listOf(
+            AtlasSizeItem("h_bar", 100, 20),
+            AtlasSizeItem("v_bar", 20, 100)
+        )
+        val pages = MaxRectsBinPacker.pack(
+            items = items,
+            maxWidth = 110,
+            maxHeight = 50,
+            padding = 2,
+            allowRotation = true
+        )
+        assertEquals(1, pages.size, "允许旋转时两个细长矩形应能合并装入 110x50 单页中")
+        val page = pages.first()
+        assertEquals(2, page.frames.size)
+        val hasRotated = page.frames.any { it.rotated }
+        assertTrue(hasRotated, "细长矩形应触发 rotated = true")
+
+        for (frame in page.frames) {
+            val occupiedW = if (frame.rotated) frame.height else frame.width
+            val occupiedH = if (frame.rotated) frame.width else frame.height
+            assertTrue(
+                frame.x + occupiedW <= page.width,
+                "切片 ${frame.name} 水平越界: x=${frame.x}, occupiedW=$occupiedW, pageWidth=${page.width}"
+            )
+            assertTrue(
+                frame.y + occupiedH <= page.height,
+                "切片 ${frame.name} 垂直越界: y=${frame.y}, occupiedH=$occupiedH, pageHeight=${page.height}"
+            )
+        }
+        assertNoOverlaps(page.frames, padding = 2)
+    }
+
+    @Test
+    fun `trimmed and offset metadata are passed through from AtlasSizeItem to AtlasPackedFrame`() {
+        val item = AtlasSizeItem(
+            name = "icon_trimmed",
+            width = 64,
+            height = 64,
+            trimmed = true,
+            offsetX = 8,
+            offsetY = 12,
+            origWidth = 80,
+            origHeight = 88
+        )
+        val pages = MaxRectsBinPacker.pack(
+            items = listOf(item),
+            maxWidth = 256,
+            maxHeight = 256
+        )
+        assertEquals(1, pages.size)
+        val frame = pages.first().frames.first()
+        assertEquals("icon_trimmed", frame.name)
+        assertEquals(64, frame.width)
+        assertEquals(64, frame.height)
+        assertTrue(frame.trimmed)
+        assertEquals(8, frame.offsetX)
+        assertEquals(12, frame.offsetY)
+        assertEquals(80, frame.origWidth)
+        assertEquals(88, frame.origHeight)
+    }
+
     private fun isPowerOfTwo(v: Int): Boolean = v > 0 && (v and (v - 1)) == 0
 
     private fun assertNoOverlaps(frames: List<AtlasPackedFrame>, padding: Int) {
@@ -96,8 +197,12 @@ class MaxRectsBinPackerTest {
             for (j in i + 1 until frames.size) {
                 val a = frames[i]
                 val b = frames[j]
-                val separatedX = (a.x + a.width + padding <= b.x) || (b.x + b.width + padding <= a.x)
-                val separatedY = (a.y + a.height + padding <= b.y) || (b.y + b.height + padding <= a.y)
+                val aW = if (a.rotated) a.height else a.width
+                val aH = if (a.rotated) a.width else a.height
+                val bW = if (b.rotated) b.height else b.width
+                val bH = if (b.rotated) b.width else b.height
+                val separatedX = (a.x + aW + padding <= b.x) || (b.x + bW + padding <= a.x)
+                val separatedY = (a.y + aH + padding <= b.y) || (b.y + bH + padding <= a.y)
                 assertTrue(separatedX || separatedY, "切片 ${a.name} 与 ${b.name} 存在重叠或间距不足")
             }
         }

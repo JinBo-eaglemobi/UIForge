@@ -62,6 +62,132 @@ class AtlasPackerServiceTest {
         }
     }
 
+    private fun createTrimmedDummyPng(
+        origWidth: Int,
+        origHeight: Int,
+        contentX: Float,
+        contentY: Float,
+        contentWidth: Float,
+        contentHeight: Float
+    ): ByteArray {
+        val surface = Surface.makeRasterN32Premul(origWidth, origHeight)
+        try {
+            surface.canvas.clear(0x00000000)
+            val paint = org.jetbrains.skia.Paint().apply {
+                color = 0xFFFF0000.toInt()
+            }
+            try {
+                surface.canvas.drawRect(
+                    org.jetbrains.skia.Rect.makeXYWH(contentX, contentY, contentWidth, contentHeight),
+                    paint
+                )
+            } finally {
+                paint.close()
+            }
+            surface.makeImageSnapshot().use { img ->
+                val data = img.encodeToData(EncodedImageFormat.PNG) ?: error("编码测试 PNG 失败")
+                data.use { return it.bytes }
+            }
+        } finally {
+            surface.close()
+        }
+    }
+
+    @Test
+    fun `test trimTransparent true with JSON metadata outputs trimmed true and correct source sizes`() {
+        val pngBytes = createTrimmedDummyPng(
+            origWidth = 100,
+            origHeight = 100,
+            contentX = 20f,
+            contentY = 20f,
+            contentWidth = 60f,
+            contentHeight = 60f
+        )
+        val inputs = listOf(AtlasSpriteInput("item_trimmed.png", pngBytes))
+
+        val result = AtlasPackerService.packBundle(
+            inputs = inputs,
+            maxSize = 512,
+            padding = 0,
+            powerOfTwo = false,
+            trimTransparent = true,
+            metadataFormat = AtlasMetadataFormat.JSON,
+            singleMetadata = true
+        )
+
+        assertEquals(1, result.pages.size)
+        val sharedJson = result.sharedMetaContent
+        assertNotNull(sharedJson)
+        assertTrue(sharedJson.contains("\"trimmed\": true"), "元数据 JSON 中应包含 \"trimmed\": true")
+        assertTrue(sharedJson.contains("\"spriteSourceSize\""), "应包含 spriteSourceSize")
+        assertTrue(sharedJson.contains("\"sourceSize\""), "应包含 sourceSize")
+        assertTrue(sharedJson.contains("\"w\": 100") && sharedJson.contains("\"h\": 100"), "sourceSize 应为原始尺寸 100x100")
+    }
+
+    @Test
+    fun `test trimTransparent true with LIBGDX_ATLAS metadata outputs correct orig and offset`() {
+        val pngBytes = createTrimmedDummyPng(
+            origWidth = 120,
+            origHeight = 80,
+            contentX = 10f,
+            contentY = 15f,
+            contentWidth = 50f,
+            contentHeight = 40f
+        )
+        val inputs = listOf(AtlasSpriteInput("btn_action.png", pngBytes))
+
+        val result = AtlasPackerService.packBundle(
+            inputs = inputs,
+            maxSize = 512,
+            padding = 0,
+            powerOfTwo = false,
+            trimTransparent = true,
+            metadataFormat = AtlasMetadataFormat.LIBGDX_ATLAS,
+            singleMetadata = true
+        )
+
+        assertEquals(1, result.pages.size)
+        val atlasContent = result.sharedMetaContent
+        assertNotNull(atlasContent)
+        assertTrue(
+            atlasContent.contains("orig: 120, 80") || atlasContent.contains("orig: 120,80"),
+            "libGDX .atlas 中应包含正确的 orig 原始尺寸"
+        )
+        assertTrue(atlasContent.contains("offset:"), "libGDX .atlas 中应包含 offset 偏移量")
+    }
+
+    @Test
+    fun `test packBundle with allowRotation and forceSquare combinations produces valid png and metadata`() {
+        val inputs = listOf(
+            AtlasSpriteInput("rect_h.png", createDummyPng(100, 30)),
+            AtlasSpriteInput("rect_v.png", createDummyPng(30, 100))
+        )
+
+        val result = AtlasPackerService.packBundle(
+            inputs = inputs,
+            maxSize = 512,
+            padding = 2,
+            powerOfTwo = false,
+            forceSquare = true,
+            allowRotation = true,
+            metadataFormat = AtlasMetadataFormat.JSON,
+            singleMetadata = true
+        )
+
+        assertTrue(result.pages.isNotEmpty())
+        val firstPage = result.pages.first()
+        assertEquals(firstPage.width, firstPage.height, "forceSquare=true 时输出图集必须为正方形")
+
+        val decoded = Image.makeFromEncoded(firstPage.pngBytes)
+        assertEquals(firstPage.width, decoded.width)
+        assertEquals(firstPage.height, decoded.height)
+        decoded.close()
+
+        assertNotNull(result.sharedMetaContent)
+        assertTrue(result.sharedMetaContent!!.contains("rect_h.png"))
+        assertTrue(result.sharedMetaContent!!.contains("rect_v.png"))
+    }
+
     @Test
     fun `test singleMetadata true with LIBGDX_ATLAS outputs one shared atlas file`() {
         val inputs = listOf(

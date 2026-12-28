@@ -132,23 +132,32 @@
   - **主界面入口指定 (`UIExportConfig.mainPageId` / `followActivePage` / `MainPageConfigSection`)**：从当前 UI Studio 工程的现有页面（支持按所属文件夹分组展示，仅限根节点 `type == "panel"` 的界面）显式指定游戏启动加载的主界面入口，模型默认空字符串（严禁硬编码 `"Main"`）；下拉菜单顶部提供「无（跟随当前编辑页）」选项（`followActivePage = true`），选中时清空默认 `mainPageId`，每次导出/预览自动使用当前正在编辑的页面并同步游戏画布尺寸；在固定主界面模式下，每次导出成功后若缓存缺失或指向已删除页面，自动将真实导出页回写至 `template.json`；导出时校验所选主界面是否有效并精确计算其所属包路径 `mainBundleUrl` 与布局键 `mainLayoutKey`，同时同步更新 `forge-game.json` 的 `canvasWidth/canvasHeight` 与 `build/config.js` 的 `window.__uiforgeExported` 及 `window.gameConfig`（`gameWidth/gameHeight`）；
   - **运行预览参数缓存 (`UIExportConfig.previewParams` / `PreviewParamsConfigSection`)**：支持动态增删改及启停控制运行预览 URL 查询参数（`PreviewUrlParam(key, value, enabled)`），默认预置 `gameId=1001` 与 `demo=1`，随 `UIExportConfig` 原子持久化至 `template.json`；`GameExportDelegate` 全部预览/复用服务打开入口统一通过 `UIExportConfig.buildPreviewUrl(baseUrl)` 自动追加已启用的查询参数；
   - **工业流线信息指示卡 (Path Preview Banner)**：完整路径展示彻底剥离仿输入框表单外壳，升级为带有深色半透明底板、微弱细描边、目录层级拆解高亮（父路径中性中灰 + 目标工程名粗体高亮）以及一键快速复制图标按钮的只读信息提示条，杜绝输入框误导；
-  - **低饱和工业流线单选卡片 (`ExportFormatCard`)**：单选卡片抽离为独立组件，摒弃高饱和深紫大色块，换用低饱和通透深灰底色（`8%` 强调色微光润染）、`1dp` 流光强调色高光边框、微胶囊标签与单选微圆点指示器（Radio Dot），呈现专业控制台美学；
+  - **单行紧凑分段切换条**：「纯代码资源导出格式」已升级为单行紧凑分段切换条（`明文 JSON (.json)` / `二进制 (.bin)`），彻底移除原有高占比卡片布局，极大释放纵向展示空间，呈现专业控制台美学；
   - **统一标准按钮 (`AppButton`) 交互底座**：底部清除配置、取消、保存配置、保存并立即导出等全部操作按钮统一接入 `AppButton`，锁定 `32dp` 容器高度与 `8dp` 精致几何微圆角，告别椭圆药丸胶囊；
   - **初次导出智能引导与记忆**：工程尚未绑定外部路径或尚未配置导出格式时，点击运行/导出键自动拦截并唤出该弹窗引导用户一次性完成配置；用户确认后原子持久化记录到 `template.json` (`gameProjectPath` + `exportConfig`)，后续导出默认直接以选定格式秒级执行；关联已有成熟工程（`bindExistingGameProject`）后同步执行全量页面导出与按需编译校验。
   - **未保存页面拦截提示与自动保存续导**：点击运行预览、保存并立即导出、初始化并激活或直接关联接入时，若检测到存在未保存的页面修改（`hasUnsavedChanges`），先弹出 `AppConfirmDialog` 确认弹窗提示未保存页面清单；用户确认后自动原子保存页面数据至磁盘并继续导出构建流水线。
   - **导出前实时重读磁盘源文件（零内存空壳污染）**：由 `GameExportDelegate` 与 `GameUiLayoutSerializer` 协同完成导出前磁盘刷新，通过 `TemplateRepository.getTemplateByName` 与 `AssetLibraryDelegate.loadAssetLibraryFromDisk` 从磁盘实时读取全部独立页面（含编辑器未打开的 `unloadedPageIds` 视图）与素材库索引；`isExportUpToDate` 同步校验 `build/config.js` 的 `__UIFORGE_EXPORT_BEGIN__` 清单标记与工程 `assets/` 切片源文件修改时间，图片同步比对大小与 `lastModified()`。
-  - **二元编码格式体系 (`UIExportFormat`)**（分包规则已完全由视图逻辑文件夹自动决定，弹窗仅需选择资源包编码格式；默认导出路径统一归入 `build/assets/{gameDir}/`，与 `res.js` 同目录）：
-    1. **明文 JSON 格式 (`PLAIN_JSON`，开发期推荐)**：
-       - 根目录视图（`folderId == null`）强制独立导出为 `build/assets/{gameDir}/{pageId}.json`，不可合并；
-       - 同一顶级逻辑文件夹（含其全部子文件夹）内的视图强制合并导出为单个 `build/assets/{gameDir}/{rootFolderName}.json`（如 `init.json`、`common.json`）；
-       - 凡引用了其他独立页面的组件实例（`targetPageId != null`），若目标页面归属文件夹合包则输出纯页面 ID（`"src": "{targetPageId}"`，精确命中 `UIFactory.registeredConfigs`），若为根目录独立单页则输出无后缀路径 `"src": "{gameDir}/{targetPageId}"`（对齐 `UIFactory.normalizeConfigKey()`），运行时由 UIFactory 自动递归解析实例化，实现完美的组件解耦；
-       - 导出完成后同步将全部布局与切片资源以 `{gameDir}/...` 相对路径写入 `build/assets/{gameDir}/res.js`。
-  2. **二进制压缩格式 (`BINARY`，生产期高压)**：
-     - 遵循完全相同的文件夹分流规则，对每个独立单页或文件夹合包采用与 TypeScriptLib `bundle-layouts.js` 完全对齐的无头 `Raw Deflate + AES-256-ECB` 格式，输出 `{name}.bin`，体积缩减 95%；支持通过 `UIExportConfig.binaryCompress` 与 `binaryEncrypt` 按需独立控制压缩与加密开关（下游 `UIFactoryLoader.parsePayload` 自动识别明文、仅压缩、仅加密、压缩+加密 4 种载荷组合）。
-  - **图集打包导出 (`UIExportConfig.packAtlas` / `AtlasPackerService`)**：
-    - 在 `GameProjectActivationDialog` 中集成「合并导出为图集 (Texture Atlas)」配置区块（`AtlasExportConfigSection`），默认关闭以保持散图导出向后兼容；
-    - 开启后，基于 `commonMain` 纯 Kotlin 零依赖 `MaxRectsBinPacker` 算法与项目内置 `org.jetbrains.skia` 离屏合成引擎（`AtlasPackerService`），将页面引用的切片自动合成为透明 PNG 图集（`atlas_0.png` 等）与配套描述文件；
-    - **单图集自动分页、可启用 NPOT 与双模式坐标配置**：预定导出为一个图集（默认单张上限 `2048 px`，超出单张上限时自动拆分为多张图集图片 `atlas_0.png`、`atlas_1.png` ...），切片间距默认 `0 px`；提供独立的「共用坐标配置 (`atlasSingleMetadata`)」开关（默认开启：所有图集图片共用单个坐标文件 `atlas.json` / `atlas.atlas`；关闭：每张图集图片各自生成独立坐标文件 `atlas_0.json` / `atlas_0.atlas`），以及独立的「启用 NPOT」开关控制图集是否采用非 2 的幂次方紧凑尺寸（关闭则对齐 2 的幂次方 POT），并支持切换单张上限（`1024 / 2048 / 4096 px`）、切片间距（`0 / 2 / 4 px`）及描述文件格式（`JSON` / `libGDX .atlas`），自动清理散图残留与同步写入 `res.js` 及 `UIExportManifest.atlasFiles`。
+  - **二元编码格式体系 (`UIExportFormat`) 与统一合包规则**（默认导出路径统一归入 `build/assets/{gameDir}/`，与 `res.js` 同目录）：
+    - **导出合包规则**：
+      - **根文件夹下页面**：按所属顶级根文件夹名合并打包为 `{rootFolderName}.{ext}`（如 `init.json` / `init.bin`、`common.json` / `common.bin`）；
+      - **根目录页面**：根目录下的全部页面（`folderId == null`）合并打包为 `{projectName}.{ext}`；
+      - **包结构契约**：所有导出包结构高度统一，均内含 `layouts`（页面定义字典，键为 `pageId`，值为页面完整布局树）与内嵌 `atlas`（若有图集坐标定义）；
+      - **组件依赖引用**：凡引用了其他界面的组件实例（`targetPageId != null`），统一输出纯页面 ID（`"src": "{targetPageId}"`，精确命中 `UIFactory.registeredConfigs`），运行时由 UIFactory 自动递归解析实例化，实现完美的组件解耦；
+      - **资源清单同步**：导出完成后同步将全部布局包与图集/切片资源以 `{gameDir}/...` 相对路径写入 `build/assets/{gameDir}/res.js`。
+    - **二元编码格式**：
+      1. **明文 JSON 格式 (`PLAIN_JSON`，开发期推荐)**：导出为明文 JSON 包（`{rootFolderName}.json` 或 `{projectName}.json`）；
+      2. **二进制压缩格式 (`BINARY`，生产期高压)**：对每个合包采用与 TypeScriptLib `bundle-layouts.js` 完全对齐的无头 `Raw Deflate + AES-256-ECB` 格式，输出 `{name}.bin`，体积缩减 95%；支持通过 `UIExportConfig.binaryCompress` 与 `binaryEncrypt` 按需独立控制压缩与加密开关（下游 `UIFactoryLoader.parsePayload` 自动识别明文、仅压缩、仅加密、压缩+加密 4 种载荷组合）。
+  - **统一图集打包导出与单图纹理集策略 (`AtlasPackerService` & `AssetAtlasExportMode`)**：
+    - **默认统一按图集导出**：彻底删除全局 `packAtlas` 开关，图集打包作为系统默认唯一标准流水线自动执行；
+    - 基于 `commonMain` 纯 Kotlin 零依赖 `MaxRectsBinPacker` 算法与项目内置 `org.jetbrains.skia` 离屏合成引擎（`AtlasPackerService`），将切片素材自动合成为透明 PNG 图集（`atlas_0.png` 等）并内嵌图集坐标；
+    - **尺寸与边界选项**：在「项目配置」弹窗的纹理集设置区块（`AtlasExportConfigSection`）中支持微调：最大尺寸 Chip 按钮组支持 `256 / 512 / 1024 / 2048 / 4096 / 8192 px`（默认 `2048 px`），尺寸选项为紧凑 2 项 Chip 切换「不限制 (NPOT)」/「2 的幂次方 (POT)」，保留「超出后自动分页」「正方形」「允许旋转」「裁剪图片边缘空白」与切片间距（`0 / 2 / 4 px`）；
+    - **坐标描述输出契约**：不再单独导出 `atlas.json` / `atlas.atlas` 或每页独立描述文件；对齐 `UIFactory_AI_UI_Creation_Guide.md` §8.1 唯一格式，以 `Record<string, Record<string, IAtlasFrame>>` 直接内嵌至导出合包根节点的 `atlas` 字段（再按 `PLAIN_JSON` / `BINARY` 输出 `.json` / `.bin`）。未裁切帧省略 `spriteSourceSize` 与 `sourceSize`，未旋转帧省略 `rotated`；导出后自动清理散图残留并同步写入 `res.js` 及 `UIExportManifest.atlasFiles`；
+    - **单图高级纹理集策略配置**：对于素材库中的单张图片，可在图像高级编辑器（`UIStudioImageEditorDialog`）的「纹理集」下拉中精准配置导出策略：
+      - `默认`：默认策略，打入工程默认图集；
+      - `单独`：作为独立切片散图导出，不合入任何图集；
+      - `单独(NPOT)`：作为独立散图导出，且强制保持非 2 的幂次方 NPOT 原始尺寸；
+      - `0: 默认` 及现有图集分组名：将该切片定向分配至指定名称的图集分组（不含 `单独(4的倍数)`）；
+      - 由底层模型 `AssetAtlasExportMode`（`DEFAULT` / `STANDALONE` / `STANDALONE_NPOT` / `ASSIGNED`）与 `atlasGroup` 驱动。
   - **动态编译写入 `build/config.js` 防 404 按需加载与尺寸同步**：每次导出完成后，自动将本次实际导出的 `mainPageId`、`mainBundleUrl`、`mainLayoutKey`、`standalonePages`、`folderBundles` 与 `init` 预加载项写入游戏工程 `build/config.js`（同时同步 `window.gameConfig` 的 `gameWidth`/`gameHeight` 及 `forge-game.json` 的 `canvasWidth`/`canvasHeight` 为当前有效主页面尺寸），游戏端 `{Game}Starter` 与 `{Game}Scene` 启动时直接读取 `window.__uiforgeExported.mainBundleUrl` 与 `mainLayoutKey` 零猜测加载主场景，彻底杜绝回退误加载其他页面或未导出包导致的 404 报错。
 - **游戏端入口纯数据驱动 (`Main.ts` & `GameScene.ts`)**：
   - 彻底废除 `import { layoutConfig } from "./ui/layoutConfig"` 与官方 `.fui` 二进制包（`UIPackage`、`//common/*`、`//gameCommon/*`、`ui://`、`bindView`、`insertExtUrl`、`createView`）硬编码；
