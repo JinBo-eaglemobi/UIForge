@@ -360,37 +360,10 @@ fun UIStudioViewsPanel(
                             } else false
                         }
                         Key.A -> {
+                            // visibleViewTreeKeys 仅在面板内部由搜索状态与树节点动态计算，保留视图树局部全选
                             if ((keyEvent.isCtrlPressed || keyEvent.isMetaPressed) && !keyEvent.isShiftPressed && !keyEvent.isAltPressed) {
                                 viewModel.pageManager.selectAllViewTreeItems(visibleViewTreeKeys)
                                 true
-                            } else false
-                        }
-                        Key.F2 -> {
-                            if (!hasModifier) {
-                                if (totalSelectedCount == 1 && state.selectedViewFolderIds.size == 1) {
-                                    val targetFolderId = state.selectedViewFolderIds.single()
-                                    val folder = allFolders.find { it.id == targetFolderId }
-                                    if (folder != null) {
-                                        viewModel.pageManager.startRenameViewFolder(folder)
-                                        true
-                                    } else false
-                                } else {
-                                    val targetId = state.selectedViewIds.singleOrNull() ?: state.currentViewId
-                                    val currentPage = allPages.find { it.id == targetId }
-                                    if (currentPage != null) {
-                                        viewModel.canvasEditor.startRenameView(currentPage)
-                                        true
-                                    } else false
-                                }
-                            } else false
-                        }
-                        Key.Delete -> {
-                            if (!hasModifier) {
-                                val isViewsRootActive = state.expandedViewFolderIds.contains(SYSTEM_VIEWS_FOLDER_ID)
-                                if (isViewsRootActive && totalSelectedCount > 0) {
-                                    viewModel.pageManager.requestDeleteViewSelection(state.selectedViewIds, state.selectedViewFolderIds)
-                                    true
-                                } else false
                             } else false
                         }
                         else -> false

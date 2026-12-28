@@ -90,6 +90,24 @@
     <string name="shortcut_copy">Copy</string>
     <string name="shortcut_paste">Paste</string>
     <string name="shortcut_cut">Cut</string>
+    <string name="shortcut_duplicate">Duplicate Layer</string>
+    <string name="shortcut_select_all">Select All</string>
+    <string name="shortcut_toggle_transform">Toggle Transform Handles</string>
+    <string name="shortcut_move_up">Nudge Up</string>
+    <string name="shortcut_move_up_fast">Nudge Up Fast</string>
+    <string name="shortcut_move_down">Nudge Down</string>
+    <string name="shortcut_move_down_fast">Nudge Down Fast</string>
+    <string name="shortcut_move_left">Nudge Left</string>
+    <string name="shortcut_move_left_fast">Nudge Left Fast</string>
+    <string name="shortcut_move_right">Nudge Right</string>
+    <string name="shortcut_move_right_fast">Nudge Right Fast</string>
+    <string name="shortcut_conflict_warning">Conflicts with %1$s</string>
+    <string name="shortcut_reset_default">Reset</string>
+    <string name="shortcut_reset_all_defaults">Reset All Defaults</string>
+    <string name="shortcut_group_history">History</string>
+    <string name="shortcut_group_file">File &amp; Project</string>
+    <string name="shortcut_group_edit">Edit &amp; Layer</string>
+    <string name="shortcut_group_view_and_nudge">Tools &amp; Nudge</string>
 
     <!-- New Internationalized Strings -->
     <string name="screen_home">Home</string>

@@ -1,6 +1,8 @@
 package com.uiforge.ui.dialog.system.settings.component
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -11,11 +13,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import uiforge.composeapp.generated.resources.*
 import com.uiforge.model.app.ShortcutAction
+import com.uiforge.ui.component.AppIconButton
+import com.uiforge.ui.component.AppIconButtonTier
+import com.uiforge.ui.component.AppIconButtonVariant
 import com.uiforge.ui.component.SelectAllOutlinedTextField
 import com.uiforge.ui.theme.LocalAppSpacing
+import com.uiforge.utils.ShortcutUtils
 import org.jetbrains.compose.resources.stringResource
+import uiforge.composeapp.generated.resources.*
 
 /**
  * 快捷键高密度流线行项组件 (ShortcutSettingRow)。
@@ -35,23 +41,42 @@ fun ShortcutSettingRow(
     var editingKey by remember(currentKey) { mutableStateOf(currentKey) }
     val spacing = LocalAppSpacing.current
 
-    val labelStr = when (action) {
-        ShortcutAction.UNDO -> stringResource(Res.string.shortcut_undo)
-        ShortcutAction.REDO -> stringResource(Res.string.shortcut_redo)
-        ShortcutAction.SAVE -> stringResource(Res.string.shortcut_save)
-        ShortcutAction.RENAME -> stringResource(Res.string.shortcut_rename)
-        ShortcutAction.DELETE -> stringResource(Res.string.shortcut_delete)
-        ShortcutAction.COPY -> stringResource(Res.string.shortcut_copy)
-        ShortcutAction.PASTE -> stringResource(Res.string.shortcut_paste)
-        ShortcutAction.CUT -> stringResource(Res.string.shortcut_cut)
-        else -> action.label
+    val actionLabels = mapOf(
+        ShortcutAction.UNDO to stringResource(Res.string.shortcut_undo),
+        ShortcutAction.REDO to stringResource(Res.string.shortcut_redo),
+        ShortcutAction.SAVE to stringResource(Res.string.shortcut_save),
+        ShortcutAction.COPY to stringResource(Res.string.shortcut_copy),
+        ShortcutAction.PASTE to stringResource(Res.string.shortcut_paste),
+        ShortcutAction.CUT to stringResource(Res.string.shortcut_cut),
+        ShortcutAction.DUPLICATE to stringResource(Res.string.shortcut_duplicate),
+        ShortcutAction.SELECT_ALL to stringResource(Res.string.shortcut_select_all),
+        ShortcutAction.RENAME to stringResource(Res.string.shortcut_rename),
+        ShortcutAction.DELETE to stringResource(Res.string.shortcut_delete),
+        ShortcutAction.TOGGLE_TRANSFORM to stringResource(Res.string.shortcut_toggle_transform),
+        ShortcutAction.MOVE_UP to stringResource(Res.string.shortcut_move_up),
+        ShortcutAction.MOVE_UP_FAST to stringResource(Res.string.shortcut_move_up_fast),
+        ShortcutAction.MOVE_DOWN to stringResource(Res.string.shortcut_move_down),
+        ShortcutAction.MOVE_DOWN_FAST to stringResource(Res.string.shortcut_move_down_fast),
+        ShortcutAction.MOVE_LEFT to stringResource(Res.string.shortcut_move_left),
+        ShortcutAction.MOVE_LEFT_FAST to stringResource(Res.string.shortcut_move_left_fast),
+        ShortcutAction.MOVE_RIGHT to stringResource(Res.string.shortcut_move_right),
+        ShortcutAction.MOVE_RIGHT_FAST to stringResource(Res.string.shortcut_move_right_fast)
+    )
+
+    val labelStr = actionLabels[action] ?: action.label
+
+    val conflicts = if (editingKey.isNotBlank()) {
+        ShortcutUtils.findConflicts(action, editingKey, globalShortcuts)
+    } else {
+        emptyList()
     }
+    val hasConflict = conflicts.isNotEmpty()
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -76,18 +101,56 @@ fun ShortcutSettingRow(
                 )
             }
 
-            SelectAllOutlinedTextField(
-                value = editingKey,
-                onValueChange = {
-                    editingKey = it
-                    onSave(it)
-                },
-                modifier = Modifier.width(120.dp).height(26.dp),
-                textStyle = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
+            ) {
+                SelectAllOutlinedTextField(
+                    value = editingKey,
+                    onValueChange = { newValue ->
+                        editingKey = newValue
+                        if (newValue.isNotBlank()) {
+                            val normalized = ShortcutUtils.normalizeShortcut(newValue)
+                            if (normalized.isNotBlank()) {
+                                onSave(normalized)
+                            }
+                        }
+                    },
+                    modifier = Modifier.width(120.dp).height(26.dp),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        color = if (hasConflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                    ),
+                    singleLine = true
+                )
+
+                if (editingKey != action.defaultKey) {
+                    AppIconButton(
+                        imageVector = Icons.Default.RestartAlt,
+                        tooltip = stringResource(Res.string.shortcut_reset_default),
+                        tier = AppIconButtonTier.COMPACT,
+                        variant = AppIconButtonVariant.GHOST,
+                        onClick = {
+                            editingKey = action.defaultKey
+                            onSave(action.defaultKey)
+                        }
+                    )
+                }
+            }
+        }
+
+        if (hasConflict) {
+            val conflictNames = conflicts.joinToString(", ") { item ->
+                item.let { actionLabels[it] } ?: item.toString()
+            }
+            Text(
+                text = stringResource(Res.string.shortcut_conflict_warning, conflictNames),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = MaterialTheme.colorScheme.error,
+                    fontSize = 10.sp
                 ),
-                singleLine = true
+                modifier = Modifier.padding(start = spacing.extraSmall, bottom = 4.dp)
             )
         }
 

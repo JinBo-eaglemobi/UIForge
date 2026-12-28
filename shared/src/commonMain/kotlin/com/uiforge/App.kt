@@ -49,6 +49,7 @@ import com.uiforge.manager.EnvironmentCacheManager
 import com.uiforge.manager.GameProjectManager
 import com.uiforge.model.app.AppScreen
 import com.uiforge.model.app.SettingCategory
+import com.uiforge.model.app.ShortcutAction
 import com.uiforge.model.app.UpdateStatus
 import com.uiforge.model.gameproject.GameProjectInfo
 import com.uiforge.service.AIGenerationService
@@ -464,9 +465,18 @@ fun App(typography: Typography? = null) {
                                 }
                                 // 沙盒隔离页面下屏蔽全局工程快捷键，彻底杜绝误触发保存/撤销/编译等主工程状态变更
                                 if (globalState.currentScreen != AppScreen.EXTERNAL_SANDBOX) {
-                                    // 全局快捷键处理
-                                    globalState.shortcuts.forEach { (action, shortcut) ->
-                                        if (ShortcutUtils.isMatch(event, shortcut)) {
+                                    // 全局快捷键处理（覆盖未在自定义映射中的默认枚举项）
+                                    ShortcutAction.entries.forEach { action ->
+                                        if (focusCoordinator.isTextInputActive && !action.allowInTextInput) {
+                                            return@forEach
+                                        }
+                                        val shortcut = globalState.shortcuts[action] ?: action.defaultKey
+                                        val fallbackKeys = if (ShortcutUtils.normalizeShortcut(shortcut) == ShortcutUtils.normalizeShortcut(action.defaultKey)) {
+                                            action.fallbackKeys
+                                        } else {
+                                            emptyList()
+                                        }
+                                        if (ShortcutUtils.isMatchAction(event, shortcut, fallbackKeys)) {
                                             appViewModel.dispatchShortcutEvent(action)
                                             return@onKeyEvent true
                                         }

@@ -50,10 +50,10 @@ fun UIStudioBlockSelectionOverlay(
             val widthPx = widthDp.dp.toPx()
             val heightPx = heightDp.dp.toPx()
 
-            val mainStrokeWidth = (2.2.dp / safeZoom).coerceIn(1.5.dp, 3.5.dp).toPx()
-            val shadowStrokeWidth = mainStrokeWidth + (1.8.dp / safeZoom).coerceIn(1.dp, 2.5.dp).toPx()
+            val mainStrokeWidth = 2f / safeZoom
+            val shadowStrokeWidth = mainStrokeWidth + (1f / safeZoom)
             val handleRadius = (4.5.dp / safeZoom).coerceIn(3.5.dp, 6.5.dp).toPx()
-            val handleStroke = (1.5.dp / safeZoom).coerceIn(1.dp, 2.dp).toPx()
+            val handleStroke = 2f / safeZoom
 
             drawRect(
                 color = shadowColor,

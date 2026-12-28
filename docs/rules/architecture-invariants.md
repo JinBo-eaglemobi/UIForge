@@ -42,3 +42,10 @@ globs: ["shared/**/ui/uistudio/**", "shared/**/model/ui/**", "shared/**/service/
     3. `service/tool/ai/exclusive/`：AI 对话专属轻量工具；
   - **两阶段被动发现**：默认通过 `ToolExposurePolicy.CORE_TOOL_NAMES` 暴露核心工具及 `discover_tools` 元工具，其余业务工具通过 `discover_tools(category, query)` 按需检索后调用。
 - **三级参数可配置架构**：业务关键策略参数（超时、轮询时长、重试次数、批量上限、容差阈值）遵循“调用端显式入参 $\rightarrow$ 配置中心持久化字段（如 `McpConfig` / `ConfigManager` / `UIStudioExportConfig`） $\rightarrow$ 代码层物理安全 Clamp 兜底（如长轮询上限 $\le 45\text{s}$）”。
+
+## 3.4 快捷键管理、分发与校验契约
+- **单一真相源与跨平台保留**：工作台级业务快捷键统一在 `shared/commonMain` 的 `ShortcutAction` + `AppGlobalState.shortcuts` + `ShortcutUtils` 注册，并由 `App.kt` 根容器统一分发；不迁往 `desktopApp`（仅 OS 级全局热键/原生 `MenuBar` 属于桌面壳层）。
+- **严禁页面内双轨硬编码**：`UIStudioScreen`、`UIStudioViewsPanel`、`UIStudioAssetPanel` 等工作台组件严禁重复硬编码与 `ShortcutAction` 重叠的 `onKeyEvent` 分支，确保用户自定义键位后立即生效且不发生旧键误触发或冲突。
+- **统一触发时机 (`KeyDown`)**：常规业务快捷键统一在 `KeyEventType.KeyDown` 触发（包括 `Delete` 删除），禁止单面板独用 `KeyUp` 造成交互割裂。
+- **文本编辑态与沙盒强制放行**：`focusCoordinator.isTextInputActive == true` 时仅允许 `allowInTextInput = true` 的快捷键（如 `SAVE`）穿透，其余编辑/导航/单键动作强制交还给当前文本框；`AppScreen.EXTERNAL_SANDBOX` 沙盒页下屏蔽全局工程快捷键。
+- **局部 `.onPreviewKeyEvent` 豁免白名单**：仅强绑定瞬态 UI 状态的按键允许就近监听（`UIStudioCanvasArea` 的 `Spacebar` 按住/松开抓手、`CommonChatInputBar` 的回车/历史/贴图、模态弹窗/灯箱的 `Esc` 关闭或切图、面板级无修饰 `Esc` 优先取消多选及 `UIStudioViewsPanel` 局部 `Ctrl+A`），平台键位差异统一通过 `org.jetbrains.skiko.hostOs` 判断。

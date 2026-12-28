@@ -247,8 +247,19 @@ fun UIStudioAssetPanel(
             }
             .onKeyEvent { keyEvent ->
                 when {
-                    // Windows 物理 Delete 键约束（严格仅响应 KeyUp，杜绝退格键混淆）
-                    keyEvent.type == KeyEventType.KeyUp && keyEvent.key == Key.Delete -> {
+                    // Delete 键批量删除素材（仅在 KeyDown、无修饰键、非文本输入态且无阻塞弹窗时生效）
+                    keyEvent.type == KeyEventType.KeyDown &&
+                        keyEvent.key == Key.Delete &&
+                        !keyEvent.isCtrlPressed &&
+                        !keyEvent.isMetaPressed &&
+                        !keyEvent.isAltPressed &&
+                        focusCoordinator?.isTextInputActive != true &&
+                        renamingFolderTarget == null &&
+                        renamingAssetTarget == null &&
+                        deletingFolderTarget == null &&
+                        deletingAssetTarget == null &&
+                        !showBatchDeleteConfirm &&
+                        !state.isAiChatDialogVisible -> {
                         if (state.selectedAssetHashes.isNotEmpty()) {
                             showBatchDeleteConfirm = true
                             true

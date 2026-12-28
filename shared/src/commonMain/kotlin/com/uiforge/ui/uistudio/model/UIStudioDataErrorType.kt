@@ -43,5 +43,10 @@ enum class UIStudioDataErrorType {
     /**
      * 统一布局校验器报告的布局警告，WARNING 级
      */
-    LAYOUT_SCHEMA_WARNING
+    LAYOUT_SCHEMA_WARNING,
+
+    /**
+     * 引用图元的 type 与被引用独立页面的 extensionType 不一致
+     */
+    EXTENSION_TYPE_MISMATCH
 }

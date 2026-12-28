@@ -137,6 +137,8 @@ class DiagnoseViewDataTool(
                             "统一布局校验器报告了 Schema/拓扑错误（ERROR），请严格依据报错字段路径与规则说明修正后重新提交 edit_view_layout。"
                         UIStudioDataErrorType.LAYOUT_SCHEMA_WARNING ->
                             "统一布局校验器报告了布局警告（WARNING），AI 应用布局时同样会拒绝含警告的提交；请按提示修正（如确保像素/字号为整数、移除 layout 与 x/y 冲突等）后重试。"
+                        UIStudioDataErrorType.EXTENSION_TYPE_MISMATCH ->
+                            "引用节点的 type 与目标页面 [${err.targetPageId}] 的 extensionType 不一致。请将目标页面的 extensionType 调整为与引用节点匹配的类型（如 BUTTON/LABEL/SCROLL_BAR），或将引用节点的 type 改为与目标页面一致（如 PANEL 对应 COMPONENT）。"
                     })
                 })
             }

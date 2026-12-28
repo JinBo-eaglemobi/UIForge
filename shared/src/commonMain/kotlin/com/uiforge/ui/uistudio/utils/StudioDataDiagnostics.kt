@@ -1,6 +1,7 @@
 package com.uiforge.ui.uistudio.utils
 
 import com.uiforge.model.ui.UIBlockType
+import com.uiforge.model.ui.UIPageExtensionType
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioNestingContract
 import com.uiforge.model.ui.UIStudioPage
@@ -26,7 +27,7 @@ object StudioDataDiagnostics {
         if (project == null) return emptyList()
 
         val pages = project.studioPages
-        val pageIds = pages.map { it.id }.toSet()
+        val pagesById = pages.associateBy { it.id }
         val errors = mutableListOf<UIStudioDataError>()
 
         fun scanBlock(block: UIStudioBlock, page: UIStudioPage, parentPath: String) {
@@ -35,7 +36,7 @@ object StudioDataDiagnostics {
 
             if (!targetId.isNullOrBlank()) {
                 // 1. 检查引用的目标页面是否存在
-                if (!pageIds.contains(targetId)) {
+                if (!pagesById.containsKey(targetId)) {
                     errors.add(
                         UIStudioDataError(
                             pageId = page.id,
@@ -46,6 +47,30 @@ object StudioDataDiagnostics {
                             message = "视图「${page.id}」中的组件「$currentPath」引用的目标页面「$targetId」在工程中不存在"
                         )
                     )
+                } else {
+                    val targetPage = pagesById.getValue(targetId)
+                    val expectedExt: UIPageExtensionType? = when (block.type) {
+                        UIBlockType.COMPONENT -> UIPageExtensionType.PANEL
+                        UIBlockType.BUTTON -> UIPageExtensionType.BUTTON
+                        UIBlockType.LABEL -> UIPageExtensionType.LABEL
+                        UIBlockType.PROGRESS_BAR -> UIPageExtensionType.PROGRESS_BAR
+                        UIBlockType.SCROLL_BAR -> UIPageExtensionType.SCROLL_BAR
+                        UIBlockType.SLIDER -> UIPageExtensionType.SLIDER
+                        UIBlockType.COMBO_BOX -> UIPageExtensionType.COMBO_BOX
+                        else -> null
+                    }
+                    if (expectedExt != null && targetPage.extensionType != expectedExt) {
+                        errors.add(
+                            UIStudioDataError(
+                                pageId = page.id,
+                                pageName = page.id,
+                                blockId = block.id,
+                                targetPageId = targetId,
+                                errorType = UIStudioDataErrorType.EXTENSION_TYPE_MISMATCH,
+                                message = "视图「${page.id}」中的引用组件「$currentPath」类型为 ${block.type.name}，但目标页面「$targetId」的 extensionType 为 ${targetPage.extensionType.name}（预期 ${expectedExt.name}）"
+                            )
+                        )
+                    }
                 }
 
                 // 2. 检查引用图元是否包含了冗余历史 children（含 LIST 静态 children）

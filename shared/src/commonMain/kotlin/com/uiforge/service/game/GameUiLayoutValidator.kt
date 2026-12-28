@@ -437,6 +437,7 @@ object GameUiLayoutValidator {
             if (elements != null) {
                 val isListOrTemplate = type == "list" || type == "tree"
                 val nodeHasSrc = !node["src"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()
+                val hasItemTemplate = isListOrTemplate && !node["defaultItem"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()
                 elements.forEachIndexed { idx, childEl ->
                     val childObj = childEl as? JsonObject ?: return@forEachIndexed
                     val childScope = if (isListOrTemplate) "$scopeKey::list_${id ?: idx}[$idx]" else scopeKey
@@ -445,7 +446,7 @@ object GameUiLayoutValidator {
                         path = "$path.elements[$idx]",
                         isRoot = false,
                         scopeKey = childScope,
-                        parentHasSrc = nodeHasSrc
+                        parentHasSrc = nodeHasSrc || hasItemTemplate
                     )
                 }
             }

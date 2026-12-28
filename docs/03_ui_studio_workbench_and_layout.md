@@ -104,7 +104,7 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
 ### 4. 素材库 PC 端多选交互与批量管理 (AssetPanel)
 - **标准修饰键与快捷键多选/取消**：支持常规单击（单选）、`Ctrl/Cmd + 单击`（追加/反选）、`Shift + 单击`（区间范围连续多选）、`Ctrl/Cmd + A` 全选与 `Esc` 一键取消选中；`Esc` 通过「面板本级 `onKeyEvent` → `UIStudioScreen.Scaffold` → `AppFocusCoordinator.escapeFallbackHandler` 根容器兜底」三层链路保障任意非文本焦点下均可即时清除选中状态；
 - **标题栏右侧原位批量操作栏 (`UIStudioAssetBatchBar`)**：多选（>1）时保持标题栏左侧图标、标题与总数徽章不动，直接将标题栏右侧常规工具按钮组原位替换为紧凑内联批量操作条（`AppShapes.small`、`spacing.inspectorFieldHeight`），展示已选 N 项徽章、全选、取消多选（`Esc`）与批量删除按钮，彻底避免列表纵向抖动；
-- **Windows 物理键盘 Delete 极速删除**：焦点位于素材面板时，按下物理 `Key.Delete` 键一键唤起批量删除二次确认弹窗；
+- **统一收敛快捷键 (`Delete` / `F2`) 与作用域联动**：物理按键 `Delete` 与 `F2` 已统一收敛为全局 `ShortcutAction.DELETE` / `ShortcutAction.RENAME` 在 `KeyDown` 时刻分发，并与 `UIStudioFocusArea` 作用域精准对齐：当焦点位于素材面板（`ASSET_LIBRARY`）时，按下 `Delete` 唤起素材批量删除二次确认弹窗；当焦点位于画布（`CANVAS`）或图层树（`HIERARCHY`）时，按下 `Delete` 触发图元删除、按下 `F2` 触发节点原位重命名；在任意文本输入态（`isTextInputActive == true`）下强制放行给文本输入控件，避免误触；
 - **专属右键多选上下文菜单与光标跟随锚定**：在素材文件夹或素材切片上右键时，弹出菜单通过 `CursorMenuAnchor` 跟随鼠标点击坐标就近弹出，点击行尾 `MoreVert` 按钮时锚定于按钮下方；在已多选素材上右键保留多选集合并弹出批量操作菜单，支持批量彻底删除、批量跨文件夹移动（`moveAssetsToFolder`）、全选与取消选择；
 - **图层层级树类型图标、工具栏对齐、共用右键/双击、在库中定位与页面扩展类型 (`UIStudioHierarchyPanel`、`UIStudioHierarchyItem`、`UIStudioBlockActions`、`ReplaceBlockDialog` & `UIStudioMainViewInspector`)**：图层层级面板顶部搜索栏右侧「一键全部锁定/解锁」与「一键全部显示/隐藏」图标均递归扫描全层级子树（含嵌套 `children`）计算状态，并在眼睛图标后追加与下方行末 `MoreVert`（`20.dp`）严格等宽的 `20.dp` 占位 `Spacer`，确保顶部锁与眼睛与下方每行 `UIStudioHierarchyItem` 中的锁与眼睛垂直对齐；图层层级节点左侧统一显示组件类型图标（`block.type.getIcon()`，不再直接覆盖原图缩略图，使 `IMAGE` 与 `LOADER` 等类型一目了然）；图层树与中间渲染画布通过公共组件 `UIStudioBlockActions.kt` 共用同一套双击处理（`handleUIBlockDoubleClick`：支持打开引用子页面、`LIST.defaultItem` 子项页以及 `IMAGE` 图元双击打开 `UIStudioImageEditorDialog`）与上下文右键菜单（`UIBlockContextMenuContent`：包含「打开关联页面」「在库中定位」「转换成组件」「替换」「重命名」「锁定/解锁」「隐藏/显示」「置顶」「置底」「复制 ID」「删除」等），画布右键自动区分拖拽平移与纯点击弹出并跟随光标定位；点击「在库中定位」自动展开左侧栏及「资源」根手风琴、逐级展开祖先文件夹、选中目标切片并平滑滚动定位到该资源；页面扩展组件类型（默认 `panel` 即「(无)」，可选 `button`/`label`/`progressbar`/`scrollbar`/`slider`/`combobox`）在右侧「视图页面属性」检查器的「组件类型」下拉框中设置；右侧图层「组件属性」面板中的「组件类型」一律只读展示（`enabled = false`）；
 - **画布选中图元临时置顶开关**：全局通用设置新增「画布选中图元时临时置顶显示」（`BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS`，默认关闭 `false`），关闭时画布选中图元严格遵循原有图层 Z-Order 渲染而不临时压盖上层组件；开启时方才将选中图元临时提升至最顶层展示。
@@ -127,6 +127,33 @@ UI Studio 独立工作台是 UI Forge 针对现代游戏 UI 切片资产拼合�
   - 支持鼠标右键拖动、中键拖动、「按住空格键 + 左键/触控板双击拖动」，以及 **「`H` 键 / 工具栏 `PanTool` 抓手开关」切换模式**（点按切换后无需按住任何键盘按键，即可直接用触控板双击拖动或左键拖动整个画布，再按 `H` / `V` / `Esc` 退出，彻底绕开 Windows 精确式触控板打字防误触限制）；全部平移手势均在 `PointerEventPass.Initial` 原生帧流中完成 `Press -> Move -> Release`（含 `isSpaceDragging` 锁存与事件全消费），避免与图元点击、双击或拖拽冲突；
   - 通过全局 `LocalAppFocusCoordinator` 管理非文本持焦令牌（`activeNonTextFocusOwner`）、`InterceptPlatformTextInput` 全局文本输入会话计数（`isTextInputActive`）与画布抓手转发处理器（`spacebarHandler`）：仅当焦点未落在受控非文本画布/面板上时 `App` 根容器才主动收回文本框焦点，确保按住空格或点按 `H`/`V`/`Esc` 在焦点位于顶部栏/按钮/选项卡时均能可靠响应，同时在属性输入框、搜索框与 AI 对话框等文本输入焦点下绝不拦截输入；应用窗口切后台失焦、进入重命名/模态弹窗或激活文本输入时自动归零临时空格抓手状态。
   - **抓手链路关键状态日志 (`SpacePan`)**：过滤 `KeyEventType.Unknown` / 连续重复 `KeyDown` 噪音，仅在空格/抓手状态跃迁或抓手拖拽起始点记录精简的 `SpacePan` 调试日志，兼顾问题排查与日志可读性。
+- **UI Studio 统一快捷键一览表**：
+  工作台业务快捷键全部收敛至 `shared/commonMain` 由 `ShortcutAction` 与 `App.kt` 统一管理（支持在「系统设置 → 快捷键」中自定义），常规动作统一于 `KeyDown` 触发；强绑定瞬态 UI 状态的交互键通过局部白名单豁免监听：
+
+  | 分组 | 动作名称 / 枚举标识 | 默认键位 | 触发时机与作用域 | 说明 |
+  | :--- | :--- | :--- | :--- | :--- |
+  | **历史记录** | 撤销 (`UNDO`) | `Ctrl+Z` (`Cmd+Z`) | `KeyDown` / 全局非文本输入态 | 回退画布与页面编辑快照 |
+  | **历史记录** | 重做 (`REDO`) | `Ctrl+Y` (`Cmd+Shift+Z`) | `KeyDown` / 全局非文本输入态 | 前进重做画布与页面编辑快照 |
+  | **工程文件** | 保存项目 (`SAVE`) | `Ctrl+S` (`Cmd+S`) | `KeyDown` / 全局（允许文本输入态穿透） | 保存工程数据并原子刷盘 |
+  | **编辑与图层** | 复制图层 (`COPY`) | `Ctrl+C` (`Cmd+C`) | `KeyDown` / 画布/图层树选中图元 | 复制当前选中图元至剪贴板 |
+  | **编辑与图层** | 粘贴图层 (`PASTE`) | `Ctrl+V` (`Cmd+V`) | `KeyDown` / 全局非文本输入态 | 粘贴剪贴板图元到当前页面 |
+  | **编辑与图层** | 剪切图层 (`CUT`) | `Ctrl+X` (`Cmd+X`) | `KeyDown` / 画布/图层树选中图元 | 剪切当前选中图元至剪贴板 |
+  | **编辑与图层** | 克隆图层 (`DUPLICATE`) | `Ctrl+D` (`Cmd+D`) | `KeyDown` / 画布/图层树选中图元 | 原位克隆当前选中图元 |
+  | **编辑与图层** | 全选图层 (`SELECT_ALL`) | `Ctrl+A` (`Cmd+A`) | `KeyDown` / 画布/图层树 | 选中当前页面直接作用域全部图元 |
+  | **编辑与图层** | 重命名图层 (`RENAME`) | `F2` | `KeyDown` / 图层树或素材库选中项 | 激活当前图元或素材的原位重命名输入框 |
+  | **编辑与图层** | 删除图层 (`DELETE`) | `Delete` (`Backspace` on Mac) | `KeyDown` / 依 `UIStudioFocusArea` 作用域 | 选中图元直接删除 / 素材面板唤起二次确认弹窗 |
+  | **编辑与图层** | 切换变换手柄 (`TOGGLE_TRANSFORM`) | `T` | `KeyDown` / 画布选中图元 | 切换 8 向拉伸手柄与尺寸 HUD 药丸显隐 |
+  | **8向微调** | 向上微调 1px (`MOVE_UP`) | `Up` | `KeyDown` / 画布选中图元 | 沿 Y 轴向上移动 1 像素 |
+  | **8向微调** | 向上快移 10px (`MOVE_UP_FAST`) | `Shift+Up` | `KeyDown` / 画布选中图元 | 沿 Y 轴向上快速移动 10 像素 |
+  | **8向微调** | 向下微调 1px (`MOVE_DOWN`) | `Down` | `KeyDown` / 画布选中图元 | 沿 Y 轴向下移动 1 像素 |
+  | **8向微调** | 向下快移 10px (`MOVE_DOWN_FAST`) | `Shift+Down` | `KeyDown` / 画布选中图元 | 沿 Y 轴向下快速移动 10 像素 |
+  | **8向微调** | 向左微调 1px (`MOVE_LEFT`) | `Left` | `KeyDown` / 画布选中图元 | 沿 X 轴向左移动 1 像素 |
+  | **8向微调** | 向左快移 10px (`MOVE_LEFT_FAST`) | `Shift+Left` | `KeyDown` / 画布选中图元 | 沿 X 轴向左快速移动 10 像素 |
+  | **8向微调** | 向右微调 1px (`MOVE_RIGHT`) | `Right` | `KeyDown` / 画布选中图元 | 沿 X 轴向右移动 1 像素 |
+  | **8向微调** | 向右快移 10px (`MOVE_RIGHT_FAST`) | `Shift+Right` | `KeyDown` / 画布选中图元 | 沿 X 轴向右快速移动 10 像素 |
+  | **局部豁免** | 临时平移抓手 | `Spacebar` (长按) | `KeyDown`/`KeyUp` 瞬态监听 | 按住空格键临时切抓手，配合鼠标左键/触控板拖动画布 |
+  | **局部豁免** | 点按抓手模式切换 | `H` / `V` | `KeyDown` / 无修饰键点按 | 点按 `H` 开启/退出抓手模式，按 `V` 或 `Esc` 退出 |
+  | **局部豁免** | 取消与退出 | `Escape` | `KeyDown` / 三层级联兜底 | 优先退出手柄变换/退出抓手/取消多选/关闭弹窗灯箱 |
 
 ### 6. 右侧动态属性检查器 (PropertyPanel) 与工业流线排版体系
 - **100% 纵向全高舒展视口与单一工业流线风 (STUDIO_COMPACT)**：

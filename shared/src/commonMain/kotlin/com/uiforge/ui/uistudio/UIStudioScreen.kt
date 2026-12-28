@@ -32,8 +32,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import org.jetbrains.skiko.OS
-import org.jetbrains.skiko.hostOs
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.screen_ui_studio
 
@@ -309,17 +307,24 @@ fun UIStudioScreen(
                 ShortcutAction.COPY -> viewModel.canvasEditor.copySelectedBlock()
                 ShortcutAction.PASTE -> viewModel.canvasEditor.pasteBlock(templateRepository)
                 ShortcutAction.CUT -> viewModel.canvasEditor.cutSelectedBlock(templateRepository)
+                ShortcutAction.DUPLICATE -> {
+                    if (viewModel.state.selectedBlockId != null) {
+                        viewModel.canvasEditor.duplicateSelectedBlock(templateRepository)
+                    }
+                }
                 ShortcutAction.DELETE -> {
                     val s = viewModel.state
                     val isSafe = s.renamingBlockId == null && s.renamingView == null && s.renamingViewFolder == null &&
-                        s.deletingView == null && s.deletingViewIds.isEmpty() && s.deletingViewFolder == null
+                        s.deletingView == null && s.deletingViewIds.isEmpty() && s.deletingViewFolder == null &&
+                        s.deletingViewFolderIds.isEmpty() && !s.isAiChatDialogVisible
                     if (isSafe) {
                         when (s.activeFocusArea) {
                             UIStudioFocusArea.VIEWS_PANEL -> {
-                                if (s.selectedViewIds.size > 1) {
-                                    viewModel.pageManager.requestDeleteViews(s.selectedViewIds)
+                                val totalSelected = s.selectedViewIds.size + s.selectedViewFolderIds.size
+                                if (totalSelected > 0) {
+                                    viewModel.pageManager.requestDeleteViewSelection(s.selectedViewIds, s.selectedViewFolderIds)
                                 } else {
-                                    val targetId = s.selectedViewIds.singleOrNull() ?: s.currentViewId
+                                    val targetId = s.currentViewId
                                     s.project?.studioPages?.find { it.id == targetId }?.let {
                                         viewModel.pageManager.requestDeleteView(it)
                                     }
@@ -334,17 +339,85 @@ fun UIStudioScreen(
                         }
                     }
                 }
-                ShortcutAction.MOVE_UP -> viewModel.canvasEditor.nudgeSelectedBlock(0f, -1f)
-                ShortcutAction.MOVE_UP_FAST -> viewModel.canvasEditor.nudgeSelectedBlock(0f, -10f)
-                ShortcutAction.MOVE_DOWN -> viewModel.canvasEditor.nudgeSelectedBlock(0f, 1f)
-                ShortcutAction.MOVE_DOWN_FAST -> viewModel.canvasEditor.nudgeSelectedBlock(0f, 10f)
-                ShortcutAction.MOVE_LEFT -> viewModel.canvasEditor.nudgeSelectedBlock(-1f, 0f)
-                ShortcutAction.MOVE_LEFT_FAST -> viewModel.canvasEditor.nudgeSelectedBlock(-10f, 0f)
-                ShortcutAction.MOVE_RIGHT -> viewModel.canvasEditor.nudgeSelectedBlock(1f, 0f)
-                ShortcutAction.MOVE_RIGHT_FAST -> viewModel.canvasEditor.nudgeSelectedBlock(10f, 0f)
                 ShortcutAction.RENAME -> {
-                    val selId = viewModel.state.selectedBlockId
-                    if (selId != null) viewModel.canvasEditor.startRenameBlock(selId)
+                    val s = viewModel.state
+                    val isSafe = s.renamingBlockId == null && s.renamingView == null && s.renamingViewFolder == null &&
+                        s.deletingView == null && s.deletingViewIds.isEmpty() && s.deletingViewFolder == null &&
+                        s.deletingViewFolderIds.isEmpty() && !s.isAiChatDialogVisible
+                    if (isSafe) {
+                        when (s.activeFocusArea) {
+                            UIStudioFocusArea.VIEWS_PANEL -> {
+                                val totalSelected = s.selectedViewIds.size + s.selectedViewFolderIds.size
+                                if (totalSelected == 1 && s.selectedViewFolderIds.size == 1) {
+                                    val targetFolderId = s.selectedViewFolderIds.single()
+                                    val folder = s.project?.studioViewFolders?.find { it.id == targetFolderId }
+                                    if (folder != null) {
+                                        viewModel.pageManager.startRenameViewFolder(folder)
+                                    }
+                                } else {
+                                    val targetId = s.selectedViewIds.singleOrNull() ?: s.currentViewId
+                                    val page = s.project?.studioPages?.find { it.id == targetId }
+                                    if (page != null) {
+                                        viewModel.canvasEditor.startRenameView(page)
+                                    }
+                                }
+                            }
+                            UIStudioFocusArea.CANVAS_OR_HIERARCHY -> {
+                                s.selectedBlockId?.let { viewModel.canvasEditor.startRenameBlock(it) }
+                            }
+                            UIStudioFocusArea.ASSET_PANEL -> {
+                                // 素材面板暂不通过全局快捷键触发重命名
+                            }
+                        }
+                    }
+                }
+                ShortcutAction.SELECT_ALL -> {
+                    // 视图树全选（Ctrl+A）由 UIStudioViewsPanel 依据内部动态 visibleViewTreeKeys 局部消费
+                }
+                ShortcutAction.TOGGLE_TRANSFORM -> {
+                    if (!isRenamingOrModal && viewModel.state.selectedBlockId != null) {
+                        viewModel.canvasEditor.toggleTransformMode()
+                    }
+                }
+                ShortcutAction.MOVE_UP -> {
+                    if (viewModel.state.selectedBlockId != null) {
+                        viewModel.canvasEditor.nudgeSelectedBlock(0f, -1f)
+                    }
+                }
+                ShortcutAction.MOVE_UP_FAST -> {
+                    if (viewModel.state.selectedBlockId != null) {
+                        viewModel.canvasEditor.nudgeSelectedBlock(0f, -10f)
+                    }
+                }
+                ShortcutAction.MOVE_DOWN -> {
+                    if (viewModel.state.selectedBlockId != null) {
+                        viewModel.canvasEditor.nudgeSelectedBlock(0f, 1f)
+                    }
+                }
+                ShortcutAction.MOVE_DOWN_FAST -> {
+                    if (viewModel.state.selectedBlockId != null) {
+                        viewModel.canvasEditor.nudgeSelectedBlock(0f, 10f)
+                    }
+                }
+                ShortcutAction.MOVE_LEFT -> {
+                    if (viewModel.state.selectedBlockId != null) {
+                        viewModel.canvasEditor.nudgeSelectedBlock(-1f, 0f)
+                    }
+                }
+                ShortcutAction.MOVE_LEFT_FAST -> {
+                    if (viewModel.state.selectedBlockId != null) {
+                        viewModel.canvasEditor.nudgeSelectedBlock(-10f, 0f)
+                    }
+                }
+                ShortcutAction.MOVE_RIGHT -> {
+                    if (viewModel.state.selectedBlockId != null) {
+                        viewModel.canvasEditor.nudgeSelectedBlock(1f, 0f)
+                    }
+                }
+                ShortcutAction.MOVE_RIGHT_FAST -> {
+                    if (viewModel.state.selectedBlockId != null) {
+                        viewModel.canvasEditor.nudgeSelectedBlock(10f, 0f)
+                    }
                 }
             }
         }
@@ -383,122 +456,11 @@ fun UIStudioScreen(
             }
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                val isCtrl = event.isCtrlPressed || event.isMetaPressed
-                val isShift = event.isShiftPressed
-                val isMac = hostOs.isMacOS || hostOs == OS.Ios
-                val isDeleteKey = if (isMac) event.key == Key.Delete || event.key == Key.Backspace else event.key == Key.Delete
-
-                when {
-                    // Ctrl+Z / Cmd+Z: 撤销
-                    isCtrl && !isShift && event.key == Key.Z -> {
-                        viewModel.canvasEditor.undo()
-                        true
-                    }
-                    // Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z: 重做
-                    (isCtrl && event.key == Key.Y) || (isCtrl && isShift && event.key == Key.Z) -> {
-                        viewModel.canvasEditor.redo()
-                        true
-                    }
-                    // Ctrl+S / Cmd+S: 保存
-                    isCtrl && event.key == Key.S -> {
-                        viewModel.saveProject(templateRepository)
-                        true
-                    }
-                    // Ctrl+C: 复制组件
-                    isCtrl && event.key == Key.C -> {
-                        viewModel.canvasEditor.copySelectedBlock()
-                        true
-                    }
-                    // Ctrl+V: 粘贴组件
-                    isCtrl && event.key == Key.V -> {
-                        viewModel.canvasEditor.pasteBlock(templateRepository)
-                        true
-                    }
-                    // Ctrl+X: 剪切组件
-                    isCtrl && event.key == Key.X -> {
-                        viewModel.canvasEditor.cutSelectedBlock(templateRepository)
-                        true
-                    }
-                    // Ctrl+D: 快速克隆组件
-                    isCtrl && event.key == Key.D -> {
-                        viewModel.canvasEditor.duplicateSelectedBlock(templateRepository)
-                        true
-                    }
-                    // F2: 重命名组件
-                    event.key == Key.F2 -> {
-                        val selId = viewModel.state.selectedBlockId
-                        if (selId != null) {
-                            viewModel.canvasEditor.startRenameBlock(selId)
-                            true
-                        } else false
-                    }
-                    // T: 切换选中组件的 8 手柄变换模式
-                    !isCtrl && !event.isAltPressed && !isShift && event.key == Key.T &&
-                        !isRenamingOrModal && focusCoordinator?.isTextInputActive != true -> {
-                        if (viewModel.state.selectedBlockId != null) {
-                            viewModel.canvasEditor.toggleTransformMode()
-                            true
-                        } else false
-                    }
-                    // Delete: 删除图元或视图（冒泡到此处说明无文本输入框消费此按键）
-                    isDeleteKey && !isCtrl -> {
-                        val s = viewModel.state
-                        val isSafe = s.renamingBlockId == null && s.renamingView == null && s.renamingViewFolder == null &&
-                            s.deletingView == null && s.deletingViewIds.isEmpty() && s.deletingViewFolder == null
-                        if (!isSafe) {
-                            false
-                        } else when (s.activeFocusArea) {
-                            UIStudioFocusArea.VIEWS_PANEL -> {
-                                if (s.selectedViewIds.size > 1) {
-                                    viewModel.pageManager.requestDeleteViews(s.selectedViewIds)
-                                    true
-                                } else {
-                                    val targetId = s.selectedViewIds.singleOrNull() ?: s.currentViewId
-                                    val targetPage = s.project?.studioPages?.find { it.id == targetId }
-                                    if (targetPage != null) {
-                                        viewModel.pageManager.requestDeleteView(targetPage)
-                                        true
-                                    } else false
-                                }
-                            }
-                            UIStudioFocusArea.CANVAS_OR_HIERARCHY -> {
-                                val selId = s.selectedBlockId
-                                if (selId != null) {
-                                    viewModel.canvasEditor.deleteSelectedBlock(selId, templateRepository)
-                                    true
-                                } else false
-                            }
-                            UIStudioFocusArea.ASSET_PANEL -> false
-                        }
-                    }
-                    // 方向键平移组件
-                    event.key == Key.DirectionUp -> {
-                        if (viewModel.state.selectedBlockId != null) {
-                            viewModel.canvasEditor.nudgeSelectedBlock(0f, if (isShift) -10f else -1f)
-                            true
-                        } else false
-                    }
-                    event.key == Key.DirectionDown -> {
-                        if (viewModel.state.selectedBlockId != null) {
-                            viewModel.canvasEditor.nudgeSelectedBlock(0f, if (isShift) 10f else 1f)
-                            true
-                        } else false
-                    }
-                    event.key == Key.DirectionLeft -> {
-                        if (viewModel.state.selectedBlockId != null) {
-                            viewModel.canvasEditor.nudgeSelectedBlock(if (isShift) -10f else -1f, 0f)
-                            true
-                        } else false
-                    }
-                    event.key == Key.DirectionRight -> {
-                        if (viewModel.state.selectedBlockId != null) {
-                            viewModel.canvasEditor.nudgeSelectedBlock(if (isShift) 10f else 1f, 0f)
-                            true
-                        } else false
-                    }
-                    // Esc: 统一取消素材或视图选中态（抓手模式已在 onPreviewKeyEvent 优先拦截）
-                    event.key == Key.Escape -> handleEscapeSelectionFallback(event)
-                    else -> false
+                val hasModifier = event.isCtrlPressed || event.isMetaPressed || event.isAltPressed || event.isShiftPressed
+                if (!hasModifier && event.key == Key.Escape) {
+                    handleEscapeSelectionFallback(event)
+                } else {
+                    false
                 }
             }
     ) { innerPadding ->

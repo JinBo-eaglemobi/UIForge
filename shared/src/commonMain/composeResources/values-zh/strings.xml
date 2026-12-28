@@ -90,6 +90,24 @@
     <string name="shortcut_copy">复制</string>
     <string name="shortcut_paste">粘贴</string>
     <string name="shortcut_cut">剪切</string>
+    <string name="shortcut_duplicate">克隆图层</string>
+    <string name="shortcut_select_all">全选</string>
+    <string name="shortcut_toggle_transform">切换变换手柄</string>
+    <string name="shortcut_move_up">向上微调</string>
+    <string name="shortcut_move_up_fast">向上快速微调</string>
+    <string name="shortcut_move_down">向下微调</string>
+    <string name="shortcut_move_down_fast">向下快速微调</string>
+    <string name="shortcut_move_left">向左微调</string>
+    <string name="shortcut_move_left_fast">向左快速微调</string>
+    <string name="shortcut_move_right">向右微调</string>
+    <string name="shortcut_move_right_fast">向右快速微调</string>
+    <string name="shortcut_conflict_warning">与 %1$s 冲突</string>
+    <string name="shortcut_reset_default">恢复默认</string>
+    <string name="shortcut_reset_all_defaults">全部恢复默认</string>
+    <string name="shortcut_group_history">历史撤销与重做</string>
+    <string name="shortcut_group_file">工程与文件</string>
+    <string name="shortcut_group_edit">图层与视图编辑</string>
+    <string name="shortcut_group_view_and_nudge">工具与方向微调</string>
 
     <!-- New Internationalized Strings (Chinese) -->
     <string name="screen_home">首页</string>

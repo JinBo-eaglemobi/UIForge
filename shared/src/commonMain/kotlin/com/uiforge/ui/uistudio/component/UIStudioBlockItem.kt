@@ -152,7 +152,6 @@ fun UIStudioBlockItem(
     val missingColor = Color(0xFFEF4444) // 资源丢失警示红
 
     val borderColor = when {
-        isSelected -> Color(0xFFFF9100) // 鲜明工程金橙色
         block.isLocked -> Color.Gray.copy(alpha = 0.45f)
         isPureContainer -> Color(0xFF8B5CF6).copy(alpha = 0.55f) // 柔和紫罗兰纯容器
         isAssetMissing -> missingColor.copy(alpha = 0.85f) // 资源丢失警示红边框
@@ -171,8 +170,8 @@ fun UIStudioBlockItem(
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentDensityState by rememberUpdatedState(currentDensity)
     // 边框显隐铁律：当全局一键隐藏边框开启时，仅隐藏常规边框；
-    // 选中态（isSelected）以及资源缺失占位（isAssetMissing）的警示红边框绝对不能过滤，确保异常与焦点的强能见度！
-    val shouldDrawBorder = isBordersVisible || isSelected || isAssetMissing
+    // 资源缺失占位（isAssetMissing）的警示红边框绝对不能过滤；选中态由顶层 8 点控制框统一呈现，不再叠画图元黄色选框。
+    val shouldDrawBorder = isBordersVisible || isAssetMissing
 
     // 读取 ImageProperties 镜像翻转属性（flip: 0 无, 1 水平翻转, 2 垂直翻转, 3 水平垂直翻转）
     val imgProps = block.properties as? BlockProperties.ImageProperties
@@ -202,7 +201,7 @@ fun UIStudioBlockItem(
             .then(
                 if (shouldDrawBorder) {
                     Modifier.border(
-                        width = if (isSelected) 2.5.dp else 1.dp,
+                        width = 1.dp,
                         color = borderColor,
                         shape = RoundedCornerShape(2.dp)
                     )
