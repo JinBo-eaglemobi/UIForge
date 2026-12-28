@@ -48,6 +48,7 @@ import com.uiforge.model.ui.SerialRect
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioPage
+import com.uiforge.service.controller.ControllerLogicEngine
 import com.uiforge.utils.UiGeometryHelper
 import com.uiforge.utils.findBlockById
 import com.uiforge.utils.findDirectScopeHitBlock
@@ -67,6 +68,7 @@ import com.uiforge.ui.theme.artboardBackground
 import com.uiforge.ui.theme.artboardBorder
 import com.uiforge.ui.theme.canvasBackground
 import com.uiforge.ui.theme.selectedBorder
+import com.uiforge.ui.uistudio.model.UIStudioDataError
 import com.uiforge.ui.uistudio.model.UIStudioRightTab
 import com.uiforge.ui.uistudio.dialog.NestingRepairConfirmDialog
 import com.uiforge.ui.uistudio.dialog.ReplaceBlockDialog
@@ -75,6 +77,9 @@ import com.uiforge.ui.uistudio.model.UIStudioFocusArea
 import com.uiforge.ui.uistudio.UIStudioViewModel
 import com.uiforge.utils.AppLogger
 import com.uiforge.service.PerformanceContextTracker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.uistudio_canvas_btn_new_view
@@ -173,6 +178,12 @@ fun UIStudioCanvasArea(
                 assetSizeResolver = assetSizeResolver
             )
         }
+    }
+    val parsedControllers = remember(currentView?.controllers) {
+        ControllerLogicEngine.parseControllers(currentView?.controllers.orEmpty())
+    }
+    val activeControllerPages = remember(parsedControllers) {
+        ControllerLogicEngine.parseActivePages(parsedControllers)
     }
     val contextMenuBlock = remember(contextMenuBlockId, currentView, activeContainer) {
         val id = contextMenuBlockId ?: return@remember null
@@ -887,6 +898,22 @@ fun UIStudioCanvasArea(
                             } else {
                                 // 渲染该视图中的所有可见图元实体（全层级递归展平绝对坐标）
                                 renderableBlocks.forEachIndexed { index, info ->
+                                    val ctrlState = remember(info.block, parsedControllers, activeControllerPages) {
+                                        if (parsedControllers.isEmpty() || info.block.gears.isEmpty()) {
+                                            null
+                                        } else {
+                                            val bindings = ControllerLogicEngine.extractBindingsFromBlock(info.block, parsedControllers)
+                                            ControllerLogicEngine.resolveNodeState(
+                                                baseVisible = info.block.isVisible,
+                                                bindings = bindings,
+                                                activeControllerPages = activeControllerPages
+                                            )
+                                        }
+                                    }
+                                    if (ctrlState != null && !ctrlState.isVisible) {
+                                        return@forEachIndexed
+                                    }
+
                                     // 按 currentView.id 隔离跨页面切屏时的 Compose 节点槽位复用，杜绝同 id 图元在跨页重组时的内部状态错乱
                                     key(currentView.id, info.rootBlockId, info.block.id, index) {
                                         val isDirectScopeBlock = !info.isFromReferencePage && info.block.id == info.rootBlockId
@@ -906,6 +933,7 @@ fun UIStudioCanvasArea(
                                         } else Modifier
                                         UIStudioBlockItem(
                                             block = info.block,
+                                            controllerOverride = ctrlState,
                                             absBounds = info.absBounds,
                                             inheritedOpacity = info.inheritedOpacity,
                                             isSelected = isBlockSelected,
@@ -973,9 +1001,23 @@ fun UIStudioCanvasArea(
             }
         }
 
-        // 独立覆盖层：顶部中央常驻数据完整性警示横幅
-        val dataErrors = remember(state.project) {
-            StudioDataDiagnostics.diagnoseProject(state.project)
+        // 独立覆盖层：顶部中央常驻数据完整性警示横幅（后台异步防抖扫描，零阻塞首屏与重组）
+        var dataErrors by remember { mutableStateOf<List<UIStudioDataError>>(emptyList()) }
+        LaunchedEffect(state.project, state.assetLibrary) {
+            val projectSnapshot = state.project
+            val assetLibrarySnapshot = state.assetLibrary
+            if (projectSnapshot == null) {
+                dataErrors = emptyList()
+                return@LaunchedEffect
+            }
+            delay(150L)
+            val scanned = withContext(Dispatchers.Default) {
+                StudioDataDiagnostics.diagnoseProject(
+                    project = projectSnapshot,
+                    assetLibrary = assetLibrarySnapshot
+                )
+            }
+            dataErrors = scanned
         }
         if (dataErrors.isNotEmpty()) {
             Box(
@@ -991,6 +1033,9 @@ fun UIStudioCanvasArea(
                     },
                     onFixRequested = {
                         viewModel.pageManager.requestNestingRepair()
+                    },
+                    onIgnoreErrorType = { pageId, errorType ->
+                        viewModel.pageManager.ignoreDiagnosticTypeForPage(pageId, errorType)
                     }
                 )
             }

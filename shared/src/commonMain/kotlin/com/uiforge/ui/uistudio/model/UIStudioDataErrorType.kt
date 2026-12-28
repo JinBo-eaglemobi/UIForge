@@ -48,5 +48,8 @@ enum class UIStudioDataErrorType {
     /**
      * 引用图元的 type 与被引用独立页面的 extensionType 不一致
      */
-    EXTENSION_TYPE_MISMATCH
+    EXTENSION_TYPE_MISMATCH,
+
+    /** 页面引用的图片素材真实原始像素尺寸超过当前页面自身尺寸的一半，WARNING 级 */
+    IMAGE_OVERSIZED_WARNING
 }

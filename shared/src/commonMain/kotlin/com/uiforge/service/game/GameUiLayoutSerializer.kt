@@ -853,6 +853,9 @@ object GameUiLayoutSerializer {
                 }
             })
         }
+        if (block.gears.isNotEmpty()) {
+            put("gears", JsonArray(block.gears))
+        }
         if (commonProps != null) {
             if (commonProps.blendMode.isNotBlank() && commonProps.blendMode.lowercase() != "normal") {
                 put("blendMode", commonProps.blendMode)

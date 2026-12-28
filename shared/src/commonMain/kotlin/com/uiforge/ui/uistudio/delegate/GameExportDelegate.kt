@@ -1341,10 +1341,25 @@ class GameExportDelegate(
         successDetail: String
     ) {
         BackgroundTaskManager.appendLog(taskId, "预览地址: $previewUrl", updateDetail = false)
+        val openFromAction: () -> Unit = {
+            if (!getPlatform().openInBrowser(previewUrl)) {
+                Toast.show(
+                    "未能自动唤起浏览器，请复制地址打开：$previewUrl",
+                    ToastType.WARNING,
+                    durationMillis = 6000L
+                )
+            }
+        }
         val opened = getPlatform().openInBrowser(previewUrl)
         if (opened) {
-            Toast.show(successToast, ToastType.SUCCESS)
-            BackgroundTaskManager.completeTask(taskId, successDetail)
+            Toast.show(
+                message = "$successToast：$previewUrl",
+                type = ToastType.SUCCESS,
+                durationMillis = 5000L,
+                actionLabel = "打开预览",
+                onAction = openFromAction
+            )
+            BackgroundTaskManager.completeTask(taskId, "$successDetail $previewUrl")
         } else {
             BackgroundTaskManager.appendLog(
                 taskId,
@@ -1352,12 +1367,15 @@ class GameExportDelegate(
                 updateDetail = false
             )
             Toast.show(
-                "预览服务已就绪，但未能自动唤起浏览器，可在后台任务中点击链接打开",
-                ToastType.WARNING
+                message = "预览服务已就绪，未能自动唤起浏览器：$previewUrl",
+                type = ToastType.WARNING,
+                durationMillis = 6000L,
+                actionLabel = "重试打开",
+                onAction = openFromAction
             )
             BackgroundTaskManager.completeTask(
                 taskId,
-                "预览已就绪（浏览器未自动唤起，请展开日志点击链接）"
+                "预览已就绪（浏览器未自动唤起） $previewUrl"
             )
         }
     }

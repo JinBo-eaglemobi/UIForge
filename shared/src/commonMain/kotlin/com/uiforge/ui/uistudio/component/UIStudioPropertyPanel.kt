@@ -51,7 +51,9 @@ import com.uiforge.ui.component.NumberOutlinedTextField
 import com.uiforge.ui.component.SelectAllOutlinedTextField
 import com.uiforge.ui.component.getDisplayNameRes
 import com.uiforge.ui.component.getIcon
+import com.uiforge.service.controller.ControllerLogicEngine
 import com.uiforge.ui.uistudio.component.property.CommonPropertiesSection
+import com.uiforge.ui.uistudio.component.property.UIStudioGearsSection
 import com.uiforge.ui.uistudio.component.property.UIStudioRelationsSection
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.*
@@ -891,7 +893,19 @@ fun UIStudioPropertyPanel(
                             }
                         )
 
-                        // 5. 通用属性配置（效果：混合模式与颜色滤镜，其它：自定义数据）
+                        // 5. 控制器联动规则配置 (UIStudioGearsSection)
+                        val pageControllers = remember(currentView?.controllers) {
+                            ControllerLogicEngine.parseControllers(currentView?.controllers.orEmpty())
+                        }
+                        UIStudioGearsSection(
+                            block = selectedBlock,
+                            controllers = pageControllers,
+                            onGearsChanged = { updatedGears ->
+                                viewModel.motionController.updateBlockGears(selectedBlock.id, updatedGears)
+                            }
+                        )
+
+                        // 6. 通用属性配置（效果：混合模式与颜色滤镜，其它：自定义数据）
                         CommonPropertiesSection(
                             common = selectedBlock.properties?.common ?: CommonElementProperties(),
                             onCommonChanged = { updatedCommon ->

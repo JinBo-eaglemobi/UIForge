@@ -1,5 +1,7 @@
 package com.uiforge.model.sandbox
 
+import com.uiforge.model.controller.ControllerDef
+
 /**
  * 沙盒中解析出的单个界面预览页。
  *
@@ -22,7 +24,7 @@ data class SandboxLayoutPage(
     val width: Float,
     val height: Float,
     val backgroundColorHex: String? = null,
-    val controllers: List<SandboxControllerDef> = emptyList(),
+    val controllers: List<ControllerDef> = emptyList(),
     val transitions: List<SandboxTransitionDef> = emptyList(),
     val rootNodes: List<SandboxLayoutNode> = emptyList(),
     val totalNodeCount: Int = 0,

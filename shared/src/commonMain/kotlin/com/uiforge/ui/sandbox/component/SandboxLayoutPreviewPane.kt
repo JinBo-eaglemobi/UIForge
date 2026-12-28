@@ -61,8 +61,8 @@ import androidx.compose.ui.unit.dp
 import com.uiforge.model.sandbox.SandboxDocumentTab
 import com.uiforge.model.sandbox.SandboxLayoutNode
 import com.uiforge.model.sandbox.SandboxLayoutPage
+import com.uiforge.service.controller.ControllerLogicEngine
 import com.uiforge.service.sandbox.ExternalSandboxManager
-import com.uiforge.service.sandbox.SandboxLayoutMetadataExtractor
 import com.uiforge.ui.common.HorizontalScrollbarAdapter
 import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
@@ -406,10 +406,11 @@ fun SandboxLayoutPreviewPane(
                 ) {
                     flatWithVis.forEach { (flat, treeVisible) ->
                         val node = flat.node
-                        val ctrlVisible = SandboxLayoutMetadataExtractor.resolvePreviewVisibleByControllers(
-                            node = node,
+                        val ctrlVisible = ControllerLogicEngine.resolveNodeState(
+                            baseVisible = node.isVisible,
+                            bindings = node.controllerBindings,
                             activeControllerPages = tab.activeControllerPages
-                        )
+                        ).isVisible
                         if (treeVisible) {
                             SandboxLayoutBlockItem(
                                 node = node,

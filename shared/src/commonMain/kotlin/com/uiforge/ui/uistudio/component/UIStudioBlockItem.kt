@@ -50,6 +50,7 @@ import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.uistudio_asset_missing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.uiforge.model.controller.ResolvedControllerState
 import com.uiforge.model.ui.ImageScaleMode
 import com.uiforge.model.ui.SerialRect
 import com.uiforge.model.ui.UIBlockType
@@ -83,6 +84,7 @@ fun UIStudioBlockItem(
     absBounds: SerialRect = block.toAbsoluteBounds(),
     inheritedOpacity: Float = 1.0f,
     scale: Float = 1.0f,
+    controllerOverride: ResolvedControllerState? = null,
     onClick: () -> Unit,
     onDoubleTap: () -> Unit = {},
     onDragStart: () -> Unit = {},
@@ -92,19 +94,25 @@ fun UIStudioBlockItem(
     assetUpdatedAtResolver: (String?) -> Long? = { null },
     modifier: Modifier = Modifier
 ) {
-    // 通过哈希解析出的素材当前物理路径（素材库账本实时换算，路径变化自动跟随）
-    val resolvedPath = assetPathResolver(block.url)
-    val assetUpdatedAt = assetUpdatedAtResolver(block.url)
-    var imageBitmap by remember(block.id, block.url, resolvedPath, assetUpdatedAt) { mutableStateOf<ImageBitmap?>(null) }
+    val overrideIcon = controllerOverride?.icon?.takeIf { it.isNotBlank() }
+    val effectiveUrl = if ((block.type == UIBlockType.LOADER || block.type == UIBlockType.IMAGE) && overrideIcon != null) {
+        overrideIcon
+    } else {
+        block.url
+    }
+    // 通过哈希解析出的素材当前物理路径（素材库账本实时换算，路径变化自动跟随；若为直接物理路径则兜底支持）
+    val resolvedPath = assetPathResolver(effectiveUrl) ?: effectiveUrl?.takeIf { !it.startsWith("hash://") && (it.contains("/") || it.contains("\\")) }
+    val assetUpdatedAt = assetUpdatedAtResolver(effectiveUrl)
+    var imageBitmap by remember(block.id, effectiveUrl, resolvedPath, assetUpdatedAt) { mutableStateOf<ImageBitmap?>(null) }
     // 资源丢失判定：图元持有哈希但物理文件读取失败（素材条目被删或外部文件丢失）
-    var isAssetMissing by remember(block.id, block.url, resolvedPath, assetUpdatedAt) { mutableStateOf(false) }
+    var isAssetMissing by remember(block.id, effectiveUrl, resolvedPath, assetUpdatedAt) { mutableStateOf(false) }
 
-    LaunchedEffect(block.id, block.url, resolvedPath, assetUpdatedAt) {
+    LaunchedEffect(block.id, effectiveUrl, resolvedPath, assetUpdatedAt) {
         withContext(Dispatchers.Default) {
             isAssetMissing = false
             if (resolvedPath.isNullOrBlank()) {
                 // 纯容器或未绑定素材的图元：无图可加载，不算丢失
-                if (block.url != null) isAssetMissing = true
+                if (effectiveUrl != null) isAssetMissing = true
                 return@withContext
             }
             val bytes = readLocalFileBytes(resolvedPath)
@@ -117,16 +125,18 @@ fun UIStudioBlockItem(
             } else {
                 imageBitmap = null
                 // 持有哈希但读取不到物理文件 → 资源丢失
-                if (block.url != null) isAssetMissing = true
+                if (effectiveUrl != null) isAssetMissing = true
             }
         }
     }
 
     val b = absBounds
-    val width = (b.right - b.left).coerceAtLeast(1f)
-    val height = (b.bottom - b.top).coerceAtLeast(1f)
+    val renderLeft = controllerOverride?.x ?: b.left
+    val renderTop = controllerOverride?.y ?: b.top
+    val renderWidth = (controllerOverride?.width ?: (b.right - b.left)).coerceAtLeast(1f)
+    val renderHeight = (controllerOverride?.height ?: (b.bottom - b.top)).coerceAtLeast(1f)
     val displayName = block.id
-    val isPureContainer = block.targetPageId != null || (block.url == null && (
+    val isPureContainer = block.targetPageId != null || (effectiveUrl == null && (
         block.type == UIBlockType.COMPONENT ||
         block.type == UIBlockType.LIST ||
         block.type == UIBlockType.GROUP ||
@@ -183,13 +193,14 @@ fun UIStudioBlockItem(
     // 按需挂载缩放图层：避免常规未缩放图元分配 Skiko RenderNode 离屏合成层与纹理缓存伪影
     val needsScaleLayer = targetScaleX != 1f || targetScaleY != 1f
     val resolvedBlendMode = StudioBlendMode.toCompose(block.properties?.common?.blendMode)
-    val effectiveAlpha = (block.effectiveOpacity * inheritedOpacity).coerceIn(0.0f, 1.0f)
+    val effectiveAlpha = ((controllerOverride?.alpha ?: block.effectiveOpacity) * inheritedOpacity).coerceIn(0.0f, 1.0f)
+    val overrideColor = remember(controllerOverride?.colorHex) { controllerOverride?.colorHex?.let { parseHexColorOrNull(it) } }
 
     Box(
         modifier = modifier
-            .offset(x = b.left.dp, y = b.top.dp)
+            .offset(x = renderLeft.dp, y = renderTop.dp)
             .wrapContentSize(align = Alignment.TopStart, unbounded = true)
-            .requiredSize(width = width.dp, height = height.dp)
+            .requiredSize(width = renderWidth.dp, height = renderHeight.dp)
             .then(
                 if (needsScaleLayer) {
                     Modifier.graphicsLayer {
@@ -357,7 +368,7 @@ fun UIStudioBlockItem(
             ) {
                 if (block.type == UIBlockType.GRAPH) {
                     val graphProps = block.properties as? BlockProperties.GraphProperties ?: BlockProperties.GraphProperties()
-                    val parsedFillColor = parseHexColorOrNull(graphProps.fillColor)
+                    val parsedFillColor = overrideColor ?: parseHexColorOrNull(graphProps.fillColor)
                     val parsedLineColor = parseHexColorOrNull(graphProps.lineColor)
                     val lineSizePx = graphProps.lineSize.dp
 
@@ -477,7 +488,11 @@ fun UIStudioBlockItem(
                         }
                     }
                 } else if (block.type == UIBlockType.TEXT) {
-                    val textProps = block.properties as? BlockProperties.TextProperties ?: BlockProperties.TextProperties()
+                    val rawTextProps = block.properties as? BlockProperties.TextProperties ?: BlockProperties.TextProperties()
+                    val textProps = rawTextProps.copy(
+                        text = controllerOverride?.text ?: rawTextProps.text,
+                        textColor = controllerOverride?.colorHex ?: rawTextProps.textColor
+                    )
                     if (textProps.text.isNotEmpty()) {
                         val alignMode = if (textProps.autoSize.equals("both", ignoreCase = true)) {
                             Alignment.TopStart
@@ -505,7 +520,11 @@ fun UIStudioBlockItem(
                         )
                     }
                 } else if (block.type == UIBlockType.INPUT) {
-                    val inputProps = block.properties as? BlockProperties.InputProperties ?: BlockProperties.InputProperties()
+                    val rawInputProps = block.properties as? BlockProperties.InputProperties ?: BlockProperties.InputProperties()
+                    val inputProps = rawInputProps.copy(
+                        hintText = controllerOverride?.text ?: rawInputProps.hintText,
+                        textColor = controllerOverride?.colorHex ?: rawInputProps.textColor
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -581,11 +600,15 @@ fun UIStudioBlockItem(
                     } else {
                         Modifier.fillMaxSize()
                     }
-                    val activeColorFilter = remember(imgProps, block.properties?.common?.colorFilter) {
-                        createBlockColorFilter(
-                            imgProps = imgProps,
-                            colorFilterConfig = block.properties?.common?.colorFilter
-                        )
+                    val activeColorFilter = remember(imgProps, block.properties?.common?.colorFilter, overrideColor) {
+                        if (overrideColor != null) {
+                            ColorFilter.tint(overrideColor, BlendMode.SrcAtop)
+                        } else {
+                            createBlockColorFilter(
+                                imgProps = imgProps,
+                                colorFilterConfig = block.properties?.common?.colorFilter
+                            )
+                        }
                     }
                     when (imgProps?.scaleMode ?: ImageScaleMode.NONE) {
                         ImageScaleMode.NONE -> {
@@ -689,14 +712,15 @@ fun UIStudioBlockItem(
                         }
                     } else if (block.type == UIBlockType.LABEL) {
                         val labelProps = block.properties as? BlockProperties.LabelProperties ?: BlockProperties.LabelProperties()
-                        if (labelProps.title.isNotBlank()) {
+                        val displayText = controllerOverride?.text ?: labelProps.title
+                        if (displayText.isNotBlank()) {
                             Text(
-                                text = labelProps.title,
+                                text = displayText,
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontSize = (if (labelProps.titleFontSize > 0) labelProps.titleFontSize else 14).sp,
                                     fontWeight = FontWeight.Medium
                                 ),
-                                color = parseHexColorOrNull(labelProps.titleColor) ?: Color.White,
+                                color = overrideColor ?: (parseHexColorOrNull(labelProps.titleColor) ?: Color.White),
                                 maxLines = 1,
                                 modifier = Modifier.align(Alignment.Center)
                             )
@@ -732,8 +756,8 @@ fun UIStudioBlockItem(
                     }
                 } else if (block.type == UIBlockType.LABEL) {
                     val labelProps = block.properties as? BlockProperties.LabelProperties ?: BlockProperties.LabelProperties()
-                    val labelText = labelProps.title.ifBlank { displayName }
-                    val labelColor = parseHexColorOrNull(labelProps.titleColor) ?: Color.White
+                    val labelText = controllerOverride?.text ?: labelProps.title.ifBlank { displayName }
+                    val labelColor = overrideColor ?: (parseHexColorOrNull(labelProps.titleColor) ?: Color.White)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -794,8 +818,18 @@ fun UIStudioBlockItem(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(typeColor.copy(alpha = 0.08f))
-                    )
+                            .background(typeColor.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if ((block.type == UIBlockType.LOADER || block.type == UIBlockType.IMAGE) && overrideIcon != null) {
+                            Text(
+                                text = overrideIcon.substringAfterLast('/').substringAfterLast('\\'),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = Color.White.copy(alpha = 0.7f),
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }

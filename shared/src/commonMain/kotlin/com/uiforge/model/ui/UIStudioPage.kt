@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
  * @property blocks 页面包含的所有子功能块列表
  * @property controllers 页面根级状态机控制器列表（Root-Only，对齐 UIFactory 契约，JsonObject 原样保真）
  * @property transitions 页面根级补间动效列表（Root-Only，对齐 UIFactory 契约，JsonObject 原样保真）
+ * @property ignoredDiagnosticTypes 该页面已手动屏蔽的诊断警告类型名称集合（对应 UIStudioDataErrorType.name），默认为空
  */
 @Serializable
 data class UIStudioPage(
@@ -29,7 +30,8 @@ data class UIStudioPage(
     val controllers: List<JsonObject> = emptyList(),
     val transitions: List<JsonObject> = emptyList(),
     val folderId: String? = null,
-    val extensionType: UIPageExtensionType = UIPageExtensionType.PANEL
+    val extensionType: UIPageExtensionType = UIPageExtensionType.PANEL,
+    val ignoredDiagnosticTypes: Set<String> = emptySet()
 ) {
     /**
      * 视图展示名称（去除父目录路径前缀，仅保留叶子名称）。

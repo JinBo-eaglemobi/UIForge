@@ -252,6 +252,18 @@ class MotionControllerDelegate(
         }
     }
 
+    /**
+     * 整体覆写指定图元节点的控制器联动规则列表 (gears)。
+     */
+    fun updateBlockGears(blockId: String, gears: List<JsonObject>) {
+        updateCurrentPage(snapshotLabel = "更新控制器联动") { page ->
+            val updatedBlocks = updateBlockInTreeRecursively(page.blocks, blockId) { block ->
+                block.copy(gears = gears)
+            }.bindParents()
+            page.copy(blocks = updatedBlocks)
+        }
+    }
+
     // ==========================================
     // 2. 关联 (relations) 域
     // ==========================================

@@ -90,7 +90,13 @@ class DiagnoseViewDataTool(
 
         onProgress?.invoke(0.5f, "正在对工程 [${targetProject.projectId}] 进行深度数据完整性扫描...")
 
-        val allErrors = StudioDataDiagnostics.diagnoseProject(targetProject)
+        val isTargetActiveProject = activeProj != null && (
+            targetProject === activeProj ||
+            reqProjectName.isNullOrBlank() ||
+            activeProj.projectId.equals(reqProjectName, ignoreCase = true)
+        )
+        val targetAssetLibrary = if (isTargetActiveProject) activeVm?.state?.assetLibrary else null
+        val allErrors = StudioDataDiagnostics.diagnoseProject(targetProject, targetAssetLibrary)
 
         // 根据 viewName 或 viewId 定向过滤
         val filteredErrors = allErrors.filter { err ->
@@ -139,6 +145,8 @@ class DiagnoseViewDataTool(
                             "统一布局校验器报告了布局警告（WARNING），AI 应用布局时同样会拒绝含警告的提交；请按提示修正（如确保像素/字号为整数、移除 layout 与 x/y 冲突等）后重试。"
                         UIStudioDataErrorType.EXTENSION_TYPE_MISMATCH ->
                             "引用节点的 type 与目标页面 [${err.targetPageId}] 的 extensionType 不一致。请将目标页面的 extensionType 调整为与引用节点匹配的类型（如 BUTTON/LABEL/SCROLL_BAR），或将引用节点的 type 改为与目标页面一致（如 PANEL 对应 COMPONENT）。"
+                        UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING ->
+                            "该图片素材真实原始像素尺寸超过了宿主页面自身尺寸的一半（未豁免九宫格/平铺）。请评估是否需要压缩/裁剪原图以降低显存与图集占用；若确认符合预期，可在 UI Studio 画布警告横幅中点击「屏蔽此类」以对该页面持久化忽略此类检查。"
                     })
                 })
             }

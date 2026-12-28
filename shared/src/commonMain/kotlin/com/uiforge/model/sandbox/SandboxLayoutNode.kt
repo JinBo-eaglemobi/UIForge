@@ -1,5 +1,6 @@
 package com.uiforge.model.sandbox
 
+import com.uiforge.model.controller.ControllerBinding
 import com.uiforge.model.ui.SerialRect
 import com.uiforge.model.ui.TextStyled
 
@@ -54,7 +55,7 @@ data class SandboxLayoutNode(
     val relatedController: String? = null,
     val controllerPageId: String? = null,
     val relations: List<SandboxRelationItem> = emptyList(),
-    val controllerBindings: List<SandboxControllerBinding> = emptyList(),
+    val controllerBindings: List<ControllerBinding> = emptyList(),
     val children: List<SandboxLayoutNode> = emptyList(),
     val rawProps: Map<String, String> = emptyMap()
 ) {

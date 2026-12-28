@@ -1,7 +1,8 @@
 package com.uiforge.service.sandbox
 
+import com.uiforge.model.controller.ControllerBinding
+import com.uiforge.model.controller.ControllerDef
 import com.uiforge.model.sandbox.SandboxAssetResolution
-import com.uiforge.model.sandbox.SandboxControllerDef
 import com.uiforge.model.sandbox.SandboxJsonKind
 import com.uiforge.model.sandbox.SandboxJsonNode
 import com.uiforge.model.sandbox.SandboxLayoutFormat
@@ -10,6 +11,7 @@ import com.uiforge.model.sandbox.SandboxLayoutPage
 import com.uiforge.model.sandbox.SandboxTransitionDef
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.SerialRect
+import com.uiforge.service.controller.ControllerLogicEngine
 import com.uiforge.utils.getLocalFileSize
 import com.uiforge.utils.looseJson
 import com.uiforge.utils.readLocalFileBytes
@@ -311,7 +313,7 @@ object SandboxJsonLayoutParser {
         val height = panelObj.num("height", 1080f).coerceAtLeast(1f)
         val bgColor = (panelObj["background"] as? JsonObject)?.str("fillColor")?.takeIf { it.isNotBlank() }
 
-        val controllers = SandboxLayoutMetadataExtractor.extractControllers(panelObj)
+        val controllers = ControllerLogicEngine.parseControllersFromRoot(panelObj)
         val transitions = SandboxLayoutMetadataExtractor.extractTransitions(panelObj)
 
         val stats = SandboxPageParseStats()
@@ -365,7 +367,7 @@ object SandboxJsonLayoutParser {
         bundleLayouts: JsonObject?,
         baseDir: String,
         assetResolver: SandboxAssetResolver,
-        controllers: List<SandboxControllerDef>,
+        controllers: List<ControllerDef>,
         transitions: List<SandboxTransitionDef>,
         stats: SandboxPageParseStats
     ): SandboxLayoutNode {
@@ -502,7 +504,7 @@ object SandboxJsonLayoutParser {
         }
 
         val typedProps = SandboxLayoutMetadataExtractor.extractTypedProperties(obj, nodeType)
-        val bindings = SandboxLayoutMetadataExtractor.extractNodeControllerBindings(obj, controllers)
+        val bindings = ControllerLogicEngine.extractBindingsFromJson(obj, controllers)
         val relations = SandboxLayoutMetadataExtractor.extractNodeRelations(
             obj = obj,
             nodeId = nodeId,
@@ -612,7 +614,7 @@ object SandboxJsonLayoutParser {
             val pageName = pObj.str("name").ifBlank { pageId }
             val w = pObj.num("width", 1920f).coerceAtLeast(1f)
             val h = pObj.num("height", 1080f).coerceAtLeast(1f)
-            val controllers = SandboxLayoutMetadataExtractor.extractControllers(pObj)
+            val controllers = ControllerLogicEngine.parseControllersFromRoot(pObj)
             val transitions = SandboxLayoutMetadataExtractor.extractTransitions(pObj)
             val stats = SandboxPageParseStats()
             val blocks = pObj["blocks"] as? JsonArray ?: JsonArray(emptyList())
@@ -644,7 +646,7 @@ object SandboxJsonLayoutParser {
         parentAbsX: Float,
         parentAbsY: Float,
         assetResolver: SandboxAssetResolver,
-        controllers: List<SandboxControllerDef>,
+        controllers: List<ControllerDef>,
         transitions: List<SandboxTransitionDef>,
         stats: SandboxPageParseStats
     ): SandboxLayoutNode {
@@ -673,7 +675,7 @@ object SandboxJsonLayoutParser {
         } ?: emptyList()
 
         val typedProps = SandboxLayoutMetadataExtractor.extractTypedProperties(obj, type)
-        val bindings = SandboxLayoutMetadataExtractor.extractNodeControllerBindings(obj, controllers)
+        val bindings = ControllerLogicEngine.extractBindingsFromJson(obj, controllers)
         val relations = SandboxLayoutMetadataExtractor.extractNodeRelations(
             obj = obj,
             nodeId = id,
@@ -711,7 +713,7 @@ object SandboxJsonLayoutParser {
         val w = obj.num("width", 1920f).coerceAtLeast(1f)
         val h = obj.num("height", 1080f).coerceAtLeast(1f)
         val bg = obj.str("canvasBackgroundColor").takeIf { it.isNotBlank() }
-        val controllers = SandboxLayoutMetadataExtractor.extractControllers(obj)
+        val controllers = ControllerLogicEngine.parseControllersFromRoot(obj)
         val transitions = SandboxLayoutMetadataExtractor.extractTransitions(obj)
         val stats = SandboxPageParseStats()
         val blocks = obj["blocks"] as? JsonArray ?: JsonArray(emptyList())
@@ -742,7 +744,7 @@ object SandboxJsonLayoutParser {
         parentAbsX: Float,
         parentAbsY: Float,
         assetResolver: SandboxAssetResolver,
-        controllers: List<SandboxControllerDef>,
+        controllers: List<ControllerDef>,
         transitions: List<SandboxTransitionDef>,
         stats: SandboxPageParseStats
     ): SandboxLayoutNode {
@@ -784,7 +786,7 @@ object SandboxJsonLayoutParser {
 
         val textProps = extractStudioBlockTextProps(propsObj)
         val typedProps = SandboxLayoutMetadataExtractor.extractTypedProperties(propsObj ?: obj, type)
-        val bindings = SandboxLayoutMetadataExtractor.extractNodeControllerBindings(propsObj ?: obj, controllers)
+        val bindings = ControllerLogicEngine.extractBindingsFromJson(propsObj ?: obj, controllers)
         val relations = SandboxLayoutMetadataExtractor.extractNodeRelations(
             obj = obj,
             nodeId = id,

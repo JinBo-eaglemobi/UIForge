@@ -24,7 +24,7 @@
 - **「JSON 结构」双栏视图**：对所有合法 JSON 与 `UIFB` 二进制提供左侧可搜索/可折叠 JSON DOM 树 + 右侧 `AppMarkdownCodeBlock(fillAvailableHeight = true)` 100% 垂直铺满全高展示完整格式化源码。
 - **「界面预览」三栏工作台**：自动识别程序导出的 4 类布局格式（单页与 `src` 子组件兼容 `panel` / `component` / `button` / `progressBar` / `slider` / `comboBox` / `scrollBar` / `list` / `label` 及含 `width/height + elements` 的独立复合组件根节点）并优先切入：
   1. **左栏图层树 (`SandboxLayoutNodeTreeSidebar`)**：对齐 `UIStudioHierarchyPanel` 常规图层工具栏（搜索过滤、一键全部展开/折叠、一键全部显隐切换、单行眼睛显隐联动祖先变暗），并显示控制器绑定与外部 `src` 徽标；
-  2. **中栏隔离画布与控制器切换条 (`SandboxLayoutPreviewPane`)**：从同目录及安全子目录（同级 / `assets` / `images` / `res` / `atlas*.json` 图集裁切）解析绑定图片资产，缺失严格渲染警示红框与「资源丢失」占位；支持切换页面根控制器状态实时预览显隐联动；在画布或左栏图层树**双击含 `src`/`targetPageId` 引用模块**可直接解析同目录 `.json`/`.bin` 文件并在沙盒顶部新建 Page 页签打开；
+  2. **中栏隔离画布与控制器切换条 (`SandboxLayoutPreviewPane`)**：从同目录及安全子目录（同级 / `assets` / `images` / `res` / `atlas*.json` 图集裁切）解析绑定图片资产，缺失严格渲染警示红框与「资源丢失」占位；支持切换页面根控制器状态，通过统一的 `ControllerLogicEngine`（与 UI Studio 共用）实时预览显隐联动；在画布或左栏图层树**双击含 `src`/`targetPageId` 引用模块**可直接解析同目录 `.json`/`.bin` 文件并在沙盒顶部新建 Page 页签打开；
   3. **右栏只读结构化检查器 (`SandboxLayoutInspectorSidebar`)**：配备全局一键折叠/展开，并按 5 张工业流线卡片规范展示基础几何（双列 50%/50% 键值行）、资产绑定（状态/来源/九宫格/图集裁切）、关联关系（可点击父节点/外部引用/关联动效）、控制器与各状态页属性变化矩阵以及控件业务属性键值对。
 
 ### 3. Markdown 正文与右侧标题大纲联动

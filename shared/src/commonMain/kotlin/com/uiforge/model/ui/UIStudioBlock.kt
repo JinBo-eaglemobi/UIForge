@@ -3,6 +3,7 @@ package com.uiforge.model.ui
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonNames
 import androidx.compose.runtime.Stable
 
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Stable
  * @property opacity 独立不透明度（范围 0.0~1.0）
  * @property targetPageId 绑定的独立子页面 ID
  * @property relations 该图元与其他图元或父容器的关联对齐规则列表
+ * @property gears 该图元的控制器联动规则列表（JsonObject 原样保真）
  * @property parent 运行时持有的直接父级引用（@Transient 阻断序列化，copy() 自动继承）
  */
 @OptIn(ExperimentalSerializationApi::class)
@@ -53,6 +55,7 @@ data class UIStudioBlock(
     override val opacity: Float = 1.0f,
     val targetPageId: String? = null, // ★ 绑定的独立子页面 ID（若该图元为复合组件/界面实例，对应其在 studioPages 中的独立页面）
     val relations: List<BlockRelation> = emptyList(), // ★ FairyGUI 关联规则列表（可关联父容器或同级兄弟图元）
+    val gears: List<JsonObject> = emptyList(), // ★ FairyGUI/UIFactory 控制器联动规则列表（JsonObject 原样保真）
     // ★ 运行时持有直接父级引用，主构造函数声明 + @Transient 阻断 JSON 序列化，copy() 自动继承，永不断裂！
     @Transient
     override val parent: UIStudioBlock? = null

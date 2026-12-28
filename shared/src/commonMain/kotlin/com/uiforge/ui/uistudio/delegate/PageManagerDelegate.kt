@@ -460,6 +460,25 @@ class PageManagerDelegate(
     }
 
     /**
+     * 将指定诊断警告类型加入目标页面的屏蔽列表并立即标记为待保存（持久化至 pages/{id}.json）。
+     * 屏蔽后，针对该页面的该类型检查将被画布横幅与 diagnose_view_data 全部忽略。
+     */
+    fun ignoreDiagnosticTypeForPage(pageId: String, errorType: UIStudioDataErrorType) {
+        val proj = state.project ?: return
+        val targetPage = proj.studioPages.find { it.id == pageId } ?: return
+        if (errorType.name in targetPage.ignoredDiagnosticTypes) return
+        val updatedPage = targetPage.copy(
+            ignoredDiagnosticTypes = targetPage.ignoredDiagnosticTypes + errorType.name
+        )
+        val updatedPages = proj.studioPages.map { if (it.id == pageId) updatedPage else it }
+        state = state.copy(
+            project = proj.copy(studioPages = updatedPages),
+            dirtyPageIds = state.dirtyPageIds + pageId
+        )
+        Toast.show("已屏蔽视图「$pageId」的此类警告检查", ToastType.INFO)
+    }
+
+    /**
      * 清空当前所有选中状态（组件与素材均重置），联动恢复页面主视图属性面板。
      */
     fun clearSelection() {

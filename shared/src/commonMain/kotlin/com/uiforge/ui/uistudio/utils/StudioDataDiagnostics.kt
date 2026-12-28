@@ -8,6 +8,7 @@ import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.service.game.GameUiLayoutSerializer
 import com.uiforge.service.game.GameUiLayoutValidator
 import com.uiforge.state.ui.ProjectState
+import com.uiforge.ui.uistudio.model.UIAssetLibrary
 import com.uiforge.ui.uistudio.model.UIStudioDataError
 import com.uiforge.ui.uistudio.model.UIStudioDataErrorType
 
@@ -21,13 +22,15 @@ object StudioDataDiagnostics {
      * 对工程全部页面的图元引用关系与结构做深度扫描诊断。
      *
      * @param project 待检测的工程状态
+     * @param assetLibrary 素材库（可空，传入时支持图片超限检测）
      * @return 异常诊断列表（若数据完全健康则返回空列表）
      */
-    fun diagnoseProject(project: ProjectState?): List<UIStudioDataError> {
+    fun diagnoseProject(project: ProjectState?, assetLibrary: UIAssetLibrary? = null): List<UIStudioDataError> {
         if (project == null) return emptyList()
 
         val pages = project.studioPages
         val pagesById = pages.associateBy { it.id }
+        val assetsByHash = assetLibrary?.items?.associateBy { it.hash }.orEmpty()
         val errors = mutableListOf<UIStudioDataError>()
 
         fun scanBlock(block: UIStudioBlock, page: UIStudioPage, parentPath: String) {
@@ -90,6 +93,32 @@ object StudioDataDiagnostics {
                             message = message
                         )
                     )
+                }
+            }
+
+            // 3. 图片原图真实尺寸超限检测（任一边超过当前页面自身尺寸的一半；不豁免九宫格/平铺）
+            if (
+                (block.type == UIBlockType.IMAGE || block.type == UIBlockType.LOADER) &&
+                !block.url.isNullOrBlank() &&
+                UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING.name !in page.ignoredDiagnosticTypes
+            ) {
+                val asset = assetsByHash[block.url]
+                if (asset != null && page.width > 0f && page.height > 0f) {
+                    val halfPageW = page.width * 0.5f
+                    val halfPageH = page.height * 0.5f
+                    if (asset.width > halfPageW || asset.height > halfPageH) {
+                        errors.add(
+                            UIStudioDataError(
+                                pageId = page.id,
+                                pageName = page.id,
+                                blockId = block.id,
+                                blockName = block.id,
+                                targetPageId = null,
+                                errorType = UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING,
+                                message = "视图「${page.id}」(${page.width.toInt()}×${page.height.toInt()}) 中的图片「$currentPath」（${asset.name}）原始尺寸 (${asset.width}×${asset.height}) 超过页面自身尺寸的一半（${halfPageW.toInt()}×${halfPageH.toInt()}）"
+                            )
+                        )
+                    }
                 }
             }
 

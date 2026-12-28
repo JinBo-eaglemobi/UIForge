@@ -758,6 +758,8 @@
 
     <!-- UI Studio Nesting Repair -->
     <string name="uistudio_integrity_fix_now">Auto Fix</string>
+    <string name="uistudio_integrity_ignore_type">Ignore Type</string>
+    <string name="uistudio_integrity_ignored_toast">Suppressed this warning type for view '%1$s'</string>
     <string name="uistudio_repair_confirm_title">Extract Inline Sub-Pages</string>
     <string name="uistudio_repair_confirm_body">Found %1$d inline sub-page(s) (such as lineStake/betStake). They will be extracted into independent pages and converted to external references. You can undo this via Ctrl+Z.</string>
     <string name="uistudio_repair_done">Repair complete: created %1$d standalone pages. Double-click any component to edit.</string>
@@ -1703,4 +1705,22 @@
     <string name="uistudio_timeline_fps">FPS: %1$d</string>
     <string name="uistudio_timeline_frame">frame: %1$d</string>
     <string name="uistudio_timeline_time">time: %1$ss</string>
+
+    <!-- UI Studio Controller Gears -->
+    <string name="gears_section_title">Controller Gears</string>
+    <string name="gears_add_tip">Add Gear Binding</string>
+    <string name="gears_delete_tip">Remove Gear Binding</string>
+    <string name="gears_empty_no_controller">Add a controller to the page first</string>
+    <string name="gears_empty_hint">No gear bindings</string>
+    <string name="gears_label_controller">Controller</string>
+    <string name="gears_label_type">Property</string>
+    <string name="gears_label_pages">Visible Pages</string>
+    <string name="gears_value_placeholder">Default (no override)</string>
+    <string name="gears_type_display">Display (Visible)</string>
+    <string name="gears_type_xy">Position (X,Y)</string>
+    <string name="gears_type_size">Size (W,H)</string>
+    <string name="gears_type_look">Alpha (0..1)</string>
+    <string name="gears_type_color">Color (#RRGGBB)</string>
+    <string name="gears_type_text">Text</string>
+    <string name="gears_type_icon">Icon / Asset</string>
 </resources>

@@ -758,6 +758,8 @@
 
     <!-- UI Studio Nesting Repair -->
     <string name="uistudio_integrity_fix_now">一键修复</string>
+    <string name="uistudio_integrity_ignore_type">屏蔽此类</string>
+    <string name="uistudio_integrity_ignored_toast">已屏蔽视图「%1$s」的此类警告检查</string>
     <string name="uistudio_repair_confirm_title">拆分修复内嵌子页面</string>
     <string name="uistudio_repair_confirm_body">检测到 %1$d 处内嵌子界面（如 lineStake / betStake）。即将自动提取拆分为独立页面并转为外部引用实例。操作支持 Ctrl+Z 整体撤销。</string>
     <string name="uistudio_repair_done">修复完成：已自动新建 %1$d 个独立页面，双击引用组件即可进入编辑。</string>
@@ -1703,4 +1705,22 @@
     <string name="uistudio_timeline_fps">FPS: %1$d</string>
     <string name="uistudio_timeline_frame">frame: %1$d</string>
     <string name="uistudio_timeline_time">time: %1$ss</string>
+
+    <!-- UI Studio 控制器联动 (Gears) -->
+    <string name="gears_section_title">控制器联动</string>
+    <string name="gears_add_tip">添加控制器联动</string>
+    <string name="gears_delete_tip">移除此联动</string>
+    <string name="gears_empty_no_controller">请先在当前页面添加控制器</string>
+    <string name="gears_empty_hint">暂无联动绑定</string>
+    <string name="gears_label_controller">控制器</string>
+    <string name="gears_label_type">联动属性</string>
+    <string name="gears_label_pages">可见状态页</string>
+    <string name="gears_value_placeholder">默认（不覆盖）</string>
+    <string name="gears_type_display">显隐 (gearDisplay)</string>
+    <string name="gears_type_xy">坐标 (gearXY)</string>
+    <string name="gears_type_size">尺寸 (gearSize)</string>
+    <string name="gears_type_look">透明度 (gearLook)</string>
+    <string name="gears_type_color">颜色 (gearColor)</string>
+    <string name="gears_type_text">文本 (gearText)</string>
+    <string name="gears_type_icon">图标 (gearIcon)</string>
 </resources>

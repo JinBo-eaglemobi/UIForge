@@ -38,11 +38,16 @@ class JVMPlatform : Platform {
                 val desktop = Desktop.getDesktop()
                 if (desktop.isSupported(Desktop.Action.BROWSE)) {
                     desktop.browse(uri)
+                    AppLogger.d("JVMPlatform", "已通过 Desktop.browse 唤起外部浏览器: $url")
                     return true
+                } else {
+                    AppLogger.d("JVMPlatform", "Desktop 不支持 BROWSE 动作，将尝试系统命令行兜底: $url")
                 }
             } catch (e: Exception) {
                 AppLogger.w("JVMPlatform", "Desktop.browse 启动失败，将尝试系统命令行兜底: $url", e)
             }
+        } else {
+            AppLogger.d("JVMPlatform", "当前环境不支持 Desktop，将尝试系统命令行兜底: $url")
         }
 
         // 兜底策略：使用系统命令行直接拉起外部浏览器
@@ -50,6 +55,7 @@ class JVMPlatform : Platform {
             return try {
                 ProcessBuilder(cmd).start()
                 CommandLogger.logLaunch("JVMPlatform", cmd)
+                AppLogger.d("JVMPlatform", "已通过系统命令唤起外部浏览器: ${cmd.joinToString(" ")}")
                 true
             } catch (e: Exception) {
                 CommandLogger.logLaunch("JVMPlatform", cmd, error = e)

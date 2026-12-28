@@ -48,7 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -309,17 +311,34 @@ fun BackgroundTasksDialog(
                                         }
 
                                         if (item.detail.isNotBlank()) {
-                                            Text(
-                                                text = item.detail,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = if (item.status == BackgroundTaskStatus.FAILED) {
-                                                    MaterialTheme.colorScheme.error
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                },
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                            val detailUrlRegex = remember { Regex("""https?://[^\s)\]\uff09\u3002\uff0c\uff1b]+""") }
+                                            val detailColor = if (item.status == BackgroundTaskStatus.FAILED) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                            if (detailUrlRegex.containsMatchIn(item.detail)) {
+                                                val detailAnnotated = buildClickableUrlText(
+                                                    raw = item.detail,
+                                                    urlRegex = detailUrlRegex,
+                                                    linkColor = MaterialTheme.colorScheme.primary
+                                                )
+                                                Text(
+                                                    text = detailAnnotated,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = detailColor,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = item.detail,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = detailColor,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
 
                                         if (isRunning) {
@@ -396,7 +415,7 @@ fun BackgroundTasksDialog(
                                                         .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                                                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, AppShapes.small)
                                                 ) {
-                                                    val urlRegex = remember { Regex("""https?://[^\s)\]]+""") }
+                                                    val urlRegex = remember { Regex("""https?://[^\s)\]\uff09\u3002\uff0c\uff1b]+""") }
                                                     val linkColor = MaterialTheme.colorScheme.primary
 
                                                     SelectionContainer(modifier = Modifier.fillMaxWidth()) {
@@ -415,39 +434,11 @@ fun BackgroundTasksDialog(
                                                                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                                                                 }
                                                                 if (urlRegex.containsMatchIn(logLine)) {
-                                                                    val annotatedText = buildAnnotatedString {
-                                                                        var lastIndex = 0
-                                                                        for (match in urlRegex.findAll(logLine)) {
-                                                                            if (match.range.first > lastIndex) {
-                                                                                append(logLine.substring(lastIndex, match.range.first))
-                                                                            }
-                                                                            val url = match.value
-                                                                            pushLink(
-                                                                                LinkAnnotation.Url(
-                                                                                    url = url,
-                                                                                    styles = TextLinkStyles(
-                                                                                        style = SpanStyle(
-                                                                                            color = linkColor,
-                                                                                            textDecoration = TextDecoration.Underline,
-                                                                                            fontWeight = FontWeight.SemiBold
-                                                                                        )
-                                                                                    ),
-                                                                                    linkInteractionListener = {
-                                                                                        val opened = getPlatform().openInBrowser(url)
-                                                                                        if (!opened) {
-                                                                                            Toast.show("未能自动唤起系统浏览器，请手动复制预览地址打开", ToastType.WARNING)
-                                                                                        }
-                                                                                    }
-                                                                                )
-                                                                            )
-                                                                            append("$url ↗")
-                                                                            pop()
-                                                                            lastIndex = match.range.last + 1
-                                                                        }
-                                                                        if (lastIndex < logLine.length) {
-                                                                            append(logLine.substring(lastIndex))
-                                                                        }
-                                                                    }
+                                                                    val annotatedText = buildClickableUrlText(
+                                                                        raw = logLine,
+                                                                        urlRegex = urlRegex,
+                                                                        linkColor = linkColor
+                                                                    )
                                                                     Text(
                                                                         text = annotatedText,
                                                                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
@@ -494,5 +485,43 @@ fun BackgroundTasksDialog(
                 }
             }
         }
+    }
+}
+
+private fun buildClickableUrlText(
+    raw: String,
+    urlRegex: Regex,
+    linkColor: Color
+): AnnotatedString = buildAnnotatedString {
+    var lastIndex = 0
+    for (match in urlRegex.findAll(raw)) {
+        if (match.range.first > lastIndex) {
+            append(raw.substring(lastIndex, match.range.first))
+        }
+        val url = match.value
+        pushLink(
+            LinkAnnotation.Url(
+                url = url,
+                styles = TextLinkStyles(
+                    style = SpanStyle(
+                        color = linkColor,
+                        textDecoration = TextDecoration.Underline,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                ),
+                linkInteractionListener = {
+                    val opened = getPlatform().openInBrowser(url)
+                    if (!opened) {
+                        Toast.show("未能自动唤起系统浏览器，请手动复制预览地址打开", ToastType.WARNING)
+                    }
+                }
+            )
+        )
+        append("$url ↗")
+        pop()
+        lastIndex = match.range.last + 1
+    }
+    if (lastIndex < raw.length) {
+        append(raw.substring(lastIndex))
     }
 }

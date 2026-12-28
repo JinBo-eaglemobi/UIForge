@@ -38,7 +38,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.uiforge.extend.rememberClipboardAction
-import com.uiforge.model.sandbox.SandboxControllerBindingRole
+import com.uiforge.model.controller.ControllerBindingRole
 import com.uiforge.model.sandbox.SandboxLayoutNode
 import com.uiforge.model.sandbox.SandboxLayoutPage
 import com.uiforge.model.sandbox.SandboxRelationCategory
@@ -579,8 +579,8 @@ fun SandboxLayoutInspectorSidebar(
                             } else {
                                 selectedNode.controllerBindings.forEach { binding ->
                                     val roleLabel = when (binding.role) {
-                                        SandboxControllerBindingRole.TRIGGER_SWITCH -> stringResource(Res.string.sandbox_controller_trigger_label)
-                                        SandboxControllerBindingRole.CONTROLLED_BY -> stringResource(Res.string.sandbox_controller_driven_label)
+                                        ControllerBindingRole.TRIGGER_SWITCH -> stringResource(Res.string.sandbox_controller_trigger_label)
+                                        ControllerBindingRole.CONTROLLED_BY -> stringResource(Res.string.sandbox_controller_driven_label)
                                     }
                                     val ctrlDef = page.controllers.find { it.name == binding.controllerName }
                                     val activePageIdx = activeControllerPages[binding.controllerName] ?: ctrlDef?.selectedIndex
