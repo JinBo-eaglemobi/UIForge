@@ -471,4 +471,23 @@ fun UIStudioDialogHost(
             }
         }
     }
+
+    // 挂载控制器完整属性编辑弹窗 (统一收归顶层宿主，支持拖拽与尺寸缓存)
+    val editingController = viewModel.motionController.editingController
+    if (editingController != null) {
+        UIStudioControllerEditorDialog(
+            controller = editingController,
+            canPaste = viewModel.motionController.copiedController != null,
+            onCopy = viewModel.motionController::copyController,
+            onPaste = { viewModel.motionController.copiedController },
+            onSave = { oldName, updated ->
+                viewModel.motionController.updateController(oldName, updated)
+            },
+            onDelete = { ctrlName ->
+                viewModel.motionController.closeControllerEditor()
+                viewModel.motionController.deleteController(ctrlName)
+            },
+            onDismiss = { viewModel.motionController.closeControllerEditor() }
+        )
+    }
 }

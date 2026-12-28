@@ -79,6 +79,9 @@ permissions:
 
 ### Stage 2.2 施工特化：修改执行与写前分流
 - **子代理覆盖**：待改独立文件数 `>= 3` 时，主智能体定稿接口契约与互斥边界并单回合并发派发 **`subagent("forge-worker")`**（覆盖通用 `general`；各自完成 PSI 检查与 `read` 回读）。
+- **单文件写互斥与共享宿主前置分配**：严禁放宽写互斥允许子代理自行修改清单外文件；凡涉及新增 UI Studio 弹窗/浮层，主智能体必须在并发波次规划中显式分配 `UIStudioDialogHost.kt` 与 `UIStudioState.kt` 弹窗状态（单一 Worker 独占或排入汇合波次），并在派发提示词中附带命中的 `docs/rules/ui-design-contract.md`、`docs/components/03_dialogs_and_feedback.md` 等关键规范要求。
+- **UI 封装组件映射表门禁（写前强制）**：凡涉及新增或改造 `shared/**/ui/**/*.kt`，主智能体在自行编码或派发 `forge-worker` 前，**必须在方案/提示词中显式列出本次每类控件对应的项目封装组件**（如：弹窗 → `AppDraggableDialog` + `AppDialogHeader`；纯值下拉 → `AppDropdownSelect<T>`；可输入下拉 → `DropdownInputField`；按钮 → `AppButton`；图标按钮 → `AppIconButton`；表单行 → `InspectorPropRow`；滚动条 → `VerticalScrollbarAdapter` / `HorizontalScrollbarAdapter`），并按需附带对应 `docs/components/01~05_*.md` 的精确签名；未在表中列明的控件禁止裸写。
+- **缺失回报补派**：当 `forge-worker` 回报“缺少某共享文件/宿主导致无法合规落地”时，由主智能体统一补派或纳入下一波次收口，严禁默许子代理在局部文件内绕过规范凑合实现。
 - **项目编码底线**：遵循单实体单文件、`LocalAppSpacing` / `MaterialTheme` Tokens 与双语 `strings.xml`。
 
 ### Stage 2.3 构建特化：单通道编译分流
@@ -87,6 +90,7 @@ permissions:
 
 ### Stage 2.4 校验特化：交付前 `spec-verifier` 规范校验门禁
 - 激活、豁免、回炉与熔断机制严格遵循交付前规范校验门禁；
+- **UI 静态机械核验要求**：当本次修改清单包含 `shared/**/ui/**/*.kt` 时，派发 `spec-verifier` 的提示词中须显式要求逐项扫描并对照 `docs/rules/ui-design-contract.md` **§4.3.1 静态机械拦截清单**（区分 `Blocker` / `Warning` 与 `ui/component/**` 白名单及 `// spec-exempt:` 注释），不得仅做宽泛语义抽查。
 - **严格串行铁律**：必须先完成（非热重载环境下的 `idea_build_project` 编译校验 +）`spec-verifier` 校验再进入 Stage 2.5 热重载/运行验证，**严禁在同一轮回复中并发派发 `spec-verifier` 与 `hot-reload`**。
 
 ### Stage 2.5 运行特化：热重载注入与实机视觉闭环

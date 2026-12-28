@@ -198,15 +198,38 @@ fun UIStudioCanvasArea(
             currentView?.blocks?.findBlockById(selId) as? UIStudioBlock
         }
     }
-    val selectedAbsBoundsInScope = remember(selectedBlockInScope, scopeOrigin) {
+    val selectedAbsBoundsInScope = remember(selectedBlockInScope, renderableBlocks, scopeOrigin, availablePages) {
         val block = selectedBlockInScope ?: return@remember null
-        val pageAbs = block.toAbsoluteBounds()
-        SerialRect(
-            pageAbs.left - scopeOrigin.first,
-            pageAbs.top - scopeOrigin.second,
-            pageAbs.right - scopeOrigin.first,
-            pageAbs.bottom - scopeOrigin.second
-        )
+        // 优先复用 collectRenderableBlocks 推导出的真实渲染矩形（已含 targetPageId 引用尺寸与图片原图尺寸回退）
+        val renderedRect = renderableBlocks
+            .firstOrNull { !it.isFromReferencePage && it.block.id == block.id }
+            ?.absBounds
+        if (renderedRect != null && renderedRect.width > 0f && renderedRect.height > 0f) {
+            renderedRect
+        } else {
+            val pageAbs = block.toAbsoluteBounds()
+            val refPage = block.targetPageId?.takeIf { it.isNotBlank() }?.let { id ->
+                availablePages.find { it.id == id }
+            }
+            val rawW = pageAbs.right - pageAbs.left
+            val rawH = pageAbs.bottom - pageAbs.top
+            val fallbackW = when {
+                rawW > 0f -> rawW
+                (refPage?.width ?: 0f) > 0f -> refPage!!.width
+                else -> rawW
+            }
+            val fallbackH = when {
+                rawH > 0f -> rawH
+                (refPage?.height ?: 0f) > 0f -> refPage!!.height
+                else -> rawH
+            }
+            SerialRect(
+                pageAbs.left - scopeOrigin.first,
+                pageAbs.top - scopeOrigin.second,
+                pageAbs.left - scopeOrigin.first + fallbackW,
+                pageAbs.top - scopeOrigin.second + fallbackH
+            )
+        }
     }
     val selectedBlockIsLocked = selectedBlockInScope?.isLocked == true
 
@@ -342,7 +365,7 @@ fun UIStudioCanvasArea(
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val firstChange = event.changes.firstOrNull()
-                            if (!currentIsTransformMode || currentIsPanMode || isSpaceDragging || isRightButtonDragging || currentSelectedLocked) {
+                            if (currentIsPanMode || isSpaceDragging || isRightButtonDragging || currentSelectedLocked) {
                                 if (activeResizeHandle != null) {
                                     viewModel.canvasEditor.commitHistoryTransaction("缩放组件")
                                     activeResizeHandle = null
@@ -709,7 +732,7 @@ fun UIStudioCanvasArea(
                             )
                             Text(
                                 text = if (isCurrentViewDeleted) {
-                                    stringResource(Res.string.uistudio_canvas_deleted_title, deletedViewId!!)
+                                    stringResource(Res.string.uistudio_canvas_deleted_title, deletedViewId)
                                 } else {
                                     stringResource(Res.string.uistudio_canvas_empty_title)
                                 },
@@ -741,7 +764,7 @@ fun UIStudioCanvasArea(
                                         icon = Icons.Default.Close,
                                         tier = AppButtonTier.STANDARD,
                                         variant = AppButtonVariant.DESTRUCTIVE_OUTLINED,
-                                        onClick = { viewModel.pageManager.closeViewTab(deletedViewId!!) }
+                                        onClick = { viewModel.pageManager.closeViewTab(deletedViewId) }
                                     )
                                 }
                                 AppButton(
@@ -934,7 +957,7 @@ fun UIStudioCanvasArea(
                                         )
                                     }
                                 }
-                                if (selectedAbsBoundsInScope != null && selectedBlockInScope?.isLocked == false && state.isTransformMode) {
+                                if (selectedAbsBoundsInScope != null && selectedBlockInScope?.isLocked == false) {
                                     UIStudioBlockSelectionOverlay(
                                         selectedAbsBounds = selectedAbsBoundsInScope,
                                         zoom = state.scale,

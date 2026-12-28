@@ -1,11 +1,17 @@
+---
+description: 弹窗基座 AppDraggableDialog、标准标题栏 AppDialogHeader、五阶弹窗宽度 Tokens、UIStudioDialogHost 单宿主铁律及二次确认/Toast/Tooltip 速查
+globs: ["shared/**/*Dialog*.kt", "shared/**/ui/**/*.kt", "desktopApp/**/ui/**/*.kt"]
+---
+
 # 03 弹窗框架与反馈组件速查 (Dialogs & Feedback)
 
 > **页面导航**：🏠 [返回总览目录](../README.md) · 📐 [08 全局设计系统与通用基础组件规范](../08_design_system_and_ui_components.md) · ◀ [02 输入与检查器](02_inputs_and_inspectors.md) · ▶ [04 布局分割线与顶栏](04_layout_scroll_and_topbar.md)
 
 本文档聚焦全项目**可拖拽弹窗基座、标准标题栏、破坏性操作二次确认与物理落盘调度器、全局气泡通知 (Toast)、防遮挡悬停提示 (Tooltip) 及应用内崩溃视觉取证弹窗**。
 
-> ⚠️ **五阶弹窗宽度 Tokens 与顶层宿主铁律**：
-> - 所有业务弹窗必须显式设置 `DialogProperties(usePlatformDefaultWidth = false)`，宽度从 `LocalAppSpacing.current` 取值：`dialogAlertWidth (440.dp)` / `dialogConfigWidth (520.dp)` / `dialogMediumWidth (720.dp)` / `dialogLargeWidth (960.dp)` / `dialogHugeWidth (1280.dp)`。
+> ⚠️ **弹窗基座、百分比宽度 Tokens 与顶层宿主铁律**：
+> - 所有业务弹窗必须基于 `AppDraggableDialog` / `AppDraggableAlertDialog` + `AppDialogHeader` 构建（严禁在非基座文件直接调用原生 `androidx.compose.ui.window.Dialog` / `AlertDialog`），并显式设置 `DialogProperties(usePlatformDefaultWidth = false)`；
+> - 弹窗宽度与高度统一从 `LocalAppSpacing.current` 取值（基于当前视口宽高百分比动态计算并安全钳位，具体比例与下限以 `docs/rules/ui-design-contract.md` 为单一权威源：`dialogAlertWidth` / `dialogConfirmWidth` / `dialogConfigWidth` / `dialogMediumWidth` / `dialogLargeWidth` / `dialogHugeWidth` / `dialogListMaxHeight` / `dialogContentMaxHeight`），严禁写死固定 `dp` 宽高；
 > - UI Studio 内业务弹窗必须统一声明于 `UIStudioDialogHost.kt`，严禁在深层子面板内私自挂载。
 
 ---

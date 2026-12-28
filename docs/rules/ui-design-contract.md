@@ -25,7 +25,7 @@ globs: ["shared/**/*.kt", "shared/**/values*/strings.xml", "desktopApp/**/*.kt",
 - **间距、栅格与弹窗全量百分比尺寸 Tokens (`LocalAppSpacing.current`)**：
   - 间距与尺寸统一从 `LocalAppSpacing.current` / `AppSpacing.kt` 读取；表单行统一使用 `InspectorPropRow`（左侧 `68.dp` 单行标签，右侧 `50%/50%` 垂直共线栅格）。
   - **图标尺寸阶梯、例外清单与强制校验**：详见独立权威规范 `docs/rules/icon-and-sizing-contract.md`（覆盖 `iconBadgeSize` 12dp、`iconMicroSize` 12dp、`iconInlineSize` 14dp、`iconCompactSize` 16dp、`iconStandardSize` 18dp、`iconLargeSize` 20dp、`iconXLargeSize` 24dp、`iconDisplaySize` 32dp、`iconHeroSize` 48dp；严禁混用 `iconButton*Size` 容器 Token、禁止新增 `< 12.dp` 或非标 `.dp` 图标、`spec-verifier` 自动强制核验图标大小、宽高边界限制与百分比优先写入）。
-  - **弹窗尺寸与高度全量百分比 Tokens 体系**：自定义 `Dialog` 统一显式声明 `properties = DialogProperties(usePlatformDefaultWidth = false)`，尺寸由 `LocalAppSpacing.current` 基于视口宽高动态计算并安全钳位：
+  - **弹窗尺寸与高度全量百分比 Tokens 体系**：所有业务弹窗统一基于 `AppDraggableDialog` / `AppDraggableAlertDialog` + `AppDialogHeader` 构建（严禁在非基座文件直接裸调 `androidx.compose.ui.window.Dialog` / `AlertDialog`），并显式声明 `properties = DialogProperties(usePlatformDefaultWidth = false)`，尺寸由 `LocalAppSpacing.current` 基于视口宽高动态计算并安全钳位（严禁写死固定 `dp` 宽高）：
     - `dialogAlertWidth` (`0.28f` 视口宽，下限 320.dp)：微型警告、单行输入；
     - `dialogConfirmWidth` (`0.28f` 视口宽，下限 320.dp)：二次确认；
     - `dialogConfigWidth` (`0.34f` 视口宽，下限 380.dp)：配置表单、添加图层、编译环境、崩溃取证；
@@ -38,8 +38,24 @@ globs: ["shared/**/*.kt", "shared/**/values*/strings.xml", "desktopApp/**/*.kt",
 
 ## 4.3 公共组件强制复用红线与按需检索路由
 
-- **UI Studio 弹窗单宿主铁律**：UI Studio 内所有业务弹窗与浮动配置器 100% 集中挂载于 `UIStudioDialogHost.kt`（状态收口至 `UIStudioState`），严禁在属性面板或树节点卡片中局部挂载 `if (showDialog) ...`（详见 `docs/08_design_system_and_ui_components.md`）。
-- **禁止裸调原生控件**：严禁裸用原生 `Button`/`OutlinedButton`（统一用 `AppButton`）、`IconButton`（统一用 `AppIconButton`）、`DropdownMenu` 或 `Popup + Surface`（纯下拉用 `AppDropdownSelect<T>`，自定义触发器用 `AppDropdownMenu`，浮层内核用 `AppMenu`）、手写气泡（统一用 `Toast.show`）或裸滚动容器（统一接入 `VerticalScrollbarAdapter` / `HorizontalScrollbarAdapter`）。
+- **UI Studio 弹窗单宿主铁律**：UI Studio 内所有业务弹窗与浮动配置器 100% 集中挂载于 `UIStudioDialogHost.kt`（状态收口至 `UIStudioState`），严禁在属性面板或树节点卡片中局部挂载 `if (showDialog) ...`（详见 `docs/08_design_system_and_ui_components.md`）。`spec-verifier` 静态核验时，若发现 `ui/uistudio/` 新增 `*Dialog.kt` 未接入 `UIStudioDialogHost.kt`，或非基座文件直接调用原生 `Dialog` / `AlertDialog`，直接判定为 **`Blocker`**。
+- **禁止裸调原生控件**：严禁裸用原生 `Button`/`OutlinedButton`/`TextButton`（统一用 `AppButton`）、`IconButton`（统一用 `AppIconButton`）、`DropdownMenu` 或 `Popup + Surface`（纯下拉用 `AppDropdownSelect<T>`，自定义触发器用 `AppDropdownMenu`，浮层内核用 `AppMenu`）、**`Dialog` / `AlertDialog`（统一用 `AppDraggableDialog` / `AppDraggableAlertDialog` + `AppDialogHeader`）**、手写气泡（统一用 `Toast.show`）或裸滚动容器（统一接入 `VerticalScrollbarAdapter` / `HorizontalScrollbarAdapter`）。
+
+### 4.3.1 静态机械拦截清单（供 `spec-verifier` 自动核验）
+- **适用范围**：`shared/**/ui/**/*.kt`、`desktopApp/**/*.kt`、`androidApp/**/*.kt`、`webApp/**/*.kt`；
+- **白名单例外**：公共封装基座目录 `shared/src/commonMain/kotlin/com/uiforge/ui/component/**` 豁免；业务文件确有特殊原因需绕过时，须在对应行上方添加显式注释 `// spec-exempt: <具体原因>`，否则按以下等级判定：
+
+| 等级 | 匹配模式（正则 / 字面量） | 违规原因 | 强制替代组件 |
+| :--- | :--- | :--- | :--- |
+| `Blocker` | `import androidx\.compose\.ui\.window\.Dialog` 或 `\bAlertDialog\s*\(` | 裸调原生弹窗 | `AppDraggableDialog` / `AppDraggableAlertDialog` + `AppDialogHeader` |
+| `Blocker` | `\bDropdownMenu\s*\(` 或 `\bPopup\s*\(` | 裸调原生下拉/浮层 | `AppDropdownSelect<T>` / `AppDropdownMenu` / `AppMenu` |
+| `Blocker` | `\b(?:androidx\.compose\.material3\.)?(?:Button|OutlinedButton|TextButton)\s*\(` | 裸调原生按钮 | `AppButton`（指定 `AppButtonVariant`） |
+| `Blocker` | `\b(?:androidx\.compose\.material3\.)?IconButton\s*\(` | 裸调原生图标按钮 | `AppIconButton` |
+| `Blocker` | `ui/uistudio/` 新增 `*Dialog*.kt` 且未被 `UIStudioDialogHost.kt` 引用 | 弹窗未收口单宿主 | 集中挂载至 `UIStudioDialogHost.kt` |
+| `Warning` | 同一文件同时出现 `ArrowDropDown` 与 `AppMenu(` / `DropdownMenu(` | 疑似手写下拉输入/选择 | 优先检查是否可用 `DropdownInputField` 或 `AppDropdownSelect<T>` |
+| `Warning` | 业务文件直接使用 `verticalScroll(` / `horizontalScroll(` 且未出现 `VerticalScrollbarAdapter` / `HorizontalScrollbarAdapter` | 滚动容器缺少桌面滚动条 | 接入 `VerticalScrollbarAdapter` / `HorizontalScrollbarAdapter` |
+| `Warning` | `Modifier.clickable` + 文本/图标自拼按钮且未挂 `Modifier.tip(` | PC 交互控件缺悬浮提示 | 优先复用 `AppButton` / `AppIconButton` 并补 `Modifier.tip(...)` |
+
 - **滚动列表优先使用 `LazyColumn`（虚拟化）**：凡项数可变或可能增长的滚动列表（如会话列表、通信抓包列表、后台任务、冲突列表、批量选择列表、长日志/历史消息等），一律优先使用 `LazyColumn` + `items(..., key = ...)` + `VerticalScrollbarAdapter(LazyListState)`，避免 `Column + verticalScroll` 一次性全量组合导致性能卡顿或超高节点交互失灵；仅固定项表单、属性面板或需跨段落连续划选的整篇文档/代码块容器保留 `verticalScroll`。
 - **交互与操作安全红线**：PC 端可交互按钮必挂 `Modifier.tip(...)`（文案取自 `stringResource`）；剪贴板写入使用 `rememberClipboardAction()` / `Modifier.copyOnClick(...)`；破坏性/覆写操作通过 `AppConfirmDialog` + `executeConfirmedAction` 即时清理并持久化；含 2 个及以上可折叠卡片的界面顶部需提供 `UnfoldLess` / `UnfoldMore` 一键折叠按钮。
 - **界面尺寸与位置百分比缓存红线**：所有窗口、边栏、弹窗、分栏的持久化缓存必须使用相对屏幕可用区或父容器的归一化百分比（`0f..1f`），严禁持久化写死 dp/px；读取到缺失、越界或旧版非百分比缓存时直接抛弃并回退默认百分比（详见 `docs/08_design_system_and_ui_components.md` 第 11 节）。

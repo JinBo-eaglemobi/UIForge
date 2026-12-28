@@ -627,8 +627,7 @@ fun UIStudioScreen(
                                 onSelectPage = viewModel.motionController::selectControllerPage,
                                 onAddController = viewModel.motionController::addController,
                                 onDeleteController = viewModel.motionController::deleteController,
-                                onRenameController = viewModel.motionController::renameController,
-                                onAddControllerPage = viewModel.motionController::addControllerPage
+                                onEditController = viewModel.motionController::openControllerEditor
                             )
 
                             UIStudioCanvasArea(

@@ -159,13 +159,19 @@ fun UIStudioRelationEditorPopup(
         onRulesChanged(newRules)
     }
 
-    fun togglePercent(relatedTypesInRow: List<RelationType>) {
-        val existing = relation.rules.find { it.type in relatedTypesInRow } ?: return
-        val newRules = relation.rules.map { rule ->
-            if (rule.type == existing.type) {
-                rule.copy(usePercent = !rule.usePercent)
-            } else {
-                rule
+    fun togglePercentForType(type: RelationType, relatedTypesInRow: List<RelationType>) {
+        val existing = relation.rules.find { it.type == type }
+        val newRules = if (existing == null) {
+            // 未选中前面选项时直接点击百分比：自动选上该选项（并替换同行互斥项）且开启百分比
+            relation.rules.filterNot { it.type in relatedTypesInRow } + BlockRelationRule(type = type, usePercent = true)
+        } else {
+            // 已选中时仅切换百分比开关，保留前面的选中状态
+            relation.rules.map { rule ->
+                if (rule.type == type) {
+                    rule.copy(usePercent = !rule.usePercent)
+                } else {
+                    rule
+                }
             }
         }
         onRulesChanged(newRules)
@@ -175,7 +181,7 @@ fun UIStudioRelationEditorPopup(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
         tier = AppMenuTier.WIDE,
-        desiredContentWidth = 320.dp,
+        desiredContentWidth = 340.dp,
         headerContent = {
             Row(
                 modifier = Modifier
@@ -197,7 +203,7 @@ fun UIStudioRelationEditorPopup(
                 AppButton(
                     text = stringResource(Res.string.uistudio_relation_done),
                     tier = AppButtonTier.COMPACT,
-                    variant = AppButtonVariant.PRIMARY,
+                    variant = AppButtonVariant.OUTLINED,
                     onClick = onDismissRequest
                 )
             }
@@ -210,7 +216,7 @@ fun UIStudioRelationEditorPopup(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             // ---------------- 前两行（每行两组快速设置） ----------------
-            // 第 1 行：[宽 -> 宽] + [%] 与 [高 -> 高] + [%]
+            // 第 1 行：[宽 -> 宽][%] 与 [高 -> 高][%]
             val widthRule = relation.rules.find { it.type == RelationType.WIDTH }
             val heightRule = relation.rules.find { it.type == RelationType.HEIGHT }
 
@@ -224,20 +230,18 @@ fun UIStudioRelationEditorPopup(
                     isSelected = widthRule != null,
                     isPercentActive = widthRule?.usePercent == true,
                     onToggleRule = { toggleRule(RelationType.WIDTH, listOf(RelationType.WIDTH)) },
-                    onTogglePercent = { togglePercent(listOf(RelationType.WIDTH)) },
-                    modifier = Modifier.weight(1f)
+                    onTogglePercent = { togglePercentForType(RelationType.WIDTH, listOf(RelationType.WIDTH)) }
                 )
                 EditorPairItem(
                     text = "高 -> 高",
                     isSelected = heightRule != null,
                     isPercentActive = heightRule?.usePercent == true,
                     onToggleRule = { toggleRule(RelationType.HEIGHT, listOf(RelationType.HEIGHT)) },
-                    onTogglePercent = { togglePercent(listOf(RelationType.HEIGHT)) },
-                    modifier = Modifier.weight(1f)
+                    onTogglePercent = { togglePercentForType(RelationType.HEIGHT, listOf(RelationType.HEIGHT)) }
                 )
             }
 
-            // 第 2 行：[左右居中] + [%] 与 [上下居中] + [%]
+            // 第 2 行：[左右居中][%] 与 [上下居中][%]
             val centerHRule = relation.rules.find { it.type == RelationType.CENTER_H }
             val centerVRule = relation.rules.find { it.type == RelationType.CENTER_V }
 
@@ -251,16 +255,14 @@ fun UIStudioRelationEditorPopup(
                     isSelected = centerHRule != null,
                     isPercentActive = centerHRule?.usePercent == true,
                     onToggleRule = { toggleRule(RelationType.CENTER_H, listOf(RelationType.CENTER_H)) },
-                    onTogglePercent = { togglePercent(listOf(RelationType.CENTER_H)) },
-                    modifier = Modifier.weight(1f)
+                    onTogglePercent = { togglePercentForType(RelationType.CENTER_H, listOf(RelationType.CENTER_H)) }
                 )
                 EditorPairItem(
                     text = "上下居中",
                     isSelected = centerVRule != null,
                     isPercentActive = centerVRule?.usePercent == true,
                     onToggleRule = { toggleRule(RelationType.CENTER_V, listOf(RelationType.CENTER_V)) },
-                    onTogglePercent = { togglePercent(listOf(RelationType.CENTER_V)) },
-                    modifier = Modifier.weight(1f)
+                    onTogglePercent = { togglePercentForType(RelationType.CENTER_V, listOf(RelationType.CENTER_V)) }
                 )
             }
 
@@ -271,53 +273,42 @@ fun UIStudioRelationEditorPopup(
 
             // ---------------- 8 行规则矩阵 ----------------
             matrixRows.forEach { rowConfig ->
-                val activeRule = relation.rules.find { it.type in rowConfig.allTypesInRow }
-                val isPercentActive = activeRule?.usePercent == true
-                val hasActiveRule = activeRule != null
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = rowConfig.label,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.width(62.dp),
-                        textAlign = TextAlign.Start
+                        modifier = Modifier.width(68.dp),
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = TextAlign.End
                     )
 
                     Row(
                         modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         rowConfig.options.forEach { opt ->
                             if (opt != null) {
                                 val (optText, optType) = opt
-                                val isSelected = activeRule?.type == optType
-                                RuleButton(
+                                val matchedRule = relation.rules.find { it.type == optType }
+                                EditorPairItem(
                                     text = optText,
-                                    isSelected = isSelected,
-                                    onClick = { toggleRule(optType, rowConfig.allTypesInRow) },
-                                    modifier = Modifier.weight(1f)
+                                    isSelected = matchedRule != null,
+                                    isPercentActive = matchedRule?.usePercent == true,
+                                    onToggleRule = { toggleRule(optType, rowConfig.allTypesInRow) },
+                                    onTogglePercent = { togglePercentForType(optType, rowConfig.allTypesInRow) }
                                 )
                             } else {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(24.dp)
-                                )
+                                Spacer(modifier = Modifier.width(48.dp))
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.width(4.dp))
-
-                    PercentButton(
-                        isPercentActive = isPercentActive,
-                        hasActiveRuleInRow = hasActiveRule,
-                        onClick = { togglePercent(rowConfig.allTypesInRow) }
-                    )
                 }
             }
         }
@@ -325,7 +316,7 @@ fun UIStudioRelationEditorPopup(
 }
 
 /**
- * 组内包含规则按钮与百分比切换按钮的水平排列单元。
+ * 紧凑无间距分段组合单元：左侧规则文字（按自身内容宽）紧贴右侧百分比开关 [%]。
  */
 @Composable
 private fun EditorPairItem(
@@ -338,25 +329,28 @@ private fun EditorPairItem(
 ) {
     Row(
         modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RuleButton(
             text = text,
             isSelected = isSelected,
             onClick = onToggleRule,
-            modifier = Modifier.weight(1f)
+            shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 0.dp, bottomEnd = 0.dp)
         )
-        Spacer(modifier = Modifier.width(4.dp))
-        PercentButton(
-            isPercentActive = isPercentActive,
-            hasActiveRuleInRow = isSelected,
-            onClick = onTogglePercent
+        RuleButton(
+            text = "%",
+            isSelected = isPercentActive,
+            enabled = true,
+            onClick = onTogglePercent,
+            shape = RoundedCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 4.dp, bottomEnd = 4.dp),
+            horizontalPadding = 6.dp
         )
     }
 }
 
 /**
- * 单个规则切换按钮，高亮与未选中状态遵循 Design Tokens 工业规范。
+ * 单个规则切换按钮，宽度自适应文本内容，高亮与未选中状态遵循 Design Tokens 规范。
  */
 @Composable
 private fun RuleButton(
@@ -364,9 +358,10 @@ private fun RuleButton(
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    shape: RoundedCornerShape = RoundedCornerShape(4.dp),
+    horizontalPadding: androidx.compose.ui.unit.Dp = 8.dp
 ) {
-    val shape = RoundedCornerShape(4.dp)
     val bgColor = if (isSelected) {
         MaterialTheme.colorScheme.selectedBackground
     } else {
@@ -391,7 +386,8 @@ private fun RuleButton(
             .border(BorderStroke(1.dp, borderColor), shape)
             .then(
                 if (enabled) Modifier.clickable(onClick = onClick) else Modifier
-            ),
+            )
+            .padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -399,26 +395,8 @@ private fun RuleButton(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
             color = contentColor,
-            maxLines = 1
+            maxLines = 1,
+            softWrap = false
         )
     }
-}
-
-/**
- * 单行百分比开关按钮。
- */
-@Composable
-private fun PercentButton(
-    isPercentActive: Boolean,
-    hasActiveRuleInRow: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    RuleButton(
-        text = "%",
-        isSelected = isPercentActive,
-        enabled = hasActiveRuleInRow,
-        onClick = onClick,
-        modifier = modifier.width(26.dp)
-    )
 }

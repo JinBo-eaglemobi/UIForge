@@ -1,5 +1,8 @@
 package com.uiforge.ui.uistudio.delegate
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -53,6 +56,20 @@ class MotionControllerDelegate(
     /** 当前时间轴面板高度归一化比例（在 0.16f..0.50f 之间安全钳位） */
     var timelineHeightRatio: Float = 0.28f
         private set
+
+    var copiedController: JsonObject? by mutableStateOf(null)
+        private set
+
+    var editingController: JsonObject? by mutableStateOf(null)
+        private set
+
+    fun openControllerEditor(controller: JsonObject) {
+        editingController = controller
+    }
+
+    fun closeControllerEditor() {
+        editingController = null
+    }
 
     // ==========================================
     // 1. 控制器 (controllers) 域
@@ -130,6 +147,42 @@ class MotionControllerDelegate(
             }
             page.copy(controllers = updatedControllers)
         }
+    }
+
+    fun copyController(controller: JsonObject) {
+        copiedController = controller
+        Toast.show("已复制控制器配置")
+    }
+
+    /**
+     * 整体更新指定控制器的配置（用于「修改控制器」弹窗保存）。
+     * 返回 true 表示保存成功；名称为空或与其他控制器重名时返回 false。
+     */
+    fun updateController(oldName: String, updated: JsonObject): Boolean {
+        val newName = updated["name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        if (newName.isEmpty()) {
+            Toast.show("控制器名称不能为空", ToastType.WARNING)
+            return false
+        }
+        val currentView = state.currentView ?: return false
+        if (newName != oldName && currentView.controllers.any {
+                it["name"]?.jsonPrimitive?.contentOrNull == newName
+            }
+        ) {
+            Toast.show("控制器名称「$newName」已存在", ToastType.WARNING)
+            return false
+        }
+        updateCurrentPage(snapshotLabel = "修改控制器") { page ->
+            val updatedControllers = page.controllers.map { ctrl ->
+                if (ctrl["name"]?.jsonPrimitive?.contentOrNull == oldName) {
+                    updated
+                } else {
+                    ctrl
+                }
+            }
+            page.copy(controllers = updatedControllers)
+        }
+        return true
     }
 
     /**
