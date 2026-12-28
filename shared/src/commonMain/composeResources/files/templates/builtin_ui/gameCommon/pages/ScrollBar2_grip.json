@@ -26,8 +26,35 @@
           "bottom": 36
         },
         "scaleMode": "NINE_PATCH"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "BUTTON"
+  "extensionType": "BUTTON",
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "up",
+        "down",
+        "over",
+        "selectedOver"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

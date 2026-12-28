@@ -19,7 +19,22 @@
       "targetPageId": "common/按钮/普通变暗",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            },
+            {
+              "type": "LEFT_LEFT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "icon",
@@ -41,7 +56,22 @@
         "align": "center",
         "verticalAlign": "middle"
       },
-      "url": "ad2a04563577334e"
+      "url": "ad2a04563577334e",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "LEFT_LEFT",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "title",
@@ -71,7 +101,27 @@
         "leading": 0,
         "autoSize": "height",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "icon",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "deposit",
+          "rules": [
+            {
+              "type": "RIGHT_EXT_LEFT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "deposit",
@@ -89,7 +139,22 @@
       "targetPageId": "common/按钮/普通变暗",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "icon",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            },
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "menu",
@@ -107,8 +172,33 @@
       "targetPageId": "gameCommon/TopMenu",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ComboBoxProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            },
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "LABEL"
+  "extensionType": "LABEL",
+  "controllers": [
+    {
+      "name": "c1",
+      "pages": [
+        "默认",
+        "展开"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

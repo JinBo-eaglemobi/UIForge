@@ -23,7 +23,22 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "title",
@@ -53,7 +68,22 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n10",
@@ -83,7 +113,22 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "icon",
@@ -105,8 +150,42 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "bg",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "BUTTON"
+  "extensionType": "BUTTON",
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "up",
+        "down",
+        "disabled"
+      ],
+      "selectedIndex": 0
+    },
+    {
+      "name": "c1",
+      "pages": [
+        "没有使用优惠券",
+        "使用优惠券"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

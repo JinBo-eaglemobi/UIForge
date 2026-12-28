@@ -21,7 +21,22 @@
         "lineSize": 0,
         "lineColor": "",
         "cornerRadius": 0
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n2",
@@ -38,7 +53,30 @@
       "targetPageId": "common/HtmlPanel",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": true
+            },
+            {
+              "type": "WIDTH",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n5",
@@ -67,7 +105,30 @@
         "leading": 4,
         "autoSize": "height",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": true
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n1",
@@ -86,7 +147,30 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "common/按钮/普通变暗Padding14"
+      "targetPageId": "common/按钮/普通变暗Padding14",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": true
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": true
+            },
+            {
+              "type": "LEFT_LEFT",
+              "usePercent": true
+            },
+            {
+              "type": "TOP_TOP",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n7",
@@ -103,7 +187,22 @@
       "targetPageId": "common/网页加载动画/loadingIcon",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n8",
@@ -132,7 +231,22 @@
         "leading": 4,
         "autoSize": "none",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     }
   ],
   "controllers": [

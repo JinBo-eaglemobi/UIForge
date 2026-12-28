@@ -70,7 +70,22 @@
         "leading": 4,
         "autoSize": "both",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "controllers": [

@@ -30,7 +30,18 @@
         "leading": 4,
         "autoSize": "height",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ]
 }

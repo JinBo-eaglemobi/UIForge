@@ -23,7 +23,22 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n1",
@@ -45,7 +60,22 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "title",
@@ -75,7 +105,27 @@
         "leading": 0,
         "autoSize": "height",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n1",
+          "rules": [
+            {
+              "type": "TOP_BOTTOM",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n3",
@@ -93,8 +143,37 @@
       "targetPageId": "common/按钮/普通变暗",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "LABEL"
+  "extensionType": "LABEL",
+  "controllers": [
+    {
+      "name": "type",
+      "pages": [
+        "竖版",
+        "横版"
+      ],
+      "selectedIndex": 1
+    },
+    {
+      "name": "c1",
+      "pages": [
+        "欢迎",
+        "已参加活动"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

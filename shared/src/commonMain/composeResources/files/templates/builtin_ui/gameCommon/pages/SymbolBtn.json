@@ -26,5 +26,17 @@
       }
     }
   ],
-  "extensionType": "BUTTON"
+  "extensionType": "BUTTON",
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "up",
+        "down",
+        "disabled",
+        "selectedDisabled"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

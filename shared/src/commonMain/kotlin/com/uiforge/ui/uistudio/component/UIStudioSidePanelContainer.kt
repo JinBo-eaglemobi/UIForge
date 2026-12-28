@@ -26,6 +26,7 @@ import com.uiforge.ui.uistudio.ToolWindowSide
 import com.uiforge.ui.uistudio.ToolWindowSlot
 import com.uiforge.ui.uistudio.UIStudioToolWindow
 import com.uiforge.ui.uistudio.UIStudioViewModel
+import com.uiforge.ui.uistudio.component.UIStudioTransitionsPanel
 
 /**
  * UI Studio 侧边工具窗口内容容器。
@@ -223,6 +224,19 @@ fun UIStudioSidePanelContainer(
                 UIStudioToolWindow.NOTIFICATIONS -> UIStudioNotificationsPanel(
                     modifier = Modifier.fillMaxSize()
                 )
+
+                UIStudioToolWindow.TRANSITIONS -> {
+                    val state = viewModel.state
+                    val transitions = state.currentView?.transitions ?: emptyList()
+                    UIStudioTransitionsPanel(
+                        transitions = transitions,
+                        editingTransitionName = state.editingTransitionName,
+                        onSelectTransition = viewModel.motionController::openTimeline,
+                        onAddTransition = viewModel.motionController::addTransition,
+                        onDeleteTransition = viewModel.motionController::deleteTransition,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }

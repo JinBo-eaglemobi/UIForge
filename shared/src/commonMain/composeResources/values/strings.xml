@@ -1619,4 +1619,33 @@
     <string name="ssl_cert_install_openssl_success">OpenSSL environment is ready</string>
     <string name="ssl_cert_install_openssl_failed">OpenSSL auto-install failed: %1$s</string>
     <string name="ssl_cert_missing_components_hint">Missing required components: %1$s</string>
+
+    <!-- UI Studio Transitions & Timeline & Controllers & Relations -->
+    <string name="uistudio_tool_transitions">Transitions</string>
+    <string name="uistudio_controller_bar_add">Add Controller</string>
+    <string name="uistudio_controller_bar_add_page">Add Page</string>
+    <string name="uistudio_controller_bar_delete">Delete Controller</string>
+    <string name="uistudio_controller_bar_rename">Rename Controller</string>
+    <string name="uistudio_relation_section_title">Relations</string>
+    <string name="uistudio_relation_container">Container</string>
+    <string name="uistudio_relation_undefined">Undefined</string>
+    <string name="uistudio_relation_add_other">To Other</string>
+    <string name="uistudio_relation_copy">Copy</string>
+    <string name="uistudio_relation_paste">Paste</string>
+    <string name="uistudio_relation_center_tip">Center H &amp; V</string>
+    <string name="uistudio_relation_fill_tip">Match Width &amp; Height</string>
+    <string name="uistudio_relation_delete_tip">Remove Relation</string>
+    <string name="uistudio_relation_done">Done</string>
+    <string name="uistudio_relation_copied_toast">Copied relations</string>
+    <string name="uistudio_relation_pasted_toast">Pasted relations</string>
+    <string name="uistudio_transition_empty">No transitions in this page</string>
+    <string name="uistudio_transition_add">New Transition</string>
+    <string name="uistudio_transition_delete_tip">Delete Transition</string>
+    <string name="uistudio_transition_double_click_hint">Double-click to open timeline</string>
+    <string name="uistudio_timeline_title">Timeline</string>
+    <string name="uistudio_timeline_close_tip">Close Timeline</string>
+    <string name="uistudio_timeline_play_tip">Play / Pause</string>
+    <string name="uistudio_timeline_fps">FPS: %1$d</string>
+    <string name="uistudio_timeline_frame">frame: %1$d</string>
+    <string name="uistudio_timeline_time">time: %1$ss</string>
 </resources>

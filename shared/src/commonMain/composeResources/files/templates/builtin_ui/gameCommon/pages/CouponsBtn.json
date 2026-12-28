@@ -31,7 +31,27 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "giftIcon",
+          "rules": [
+            {
+              "type": "LEFT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "title",
@@ -61,7 +81,36 @@
         "leading": 0,
         "autoSize": "height",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "nTitle",
+          "rules": [
+            {
+              "type": "LEFT_EXT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "moreIcon",
+          "rules": [
+            {
+              "type": "RIGHT_EXT_LEFT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "moreIcon",
@@ -83,7 +132,22 @@
         "clip": false,
         "align": "right",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            },
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "giftIcon",
@@ -105,8 +169,39 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "BUTTON"
+  "extensionType": "BUTTON",
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "up",
+        "down",
+        "disabled",
+        "selectedDisabled"
+      ],
+      "selectedIndex": 0
+    },
+    {
+      "name": "c1",
+      "pages": [
+        "未使用",
+        "使用"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

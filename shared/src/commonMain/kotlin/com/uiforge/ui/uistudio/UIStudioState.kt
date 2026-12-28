@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.uiforge.model.assetsheet.AssetSheetParseResult
+import com.uiforge.model.ui.BlockRelation
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.utils.findBlockById
@@ -231,7 +232,17 @@ data class UIStudioState(
     val expandedSrcFolderPaths: Set<String> = emptySet(),
     val selectedSrcFilePath: String? = null,
     val selectedSrcFileContent: String? = null,
-    val locateAssetRequest: Pair<String, Long>? = null
+    val locateAssetRequest: Pair<String, Long>? = null,
+    /** 复制的组件关联关系剪贴板快照 */
+    val copiedRelations: List<BlockRelation>? = null,
+    /** 当前正在时间轴中编辑的动画过渡名称 */
+    val editingTransitionName: String? = null,
+    /** 时间轴播放指针当前游标秒数 */
+    val timelinePlayheadSec: Float = 0f,
+    /** 时间轴刻度缩放倍率 */
+    val timelineScale: Float = 1f,
+    /** 时间轴当前是否处于实时播放预览状态 */
+    val isTimelinePlaying: Boolean = false
 ) {
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
@@ -352,8 +363,14 @@ data class UIStudioLayoutConfig(
     /** 各工具窗口独立记忆的宽度映射（单位 dp，为空时从旧版字段自动迁移） */
     val toolWindowWidthsDp: Map<UIStudioToolWindow, Float> = emptyMap(),
     /** 各工具窗口独立记忆的宽度归一化比例映射 */
-    val toolWindowWidthRatios: Map<UIStudioToolWindow, Float> = emptyMap()
-)
+    val toolWindowWidthRatios: Map<UIStudioToolWindow, Float> = emptyMap(),
+    /** 时间轴面板高度占视口归一化百分比（在 0.16f..0.50f 之间钳位） */
+    val timelineHeightRatio: Float = 0.28f
+) {
+    /** 经安全钳位后的时间轴面板高度百分比 */
+    val clampedTimelineHeightRatio: Float
+        get() = timelineHeightRatio.coerceIn(0.16f, 0.50f)
+}
 
 /**
  * 返回所有工具窗口的默认宽度占视口容器宽度的归一化比例映射。
@@ -364,6 +381,7 @@ fun defaultToolWindowWidthRatios(): Map<UIStudioToolWindow, Float> = mapOf(
     UIStudioToolWindow.HIERARCHY to 0.146f,
     UIStudioToolWindow.PREVIEW to 0.146f,
     UIStudioToolWindow.PROPERTY to 0.30f,
+    UIStudioToolWindow.TRANSITIONS to 0.30f,
     UIStudioToolWindow.AI_CHAT to 0.40f,
     UIStudioToolWindow.NOTIFICATIONS to 0.28f
 )
@@ -377,6 +395,7 @@ fun defaultToolWindowWidths(): Map<UIStudioToolWindow, Dp> = mapOf(
     UIStudioToolWindow.HIERARCHY to 280.dp,
     UIStudioToolWindow.PREVIEW to 280.dp,
     UIStudioToolWindow.PROPERTY to 320.dp,
+    UIStudioToolWindow.TRANSITIONS to 320.dp,
     UIStudioToolWindow.AI_CHAT to 716.dp,
     UIStudioToolWindow.NOTIFICATIONS to 320.dp
 )

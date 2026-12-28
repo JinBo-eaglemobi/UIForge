@@ -21,7 +21,22 @@
         "lineSize": 0,
         "lineColor": "",
         "cornerRadius": 18
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n1",
@@ -87,7 +102,22 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "common/按钮/普通变暗"
+      "targetPageId": "common/按钮/普通变暗",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n4",
@@ -106,7 +136,22 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "common/按钮/普通变暗Padding14"
+      "targetPageId": "common/按钮/普通变暗Padding14",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     }
   ],
   "controllers": [

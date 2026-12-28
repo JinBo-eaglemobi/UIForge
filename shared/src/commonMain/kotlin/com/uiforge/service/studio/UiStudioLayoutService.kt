@@ -649,6 +649,7 @@ object UiStudioLayoutService {
             bounds
         }
 
+        val parsedRelations = parseBlockRelations(obj["relations"] as? JsonArray)
         val block = UIStudioBlock(
             id = id,
             type = finalType,
@@ -657,9 +658,56 @@ object UiStudioLayoutService {
             properties = parsedProps,
             children = childBlocks,
             targetPageId = targetPageId,
-            isVisible = isVisible
+            isVisible = isVisible,
+            relations = parsedRelations
         )
         outList.add(block)
+    }
+
+    /**
+     * 解析图元关联规则列表：
+     * - 兼容 uifactory-layout.schema.json 官方扁平格式：`[{ "target": "", "type": "Center_Center", "usePercent": false }]`
+     * - 兼容 UIForge 内部嵌套分组格式：`[{ "targetId": "", "rules": [{ "type": "CENTER_H", "usePercent": false }] }]`
+     */
+    private fun parseBlockRelations(rawArray: JsonArray?): List<BlockRelation> {
+        if (rawArray == null || rawArray.isEmpty()) return emptyList()
+        val grouped = linkedMapOf<String, MutableList<BlockRelationRule>>()
+        for (elem in rawArray) {
+            val item = elem as? JsonObject ?: continue
+            val rulesArr = item["rules"] as? JsonArray
+            if (rulesArr != null) {
+                val targetId = item["targetId"]?.jsonPrimitive?.contentOrNull
+                    ?: item["target"]?.jsonPrimitive?.contentOrNull
+                    ?: BlockRelation.CONTAINER_TARGET_ID
+                val bucket = grouped.getOrPut(targetId) { mutableListOf() }
+                for (rElem in rulesArr) {
+                    val rObj = rElem as? JsonObject ?: continue
+                    val rawType = rObj["type"]?.jsonPrimitive?.contentOrNull ?: continue
+                    val usePercent = rObj["usePercent"]?.jsonPrimitive?.booleanOrNull ?: false
+                    for (rt in RelationType.fromSchemaName(rawType)) {
+                        val rule = BlockRelationRule(type = rt, usePercent = usePercent)
+                        if (rule !in bucket) bucket.add(rule)
+                    }
+                }
+            } else {
+                val rawType = item["type"]?.jsonPrimitive?.contentOrNull ?: continue
+                val rawTarget = item["target"]?.jsonPrimitive?.contentOrNull
+                    ?: item["targetId"]?.jsonPrimitive?.contentOrNull
+                    ?: BlockRelation.CONTAINER_TARGET_ID
+                val targetId = if (rawTarget.equals("parent", ignoreCase = true)) {
+                    BlockRelation.CONTAINER_TARGET_ID
+                } else {
+                    rawTarget
+                }
+                val usePercent = item["usePercent"]?.jsonPrimitive?.booleanOrNull ?: false
+                val bucket = grouped.getOrPut(targetId) { mutableListOf() }
+                for (rt in RelationType.fromSchemaName(rawType)) {
+                    val rule = BlockRelationRule(type = rt, usePercent = usePercent)
+                    if (rule !in bucket) bucket.add(rule)
+                }
+            }
+        }
+        return grouped.map { (targetId, rules) -> BlockRelation(targetId = targetId, rules = rules) }
     }
 
     /**

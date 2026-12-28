@@ -21,7 +21,22 @@
         "lineSize": 0,
         "lineColor": "",
         "cornerRadius": 0
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n1",
@@ -41,7 +56,18 @@
         "lineSize": 0,
         "lineColor": "",
         "cornerRadius": 0
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n2",
@@ -60,7 +86,18 @@
         "fill": "scale",
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n3",
@@ -89,7 +126,18 @@
         "leading": 4,
         "autoSize": "height",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n4",
@@ -109,7 +157,22 @@
         "excludeInvisibles": false,
         "mainGridIndex": -1,
         "mainGridMinSize": 50
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            },
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ]
 }

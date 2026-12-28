@@ -22,8 +22,33 @@
         "lineSize": 0,
         "lineColor": "",
         "cornerRadius": 0
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "PANEL"
+  "extensionType": "PANEL",
+  "controllers": [
+    {
+      "name": "c1",
+      "pages": [
+        "0",
+        "1"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

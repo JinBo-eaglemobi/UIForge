@@ -52,7 +52,18 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n0",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "extensionType": "LABEL"

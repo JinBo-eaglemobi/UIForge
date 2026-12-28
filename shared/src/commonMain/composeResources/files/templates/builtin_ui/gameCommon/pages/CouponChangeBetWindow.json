@@ -82,7 +82,22 @@
         "leading": 0,
         "autoSize": "height",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "cancel",

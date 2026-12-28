@@ -19,7 +19,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n7",
@@ -66,7 +81,22 @@
         "leading": 0,
         "autoSize": "both",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "controllers": [

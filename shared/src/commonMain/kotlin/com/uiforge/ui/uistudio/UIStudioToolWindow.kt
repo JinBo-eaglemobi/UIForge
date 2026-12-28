@@ -18,6 +18,8 @@ enum class UIStudioToolWindow {
     PREVIEW,
     /** 选中元素属性检查器 */
     PROPERTY,
+    /** 页面动画与时间轴 */
+    TRANSITIONS,
     /** AI 布局与生图助手 */
     AI_CHAT,
     /** 项目通知中心 */

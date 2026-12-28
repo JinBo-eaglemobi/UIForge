@@ -31,7 +31,27 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n7",
+          "rules": [
+            {
+              "type": "LEFT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "title",
@@ -61,7 +81,31 @@
         "leading": 0,
         "autoSize": "height",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n6",
+          "rules": [
+            {
+              "type": "RIGHT_EXT_LEFT",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "n1",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            },
+            {
+              "type": "LEFT_EXT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n6",
@@ -83,7 +127,22 @@
         "align": "center",
         "verticalAlign": "middle"
       },
-      "url": "a1eb379193c96ea4"
+      "url": "a1eb379193c96ea4",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            },
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n7",
@@ -105,8 +164,43 @@
         "align": "center",
         "verticalAlign": "middle"
       },
-      "url": "545f9e4645a3da35"
+      "url": "545f9e4645a3da35",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            },
+            {
+              "type": "LEFT_LEFT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "BUTTON"
+  "extensionType": "BUTTON",
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "up",
+        "down",
+        "disabled",
+        "selectedDisabled"
+      ],
+      "selectedIndex": 0
+    },
+    {
+      "name": "c1",
+      "pages": [
+        "没有使用优惠券",
+        "使用优惠券"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

@@ -25,7 +25,27 @@
           "bottom": 28
         },
         "scaleMode": "NINE_PATCH"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "n1",
+          "rules": [
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n1",
@@ -54,7 +74,18 @@
         "leading": 4,
         "autoSize": "height",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ]
 }

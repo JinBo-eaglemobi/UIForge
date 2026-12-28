@@ -23,7 +23,22 @@
         "align": "center",
         "verticalAlign": "middle"
       },
-      "url": "bba71d46e9300e8c"
+      "url": "bba71d46e9300e8c",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "list",
@@ -44,7 +59,18 @@
         "defaultItem": "gameCommon/TopMenu_item",
         "listLayout": "SingleColumn",
         "columnGap": 0
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "extensionType": "PANEL"

@@ -1619,4 +1619,33 @@
     <string name="ssl_cert_install_openssl_success">OpenSSL 环境已就绪</string>
     <string name="ssl_cert_install_openssl_failed">OpenSSL 自动安装失败：%1$s</string>
     <string name="ssl_cert_missing_components_hint">检测到缺失依赖组件：%1$s</string>
+
+    <!-- UI Studio Transitions & Timeline & Controllers & Relations -->
+    <string name="uistudio_tool_transitions">动画</string>
+    <string name="uistudio_controller_bar_add">添加控制器</string>
+    <string name="uistudio_controller_bar_add_page">添加页</string>
+    <string name="uistudio_controller_bar_delete">删除控制器</string>
+    <string name="uistudio_controller_bar_rename">重命名控制器</string>
+    <string name="uistudio_relation_section_title">关联</string>
+    <string name="uistudio_relation_container">容器</string>
+    <string name="uistudio_relation_undefined">未定义</string>
+    <string name="uistudio_relation_add_other">对其他元件</string>
+    <string name="uistudio_relation_copy">复制</string>
+    <string name="uistudio_relation_paste">粘贴</string>
+    <string name="uistudio_relation_center_tip">水平与垂直居中</string>
+    <string name="uistudio_relation_fill_tip">宽高铺满</string>
+    <string name="uistudio_relation_delete_tip">删除关联</string>
+    <string name="uistudio_relation_done">完成</string>
+    <string name="uistudio_relation_copied_toast">已复制关联规则</string>
+    <string name="uistudio_relation_pasted_toast">已粘贴关联规则</string>
+    <string name="uistudio_transition_empty">当前页面暂无动画</string>
+    <string name="uistudio_transition_add">新建动画</string>
+    <string name="uistudio_transition_delete_tip">删除动画</string>
+    <string name="uistudio_transition_double_click_hint">双击进入时间轴编辑</string>
+    <string name="uistudio_timeline_title">时间轴</string>
+    <string name="uistudio_timeline_close_tip">关闭时间轴</string>
+    <string name="uistudio_timeline_play_tip">播放 / 暂停</string>
+    <string name="uistudio_timeline_fps">FPS: %1$d</string>
+    <string name="uistudio_timeline_frame">frame: %1$d</string>
+    <string name="uistudio_timeline_time">time: %1$ss</string>
 </resources>

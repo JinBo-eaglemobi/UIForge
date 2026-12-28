@@ -23,7 +23,18 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "label",
@@ -53,7 +64,27 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "LEFT_LEFT",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "bg",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "title",
@@ -83,7 +114,27 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "bg",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "rightBtn",
@@ -101,7 +152,22 @@
       "targetPageId": "gameCommon/SymbolBtn",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": false
+            },
+            {
+              "type": "BOTTOM_BOTTOM",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "leftBtn",
@@ -119,7 +185,18 @@
       "targetPageId": "gameCommon/SymbolBtn",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "BOTTOM_BOTTOM",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "extensionType": "LABEL"

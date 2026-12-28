@@ -69,7 +69,22 @@
         "excludeInvisibles": false,
         "mainGridIndex": -1,
         "mainGridMinSize": 50
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ]
 }

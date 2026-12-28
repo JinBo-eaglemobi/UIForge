@@ -26,7 +26,22 @@
           "bottom": 57
         },
         "scaleMode": "NINE_PATCH"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "title",
@@ -56,7 +71,22 @@
         "leading": 0,
         "autoSize": "height",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n2",
@@ -75,7 +105,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "title",
+          "rules": [
+            {
+              "type": "LEFT_RIGHT",
+              "usePercent": false
+            },
+            {
+              "type": "TOP_TOP",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "extensionType": "LABEL"

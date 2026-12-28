@@ -26,7 +26,22 @@
           "bottom": 42
         },
         "scaleMode": "NINE_PATCH"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n3",
@@ -51,7 +66,22 @@
           "bottom": 42
         },
         "scaleMode": "NINE_PATCH"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n4",
@@ -76,7 +106,22 @@
           "bottom": 42
         },
         "scaleMode": "NINE_PATCH"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n5",
@@ -101,7 +146,22 @@
           "bottom": 42
         },
         "scaleMode": "NINE_PATCH"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "title",
@@ -131,8 +191,35 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "LABEL"
+  "extensionType": "LABEL",
+  "controllers": [
+    {
+      "name": "c1",
+      "pages": [
+        "右下",
+        "右上",
+        "左下",
+        "左上"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

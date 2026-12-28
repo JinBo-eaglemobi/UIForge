@@ -824,7 +824,7 @@ object GameUiLayoutSerializer {
     }
 
     /**
-     * 基础元素通用属性原生注入 (FGObject 通用属性：visible, scaleX, scaleY, blendMode, colorFilter, data)
+     * 基础元素通用属性原生注入 (FGObject 通用属性：visible, scaleX, scaleY, blendMode, colorFilter, relations, data)
      */
     private fun JsonObjectBuilder.injectCommonProperties(block: UIStudioBlock) {
         val commonProps = block.properties?.common
@@ -837,6 +837,21 @@ object GameUiLayoutSerializer {
         }
         if (block.scaleY != 1.0f) {
             put("scaleY", block.scaleY)
+        }
+        if (block.relations.isNotEmpty()) {
+            put("relations", buildJsonArray {
+                for (relation in block.relations) {
+                    for (rule in relation.rules) {
+                        add(buildJsonObject {
+                            put("target", relation.targetId)
+                            put("type", rule.type.schemaName)
+                            if (rule.usePercent) {
+                                put("usePercent", true)
+                            }
+                        })
+                    }
+                }
+            })
         }
         if (commonProps != null) {
             if (commonProps.blendMode.isNotBlank() && commonProps.blendMode.lowercase() != "normal") {

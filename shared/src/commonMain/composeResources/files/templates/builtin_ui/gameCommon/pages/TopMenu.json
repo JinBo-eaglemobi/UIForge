@@ -23,7 +23,22 @@
         "align": "center",
         "verticalAlign": "middle"
       },
-      "url": "bba71d46e9300e8c"
+      "url": "bba71d46e9300e8c",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "icon",
@@ -45,8 +60,35 @@
         "align": "center",
         "verticalAlign": "middle"
       },
-      "url": "63b0a1075c32b9b8"
+      "url": "63b0a1075c32b9b8",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "COMBO_BOX"
+  "extensionType": "COMBO_BOX",
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "up",
+        "down",
+        "disabled",
+        "selectedDisabled"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

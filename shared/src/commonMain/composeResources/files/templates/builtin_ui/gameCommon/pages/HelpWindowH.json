@@ -19,7 +19,22 @@
       "targetPageId": "gameCommon/Component3",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n1",
@@ -37,7 +52,22 @@
       "targetPageId": "common/按钮/普通变暗",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     }
   ],
   "extensionType": "PANEL"

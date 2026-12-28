@@ -21,16 +21,25 @@ import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.model.app.AppScreen
 import com.uiforge.model.app.ShortcutAction
 import com.uiforge.ui.component.AppTopBar
+import com.uiforge.ui.component.HorizontalSplitter
 import com.uiforge.ui.component.LocalAppFocusCoordinator
 import com.uiforge.ui.component.VerticalSplitter
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.uistudio.component.*
+import com.uiforge.ui.uistudio.component.UIStudioControllerBar
+import com.uiforge.ui.uistudio.component.UIStudioTimelinePanel
 import com.uiforge.ui.uistudio.model.UIStudioFocusArea
 import com.uiforge.utils.AppLogger
 import com.uiforge.viewmodel.AppViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.screen_ui_studio
@@ -124,6 +133,39 @@ fun UIStudioScreen(
 
     LaunchedEffect(state.hasUnsavedChanges) {
         com.uiforge.service.mcp.UiRoadmapRegistry.setUnsavedWorkspaceChanges(state.hasUnsavedChanges)
+    }
+    // 时间轴实时播放推进（24FPS ~41ms 步长，到达动效总时长后循环归零）
+    LaunchedEffect(state.isTimelinePlaying, state.editingTransitionName) {
+        if (!state.isTimelinePlaying || state.editingTransitionName == null) return@LaunchedEffect
+        val transition = state.currentView?.transitions?.find {
+            it["name"]?.jsonPrimitive?.contentOrNull == state.editingTransitionName
+        } ?: return@LaunchedEffect
+
+        val itemsArray = transition["items"] as? JsonArray ?: JsonArray(emptyList())
+        var maxDuration = 1.0f
+        itemsArray.forEach { el ->
+            val itObj = el as? JsonObject ?: return@forEach
+            val start = itObj["time"]?.jsonPrimitive?.floatOrNull
+                ?: itObj["delay"]?.jsonPrimitive?.floatOrNull ?: 0f
+            val dur = itObj["duration"]?.jsonPrimitive?.floatOrNull ?: 0f
+            val end = start + dur
+            if (end > maxDuration) {
+                maxDuration = end
+            }
+        }
+        val durationSec = maxOf(maxDuration, 0.1f)
+        val frameIntervalMs = 41L
+
+        while (true) {
+            delay(frameIntervalMs)
+            val currentPlayhead = viewModel.state.timelinePlayheadSec
+            val nextPlayhead = currentPlayhead + (frameIntervalMs / 1000f)
+            if (nextPlayhead >= durationSec) {
+                viewModel.motionController.setTimelinePlayhead(0f)
+            } else {
+                viewModel.motionController.setTimelinePlayhead(nextPlayhead)
+            }
+        }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -559,36 +601,95 @@ fun UIStudioScreen(
                         )
                     }
 
-                    // 3. 中部核心交互画布与顶部多标签页
-                    Column(
+                    // 3. 中部核心交互画布、控制器栏、底部时间轴与顶部多标签页
+                    BoxWithConstraints(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
                     ) {
-                        UIStudioPageTabBar(
-                            viewModel = viewModel,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        val totalCenterHeight = maxHeight
+                        val totalCenterHeightPx = with(density) { totalCenterHeight.toPx() }
+                        var timelineRatio by remember {
+                            mutableStateOf(viewModel.motionController.layoutConfig.clampedTimelineHeightRatio)
+                        }
 
-                        UIStudioCanvasArea(
-                            viewModel = viewModel,
-                            templateRepo = templateRepository,
-                            bringSelectedBlockToFront = appGlobalState.bringSelectedBlockToFrontInCanvas,
-                            isSpacePressed = isSpacePressed,
-                            isHandToolActive = isHandToolActive,
-                            onToggleHandTool = {
-                                isHandToolActive = !isHandToolActive
-                                AppLogger.d("SpacePan", "[UIStudioScreen] 工具栏切换抓手模式: isHandToolActive=$isHandToolActive")
-                            },
-                            onSpacePressedChange = { pressed ->
-                                isSpacePressed = pressed && !isRenamingOrModal
-                            },
-                            assetPathResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.relativePath },
-                            assetUpdatedAtResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.updatedAt },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            UIStudioPageTabBar(
+                                viewModel = viewModel,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            val controllers = state.currentView?.controllers.orEmpty()
+                            UIStudioControllerBar(
+                                controllers = controllers,
+                                onSelectPage = viewModel.motionController::selectControllerPage,
+                                onAddController = viewModel.motionController::addController,
+                                onDeleteController = viewModel.motionController::deleteController,
+                                onRenameController = viewModel.motionController::renameController,
+                                onAddControllerPage = viewModel.motionController::addControllerPage
+                            )
+
+                            UIStudioCanvasArea(
+                                viewModel = viewModel,
+                                templateRepo = templateRepository,
+                                bringSelectedBlockToFront = appGlobalState.bringSelectedBlockToFrontInCanvas,
+                                isSpacePressed = isSpacePressed,
+                                isHandToolActive = isHandToolActive,
+                                onToggleHandTool = {
+                                    isHandToolActive = !isHandToolActive
+                                    AppLogger.d("SpacePan", "[UIStudioScreen] 工具栏切换抓手模式: isHandToolActive=$isHandToolActive")
+                                },
+                                onSpacePressedChange = { pressed ->
+                                    isSpacePressed = pressed && !isRenamingOrModal
+                                },
+                                assetPathResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.relativePath },
+                                assetUpdatedAtResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.updatedAt },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            )
+
+                            if (state.editingTransitionName != null) {
+                                val editingTransition = remember(state.currentView?.transitions, state.editingTransitionName) {
+                                    state.currentView?.transitions?.find {
+                                        it["name"]?.jsonPrimitive?.contentOrNull == state.editingTransitionName
+                                    }
+                                }
+                                if (editingTransition != null) {
+                                    val timelineHeight = totalCenterHeight * timelineRatio
+
+                                    HorizontalSplitter(
+                                        onDrag = { deltaPx ->
+                                            if (totalCenterHeightPx > 0f) {
+                                                val deltaRatio = -deltaPx / totalCenterHeightPx
+                                                val newRatio = (timelineRatio + deltaRatio).coerceIn(0.16f, 0.50f)
+                                                timelineRatio = newRatio
+                                                viewModel.motionController.updateTimelineHeightRatio(newRatio)
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            viewModel.viewport.saveWorkspaceLayout()
+                                        }
+                                    )
+
+                                    UIStudioTimelinePanel(
+                                        transition = editingTransition,
+                                        playheadSec = state.timelinePlayheadSec,
+                                        scale = state.timelineScale,
+                                        isPlaying = state.isTimelinePlaying,
+                                        onPlayheadChange = viewModel.motionController::setTimelinePlayhead,
+                                        onScaleChange = viewModel.motionController::setTimelineScale,
+                                        onTogglePlay = viewModel.motionController::toggleTimelinePlaying,
+                                        onClose = viewModel.motionController::closeTimeline,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(timelineHeight)
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     // 4. 右侧动态内容面板（支持 TOP / BOTTOM 单区全高或双区上下分屏）

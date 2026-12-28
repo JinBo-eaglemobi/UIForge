@@ -23,7 +23,18 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     }
   ],
   "extensionType": "PANEL"

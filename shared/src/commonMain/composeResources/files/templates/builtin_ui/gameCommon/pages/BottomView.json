@@ -23,7 +23,27 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            }
+          ]
+        },
+        {
+          "targetId": "infoBg",
+          "rules": [
+            {
+              "type": "TOP_TOP",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "autoSpin",
@@ -41,7 +61,27 @@
       "targetPageId": "common/按钮/复选",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "infoBg",
+          "rules": [
+            {
+              "type": "BOTTOM_BOTTOM",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "spin",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "lineStake",
@@ -59,7 +99,27 @@
       "targetPageId": "gameCommon/StakeView",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.LabelProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "LEFT_LEFT",
+              "usePercent": true
+            }
+          ]
+        },
+        {
+          "targetId": "infoBg",
+          "rules": [
+            {
+              "type": "TOP_TOP",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "betStake",
@@ -77,7 +137,27 @@
       "targetPageId": "gameCommon/StakeView",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.LabelProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "infoBg",
+          "rules": [
+            {
+              "type": "BOTTOM_BOTTOM",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "lineStake",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "infoBg",
@@ -99,7 +179,22 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            },
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "stakeTitle",
@@ -129,7 +224,22 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "infoBg",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            },
+            {
+              "type": "LEFT_LEFT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "winIcon",
@@ -151,7 +261,22 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "infoBg",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            },
+            {
+              "type": "LEFT_LEFT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "stake",
@@ -181,7 +306,22 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "infoBg",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            },
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "win",
@@ -211,7 +351,27 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "infoBg",
+          "rules": [
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "winIcon",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "coupons",
@@ -229,7 +389,22 @@
       "targetPageId": "gameCommon/ActivityButton",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "infoBg",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "turbo",
@@ -251,7 +426,18 @@
         "clip": false,
         "align": "right",
         "verticalAlign": "bottom"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n12",
@@ -270,8 +456,38 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "turbo",
+          "rules": [
+            {
+              "type": "BOTTOM_TOP",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "PANEL"
+  "extensionType": "PANEL",
+  "controllers": [
+    {
+      "name": "turbo",
+      "pages": [
+        "0",
+        "1"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

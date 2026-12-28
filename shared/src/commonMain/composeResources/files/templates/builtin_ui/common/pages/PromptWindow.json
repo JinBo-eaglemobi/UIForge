@@ -21,7 +21,22 @@
         "lineSize": 0,
         "lineColor": "",
         "cornerRadius": 10
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "content",
@@ -50,7 +65,30 @@
         "leading": 4,
         "autoSize": "none",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "cancel",
@@ -69,7 +107,22 @@
         "text": "Cancel",
         "mode": "Common"
       },
-      "targetPageId": "common/按钮/普通变暗"
+      "targetPageId": "common/按钮/普通变暗",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "continue",
@@ -88,7 +141,22 @@
         "text": "Continue",
         "mode": "Common"
       },
-      "targetPageId": "common/按钮/普通变暗"
+      "targetPageId": "common/按钮/普通变暗",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n6",
@@ -112,7 +180,18 @@
           "bottom": 3
         },
         "scaleMode": "NINE_PATCH"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "controllers": [

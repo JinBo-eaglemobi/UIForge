@@ -37,7 +37,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n0",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n4",
@@ -55,7 +70,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n2",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n3",
@@ -84,7 +114,22 @@
         "leading": 4,
         "autoSize": "both",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n2",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n5",
@@ -131,7 +176,22 @@
         "leading": 4,
         "autoSize": "both",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n5",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n7",
@@ -149,7 +209,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n5",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n8",
@@ -178,7 +253,22 @@
         "leading": 0,
         "autoSize": "both",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n5",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "controllers": [
@@ -189,6 +279,87 @@
         "1,能量加金币"
       ],
       "selectedIndex": 1
+    }
+  ],
+  "transitions": [
+    {
+      "name": "t0",
+      "autoPlay": true,
+      "autoPlayRepeat": -1,
+      "items": [
+        {
+          "time": 0,
+          "type": "Rotation",
+          "target": "n0",
+          "tween": true,
+          "duration": 72,
+          "startValue": "0",
+          "endValue": "360",
+          "ease": "Linear"
+        },
+        {
+          "time": 0,
+          "type": "Rotation",
+          "target": "n5",
+          "tween": true,
+          "duration": 72,
+          "startValue": "0",
+          "endValue": "360",
+          "ease": "Linear"
+        }
+      ]
+    },
+    {
+      "name": "t1",
+      "items": [
+        {
+          "time": 0,
+          "type": "Scale",
+          "target": "n3",
+          "tween": true,
+          "duration": 8,
+          "startValue": "0,0",
+          "endValue": "1,1",
+          "ease": "Back.Out"
+        },
+        {
+          "time": 0,
+          "type": "Scale",
+          "target": "n6",
+          "tween": true,
+          "duration": 8,
+          "startValue": "0,0",
+          "endValue": "1,1",
+          "ease": "Back.Out"
+        }
+      ]
+    },
+    {
+      "name": "t2",
+      "autoPlay": true,
+      "autoPlayRepeat": -1,
+      "items": [
+        {
+          "time": 0,
+          "type": "Alpha",
+          "target": "n4",
+          "tween": true,
+          "duration": 12,
+          "startValue": "1",
+          "endValue": "0.6",
+          "ease": "Linear"
+        },
+        {
+          "time": 12,
+          "type": "Alpha",
+          "target": "n4",
+          "tween": true,
+          "duration": 12,
+          "startValue": "0.6",
+          "endValue": "1",
+          "ease": "Linear"
+        }
+      ]
     }
   ]
 }

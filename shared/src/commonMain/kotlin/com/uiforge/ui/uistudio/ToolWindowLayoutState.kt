@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
  * - 同一侧同一分区（如 LEFT+TOP）内同时最多激活 1 个工具窗口；
  * - 同一侧的 TOP 与 BOTTOM 分区可同时各自激活 1 个工具窗口，实现上下分屏；
  * - 拖拽可将任意图标移至任意侧（LEFT / RIGHT）的任意分区（TOP / BOTTOM）及任意顺序位置；
- * - 所有 6 个 [UIStudioToolWindow] 始终保证唯一出现且不丢失。
+ * - 所有工具窗口 [UIStudioToolWindow] 始终保证唯一出现且不丢失。
  */
 @Serializable
 data class ToolWindowLayoutState(
@@ -21,6 +21,7 @@ data class ToolWindowLayoutState(
     val leftBottomIcons: List<UIStudioToolWindow> = emptyList(),
     val rightTopIcons: List<UIStudioToolWindow> = listOf(
         UIStudioToolWindow.PROPERTY,
+        UIStudioToolWindow.TRANSITIONS,
         UIStudioToolWindow.AI_CHAT,
         UIStudioToolWindow.NOTIFICATIONS
     ),
@@ -138,6 +139,7 @@ data class ToolWindowLayoutState(
         val leftSet = setOf(UIStudioToolWindow.VIEWS, UIStudioToolWindow.HIERARCHY, UIStudioToolWindow.PREVIEW)
         val rightAllowed = setOf(
             UIStudioToolWindow.PROPERTY,
+            UIStudioToolWindow.TRANSITIONS,
             UIStudioToolWindow.AI_CHAT,
             UIStudioToolWindow.NOTIFICATIONS
         )

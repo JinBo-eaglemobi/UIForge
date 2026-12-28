@@ -19,7 +19,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n3",
@@ -48,7 +63,22 @@
         "leading": 0,
         "autoSize": "both",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n7",
@@ -66,7 +96,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "transferInput",
@@ -92,7 +137,22 @@
         "strokeColor": "",
         "strokeWidth": 0.0,
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n7",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "depositList",
@@ -112,7 +172,22 @@
         "lineGap": 0,
         "columnGap": 14,
         "defaultItem": "ui://gbpkjnxnh2jdck"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "topUpBtn",
@@ -131,7 +206,22 @@
         "text": "Top Up Now",
         "mode": "Common"
       },
-      "targetPageId": "common/ContinueBtn-H"
+      "targetPageId": "common/ContinueBtn-H",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n39",
@@ -150,7 +240,22 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "common/按钮/普通变暗Padding14"
+      "targetPageId": "common/按钮/普通变暗Padding14",
+      "relations": [
+        {
+          "targetId": "n7",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "closeBtn",
@@ -169,7 +274,22 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "common/按钮/普通变暗Padding14"
+      "targetPageId": "common/按钮/普通变暗Padding14",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n41",
@@ -198,7 +318,27 @@
         "leading": 4,
         "autoSize": "both",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "depositList",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "controllers": [

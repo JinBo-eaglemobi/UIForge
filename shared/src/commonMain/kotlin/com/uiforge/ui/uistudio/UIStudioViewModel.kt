@@ -512,6 +512,18 @@ class UIStudioViewModel : ViewModel() {
         saveProject = ::saveProject
     )
 
+    /**
+     * 动效与控制器域委托：承载页面级状态机控制器 (controllers)、
+     * 图元级关联规则 (relations) 与页面级补间动效与时间轴 (transitions) 的状态变更与脏标记逻辑。
+     */
+    val motionController: MotionControllerDelegate = MotionControllerDelegate(
+        getState = { state },
+        setState = { state = it },
+        scope = scope,
+        saveSnapshot = { canvasEditor.saveSnapshot(it) },
+        onSaveWorkspaceLayout = { viewport.saveWorkspaceLayout() }
+    )
+
     init {
         scope.launch {
             AppConfigStore.configVersionFlow.collect {

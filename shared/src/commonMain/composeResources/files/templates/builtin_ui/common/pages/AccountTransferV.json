@@ -19,7 +19,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n3",
@@ -48,7 +63,27 @@
         "leading": 0,
         "autoSize": "both",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "depositList",
+          "rules": [
+            {
+              "type": "LEFT_LEFT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n7",
@@ -92,7 +127,22 @@
         "strokeColor": "",
         "strokeWidth": 0.0,
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n7",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "depositList",
@@ -131,7 +181,22 @@
         "text": "Top Up Now",
         "mode": "Common"
       },
-      "targetPageId": "common/ContinueBtn"
+      "targetPageId": "common/ContinueBtn",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n39",
@@ -150,7 +215,22 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "common/按钮/普通变暗Padding14"
+      "targetPageId": "common/按钮/普通变暗Padding14",
+      "relations": [
+        {
+          "targetId": "n7",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "closeBtn",
@@ -169,7 +249,22 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "common/按钮/普通变暗Padding14"
+      "targetPageId": "common/按钮/普通变暗Padding14",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n41",
@@ -198,7 +293,22 @@
         "leading": 4,
         "autoSize": "both",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "controllers": [

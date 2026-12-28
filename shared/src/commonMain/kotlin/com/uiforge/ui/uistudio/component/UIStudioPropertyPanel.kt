@@ -34,6 +34,7 @@ import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.extend.copyOnClick
 import com.uiforge.extend.rememberClipboardAction
 import com.uiforge.model.ui.BlockProperties
+import com.uiforge.model.ui.BlockRelation
 import com.uiforge.model.ui.CommonElementProperties
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
@@ -51,6 +52,7 @@ import com.uiforge.ui.component.SelectAllOutlinedTextField
 import com.uiforge.ui.component.getDisplayNameRes
 import com.uiforge.ui.component.getIcon
 import com.uiforge.ui.uistudio.component.property.CommonPropertiesSection
+import com.uiforge.ui.uistudio.component.property.UIStudioRelationsSection
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.*
 import kotlinx.serialization.json.contentOrNull
@@ -859,7 +861,37 @@ fun UIStudioPropertyPanel(
                             }
                         }
 
-                        // 4. 通用属性配置（效果：混合模式与颜色滤镜，其它：自定义数据）
+                        // 4. 关联规则配置 (UIStudioRelationsSection)
+                        val availableTargets = remember(currentView?.blocks, selectedBlock.id) {
+                            val allBlocks = mutableListOf<UIStudioBlock>()
+                            fun collect(list: List<UIStudioBlock>) {
+                                for (b in list) {
+                                    allBlocks.add(b)
+                                    if (b.children.isNotEmpty()) {
+                                        collect(b.children)
+                                    }
+                                }
+                            }
+                            collect(currentView?.blocks ?: emptyList())
+                            allBlocks.filter { it.id != selectedBlock.id }.map { it.id to it.id }
+                        }
+
+                        UIStudioRelationsSection(
+                            block = selectedBlock,
+                            availableTargets = availableTargets,
+                            hasCopiedRelations = state.copiedRelations != null,
+                            onRelationsChanged = { updatedRelations ->
+                                viewModel.motionController.updateBlockRelations(selectedBlock.id, updatedRelations)
+                            },
+                            onCopyRelations = {
+                                viewModel.motionController.copyBlockRelations(selectedBlock.id)
+                            },
+                            onPasteRelations = {
+                                viewModel.motionController.pasteBlockRelations(selectedBlock.id)
+                            }
+                        )
+
+                        // 5. 通用属性配置（效果：混合模式与颜色滤镜，其它：自定义数据）
                         CommonPropertiesSection(
                             common = selectedBlock.properties?.common ?: CommonElementProperties(),
                             onCommonChanged = { updatedCommon ->
@@ -870,7 +902,7 @@ fun UIStudioPropertyPanel(
 
                         Spacer(modifier = Modifier.height(spacing.small))
 
-                        // 5. 危险操作：删除当前组件
+                        // 6. 危险操作：删除当前组件
                         OutlinedButton(
                             onClick = { viewModel.canvasEditor.requestDeleteBlock(selectedBlock.id, templateRepo) },
                             colors = ButtonDefaults.outlinedButtonColors(
