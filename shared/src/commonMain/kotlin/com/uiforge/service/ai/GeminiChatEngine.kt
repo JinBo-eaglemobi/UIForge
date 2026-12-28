@@ -203,6 +203,7 @@ class GeminiChatEngine(
         } else {
             interactionId
         }
+        AppLogger.d(TAG, "[注销交互实体] 开始注销云端交互实体: interactionId=$normalizedId")
         val url = "$baseUrl/v1beta/interactions/$normalizedId?key=$apiKey"
         return try {
             val response = NetworkClient.shared.delete(url) {
@@ -211,14 +212,14 @@ class GeminiChatEngine(
             // 200..299 成功，404 说明远端早已淘汰或已被删除，均视为清理完成
             val isSuccess = response.status.isSuccess() || response.status.value == 404
             if (isSuccess) {
-                AppLogger.d(TAG, "🗑️ 云端交互实体注销成功: $normalizedId (Status: ${response.status})")
+                AppLogger.d(TAG, "[注销交互实体] 云端交互实体注销成功: interactionId=$normalizedId, statusCode=${response.status.value}")
             } else {
-                AppLogger.w(TAG, "⚠️ 云端交互实体注销返回非预期状态: $normalizedId -> ${response.status}")
+                AppLogger.w(TAG, "[注销交互实体] 云端交互实体注销返回非预期状态: interactionId=$normalizedId, statusCode=${response.status.value}")
             }
             isSuccess
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            AppLogger.w(TAG, "⚠️ 调用 deleteInteraction 异常: $normalizedId -> ${e.message}")
+            AppLogger.w(TAG, "[注销交互实体] 调用 deleteInteraction 异常: interactionId=$normalizedId, error=${e.message}")
             false
         }
     }
@@ -258,6 +259,7 @@ class GeminiChatEngine(
         onStatusLog: (String) -> Unit = {},
         onRawTraffic: ((direction: TrafficDirection, url: String, body: String) -> Unit)? = null
     ): GeminiChatResult {
+        AppLogger.d(TAG, "[执行对话推理] 触发对话推理: model=${request.model.modelName}, historyCount=${request.history.size}, attachmentsCount=${request.attachments.size}, apiFlavor=${request.apiFlavor}")
         return streamChat(
             request = request,
             onChunk = onChunk,
@@ -284,6 +286,8 @@ class GeminiChatEngine(
         onStatusLog: (String) -> Unit = {},
         onRawTraffic: ((direction: TrafficDirection, url: String, body: String) -> Unit)? = null
     ): GeminiChatResult {
+        val totalPromptBytes = request.effectivePrompt.encodeToByteArray().size
+        AppLogger.i(TAG, "[流式对话] 开始流式对话: model=${request.model.modelName}, prevInteractionId=${request.previousInteractionId ?: "none"}, historyCount=${request.history.size}, promptBytes=$totalPromptBytes, apiFlavor=${request.apiFlavor}")
         val apiKey = resolveEffectiveApiKey(request.apiKey)
         if (apiKey.isBlank()) {
             return GeminiChatResult(
@@ -373,6 +377,11 @@ class GeminiChatEngine(
             }
         }
 
+        if (lastResult.isSuccess) {
+            AppLogger.i(TAG, "[流式对话] 流式对话完成: model=${effectiveRequest.model.modelName}, interactionId=${lastResult.interactionId ?: "none"}, responseBytes=${lastResult.text.encodeToByteArray().size}, isSuccess=true")
+        } else {
+            AppLogger.w(TAG, "[流式对话] 流式对话失败: model=${effectiveRequest.model.modelName}, interactionId=${lastResult.interactionId ?: "none"}, error=${lastResult.errorMessage}")
+        }
         return lastResult
     }
 
@@ -450,6 +459,8 @@ class GeminiChatEngine(
         onStatusLog: (String) -> Unit = {},
         onRawTraffic: ((direction: TrafficDirection, url: String, body: String) -> Unit)? = null
     ): GeminiChatResult {
+        val promptBytes = request.effectivePrompt.encodeToByteArray().size
+        AppLogger.d(TAG, "[执行文本推理] 开始文本推理: model=${request.model.modelName}, historyCount=${request.history.size}, promptBytes=$promptBytes")
         val stringBuilder = StringBuilder()
         var capturedThought: String? = null
         var capturedSig: String? = null
@@ -465,11 +476,13 @@ class GeminiChatEngine(
             onRawTraffic = onRawTraffic
         )
 
-        return result.copy(
+        val finalResult = result.copy(
             text = stringBuilder.toString(),
             thoughtText = capturedThought ?: result.thoughtText,
             thoughtSignature = capturedSig ?: result.thoughtSignature
         )
+        AppLogger.d(TAG, "[执行文本推理] 文本推理完成: model=${request.model.modelName}, isSuccess=${finalResult.isSuccess}, responseBytes=${finalResult.text.encodeToByteArray().size}")
+        return finalResult
     }
 
     /**
@@ -480,6 +493,8 @@ class GeminiChatEngine(
         onStatusLog: (String) -> Unit = {},
         onRawTraffic: ((direction: TrafficDirection, url: String, body: String) -> Unit)? = null
     ): Pair<String, JsonObject?> {
+        val promptBytes = request.effectivePrompt.encodeToByteArray().size
+        AppLogger.d(TAG, "[执行结构化JSON] 开始结构化JSON推理: model=${request.model.modelName}, historyCount=${request.history.size}, promptBytes=$promptBytes")
         val updatedConfig = request.generationConfig.copy(
             responseMimeType = "application/json"
         )
@@ -489,13 +504,16 @@ class GeminiChatEngine(
             onRawTraffic = onRawTraffic
         )
         if (!result.isSuccess || result.text.isBlank()) {
+            AppLogger.w(TAG, "[执行结构化JSON] 结构化JSON推理失败或为空: model=${request.model.modelName}, isSuccess=${result.isSuccess}")
             return result.text to null
         }
         val cleanText = geminiClient.cleanJson(result.text)
         return try {
             val jsonObject = jsonParser.parseToJsonElement(cleanText).jsonObject
+            AppLogger.d(TAG, "[执行结构化JSON] 结构化JSON推理成功: model=${request.model.modelName}, jsonKeys=${jsonObject.keys.size}")
             cleanText to jsonObject
         } catch (_: Exception) {
+            AppLogger.w(TAG, "[执行结构化JSON] 结构化JSON解析失败: model=${request.model.modelName}")
             cleanText to null
         }
     }

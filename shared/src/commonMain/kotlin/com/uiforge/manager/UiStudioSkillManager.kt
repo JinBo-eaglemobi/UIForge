@@ -60,7 +60,7 @@ object UiStudioSkillManager {
                 }
             }
         } catch (e: Exception) {
-            AppLogger.d(TAG, "未配置或读取出厂技能清单失败: ${e.message}")
+            AppLogger.w(TAG, "未配置或读取出厂技能清单失败: ${e.message}")
         }
 
         // 2. 纯动态扫描外部 skills/ 目录下的所有独立技能子目录（Folder-per-Skill 业界标准架构）

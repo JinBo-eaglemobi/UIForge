@@ -55,7 +55,9 @@ class LocalMattingService(
         imageBytes: ByteArray,
         onLog: (String) -> Unit = {}
     ): ByteArray? {
+        AppLogger.i(TAG, "[离线抠图] 开始单图抠图: imageBytesSize=${imageBytes.size}")
         val scriptPath = scriptManager.getScriptPath("remove_bg.py") ?: run {
+            AppLogger.w(TAG, "[离线抠图] 单图抠图失败: reason=未能获取本地抠图脚本路径")
             syncLog("❌ 未能获取本地抠图脚本路径 (remove_bg.py)", onLog)
             return null
         }
@@ -87,13 +89,16 @@ class LocalMattingService(
 
             if (success && isFileExists(outputPath)) {
                 val result = readLocalFileBytes(outputPath)
+                AppLogger.i(TAG, "[离线抠图] 单图抠图成功: outputBytesSize=${result?.size ?: 0}")
                 syncLog("✅ 本地离线抠图处理完成", onLog)
                 result
             } else {
+                AppLogger.w(TAG, "[离线抠图] 单图抠图失败: reason=脚本执行失败或未生成产物")
                 syncLog("❌ 本地抠图脚本执行失败。可能的原因如下:\n$executionLogs", onLog)
                 null
             }
         } catch (e: Exception) {
+            AppLogger.e(TAG, "[离线抠图] 单图抠图异常: error=${e.message}", e)
             syncLog("❌ 本地抠图异常: ${e.message}\n${e.stackTraceToString()}", onLog)
             null
         } finally {
@@ -119,7 +124,9 @@ class LocalMattingService(
         onLog: (String) -> Unit = {}
     ): Boolean {
         if (tasks.isEmpty()) return true
+        AppLogger.i(TAG, "[批量离线抠图] 开始批量抠图: taskCount=${tasks.size}")
         val scriptPath = scriptManager.getScriptPath("remove_bg.py") ?: run {
+            AppLogger.w(TAG, "[批量离线抠图] 批量抠图失败: taskCount=${tasks.size}, reason=未能获取本地抠图脚本路径")
             syncLog("❌ 未能获取本地抠图脚本路径 (remove_bg.py)", onLog)
             return false
         }
@@ -160,13 +167,16 @@ class LocalMattingService(
             }
 
             if (success) {
+                AppLogger.i(TAG, "[批量离线抠图] 批量抠图完成: taskCount=${tasks.size}")
                 syncLog("✅ 本地离线批量去背执行完毕", onLog)
                 true
             } else {
+                AppLogger.w(TAG, "[批量离线抠图] 批量抠图失败: taskCount=${tasks.size}, reason=脚本执行失败")
                 syncLog("❌ 批量去背脚本执行失败:\n$executionLogs", onLog)
                 false
             }
         } catch (e: Exception) {
+            AppLogger.e(TAG, "[批量离线抠图] 批量抠图异常: taskCount=${tasks.size}, error=${e.message}", e)
             syncLog("❌ 批量去背异常: ${e.message}\n${e.stackTraceToString()}", onLog)
             false
         } finally {

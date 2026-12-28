@@ -1,6 +1,7 @@
 package com.uiforge.rendering
 
 import com.uiforge.userHomePath
+import com.uiforge.utils.AppLogger
 import java.io.File
 
 object SkikoVmOptionsStore {
@@ -23,7 +24,7 @@ object SkikoVmOptionsStore {
                 SkikoVmOptionsCodec.parse(lines)
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLogger.w("SkikoVmOptionsStore", "读取 app.vmoptions 配置文件失败，降级使用默认配置: ${e.message}", e)
             SkikoRenderingConfig.DEFAULT
         }
     }
@@ -47,7 +48,7 @@ object SkikoVmOptionsStore {
             file.writeText(merged.joinToString(System.lineSeparator()) + if (merged.isNotEmpty()) System.lineSeparator() else "")
             true
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLogger.w("SkikoVmOptionsStore", "保存 app.vmoptions 配置文件失败: ${e.message}", e)
             false
         }
     }
@@ -72,7 +73,7 @@ object SkikoVmOptionsStore {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLogger.w("SkikoVmOptionsStore", "应用启动前 Skiko 系统属性失败: ${e.message}", e)
         }
     }
 }

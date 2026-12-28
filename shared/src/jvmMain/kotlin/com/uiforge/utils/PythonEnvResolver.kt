@@ -327,7 +327,7 @@ object PythonEnvResolver {
                     output = output,
                     error = RuntimeException("命令执行超时 (>${timeoutSeconds}s)")
                 )
-                AppLogger.d(TAG, "⏱️ 命令执行超时 (>${timeoutSeconds}s): ${command.joinToString(" ")}")
+                AppLogger.w(TAG, "⏱️ 命令执行超时 (>${timeoutSeconds}s): ${command.joinToString(" ")}")
                 return null
             }
             val exitCode = process.exitValue()
@@ -342,7 +342,7 @@ object PythonEnvResolver {
             if (exitCode == 0 && output.isNotEmpty()) {
                 output
             } else {
-                AppLogger.d(TAG, "⚠️ 命令返回非0或空输出 (exitCode=$exitCode): ${command.joinToString(" ")} -> $output")
+                AppLogger.w(TAG, "⚠️ 命令返回非0或空输出 (exitCode=$exitCode): ${command.joinToString(" ")} -> $output")
                 null
             }
         } catch (e: Exception) {
@@ -354,7 +354,7 @@ object PythonEnvResolver {
                 durationMs = System.currentTimeMillis() - startMs,
                 error = e
             )
-            AppLogger.d(TAG, "❌ 执行命令异常 (${command.joinToString(" ")}): ${e.message}")
+            AppLogger.w(TAG, "❌ 执行命令异常 (${command.joinToString(" ")}): ${e.message}")
             null
         }
     }

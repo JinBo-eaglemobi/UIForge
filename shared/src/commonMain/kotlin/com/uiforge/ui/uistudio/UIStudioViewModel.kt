@@ -106,6 +106,7 @@ class UIStudioViewModel : ViewModel() {
      * @param project 传入的工程对象，若为 null 则自动创建默认空白工程
      */
     fun loadProject(project: ProjectState?) {
+        AppLogger.d("UIStudioViewModel", "[加载工程] 载入 UI Studio 工程: projectId=${project?.projectId ?: "new"}")
         AppConfigStore.setActiveProject(project?.projectId)
         lastExternalProjectRef = project
         canvasEditor.clearUnsavedTypeCache()
@@ -161,6 +162,7 @@ class UIStudioViewModel : ViewModel() {
      * @param updatedProject 最新的工程状态对象
      */
     fun reload(updatedProject: ProjectState) {
+        AppLogger.d("UIStudioViewModel", "[热更工程] 增量重载 UI Studio 工程: projectId=${updatedProject.projectId}, pagesCount=${updatedProject.studioPages.size}")
         val currentProj = state.project
         val newProj = if (currentProj != null && currentProj.projectId == updatedProject.projectId) {
             updatedProject
@@ -178,6 +180,7 @@ class UIStudioViewModel : ViewModel() {
      * 标记当前活跃页面或工程发生了变更。
      */
     fun markDirty(pageId: String? = state.currentViewId) {
+        AppLogger.d("UIStudioViewModel", "[标记脏变] 记录未保存修改: pageId=${pageId ?: "project"}")
         if (!pageId.isNullOrBlank()) {
             if (!state.dirtyPageIds.contains(pageId)) {
                 state = state.copy(dirtyPageIds = state.dirtyPageIds + pageId)
@@ -241,6 +244,7 @@ class UIStudioViewModel : ViewModel() {
      */
     fun resumeDraft() {
         val draft = state.importDraft ?: return
+        AppLogger.d("UIStudioViewModel", "[恢复草稿] 恢复切片校对草稿: itemsCount=${draft.items.size}, image=${draft.sourceImagePath}")
         state = state.copy(
             sourceImagePath = draft.sourceImagePath,
             sourceJsonPath = draft.sourceJsonPath,
@@ -256,6 +260,7 @@ class UIStudioViewModel : ViewModel() {
      */
     fun discardDraft() {
         val proj = state.project ?: return
+        AppLogger.d("UIStudioViewModel", "[丢弃草稿] 清除切片校对草稿: projectId=${proj.projectId}")
         scope.launch {
             try {
                 val sanitizedName = proj.projectId.trim().replace(" ", "_")
@@ -308,6 +313,7 @@ class UIStudioViewModel : ViewModel() {
         val proj = state.project ?: return
         if (state.isSaving) return
 
+        AppLogger.d("UIStudioViewModel", "[保存工程] 异步保存 UI Studio 工程: projectId=${proj.projectId}, dirtyPages=${state.dirtyPageIds.size}")
         state = state.copy(isSaving = true)
         scope.launch {
             BackgroundTaskManager.startTask(

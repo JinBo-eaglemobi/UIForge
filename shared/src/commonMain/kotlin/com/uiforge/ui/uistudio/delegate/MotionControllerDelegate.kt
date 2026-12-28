@@ -19,6 +19,7 @@ import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioLayoutConfig
 import com.uiforge.ui.uistudio.UIStudioState
+import com.uiforge.utils.AppLogger
 import com.uiforge.utils.Toast
 import com.uiforge.utils.bindParents
 import com.uiforge.utils.findBlockById
@@ -107,6 +108,7 @@ class MotionControllerDelegate(
      * 向当前活跃视图添加一个新的页面根控制器。
      */
     fun addController(name: String) {
+        AppLogger.d("MotionController", "[添加控制器] 创建新控制器: name=$name")
         val trimmedName = name.trim()
         if (trimmedName.isEmpty()) return
         val currentView = state.currentView ?: return
@@ -135,6 +137,7 @@ class MotionControllerDelegate(
      * 从当前活跃视图中删除指定名称的控制器。
      */
     fun deleteController(controllerName: String) {
+        AppLogger.d("MotionController", "[删除控制器] 删除控制器: name=$controllerName")
         val currentView = state.currentView ?: return
         val exists = currentView.controllers.any {
             it["name"]?.jsonPrimitive?.contentOrNull == controllerName
@@ -189,6 +192,7 @@ class MotionControllerDelegate(
      * 重命名指定控制器，保持其页面与动作配置不变。
      */
     fun renameController(oldName: String, newName: String) {
+        AppLogger.d("MotionController", "[重命名控制器] 重命名控制器: oldName=$oldName, newName=$newName")
         val trimmedNewName = newName.trim()
         if (trimmedNewName.isEmpty() || trimmedNewName == oldName) return
         val currentView = state.currentView ?: return
@@ -224,6 +228,7 @@ class MotionControllerDelegate(
      * 为指定控制器扩充一个新的状态页分支。
      */
     fun addControllerPage(controllerName: String, pageLabel: String) {
+        AppLogger.d("MotionController", "[添加状态页] 扩充控制器状态页: controllerName=$controllerName, pageLabel=$pageLabel")
         val trimmedLabel = pageLabel.trim()
         if (trimmedLabel.isEmpty()) return
 
@@ -340,6 +345,7 @@ class MotionControllerDelegate(
      * 向当前活跃视图声明一个全新的根动效 (transition)。
      */
     fun addTransition(name: String) {
+        AppLogger.d("MotionController", "[添加动效] 创建新动效: name=$name")
         val trimmedName = name.trim()
         if (trimmedName.isEmpty()) return
         val currentView = state.currentView ?: return
@@ -365,6 +371,7 @@ class MotionControllerDelegate(
      * 从当前活跃视图中删除指定动效；若当前时间轴正打开此动效则联动关闭时间轴。
      */
     fun deleteTransition(name: String) {
+        AppLogger.d("MotionController", "[删除动效] 删除动效: name=$name")
         val currentView = state.currentView ?: return
         val exists = currentView.transitions.any {
             it["name"]?.jsonPrimitive?.contentOrNull == name

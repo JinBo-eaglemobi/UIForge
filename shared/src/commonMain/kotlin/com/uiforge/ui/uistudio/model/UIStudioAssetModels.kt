@@ -20,6 +20,7 @@ import com.uiforge.service.ai.AiModelRegistry
  * @property updatedAt 最近一次修改/更新时间戳，用于 UI 内存图片缓存击穿与版本感知
  * @property atlasExportMode 纹理集导出策略模式（默认 [AssetAtlasExportMode.DEFAULT]，打入工程默认图集）
  * @property atlasGroup 当 [atlasExportMode] 为 [AssetAtlasExportMode.ASSIGNED] 时绑定的目标图集分组名称
+ * @property hashLocked 是否锁定哈希（原地覆盖缩放等操作后置为 true，防止哈希重校验自动改写 hash 与引用）
  */
 @Serializable
 data class UIAssetItem(
@@ -31,7 +32,8 @@ data class UIAssetItem(
     val folderId: String? = null,
     val updatedAt: Long = 0L,
     val atlasExportMode: AssetAtlasExportMode = AssetAtlasExportMode.DEFAULT,
-    val atlasGroup: String = ""
+    val atlasGroup: String = "",
+    val hashLocked: Boolean = false
 ) {
     /**
      * 素材显示名称（不参与序列化，只读计算属性）。

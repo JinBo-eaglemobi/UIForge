@@ -11,6 +11,7 @@ import com.uiforge.manager.ConfigManager
 import com.uiforge.manager.AppConfigStore
 import com.uiforge.model.app.ThemeMode
 import com.uiforge.service.PerformanceMonitor
+import com.uiforge.utils.AppLogger
 
 /**
  * 专门负责应用配置持久化管理的 ViewModel
@@ -31,6 +32,7 @@ class AppSettingsViewModel(
      * 保存 API 密钥
      */
     fun saveApiKey(newKey: String) {
+        AppLogger.d("AppSettingsViewModel", "[保存密钥] API 密钥: ${if (newKey.isBlank()) "已清除" else "已保存"}, len=${newKey.length}")
         viewModelScope.launch {
             configManager.saveKey("GEMINI_API_KEY", newKey)
         }
@@ -40,6 +42,7 @@ class AppSettingsViewModel(
      * 设置界面语言持久化
      */
     fun saveLanguage(code: String) {
+        AppLogger.d("AppSettingsViewModel", "[保存语言] 设置界面语言: code=$code")
         viewModelScope.launch {
             configManager.saveKey("APP_LANGUAGE", code)
         }
@@ -49,6 +52,7 @@ class AppSettingsViewModel(
      * 更新存储目录
      */
     suspend fun updateStorageDir(newPath: String): Boolean {
+        AppLogger.d("AppSettingsViewModel", "[更新存储] 更新存储目录: newPath=$newPath")
         return templateRepo.updateStorageDir(newPath)
     }
 
@@ -56,6 +60,7 @@ class AppSettingsViewModel(
      * 设置 API 最大重试次数
      */
     fun saveMaxRetries(count: Int) {
+        AppLogger.d("AppSettingsViewModel", "[保存重试] 设置 API 最大重试次数: count=$count")
         viewModelScope.launch {
             configManager.saveKey("API_MAX_RETRIES", count.toString())
         }
@@ -65,6 +70,7 @@ class AppSettingsViewModel(
      * 保存全局主题模式偏好（跟随系统/暗黑/亮色）
      */
     fun saveThemeMode(mode: ThemeMode) {
+        AppLogger.d("AppSettingsViewModel", "[保存主题] 设置主题模式: mode=$mode")
         viewModelScope.launch {
             configManager.saveKey("APP_THEME_MODE", mode.name)
             AppConfigStore.notifyConfigChanged()
@@ -75,6 +81,7 @@ class AppSettingsViewModel(
      * 保存排版布局模式偏好持久化（自动/触控/紧凑）
      */
     fun saveLayoutMode(mode: com.uiforge.model.app.LayoutMode) {
+        AppLogger.d("AppSettingsViewModel", "[保存布局] 设置排版布局模式: mode=$mode")
         viewModelScope.launch {
             configManager.saveKey("APP_LAYOUT_MODE", mode.name)
         }
@@ -84,6 +91,7 @@ class AppSettingsViewModel(
      * 保存快捷键映射
      */
     fun saveShortcut(action: ShortcutAction, keyChord: String) {
+        AppLogger.d("AppSettingsViewModel", "[保存快捷键] 设置快捷键映射: action=$action, keyChord=$keyChord")
         viewModelScope.launch {
             configManager.saveKey("SHORTCUT_${action.name}", keyChord)
         }
@@ -93,6 +101,7 @@ class AppSettingsViewModel(
      * 保存提示词语言偏好
      */
     fun savePromptLanguagePref(pref: PromptLanguage) {
+        AppLogger.d("AppSettingsViewModel", "[保存提示词语言] 设置提示词语言偏好: pref=$pref")
         viewModelScope.launch {
             AppConfigStore.saveEffectiveKey("PROMPT_LANGUAGE_PREF", pref.name, configManager = configManager)
         }
@@ -102,6 +111,7 @@ class AppSettingsViewModel(
      * 保存默认生图数量
      */
     fun saveImageGenCount(count: Int) {
+        AppLogger.d("AppSettingsViewModel", "[保存生图数量] 设置默认生图数量: count=$count")
         viewModelScope.launch {
             AppConfigStore.saveEffectiveKey("IMAGE_GEN_COUNT", count.toString(), configManager = configManager)
         }
@@ -111,6 +121,7 @@ class AppSettingsViewModel(
      * 保存默认生图模型预设持久化（null 或特定模型名）
      */
     fun saveDefaultImageGenModel(modelName: String?) {
+        AppLogger.d("AppSettingsViewModel", "[保存生图模型] 设置默认生图模型: modelName=${modelName.orEmpty()}")
         viewModelScope.launch {
             AppConfigStore.saveEffectiveKey("DEFAULT_IMAGE_GEN_MODEL", modelName ?: "", configManager = configManager)
         }
@@ -120,6 +131,7 @@ class AppSettingsViewModel(
      * 保存是否开启生图意图自动切换模型持久化
      */
     fun saveAutoSwitchImageGenModel(enabled: Boolean) {
+        AppLogger.d("AppSettingsViewModel", "[保存模型切换] 设置自动切换生图模型: enabled=$enabled")
         viewModelScope.launch {
             AppConfigStore.saveEffectiveKey("AUTO_SWITCH_IMAGE_GEN_MODEL", enabled.toString(), configManager = configManager)
         }
@@ -129,6 +141,7 @@ class AppSettingsViewModel(
      * 保存输入文案优化模型偏好（null 或空串表示使用当前选中的对话模型）
      */
     fun savePromptOptimizeModel(modelName: String?) {
+        AppLogger.d("AppSettingsViewModel", "[保存优化模型] 设置提示词优化模型: modelName=${modelName.orEmpty()}")
         viewModelScope.launch {
             AppConfigStore.saveEffectiveKey("PROMPT_OPTIMIZE_MODEL", modelName.orEmpty(), configManager = configManager)
         }
@@ -138,6 +151,7 @@ class AppSettingsViewModel(
      * 保存 AI 底层通信协议架构 (generateContent / Interactions API)
      */
     fun saveApiFlavor(flavor: com.uiforge.model.app.ApiFlavor) {
+        AppLogger.d("AppSettingsViewModel", "[保存通信协议] 设置 AI 通信协议: flavor=$flavor")
         viewModelScope.launch {
             AppConfigStore.saveEffectiveKey("API_FLAVOR", flavor.name, configManager = configManager)
         }
@@ -148,6 +162,7 @@ class AppSettingsViewModel(
      */
     fun saveAiAgentMaxToolRounds(rounds: Int) {
         val safeRounds = rounds.coerceIn(5, 500)
+        AppLogger.d("AppSettingsViewModel", "[保存轮询次数] 设置 AI Agent 工具调用轮询次数: rounds=$safeRounds")
         viewModelScope.launch {
             AppConfigStore.saveEffectiveKey("AI_AGENT_MAX_TOOL_ROUNDS", safeRounds.toString(), configManager = configManager)
         }
@@ -164,6 +179,7 @@ class AppSettingsViewModel(
      * 保存是否允许 AI 免确认自动执行本地脚本（默认 false）
      */
     fun saveAllowAiScriptAutoExecution(allowed: Boolean) {
+        AppLogger.d("AppSettingsViewModel", "[保存脚本权限] 设置 AI 免确认执行本地脚本: allowed=$allowed")
         viewModelScope.launch {
             AppConfigStore.saveEffectiveKey("ALLOW_AI_SCRIPT_AUTO_EXECUTION", allowed.toString(), configManager = configManager)
         }
@@ -180,6 +196,7 @@ class AppSettingsViewModel(
      * 保存是否允许 AI 免确认调用生图（默认 false）
      */
     fun saveAllowAiImageGenAutoExecution(allowed: Boolean) {
+        AppLogger.d("AppSettingsViewModel", "[保存生图权限] 设置 AI 免确认调用生图: allowed=$allowed")
         viewModelScope.launch {
             AppConfigStore.saveEffectiveKey("ALLOW_AI_IMAGE_GEN_AUTO_EXECUTION", allowed.toString(), configManager = configManager)
         }
@@ -197,6 +214,7 @@ class AppSettingsViewModel(
      */
     fun saveAiMaxRetryCount(count: Int) {
         val safeCount = count.coerceAtLeast(0)
+        AppLogger.d("AppSettingsViewModel", "[保存重试次数] 设置 AI 请求最大重试次数: count=$safeCount")
         viewModelScope.launch {
             configManager.saveKey("AI_MAX_RETRY_COUNT", safeCount.toString())
         }
@@ -214,6 +232,7 @@ class AppSettingsViewModel(
      */
     fun saveMaxHistorySteps(steps: Int) {
         val safeSteps = steps.coerceIn(10, 2000)
+        AppLogger.d("AppSettingsViewModel", "[保存历史步数] 设置画布历史撤销步数: steps=$safeSteps")
         viewModelScope.launch {
             configManager.saveKey("CANVAS_MAX_HISTORY_STEPS", safeSteps.toString())
         }
@@ -231,6 +250,7 @@ class AppSettingsViewModel(
      */
     fun saveUpdateCheckIntervalMinutes(minutes: Int) {
         val safeMinutes = minutes.coerceIn(0, 1440)
+        AppLogger.d("AppSettingsViewModel", "[保存更新间隔] 设置自动检查更新间隔: minutes=$safeMinutes")
         viewModelScope.launch {
             configManager.saveKey(KEY_UPDATE_CHECK_INTERVAL_MINUTES, safeMinutes.toString())
         }
@@ -247,6 +267,7 @@ class AppSettingsViewModel(
      * 保存画布选中图元时是否临时置顶显示（默认 false）
      */
     fun saveBringSelectedBlockToFrontInCanvas(enabled: Boolean) {
+        AppLogger.d("AppSettingsViewModel", "[保存置顶设置] 设置画布图元临时置顶: enabled=$enabled")
         viewModelScope.launch {
             configManager.saveKey(KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS, enabled.toString())
         }
@@ -263,6 +284,7 @@ class AppSettingsViewModel(
      * 保存是否开启实时帧率监控 (FPS HUD)
      */
     fun saveShowFpsHud(enabled: Boolean) {
+        AppLogger.d("AppSettingsViewModel", "[保存帧率显示] 设置实时帧率监控: enabled=$enabled")
         viewModelScope.launch {
             configManager.saveKey(KEY_SHOW_FPS_HUD, enabled.toString())
         }
@@ -279,6 +301,7 @@ class AppSettingsViewModel(
      * 保存是否开启掉帧监控与堆栈采样
      */
     fun saveFrameDropMonitorEnabled(enabled: Boolean) {
+        AppLogger.d("AppSettingsViewModel", "[保存掉帧监控] 设置掉帧监控: enabled=$enabled")
         PerformanceMonitor.setMonitorEnabled(enabled)
         viewModelScope.launch {
             configManager.saveKey(KEY_FRAME_DROP_MONITOR_ENABLED, enabled.toString())
@@ -296,6 +319,10 @@ class AppSettingsViewModel(
      * 保存掉帧告警与堆栈采样阈值配置
      */
     fun savePerfThresholds(config: FrameDropThresholdConfig) {
+        AppLogger.d(
+            "AppSettingsViewModel",
+            "[保存性能阈值] 设置掉帧与堆栈采样阈值: minFps=${config.minFpsThreshold}, maxFrameMs=${config.maxFrameMsThreshold}, stackSampleMs=${config.stackSampleThresholdMs}"
+        )
         viewModelScope.launch {
             configManager.saveKey(FrameDropThresholdConfig.KEY_FRAME_DROP_MIN_FPS, config.minFpsThreshold.toString())
             configManager.saveKey(FrameDropThresholdConfig.KEY_FRAME_DROP_MAX_MS, config.maxFrameMsThreshold.toString())
@@ -310,6 +337,10 @@ class AppSettingsViewModel(
         val minFps = configManager.loadKey(FrameDropThresholdConfig.KEY_FRAME_DROP_MIN_FPS)?.toIntOrNull() ?: 20
         val maxMs = configManager.loadKey(FrameDropThresholdConfig.KEY_FRAME_DROP_MAX_MS)?.toDoubleOrNull() ?: 50.0
         val stackMs = configManager.loadKey(FrameDropThresholdConfig.KEY_STACK_SAMPLE_THRESHOLD_MS)?.toDoubleOrNull() ?: 50.0
+        AppLogger.d(
+            "AppSettingsViewModel",
+            "[加载性能阈值] 加载掉帧告警配置: minFps=$minFps, maxMs=$maxMs, stackMs=$stackMs"
+        )
         return FrameDropThresholdConfig.fromMinFps(minFps, stackMs).copy(
             maxFrameMsThreshold = maxMs
         )

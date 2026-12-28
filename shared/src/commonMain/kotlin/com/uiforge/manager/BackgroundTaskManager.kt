@@ -4,6 +4,7 @@ import com.uiforge.getCurrentTimeMillis
 import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.app.BackgroundTaskItem
 import com.uiforge.model.app.BackgroundTaskStatus
+import com.uiforge.utils.AppLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +40,7 @@ object BackgroundTaskManager {
         cancellable: Boolean = false,
         onCancel: (() -> Unit)? = null
     ) {
+        AppLogger.d("BackgroundTaskManager", "[启动任务] 注册后台任务: id=$id, title=$title, category=$category, cancellable=$cancellable")
         val now = getCurrentTimeMillis()
         if (cancellable && onCancel != null) {
             cancelCallbacks[id] = onCancel
@@ -125,6 +127,7 @@ object BackgroundTaskManager {
      * 标记任务成功完成。
      */
     fun completeTask(id: String, detail: String = "已完成") {
+        AppLogger.d("BackgroundTaskManager", "[完成任务] 后台任务完成: id=$id, detail=$detail")
         cancelCallbacks.remove(id)
         val now = getCurrentTimeMillis()
         _tasks.update { current ->
@@ -150,6 +153,7 @@ object BackgroundTaskManager {
      * 标记任务失败。
      */
     fun failTask(id: String, errorDetail: String = "执行失败") {
+        AppLogger.d("BackgroundTaskManager", "[任务失败] 后台任务异常: id=$id, error=$errorDetail")
         cancelCallbacks.remove(id)
         val now = getCurrentTimeMillis()
         _tasks.update { current ->
@@ -174,6 +178,7 @@ object BackgroundTaskManager {
      * 触发取消指定任务（若已注册取消回调则执行之）。
      */
     fun cancelTask(id: String, detail: String = "已取消") {
+        AppLogger.d("BackgroundTaskManager", "[取消任务] 后台任务取消: id=$id, detail=$detail")
         val callback = cancelCallbacks.remove(id)
         runCatching { callback?.invoke() }
         val now = getCurrentTimeMillis()

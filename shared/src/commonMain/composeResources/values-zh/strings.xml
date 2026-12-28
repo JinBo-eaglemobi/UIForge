@@ -760,6 +760,15 @@
     <string name="uistudio_integrity_fix_now">一键修复</string>
     <string name="uistudio_integrity_ignore_type">屏蔽此类</string>
     <string name="uistudio_integrity_ignored_toast">已屏蔽视图「%1$s」的此类警告检查</string>
+    <string name="uistudio_integrity_resize_fix">一键缩放</string>
+    <string name="uistudio_integrity_recycle_bin">回收站</string>
+    <string name="uistudio_recycle_bin_title">素材回收站</string>
+    <string name="uistudio_recycle_bin_empty">回收站为空，原地缩放替换前的原图会自动备份到这里</string>
+    <string name="uistudio_recycle_bin_restore">还原</string>
+    <string name="uistudio_recycle_bin_clear_all">清空回收站</string>
+    <string name="uistudio_recycle_bin_delete">永久删除</string>
+    <string name="uistudio_recycle_bin_days_left">剩 %1$d 天</string>
+    <string name="uistudio_recycle_bin_retention_hint">保留 30 天后自动清理，还原保持原 Hash 不变</string>
     <string name="uistudio_repair_confirm_title">拆分修复内嵌子页面</string>
     <string name="uistudio_repair_confirm_body">检测到 %1$d 处内嵌子界面（如 lineStake / betStake）。即将自动提取拆分为独立页面并转为外部引用实例。操作支持 Ctrl+Z 整体撤销。</string>
     <string name="uistudio_repair_done">修复完成：已自动新建 %1$d 个独立页面，双击引用组件即可进入编辑。</string>

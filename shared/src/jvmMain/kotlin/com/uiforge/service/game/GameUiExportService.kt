@@ -179,12 +179,11 @@ object GameUiExportService {
         projectName: String = "",
         onLog: (String) -> Unit = {}
     ): Result<Unit> = runCatching {
-        AppLogger.i(TAG, "开始导出 UI 静态资源: gameRoot=${gameRootDir.absolutePath}, pageId=${page.id}, totalPages=${allPages.size}, format=${exportConfig.format.name}")
+        val pagesToExport = if (allPages.isNotEmpty()) allPages else listOf(page)
+        AppLogger.i(TAG, "[导出静态资源] 开始导出静态资源: gameRoot=${gameRootDir.absolutePath}, pageId=${page.id}, totalPages=${pagesToExport.size}, format=${exportConfig.format.name}")
         if (!gameRootDir.exists() || !gameRootDir.isDirectory) {
             error("游戏项目根目录不存在: ${gameRootDir.absolutePath}")
         }
-
-        val pagesToExport = if (allPages.isNotEmpty()) allPages else listOf(page)
         val effectiveMainPage = if (exportConfig.followActivePage) {
             page
         } else {
@@ -221,7 +220,7 @@ object GameUiExportService {
 
             if (!sourceFile.exists()) {
                 val warnMsg = "未找到切片源文件: $fileName (relativePath=$relativePath, resolved=${sourceFile.absolutePath})"
-                AppLogger.w(TAG, warnMsg)
+                AppLogger.w(TAG, "[同步切片素材] 未找到切片源文件: fileName=$fileName, relativePath=$relativePath, resolvedPath=${sourceFile.absolutePath}")
                 onLog("⚠️ $warnMsg")
                 return fileName
             }
@@ -242,6 +241,7 @@ object GameUiExportService {
                     groupMap[fileName] = sourceFile
                 }
             }
+            AppLogger.d(TAG, "[同步切片素材] 切片映射成功: hash=$hash, fileName=$fileName, mode=$mode")
             return fileName
         }
 
@@ -663,8 +663,9 @@ object GameUiExportService {
         }
 
         onLog("🎉 UI 静态资源导出完成！具体的业务逻辑代码与运行由嵌入式 AI 自主执行。")
+        AppLogger.i(TAG, "[导出静态资源] 静态资源导出成功: gameRoot=${gameRootDir.absolutePath}, format=${exportConfig.format.name}, exportedPagesCount=${exportedPagePaths.size}")
     }.onFailure { e ->
-        AppLogger.e(TAG, "UI 静态资源导出失败 (gameRoot=${gameRootDir.absolutePath}): ${e.message}", e)
+        AppLogger.e(TAG, "[导出静态资源] 静态资源导出失败: gameRoot=${gameRootDir.absolutePath}, error=${e.message}", e)
     }
 
     private fun collectAssetItems(library: UIAssetLibrary, map: MutableMap<String, UIAssetItem>) {
@@ -970,6 +971,7 @@ if (mainPanel && fgui.GRoot && fgui.GRoot.inst) {
             payload = cipher.doFinal(payload)
         }
 
+        AppLogger.d(TAG, "[打包二进制Bundle] 二进制数据打包完成: rawSize=${rawJsonBytes.size}, packedSize=${payload.size}, compress=$compress, encrypt=$encrypt")
         return payload
     }
 

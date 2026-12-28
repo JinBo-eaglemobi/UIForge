@@ -90,6 +90,7 @@ class AppEnvViewModel(
 
     /** 执行全量环境检查 */
     fun checkEnvironment() {
+        AppLogger.d("AppEnvViewModel", "[环境检测] 开始全量检测 Python 运行环境与核心组件")
         viewModelScope.launch {
             val taskId = "env_check_all"
             BackgroundTaskManager.startTask(
@@ -137,6 +138,7 @@ class AppEnvViewModel(
      * 加载本地已安装的 Pip 依赖包列表并异步查询可用更新
      */
     fun loadPipPackages() {
+        AppLogger.d("AppEnvViewModel", "[加载依赖] 开始加载已安装 Pip 依赖包列表并检索更新")
         viewModelScope.launch {
             val taskId = "env_pip_load"
             BackgroundTaskManager.startTask(
@@ -317,6 +319,7 @@ class AppEnvViewModel(
      */
     fun batchInstallPipPackages(names: List<String>) {
         if (names.isEmpty()) return
+        AppLogger.d("AppEnvViewModel", "[批量安装] 开始批量安装/更新 Pip 依赖包: count=${names.size}, packages=${names.joinToString(",")}")
         viewModelScope.launch {
             val taskId = "env_pip_batch"
             BackgroundTaskManager.startTask(
@@ -354,6 +357,7 @@ class AppEnvViewModel(
      */
     fun batchUninstallPipPackages(names: List<String>) {
         if (names.isEmpty()) return
+        AppLogger.d("AppEnvViewModel", "[批量卸载] 开始批量卸载 Pip 依赖包: count=${names.size}, packages=${names.joinToString(",")}")
         viewModelScope.launch {
             val taskId = "env_pip_batch"
             BackgroundTaskManager.startTask(
@@ -414,6 +418,7 @@ class AppEnvViewModel(
 
     /** 安装特定的环境依赖项并记录实时日志与结果 */
     fun installEnvironmentItem(name: String) {
+        AppLogger.d("AppEnvViewModel", "[安装组件] 开始安装指定环境组件: name=$name")
         viewModelScope.launch {
             val taskId = "env_item_$name"
             BackgroundTaskManager.startTask(
@@ -513,6 +518,7 @@ class AppEnvViewModel(
 
     /** 卸载特定的环境依赖项并记录实时日志与结果 */
     fun uninstallEnvironmentItem(name: String) {
+        AppLogger.d("AppEnvViewModel", "[卸载组件] 开始卸载指定环境组件: name=$name")
         viewModelScope.launch {
             val taskId = "env_item_$name"
             BackgroundTaskManager.startTask(

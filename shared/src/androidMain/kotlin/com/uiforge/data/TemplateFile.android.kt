@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
+import com.uiforge.utils.AppLogger
 import java.io.File
 
 actual typealias PlatformPath = File
@@ -25,7 +26,7 @@ actual suspend fun copyToInternal(sourcePath: String, targetPath: String): Boole
         }
         true
     } catch (e: Exception) {
-        e.printStackTrace()
+        AppLogger.e("TemplateFile", "复制文件失败: $sourcePath -> $targetPath", e)
         false
     }
 }

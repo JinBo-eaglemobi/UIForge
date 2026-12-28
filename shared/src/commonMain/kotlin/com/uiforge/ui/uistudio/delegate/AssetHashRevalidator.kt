@@ -77,6 +77,8 @@ class AssetHashRevalidator(
         var conflictCount = 0
         val now = getCurrentTimeMillis()
         for (item in processed) {
+            // 已锁定哈希的素材（如原地等比缩放替换后）严格保持原 hash 不变
+            if (item.hashLocked) continue
             val newHash = calculateShortFileHash(item.relativePath)
             if (newHash == null) {
                 missingCount++

@@ -21,6 +21,7 @@ import com.uiforge.ui.uistudio.UIStudioHistoryEntry
 import com.uiforge.ui.uistudio.UIStudioState
 import com.uiforge.ui.uistudio.model.TypeSwitchCacheKey
 import com.uiforge.ui.uistudio.model.TypeSwitchSnapshot
+import com.uiforge.utils.AppLogger
 import com.uiforge.utils.Toast
 import com.uiforge.utils.bindParents
 import com.uiforge.utils.calculateBlockAbsoluteBounds
@@ -471,6 +472,7 @@ class CanvasEditorDelegate(
      * 撤销上一步操作 (Ctrl+Z / Cmd+Z)。
      */
     fun undo() {
+        AppLogger.d("CanvasEditor", "[撤销] 执行撤销操作: undoStackSize=${state.undoStack.size}")
         if (state.undoStack.isEmpty()) {
             Toast.show("暂无可撤销的历史记录", ToastType.INFO)
             return
@@ -493,6 +495,7 @@ class CanvasEditorDelegate(
      * 重做下一步操作 (Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z)。
      */
     fun redo() {
+        AppLogger.d("CanvasEditor", "[重做] 执行重做操作: redoStackSize=${state.redoStack.size}")
         if (state.redoStack.isEmpty()) {
             Toast.show("已是最新操作，无可重做记录", ToastType.INFO)
             return
@@ -512,6 +515,7 @@ class CanvasEditorDelegate(
     }
 
     fun copySelectedBlock() {
+        AppLogger.d("CanvasEditor", "[复制组件] 复制选中组件: blockId=${state.selectedBlockId}")
         val blockId = state.selectedBlockId ?: run {
             Toast.show("请先选择要复制的组件", ToastType.INFO)
             return
@@ -523,6 +527,7 @@ class CanvasEditorDelegate(
     }
 
     fun cutSelectedBlock(repo: TemplateRepository = TemplateRepository()) {
+        AppLogger.d("CanvasEditor", "[剪切组件] 剪切选中组件: blockId=${state.selectedBlockId}")
         val blockId = state.selectedBlockId ?: run {
             Toast.show("请先选择要剪切的组件", ToastType.INFO)
             return
@@ -536,6 +541,7 @@ class CanvasEditorDelegate(
     }
 
     fun pasteBlock(repo: TemplateRepository = TemplateRepository()) {
+        AppLogger.d("CanvasEditor", "[粘贴组件] 粘贴剪贴板组件: copiedId=${state.clipboardBlock?.id}")
         val copied = state.clipboardBlock ?: run {
             Toast.show("剪贴板中暂无组件", ToastType.INFO)
             return
@@ -569,6 +575,7 @@ class CanvasEditorDelegate(
     }
 
     fun duplicateSelectedBlock(repo: TemplateRepository = TemplateRepository()) {
+        AppLogger.d("CanvasEditor", "[克隆组件] 克隆选中组件: blockId=${state.selectedBlockId}")
         val blockId = state.selectedBlockId ?: run {
             Toast.show("请先选择要克隆的组件", ToastType.INFO)
             return
@@ -800,6 +807,7 @@ class CanvasEditorDelegate(
     }
 
     fun updateBlockType(blockId: String, newType: UIBlockType, repo: TemplateRepository = TemplateRepository()) {
+        AppLogger.d("CanvasEditor", "[切换组件类型] 更新图元类型: blockId=$blockId, newType=$newType")
         val view = state.currentView ?: return
         val existingBlock = view.blocks.findBlockById(blockId) as? UIStudioBlock ?: return
         if (existingBlock.type == newType) return
@@ -1102,6 +1110,7 @@ class CanvasEditorDelegate(
     }
 
     fun deleteSelectedBlock(blockId: String, repo: TemplateRepository) {
+        AppLogger.d("CanvasEditor", "[删除组件] 删除指定组件: blockId=$blockId")
         val view = state.currentView ?: return
         saveSnapshot("删除组件")
         val updatedBlocks = removeBlockFromTree(view.blocks, blockId).bindParents()
@@ -1132,6 +1141,7 @@ class CanvasEditorDelegate(
         position: DropPosition,
         repo: TemplateRepository
     ) {
+        AppLogger.d("CanvasEditor", "[移动图层层级] 调整图元层级: draggedId=$draggedId, targetId=$targetId, position=$position")
         val view = state.currentView ?: return
         if (draggedId == targetId) return
         val draggedBlock = (view.blocks.findBlockById(draggedId) as? UIStudioBlock) ?: return
@@ -1489,6 +1499,7 @@ class CanvasEditorDelegate(
      * 解散父容器：将其内部所有子图层平移释放至根列表，并销毁该纯容器。
      */
     fun ungroupContainer(containerId: String, repo: TemplateRepository) {
+        AppLogger.d("CanvasEditor", "[解散容器] 解散父容器: containerId=$containerId")
         val view = state.currentView ?: return
         val container = (view.blocks.findBlockById(containerId) as? UIStudioBlock) ?: return
         val containerAbsBounds = view.blocks.calculateBlockAbsoluteBounds(containerId) ?: container.bounds
@@ -1507,6 +1518,7 @@ class CanvasEditorDelegate(
      * 将指定平级页面作为组件实例插入到当前视图中（支持任意页面被多重随意引用）。
      */
     fun insertPageInstance(targetPageId: String, repo: TemplateRepository = TemplateRepository()) {
+        AppLogger.d("CanvasEditor", "[插入页面实例] 插入页面组件: targetPageId=$targetPageId")
         val currentView = state.currentView ?: return
         val proj = state.project ?: return
         val targetPage = proj.studioPages.find { it.id == targetPageId } ?: return
@@ -1699,6 +1711,7 @@ class CanvasEditorDelegate(
      * 重命名组件（递归支持子组件）。
      */
     fun renameBlock(blockId: String, newName: String, repo: TemplateRepository = TemplateRepository()) {
+        AppLogger.d("CanvasEditor", "[重命名组件] 修改组件名称: blockId=$blockId, newName=$newName")
         val view = state.currentView ?: return
         val target = (view.blocks.findBlockById(blockId) as? UIStudioBlock) ?: return
         val trimmed = newName.trim().ifBlank { target.id }

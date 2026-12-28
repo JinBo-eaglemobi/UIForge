@@ -106,6 +106,7 @@ class ChatSessionDelegate(
     // ====== 项目专属会话存储与持久化 (templates/{proj}/sessions/{sessionId}.json) ======
 
     fun loadChatSessions() {
+        AppLogger.d("ChatSession", "[加载会话] 加载项目会话列表: projectId=${state.project?.projectId}")
         if (state.isAiChatSending && state.chatSessions.isNotEmpty()) return
         val proj = state.project ?: return
         val sanitized = proj.projectId.trim().replace(" ", "_")
@@ -165,6 +166,7 @@ class ChatSessionDelegate(
     }
 
     fun saveSession(session: VisualChatSession) {
+        AppLogger.d("ChatSession", "[保存会话] 保存会话数据: sessionId=${session.id}, messageCount=${session.messages.size}")
         val proj = state.project ?: return
         val sanitized = proj.projectId.trim().replace(" ", "_")
         val path = "templates/$sanitized/sessions/${session.id}.json"
@@ -249,6 +251,7 @@ class ChatSessionDelegate(
     // ====== 会话切换、新建与删除 ======
 
     fun createNewChatSession(title: String = "新布局讨论") {
+        AppLogger.d("ChatSession", "[创建会话] 创建新对话会话: title=$title, projectId=${state.project?.projectId}")
         val proj = state.project ?: return
         val sanitized = proj.projectId.trim().replace(" ", "_")
         val now = getCurrentTimeMillis()
@@ -270,10 +273,12 @@ class ChatSessionDelegate(
     }
 
     fun selectChatSession(sessionId: String) {
+        AppLogger.d("ChatSession", "[切换会话] 选中对话会话: sessionId=$sessionId")
         state = state.copy(currentChatSessionId = sessionId)
     }
 
     fun deleteChatSession(sessionId: String) {
+        AppLogger.d("ChatSession", "[删除会话] 删除对话会话: sessionId=$sessionId, projectId=${state.project?.projectId}")
         val proj = state.project ?: return
         val sanitized = proj.projectId.trim().replace(" ", "_")
         val path = "templates/$sanitized/sessions/$sessionId.json"
@@ -361,6 +366,7 @@ class ChatSessionDelegate(
      * 手动触发长对话上下文压缩与设计记忆结晶
      */
     fun compressCurrentSession() {
+        AppLogger.d("ChatSession", "[压缩会话] 压缩当前对话上下文: sessionId=${state.currentChatSession?.id}, messageCount=${state.currentChatSession?.messages?.size}")
         val currentSession = state.currentChatSession ?: return
         if (currentSession.messages.size <= ChatCompressionManager.PRESERVE_RECENT_ROUNDS) {
             Toast.show("当前会话消息较少，无需压缩", ToastType.INFO)

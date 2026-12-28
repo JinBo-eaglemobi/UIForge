@@ -1036,6 +1036,9 @@ fun UIStudioCanvasArea(
                     },
                     onIgnoreErrorType = { pageId, errorType ->
                         viewModel.pageManager.ignoreDiagnosticTypeForPage(pageId, errorType)
+                    },
+                    onResizeOversizedImage = { pageId, blockId ->
+                        viewModel.assetLibrary.resizeOversizedImageForBlock(pageId, blockId)
                     }
                 )
             }

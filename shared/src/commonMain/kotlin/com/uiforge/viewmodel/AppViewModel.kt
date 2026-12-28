@@ -8,8 +8,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.uiforge.appDir
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.getPlatform
+import com.uiforge.runDir
+import com.uiforge.userHomePath
 import com.uiforge.model.app.*
 import com.uiforge.service.AIGenerationService
 import com.uiforge.manager.CloudAssetManager
@@ -17,7 +20,9 @@ import com.uiforge.manager.ConfigManager
 import com.uiforge.manager.AppConfigStore
 import com.uiforge.manager.DeviceIdManager
 import com.uiforge.utils.AppLogger
+import com.uiforge.utils.GlobalAppEnv
 import com.uiforge.utils.Toast
+import com.uiforge.utils.getPlatformLogDirectory
 
 import com.uiforge.ui.component.ToastType
 import kotlinx.coroutines.Dispatchers
@@ -111,6 +116,11 @@ class AppViewModel(
      * 初始化加载全局配置
      */
     fun syncInitialSettings(configManager: ConfigManager) {
+        val platform = getPlatform()
+        AppLogger.d(
+            "Startup",
+            "[启动环境] 跨平台环境自检: platform=${platform.name}, runDir=$runDir, appDir=$appDir, userHomePath=$userHomePath, rootPath=${GlobalAppEnv.currentRootPath}, logDir=${getPlatformLogDirectory()}"
+        )
         cachedConfigManager = configManager
         // ★ 启动即异步采集跨平台设备唯一标识（后台调度，不阻塞首帧渲染）
         viewModelScope.launch(Dispatchers.Default) {
@@ -127,6 +137,11 @@ class AppViewModel(
         }
 
         viewModelScope.launch {
+            try {
+                AppLogger.ensureActiveLogTabLoaded()
+            } catch (e: Exception) {
+                AppLogger.w("AppViewModel", "预热加载日志查看级别异常", e)
+            }
             reloadEffectiveSettings()
 
             // ★ 应用启动自检：确保核心提示词规范、Agent 人设与技能出厂种子同步释放至本地外部缓存目录
@@ -144,6 +159,7 @@ class AppViewModel(
      * 重新加载当前项目或全局的有效配置，并同步至全局状态
      */
     suspend fun reloadEffectiveSettings(projectId: String? = AppConfigStore.activeProjectIdFlow.value) {
+        AppLogger.d("AppViewModel", "[加载配置] 重新加载有效配置: projectId=${projectId ?: "global"}")
         val configManager = cachedConfigManager ?: ConfigManager()
         val apiKey = configManager.loadKey("GEMINI_API_KEY") ?: ""
         val globalKey = configManager.loadGlobalGeminiKey() ?: ""
@@ -285,20 +301,26 @@ class AppViewModel(
             it.copy(globalState = it.globalState.copy(promptOptimizeModel = modelName?.ifBlank { null }))
         }
 
-    fun navigateTo(screen: AppScreen) =
+    fun navigateTo(screen: AppScreen) {
+        AppLogger.d("AppViewModel", "[页面导航] 切换路由: screen=$screen")
         _state.update {
             it.copy(globalState = it.globalState.copy(currentScreen = screen))
         }
+    }
 
     fun setThemeMode(mode: ThemeMode) {
+        AppLogger.d("AppViewModel", "[设置主题] 切换主题模式: mode=$mode")
         com.uiforge.service.PerformanceWindowController.setHudThemeMode(mode)
         _state.update {
             it.copy(globalState = it.globalState.copy(themeMode = mode))
         }
     }
 
-    fun setLanguage(code: String) = _state.update {
-        it.copy(globalState = it.globalState.copy(languageCode = code))
+    fun setLanguage(code: String) {
+        AppLogger.d("AppViewModel", "[设置语言] 切换应用语言: code=$code")
+        _state.update {
+            it.copy(globalState = it.globalState.copy(languageCode = code))
+        }
     }
 
     fun setLayoutMode(mode: LayoutMode) =
@@ -372,6 +394,7 @@ class AppViewModel(
     // --- 数据加载与共享 ---
 
     fun loadProject(projectName: String, projectState: ProjectState) {
+        AppLogger.d("AppViewModel", "[加载项目] 载入工程: projectName=$projectName, projectId=${projectState.projectId}, pagesCount=${projectState.studioPages.size}")
         _state.update {
             it.copy(
                 project = projectState,
@@ -382,6 +405,7 @@ class AppViewModel(
 
     /** 更新项目数据 (由局部编辑器/生图页回流，仅更新内存状态) */
     fun updateProject(updatedProject: ProjectState) {
+        AppLogger.d("AppViewModel", "[更新项目] 同步项目状态: projectId=${updatedProject.projectId}, pagesCount=${updatedProject.studioPages.size}")
         _state.update { it.copy(project = updatedProject) }
     }
 
@@ -392,10 +416,12 @@ class AppViewModel(
             it.copy(globalState = it.globalState.copy(apiKey = newKey, effectiveApiKey = newKey))
         }
 
-    fun updateStorageDirState(newPath: String) =
+    fun updateStorageDirState(newPath: String) {
+        AppLogger.d("AppViewModel", "[存储目录] 更新模板存储路径: newPath=$newPath")
         _state.update {
             it.copy(globalState = it.globalState.copy(templateStorageDir = newPath))
         }
+    }
 
     fun updateMaxRetriesState(count: Int) =
         _state.update {

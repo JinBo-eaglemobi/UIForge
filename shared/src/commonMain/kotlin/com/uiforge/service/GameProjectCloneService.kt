@@ -283,7 +283,7 @@ class GameProjectCloneService(private val gitService: GitService) {
             if (real != null) {
                 patterns.add(real)
             } else {
-                AppLogger.i(TAG, "资源文件不存在，已跳过: $logical")
+                AppLogger.w(TAG, "资源文件不存在，已跳过: $logical")
             }
         }
 
@@ -294,7 +294,7 @@ class GameProjectCloneService(private val gitService: GitService) {
             if (hit != null) {
                 patterns.add(hit.substring(0, prefix.length - 1) + "/")
             } else {
-                AppLogger.i(TAG, "资源目录不存在，已跳过: $logical")
+                AppLogger.w(TAG, "资源目录不存在，已跳过: $logical")
             }
         }
 

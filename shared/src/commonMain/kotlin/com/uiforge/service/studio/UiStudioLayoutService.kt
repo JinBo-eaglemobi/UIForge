@@ -1948,7 +1948,10 @@ object UiStudioLayoutService {
         syncActiveWorkspace: Boolean = true
     ): Result<Pair<String, UIStudioBlock>> {
         val match = resolveTargetProject(projectName, repository)
-            ?: return Result.failure(IllegalArgumentException("未找到工程 '$projectName'"))
+            ?: run {
+                AppLogger.w(TAG, "[添加图元] 添加图元失败: projectName=$projectName, blockId=${block.id}, reason=未找到工程")
+                return Result.failure(IllegalArgumentException("未找到工程 '$projectName'"))
+            }
         val sanitizedName = match.first
         val state = match.second
 
@@ -1956,16 +1959,22 @@ object UiStudioLayoutService {
             state.studioPages.indexOfFirst { it.id.equals(viewName, ignoreCase = true) }
         } else 0
         if (targetPageIndex < 0 || targetPageIndex >= state.studioPages.size) {
-            return Result.failure(IllegalArgumentException("在工程 '$projectName' 中未找到目标视图 '${viewName ?: "MainPage"}'"))
+            val reason = "在工程 '$projectName' 中未找到目标视图 '${viewName ?: "MainPage"}'"
+            AppLogger.w(TAG, "[添加图元] 添加图元失败: projectName=$projectName, blockId=${block.id}, viewName=$viewName, reason=$reason")
+            return Result.failure(IllegalArgumentException(reason))
         }
         val page = state.studioPages[targetPageIndex]
 
         if (findBlockRecursively(page.blocks, block.id) != null) {
-            return Result.failure(IllegalArgumentException("图元 id '${block.id}' 在视图 '${page.id}' 中已存在，请指定不同的 id"))
+            val reason = "图元 id '${block.id}' 在视图 '${page.id}' 中已存在，请指定不同的 id"
+            AppLogger.w(TAG, "[添加图元] 添加图元失败: projectName=$projectName, pageId=${page.id}, blockId=${block.id}, reason=$reason")
+            return Result.failure(IllegalArgumentException(reason))
         }
 
         if (!parentId.isNullOrBlank() && findBlockRecursively(page.blocks, parentId) == null) {
-            return Result.failure(IllegalArgumentException("在视图 '${page.id}' 中未找到指定的父容器 id '$parentId'"))
+            val reason = "在视图 '${page.id}' 中未找到指定的父容器 id '$parentId'"
+            AppLogger.w(TAG, "[添加图元] 添加图元失败: projectName=$projectName, pageId=${page.id}, blockId=${block.id}, parentId=$parentId, reason=$reason")
+            return Result.failure(IllegalArgumentException(reason))
         }
 
         fun insertRecursively(blocks: List<UIStudioBlock>): List<UIStudioBlock> {
@@ -1997,6 +2006,7 @@ object UiStudioLayoutService {
             recordUndoLabel = if (recordUndo) "添加图元: ${block.id}" else null,
             syncActiveWorkspace = syncActiveWorkspace
         )
+        AppLogger.i(TAG, "[添加图元] 添加图元成功: projectName=$projectName, pageId=${page.id}, blockId=${block.id}, parentId=$parentId, insertIndex=$insertIndex")
         return Result.success(page.id to block)
     }
 
@@ -2015,7 +2025,10 @@ object UiStudioLayoutService {
         updater: (UIStudioBlock) -> UIStudioBlock
     ): Result<Pair<String, UIStudioBlock>> {
         val match = resolveTargetProject(projectName, repository)
-            ?: return Result.failure(IllegalArgumentException("未找到工程 '$projectName'"))
+            ?: run {
+                AppLogger.w(TAG, "[更新图元] 更新图元失败: projectName=$projectName, blockId=$id, reason=未找到工程")
+                return Result.failure(IllegalArgumentException("未找到工程 '$projectName'"))
+            }
         val sanitizedName = match.first
         val state = match.second
 
@@ -2043,7 +2056,10 @@ object UiStudioLayoutService {
             }
         }
         val targetBlock = foundBlock
-            ?: return Result.failure(IllegalArgumentException("在工程 '$projectName' 中未找到 id 为 '$id' 的 UI Studio 图元"))
+            ?: run {
+                AppLogger.w(TAG, "[更新图元] 更新图元失败: projectName=$projectName, blockId=$id, viewName=$viewName, reason=未找到目标图元")
+                return Result.failure(IllegalArgumentException("在工程 '$projectName' 中未找到 id 为 '$id' 的 UI Studio 图元"))
+            }
         val originalPage = boundPages[targetPageIndex]
         val originalAbsBounds = targetBlock.absoluteBounds
         val updatedBlock = updater(targetBlock)
@@ -2056,10 +2072,16 @@ object UiStudioLayoutService {
                 (stripped + updatedBlock.copy(bounds = newBounds, parent = null)).bindParents()
             } else {
                 if (parentId == id) {
-                    return Result.failure(IllegalArgumentException("不能将图元 '$id' 移动为其自身的子图元"))
+                    val reason = "不能将图元 '$id' 移动为其自身的子图元"
+                    AppLogger.w(TAG, "[更新图元] 更新图元失败: projectName=$projectName, blockId=$id, parentId=$parentId, reason=$reason")
+                    return Result.failure(IllegalArgumentException(reason))
                 }
                 val targetParent = findBlockRecursively(stripped, parentId)
-                    ?: return Result.failure(IllegalArgumentException("在页面中未找到目标父容器 id '$parentId'"))
+                    ?: run {
+                        val reason = "在页面中未找到目标父容器 id '$parentId'"
+                        AppLogger.w(TAG, "[更新图元] 更新图元失败: projectName=$projectName, blockId=$id, parentId=$parentId, reason=$reason")
+                        return Result.failure(IllegalArgumentException(reason))
+                    }
                 val newLocalBounds = if (hasExplicitBounds) updatedBlock.bounds else targetParent.toLocalBounds(originalAbsBounds)
                 val blockInParent = updatedBlock.copy(bounds = newLocalBounds)
                 updateBlockRecursively(stripped, parentId) { p -> p.copy(children = p.children + blockInParent) }.bindParents()
@@ -2078,6 +2100,7 @@ object UiStudioLayoutService {
             recordUndoLabel = if (recordUndo) "更新图元: $id" else null,
             syncActiveWorkspace = syncActiveWorkspace
         )
+        AppLogger.i(TAG, "[更新图元] 更新图元成功: projectName=$projectName, pageId=${originalPage.id}, blockId=$id, parentId=$parentId")
         return Result.success(originalPage.id to updatedBlock)
     }
 
@@ -2096,7 +2119,10 @@ object UiStudioLayoutService {
         syncActiveWorkspace: Boolean = true
     ): Result<String> {
         val match = resolveTargetProject(projectName, repository)
-            ?: return Result.failure(IllegalArgumentException("未找到工程 '$projectName'"))
+            ?: run {
+                AppLogger.w(TAG, "[移动图元] 移动图元失败: projectName=$projectName, blockId=$id, reason=未找到工程")
+                return Result.failure(IllegalArgumentException("未找到工程 '$projectName'"))
+            }
         val sanitizedName = match.first
         val state = match.second
 
@@ -2114,7 +2140,10 @@ object UiStudioLayoutService {
             }
         }
         val extracted = foundBlock
-            ?: return Result.failure(IllegalArgumentException("在工程 '$projectName' 中未找到 id 为 '$id' 的图元"))
+            ?: run {
+                AppLogger.w(TAG, "[移动图元] 移动图元失败: projectName=$projectName, blockId=$id, viewName=$viewName, reason=未找到图元")
+                return Result.failure(IllegalArgumentException("在工程 '$projectName' 中未找到 id 为 '$id' 的图元"))
+            }
         val page = boundPages[targetPageIndex]
         val originalAbsBounds = extracted.absoluteBounds
 
@@ -2122,7 +2151,9 @@ object UiStudioLayoutService {
             ?.takeIf { !it.equals("null", ignoreCase = true) && !it.equals("root", ignoreCase = true) }
 
         if (cleanParentId == id) {
-            return Result.failure(IllegalArgumentException("不能将图元 '$id' 移动为其自身的子图元"))
+            val reason = "不能将图元 '$id' 移动为其自身的子图元"
+            AppLogger.w(TAG, "[移动图元] 移动图元失败: projectName=$projectName, blockId=$id, newParentId=$cleanParentId, reason=$reason")
+            return Result.failure(IllegalArgumentException(reason))
         }
 
         val blocksWithoutTarget = removeBlockRecursively(page.blocks, id).bindParents()
@@ -2131,7 +2162,11 @@ object UiStudioLayoutService {
             extracted.copy(bounds = newBounds, parent = null)
         } else {
             val targetParent = findBlockRecursively(blocksWithoutTarget, cleanParentId)
-                ?: return Result.failure(IllegalArgumentException("在视图 '${page.id}' 中未找到目标父容器 id '$cleanParentId'"))
+                ?: run {
+                    val reason = "在视图 '${page.id}' 中未找到目标父容器 id '$cleanParentId'"
+                    AppLogger.w(TAG, "[移动图元] 移动图元失败: projectName=$projectName, blockId=$id, newParentId=$cleanParentId, reason=$reason")
+                    return Result.failure(IllegalArgumentException(reason))
+                }
             val newLocal = if (preserveAbsolutePosition) targetParent.toLocalBounds(originalAbsBounds) else extracted.bounds
             extracted.copy(bounds = newLocal)
         }
@@ -2165,6 +2200,7 @@ object UiStudioLayoutService {
             recordUndoLabel = if (recordUndo) "移动图元: $id" else null,
             syncActiveWorkspace = syncActiveWorkspace
         )
+        AppLogger.i(TAG, "[移动图元] 移动图元成功: projectName=$projectName, pageId=${page.id}, blockId=$id, newParentId=$cleanParentId, insertIndex=$insertIndex")
         return Result.success(page.id)
     }
 
@@ -2180,7 +2216,10 @@ object UiStudioLayoutService {
         syncActiveWorkspace: Boolean = true
     ): Result<String> {
         val match = resolveTargetProject(projectName, repository)
-            ?: return Result.failure(IllegalArgumentException("未找到工程 '$projectName'"))
+            ?: run {
+                AppLogger.w(TAG, "[删除图元] 删除图元失败: projectName=$projectName, blockId=$id, reason=未找到工程")
+                return Result.failure(IllegalArgumentException("未找到工程 '$projectName'"))
+            }
         val sanitizedName = match.first
         val state = match.second
 
@@ -2193,7 +2232,9 @@ object UiStudioLayoutService {
             }
         }
         if (targetPageIndex < 0) {
-            return Result.failure(IllegalArgumentException("在工程 '$projectName' 中未找到 id 为 '$id' 的图元"))
+            val reason = "在工程 '$projectName' 中未找到 id 为 '$id' 的图元"
+            AppLogger.w(TAG, "[删除图元] 删除图元失败: projectName=$projectName, blockId=$id, viewName=$viewName, reason=$reason")
+            return Result.failure(IllegalArgumentException(reason))
         }
 
         val page = state.studioPages[targetPageIndex]
@@ -2209,6 +2250,7 @@ object UiStudioLayoutService {
             recordUndoLabel = if (recordUndo) "删除图元: $id" else null,
             syncActiveWorkspace = syncActiveWorkspace
         )
+        AppLogger.i(TAG, "[删除图元] 删除图元成功: projectName=$projectName, pageId=${page.id}, blockId=$id")
         return Result.success(page.id)
     }
 }

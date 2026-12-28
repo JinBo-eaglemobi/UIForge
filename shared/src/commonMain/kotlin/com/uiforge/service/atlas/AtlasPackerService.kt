@@ -1,6 +1,7 @@
 package com.uiforge.service.atlas
 
 import com.uiforge.model.export.AtlasMetadataFormat
+import com.uiforge.utils.AppLogger
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -27,6 +28,7 @@ import org.jetbrains.skia.impl.use
  */
 object AtlasPackerService {
 
+    private const val TAG = "AtlasPackerService"
     private val prettyJson = Json { prettyPrint = true; encodeDefaults = true }
 
     /**
@@ -58,7 +60,11 @@ object AtlasPackerService {
         singleMetadata: Boolean = true,
         baseName: String = "atlas"
     ): AtlasPackResult {
-        if (inputs.isEmpty()) return AtlasPackResult(emptyList())
+        if (inputs.isEmpty()) {
+            AppLogger.d(TAG, "[图集打包] 输入切片为空，返回空结果")
+            return AtlasPackResult(emptyList())
+        }
+        AppLogger.i(TAG, "[图集打包] 开始图集打包: inputCount=${inputs.size}, maxSize=$maxSize, padding=$padding, singleMetadata=$singleMetadata, format=${metadataFormat.name}")
 
         // 1. 使用 Skia 解码所有有效切片并记录尺寸（可选透明裁剪）
         val decodedMap = LinkedHashMap<String, Image>(inputs.size)
@@ -104,7 +110,10 @@ object AtlasPackerService {
                 }
             }
 
-            if (sizeItems.isEmpty()) return AtlasPackResult(emptyList())
+            if (sizeItems.isEmpty()) {
+                AppLogger.w(TAG, "[图集打包] 有效切片数量为 0，返回空结果: inputCount=${inputs.size}")
+                return AtlasPackResult(emptyList())
+            }
 
             // 2. 执行 MaxRects 多页矩形装箱
             val pageLayouts = MaxRectsBinPacker.pack(
@@ -124,7 +133,7 @@ object AtlasPackerService {
             }
 
             // 3. 逐页使用 Skia Surface 离屏合成并编码为 PNG
-            if (singleMetadata) {
+            val packResult = if (singleMetadata) {
                 val sharedMetaFileName = "$baseName.$metaExt"
                 val pages = pageLayouts.mapIndexed { index, layout ->
                     val imageFileName = "${baseName}_${index + 1}.png"
@@ -146,7 +155,7 @@ object AtlasPackerService {
                         buildLibGdxAtlasText(page.imageFileName, AtlasPageLayout(page.width, page.height, page.frames)).trimEnd()
                     } + "\n"
                 }
-                return AtlasPackResult(
+                AtlasPackResult(
                     pages = pages,
                     sharedMetaFileName = sharedMetaFileName,
                     sharedMetaContent = sharedMetaContent
@@ -171,8 +180,10 @@ object AtlasPackerService {
                         frames = layout.frames
                     )
                 }
-                return AtlasPackResult(pages = pages)
+                AtlasPackResult(pages = pages)
             }
+            AppLogger.i(TAG, "[图集打包] 图集打包完成: pageCount=${packResult.pages.size}, inputCount=${inputs.size}, baseName=$baseName")
+            return packResult
         } finally {
             // 释放全部已解码的 Skia 原生图像资源
             decodedMap.values.forEach { runCatching { it.close() } }
@@ -193,19 +204,24 @@ object AtlasPackerService {
         trimTransparent: Boolean = true,
         metadataFormat: AtlasMetadataFormat = AtlasMetadataFormat.JSON,
         baseName: String = "atlas"
-    ): List<AtlasPageResult> = packBundle(
-        inputs = inputs,
-        maxSize = maxSize,
-        padding = padding,
-        powerOfTwo = powerOfTwo,
-        autoPage = autoPage,
-        forceSquare = forceSquare,
-        allowRotation = allowRotation,
-        trimTransparent = trimTransparent,
-        metadataFormat = metadataFormat,
-        singleMetadata = false,
-        baseName = baseName
-    ).pages
+    ): List<AtlasPageResult> {
+        AppLogger.d(TAG, "[单页图集打包] 触发单页图集打包: inputCount=${inputs.size}, maxSize=$maxSize")
+        val result = packBundle(
+            inputs = inputs,
+            maxSize = maxSize,
+            padding = padding,
+            powerOfTwo = powerOfTwo,
+            autoPage = autoPage,
+            forceSquare = forceSquare,
+            allowRotation = allowRotation,
+            trimTransparent = trimTransparent,
+            metadataFormat = metadataFormat,
+            singleMetadata = false,
+            baseName = baseName
+        ).pages
+        AppLogger.d(TAG, "[单页图集打包] 单页图集打包完成: pageCount=${result.size}")
+        return result
+    }
 
     private data class TrimBounds(
         val x: Int,

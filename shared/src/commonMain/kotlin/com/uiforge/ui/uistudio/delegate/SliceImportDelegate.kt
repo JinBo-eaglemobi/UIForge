@@ -192,6 +192,7 @@ class SliceImportDelegate(
      * 支持绝对物理路径（如 E:\...）与相对工作区路径，调用跨平台安全读取器 [readLocalFileBytes]。
      */
     fun parseJsonFile(path: String) {
+        AppLogger.d("SliceImport", "[解析JSON文件] 开始解析图集JSON文件: path=$path")
         state = state.copy(isParsingJson = true)
         val taskId = "slice_parse_json"
         val fileName = path.substringAfterLast('/').substringAfterLast('\\')
@@ -248,6 +249,7 @@ class SliceImportDelegate(
      * 直接对文本内容执行零预设自适应解析。
      */
     fun parseJsonContent(content: String) {
+        AppLogger.d("SliceImport", "[解析JSON文本] 开始解析图集JSON内容: length=${content.length}")
         state = state.copy(isParsingJson = true)
         scope.launch {
             try {
@@ -272,6 +274,7 @@ class SliceImportDelegate(
      * 从导入配置弹窗流转进入切片可视化预审校对弹窗（阶段三）。
      */
     fun proceedToVerifyDialog() {
+        AppLogger.d("SliceImport", "[进入校对] 流转至切片校对弹窗: sourceImagePath=${state.sourceImagePath}, itemsCount=${state.parseResult?.items?.size ?: 0}")
         val imagePath = state.sourceImagePath.trim()
         val imageExists = state.isSourceImageFileExists && imagePath.isNotBlank()
         if (!imageExists) {
@@ -305,6 +308,7 @@ class SliceImportDelegate(
      * @param apiKey 可选自定义 API Key，缺省时自动从本地配置中心读取
      */
     fun startAiDetectAndProceed(apiKey: String? = null) {
+        AppLogger.d("SliceImport", "[AI图元识别] 开始AI视觉图集逆向识别: imagePath=${state.sourceImagePath}, hasCustomKey=${apiKey != null}")
         val imagePath = state.sourceImagePath.trim()
         if (imagePath.isBlank()) {
             Toast.show("请先选择或输入待识别的图集大图路径", ToastType.INFO)
@@ -374,6 +378,7 @@ class SliceImportDelegate(
         sourceBytes: ByteArray,
         onProgress: ((String) -> Unit)? = null
     ): ByteArray? {
+        AppLogger.d("SliceImport", "[原图去背] 开始对原始大图执行去背: bytesLength=${sourceBytes.size}, hasCached=${transparentSourceBytes != null}")
         transparentSourceBytes?.let { return it }
         val result = mattingService.removeBackground(sourceBytes) { log ->
             onProgress?.invoke(log)
@@ -408,6 +413,7 @@ class SliceImportDelegate(
         targetFolderId: String? = null,
         removeBgAfterSlice: Boolean = true
     ) {
+        AppLogger.d("SliceImport", "[确认切片] 开始物理切片入库: itemsCount=${items.size}, targetSubPath=$targetSubPath, targetFolderId=$targetFolderId, removeBgAfterSlice=$removeBgAfterSlice")
         val proj = state.project ?: return
         val imagePath = state.sourceImagePath
         if (imagePath.isBlank() || items.isEmpty()) {

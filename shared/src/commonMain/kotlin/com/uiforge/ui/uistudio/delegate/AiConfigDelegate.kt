@@ -117,6 +117,7 @@ class AiConfigDelegate(
 
     /** 切换单个技能的加载状态 */
     fun toggleSkill(skillId: String, isEnabled: Boolean) {
+        AppLogger.d("AiConfig", "[切换技能] 切换技能加载状态: skillId=$skillId, isEnabled=$isEnabled")
         enabledSkillIds = if (isEnabled) {
             enabledSkillIds + skillId
         } else {
@@ -154,6 +155,7 @@ class AiConfigDelegate(
      * 异步加载当前工程关联的外部参考文档
      */
     fun loadExternalDocs(projectId: String) {
+        AppLogger.d("AiConfig", "[加载文档] 加载工程外部参考文档: projectId=$projectId")
         scope.launch(Dispatchers.Default) {
             registeredExternalDocs = ExternalDocManager.getDocsForProject(projectId)
         }
@@ -163,6 +165,7 @@ class AiConfigDelegate(
      * 正式登记外部参考文档到当前工程历史引用库
      */
     fun registerExternalDoc(filePath: String) {
+        AppLogger.d("AiConfig", "[登记文档] 登记外部参考文档: filePath=$filePath")
         val projId = state.project?.projectId ?: "default"
         scope.launch(Dispatchers.Default) {
             val fileName = filePath.substringAfterLast('\\').substringAfterLast('/')
@@ -198,6 +201,7 @@ class AiConfigDelegate(
      * 从当前工程历史引用库中移除指定的外部参考文档
      */
     fun deleteExternalDoc(filePath: String) {
+        AppLogger.d("AiConfig", "[删除文档] 移除外部参考文档: filePath=$filePath")
         val projId = state.project?.projectId ?: "default"
         scope.launch(Dispatchers.Default) {
             val fileName = filePath.substringAfterLast('\\').substringAfterLast('/')
@@ -419,6 +423,7 @@ class AiConfigDelegate(
      * 重新扫描技能目录，并自动执行失活技能 ID 清除与状态对齐
      */
     fun refreshSkills(userInitiated: Boolean = false) {
+        AppLogger.d("AiConfig", "[刷新技能] 重新扫描技能目录: userInitiated=$userInitiated")
         scope.launch(Dispatchers.Default) {
             val newSkills = UiStudioSkillManager.getRegisteredSkills(bypassCache = true)
             allSkills = newSkills
@@ -501,6 +506,7 @@ class AiConfigDelegate(
     }
 
     fun loadProjectAgentConfig() {
+        AppLogger.d("AiConfig", "[加载配置] 加载项目 AI 配置: projectId=${state.project?.projectId}")
         val proj = state.project ?: return
         scope.launch(Dispatchers.Default) {
             try {
@@ -619,6 +625,7 @@ class AiConfigDelegate(
     }
 
     fun saveProjectAgentConfig(config: ProjectAgentConfig, notifyUser: Boolean = true) {
+        AppLogger.d("AiConfig", "[保存配置] 保存项目 AI 配置: modelName=${config.modelName}, notifyUser=$notifyUser")
         state = state.copy(projectAgentConfig = config)
         scope.launch(Dispatchers.Default) {
             try {

@@ -5,12 +5,14 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.AnnotatedString
 import kotlinx.serialization.json.*
 import com.uiforge.service.mcp.UiRoadmapRegistry
+import com.uiforge.utils.AppLogger
 
 /**
  * 全平台通用 Compose 原生语义树与动作直调网关。
  * 纯原生、零侵入、全自动识别任意 Compose 组件并分发原生动作。
  */
 object ComposeAccessibilityGateway {
+    private const val TAG = "ComposeAccessibilityGateway"
 
     /**
      * 获取所有顶层根语义节点
@@ -100,7 +102,7 @@ object ComposeAccessibilityGateway {
                     onClickAction.action?.invoke() ?: false
                     true
                 } catch (e: Exception) {
-                    println("⚠️ Compose 原生点击分发异常: ${e.message}")
+                    AppLogger.e(TAG, "⚠️ Compose 原生点击分发异常: ${e.message}", e)
                     false
                 }
             }
@@ -122,7 +124,7 @@ object ComposeAccessibilityGateway {
                     setTextAction.action?.invoke(AnnotatedString(text)) ?: false
                     true
                 } catch (e: Exception) {
-                    println("⚠️ Compose 原生文本填入异常: ${e.message}")
+                    AppLogger.e(TAG, "⚠️ Compose 原生文本填入异常: ${e.message}", e)
                     false
                 }
             }

@@ -111,6 +111,7 @@ class AIGenerationService(
             remaining -= nextBatch
         }
 
+        AppLogger.i(TAG, "[生成图像] 开始生成图像: model=${model.modelName}, blockType=$blockType, totalCount=$totalCount, batchCount=${batchCounts.size}")
         syncLog("🚀 开始生图任务: 模型 ${model.displayName}, 总数 $totalCount, 拆分为 ${batchCounts.size} 个批次", onLog)
 
         // 并发执行批次
@@ -163,7 +164,9 @@ class AIGenerationService(
         }
 
         // 等待所有批次完成并汇总结果
-        deferredResults.awaitAll().flatten()
+        val results = deferredResults.awaitAll().flatten()
+        AppLogger.i(TAG, "[生成图像] 图像生成完成: model=${model.modelName}, generatedCount=${results.size}")
+        results
     }
 
     /**
@@ -175,7 +178,10 @@ class AIGenerationService(
         imageBytes: ByteArray,
         onLog: (String) -> Unit = {}
     ): ByteArray? {
-        return localMattingService.removeBackground(imageBytes, onLog)
+        AppLogger.i(TAG, "[离线去背] 触发本地离线抠图: imageBytesSize=${imageBytes.size}")
+        val result = localMattingService.removeBackground(imageBytes, onLog)
+        AppLogger.i(TAG, "[离线去背] 本地离线抠图结束: success=${result != null}, outputBytesSize=${result?.size ?: 0}")
+        return result
     }
 
     /**

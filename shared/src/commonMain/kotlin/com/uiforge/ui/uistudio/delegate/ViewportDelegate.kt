@@ -113,6 +113,7 @@ class ViewportDelegate(
      * 从本地磁盘异步加载当前项目的视口历史记忆缓存文件 `viewport_cache.json`。
      */
     fun loadViewportCache(projectId: String) {
+        AppLogger.d("Viewport", "[加载视口缓存] 读取视口历史缓存: projectId=$projectId")
         scope.launch(Dispatchers.Default) {
             val sanitized = projectId.trim().replace(" ", "_")
             val path = "templates/$sanitized/viewport_cache.json"
@@ -145,6 +146,7 @@ class ViewportDelegate(
      * 将当前内存中的视口记忆映射持久化写入本地磁盘 `templates/{projectId}/viewport_cache.json`。
      */
     fun saveViewportCache(projectId: String) {
+        AppLogger.d("Viewport", "[保存视口缓存] 写入视口历史缓存: projectId=$projectId, cacheSize=${state.viewViewportCache.size}")
         scope.launch(Dispatchers.Default) {
             val sanitized = projectId.trim().replace(" ", "_")
             val path = "templates/$sanitized/viewport_cache.json"
@@ -162,6 +164,7 @@ class ViewportDelegate(
      * 从本地磁盘异步加载当前项目的工作台布局记忆配置 `workspace_layout.json`。
      */
     fun loadWorkspaceLayout(projectId: String) {
+        AppLogger.d("Viewport", "[加载工作台布局] 读取工作台布局配置: projectId=$projectId")
         scope.launch(Dispatchers.Default) {
             val sanitized = projectId.trim().replace(" ", "_")
             val path = "templates/$sanitized/workspace_layout.json"
@@ -266,6 +269,7 @@ class ViewportDelegate(
      */
     fun saveWorkspaceLayout(projectId: String? = null) {
         val targetProjectId = projectId ?: state.project?.projectId ?: return
+        AppLogger.d("Viewport", "[保存工作台布局] 写入工作台布局配置: projectId=$targetProjectId")
         scope.launch(Dispatchers.Default) {
             val sanitized = targetProjectId.trim().replace(" ", "_")
             val path = "templates/$sanitized/workspace_layout.json"
@@ -420,6 +424,7 @@ class ViewportDelegate(
      * 一键重置图元的变换属性（双轴缩放还原 1.0，透明度还原 1.0）。
      */
     fun resetBlockTransform(blockId: String, repo: TemplateRepository = TemplateRepository()) {
+        AppLogger.d("Viewport", "[重置图元变换] 恢复图元缩放与透明度: blockId=$blockId")
         val view = state.currentView ?: return
         val updatedBlocks = updateBlockInTree(view.blocks, blockId) {
             it.copy(scaleX = 1.0f, scaleY = 1.0f, opacity = 1.0f)
@@ -909,6 +914,7 @@ class ViewportDelegate(
         customHeight: Float? = null,
         density: Float? = null
     ) {
+        AppLogger.d("Viewport", "[自适应视口] 自动缩放居中填充满视口: viewportWidth=$viewportWidth, viewportHeight=$viewportHeight")
         val currentDensity = (density ?: state.density).coerceAtLeast(0.1f)
         val activeContainer = state.activeContainerBlock
         val currentView = state.currentView
@@ -1033,6 +1039,7 @@ class ViewportDelegate(
      * 重置画布视口至居中 100% (1.0f) 原寸视野。
      */
     fun resetViewport() {
+        AppLogger.d("Viewport", "[重置视口] 视口复位原寸居中: scale=1.0")
         resetZoom()
     }
 

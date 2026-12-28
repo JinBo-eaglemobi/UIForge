@@ -66,11 +66,18 @@ object StudioAssetManagerService {
     ): UIAssetLibrary {
         val sanitized = sanitizeProjectName(projectName)
         if (preferActiveMemory) {
-            resolveActiveVm(sanitized)?.let { return it.state.assetLibrary }
+            resolveActiveVm(sanitized)?.let {
+                AppLogger.d(TAG, "[加载素材库] 从活跃工作区内存获取素材库: projectName=$projectName, folderCount=${it.state.assetLibrary.folders.size}, itemCount=${it.state.assetLibrary.items.size}")
+                return it.state.assetLibrary
+            }
         }
         val path = "templates/$sanitized/asset_library.json"
-        val raw = storage.readFromFile(path) ?: return UIAssetLibrary()
-        return runCatching { looseJson.decodeFromString<UIAssetLibrary>(raw) }.getOrDefault(UIAssetLibrary())
+        val raw = storage.readFromFile(path) ?: return UIAssetLibrary().also {
+            AppLogger.d(TAG, "[加载素材库] 素材库文件不存在，返回空库: projectName=$projectName, path=$path")
+        }
+        val library = runCatching { looseJson.decodeFromString<UIAssetLibrary>(raw) }.getOrDefault(UIAssetLibrary())
+        AppLogger.d(TAG, "[加载素材库] 从磁盘加载素材库完成: projectName=$projectName, folderCount=${library.folders.size}, itemCount=${library.items.size}")
+        return library
     }
 
     /**
@@ -94,9 +101,10 @@ object StudioAssetManagerService {
                 val jsonStr = looseJson.encodeToString(UIAssetLibrary.serializer(), library)
                 TemplateFile(path).writeBytes(jsonStr.encodeToByteArray())
             } catch (ex: Exception) {
-                AppLogger.e(TAG, "保存素材库失败: $path", ex)
+                AppLogger.e(TAG, "[保存素材库] 保存素材库失败: path=$path, error=${ex.message}", ex)
             }
         }
+        AppLogger.i(TAG, "[保存素材库] 素材库保存完成: projectName=$projectName, folderCount=${library.folders.size}, itemCount=${library.items.size}, syncActiveWorkspace=$syncActiveWorkspace")
 
         if (syncActiveWorkspace) {
             resolveActiveVm(sanitized)?.let { vm ->
@@ -147,6 +155,7 @@ object StudioAssetManagerService {
         val cleanName = AssetFileNameGuard.sanitizeFileName(folderName.trim())
         if (cleanName.isBlank()) {
             val msg = "文件夹名称不能为空或仅含非法字符"
+            AppLogger.w(TAG, "[创建文件夹] 文件夹创建失败: projectName=$projectName, folderName=$folderName, reason=$msg")
             if (showToast) Toast.show(msg, ToastType.ERROR)
             return@withContext Result.failure(IllegalArgumentException(msg))
         }
@@ -160,6 +169,7 @@ object StudioAssetManagerService {
         }
         if (isDuplicate) {
             val msg = "同级目录下已存在同名文件夹 '$cleanName'"
+            AppLogger.w(TAG, "[创建文件夹] 文件夹创建失败: projectName=$projectName, folderName=$folderName, reason=$msg")
             if (showToast) Toast.show(msg, ToastType.ERROR)
             return@withContext Result.failure(IllegalArgumentException(msg))
         }
@@ -175,7 +185,7 @@ object StudioAssetManagerService {
         try {
             TemplateFile("$fullFolderRelPath/placeholder.tmp").createParentDirs()
         } catch (e: Exception) {
-            AppLogger.w(TAG, "创建文件夹物理目录警告: $fullFolderRelPath: ${e.message}")
+            AppLogger.w(TAG, "[创建文件夹] 创建文件夹物理目录警告: fullFolderRelPath=$fullFolderRelPath, error=${e.message}")
         }
 
         saveLibrary(
@@ -186,6 +196,7 @@ object StudioAssetManagerService {
             selectedFolderId = newFolder.id
         )
 
+        AppLogger.i(TAG, "[创建文件夹] 文件夹创建成功: projectName=$projectName, folderId=${newFolder.id}, folderName=$cleanName, parentFolderId=$effectiveParentId")
         if (showToast) {
             Toast.show("成功创建文件夹: $cleanName", ToastType.SUCCESS)
         }
@@ -207,13 +218,17 @@ object StudioAssetManagerService {
         val cleanName = AssetFileNameGuard.sanitizeFileName(newName.trim())
         if (cleanName.isBlank()) {
             val msg = "新文件夹名称不能为空或仅含非法字符"
+            AppLogger.w(TAG, "[重命名文件夹] 文件夹重命名失败: projectName=$projectName, folderId=$folderId, reason=$msg")
             if (showToast) Toast.show(msg, ToastType.ERROR)
             return@withContext Result.failure(IllegalArgumentException(msg))
         }
 
         val currentLib = loadLibrary(sanitized, storage)
         val targetFolder = currentLib.folders.find { it.id == folderId }
-            ?: return@withContext Result.failure(IllegalArgumentException("未找到 ID 为 '$folderId' 的文件夹"))
+            ?: run {
+                AppLogger.w(TAG, "[重命名文件夹] 文件夹重命名失败: projectName=$projectName, folderId=$folderId, reason=未找到目标文件夹")
+                return@withContext Result.failure(IllegalArgumentException("未找到 ID 为 '$folderId' 的文件夹"))
+            }
 
         if (targetFolder.name == cleanName) {
             resolveActiveVm(sanitized)?.let { it.state = it.state.copy(renamingFolder = null) }
@@ -225,6 +240,7 @@ object StudioAssetManagerService {
         }
         if (isDuplicate) {
             val msg = "同级目录下已存在同名文件夹 '$cleanName'"
+            AppLogger.w(TAG, "[重命名文件夹] 文件夹重命名失败: projectName=$projectName, folderId=$folderId, newName=$cleanName, reason=$msg")
             if (showToast) Toast.show(msg, ToastType.ERROR)
             return@withContext Result.failure(IllegalArgumentException(msg))
         }
@@ -273,6 +289,8 @@ object StudioAssetManagerService {
         )
         resolveActiveVm(sanitized)?.let { it.state = it.state.copy(renamingFolder = null) }
 
+        val affectedItemsCount = currentLib.items.count { it.folderId != null && it.folderId in affectedFolderIds }
+        AppLogger.i(TAG, "[重命名文件夹] 文件夹重命名成功: projectName=$projectName, folderId=$folderId, oldName=${targetFolder.name}, newName=$cleanName, affectedItemsCount=$affectedItemsCount")
         if (showToast) {
             Toast.show("文件夹已重命名为: $cleanName", ToastType.SUCCESS)
         }
@@ -292,7 +310,10 @@ object StudioAssetManagerService {
         val sanitized = sanitizeProjectName(projectName)
         val currentLib = loadLibrary(sanitized, storage)
         val targetFolder = currentLib.folders.find { it.id == folderId }
-            ?: return@withContext Result.failure(IllegalArgumentException("未找到 ID 为 '$folderId' 的文件夹"))
+            ?: run {
+                AppLogger.w(TAG, "[删除文件夹] 文件夹删除失败: projectName=$projectName, folderId=$folderId, reason=未找到目标文件夹")
+                return@withContext Result.failure(IllegalArgumentException("未找到 ID 为 '$folderId' 的文件夹"))
+            }
 
         val allFolderIds = currentLib.collectAllDescendantFolderIds(folderId) + folderId
         val affectedItems = currentLib.items.filter { it.folderId in allFolderIds }
@@ -314,7 +335,7 @@ object StudioAssetManagerService {
             try {
                 TemplateFile(folderRelPath).delete(recursive = true)
             } catch (e: Exception) {
-                AppLogger.w(TAG, "物理删除文件夹目录警告: $folderRelPath: ${e.message}")
+                AppLogger.w(TAG, "[删除文件夹] 物理删除文件夹目录警告: folderRelPath=$folderRelPath, error=${e.message}")
             }
         }
 
@@ -336,6 +357,7 @@ object StudioAssetManagerService {
             )
         }
 
+        AppLogger.i(TAG, "[删除文件夹] 文件夹删除成功: projectName=$projectName, folderId=$folderId, folderName=${targetFolder.name}, affectedItemsCount=${affectedItems.size}, deletedFolderCount=${allFolderIds.size}")
         if (showToast) {
             Toast.show("已彻底删除文件夹「${targetFolder.name}」及 ${affectedItems.size} 个素材", ToastType.SUCCESS)
         }
@@ -356,11 +378,15 @@ object StudioAssetManagerService {
         val sanitized = sanitizeProjectName(projectName)
         val currentLib = loadLibrary(sanitized, storage)
         val target = currentLib.items.find { it.hash == assetHash }
-            ?: return@withContext Result.failure(IllegalArgumentException("未找到匹配的素材资产 (hash: $assetHash)"))
+            ?: run {
+                AppLogger.w(TAG, "[重命名素材] 素材重命名失败: projectName=$projectName, assetHash=$assetHash, reason=未找到匹配素材")
+                return@withContext Result.failure(IllegalArgumentException("未找到匹配的素材资产 (hash: $assetHash)"))
+            }
 
         val clean = AssetFileNameGuard.sanitizeFileName(newName.trim())
         if (clean.isBlank()) {
             val msg = "素材名称不能为空或仅含非法字符"
+            AppLogger.w(TAG, "[重命名素材] 素材重命名失败: projectName=$projectName, assetHash=$assetHash, reason=$msg")
             if (showToast) Toast.show(msg, ToastType.ERROR)
             return@withContext Result.failure(IllegalArgumentException(msg))
         }
@@ -372,6 +398,7 @@ object StudioAssetManagerService {
 
         if (AssetFileNameGuard.isFileNameTakenInDir(storage, dir, newFileName, excludeFileName = oldFileName)) {
             val msg = "当前目录已存在同名素材（不区分大小写）：$clean"
+            AppLogger.w(TAG, "[重命名素材] 素材重命名失败: projectName=$projectName, assetHash=$assetHash, reason=$msg")
             if (showToast) Toast.show(msg, ToastType.ERROR)
             return@withContext Result.failure(IllegalArgumentException(msg))
         }
@@ -381,6 +408,7 @@ object StudioAssetManagerService {
             val moved = movePhysicalFileSafely(target.relativePath, newRelPath)
             if (!moved) {
                 val msg = "重命名素材物理文件失败"
+                AppLogger.e(TAG, "[重命名素材] 素材重命名失败: projectName=$projectName, assetHash=$assetHash, oldRelPath=${target.relativePath}, newRelPath=$newRelPath, reason=$msg")
                 if (showToast) Toast.show(msg, ToastType.ERROR)
                 return@withContext Result.failure(IllegalStateException(msg))
             }
@@ -398,6 +426,7 @@ object StudioAssetManagerService {
         )
         resolveActiveVm(sanitized)?.let { it.state = it.state.copy(renamingAsset = null) }
 
+        AppLogger.i(TAG, "[重命名素材] 素材重命名成功: projectName=$projectName, assetHash=$assetHash, oldRelPath=${target.relativePath}, newRelPath=$newRelPath")
         if (showToast) {
             Toast.show("素材已重命名为: $clean", ToastType.SUCCESS)
         }
@@ -455,6 +484,7 @@ object StudioAssetManagerService {
             syncActiveWorkspace = syncActiveWorkspace
         )
 
+        AppLogger.i(TAG, "[移动素材] 素材移动成功: projectName=$projectName, movedCount=${targetAssets.size}, targetFolderId=$effectiveFolderId")
         if (showToast) {
             val destDesc = if (effectiveFolderId != null) {
                 currentLib.getFolderDisplayPath(effectiveFolderId)
@@ -484,6 +514,7 @@ object StudioAssetManagerService {
         val currentLib = loadLibrary(sanitized, storage)
         val targets = currentLib.items.filter { it.hash in targetHashes }
         if (targets.isEmpty()) {
+            AppLogger.w(TAG, "[删除素材] 素材删除失败: projectName=$projectName, reason=未找到匹配资产, targetHashes=$targetHashes")
             return@withContext Result.failure(IllegalArgumentException("未找到匹配的素材资产: $targetHashes"))
         }
 
@@ -495,7 +526,7 @@ object StudioAssetManagerService {
                     tFile.delete(recursive = false)
                 }
             } catch (e: Exception) {
-                AppLogger.w(TAG, "物理删除素材文件异常: ${target.relativePath}: ${e.message}")
+                AppLogger.w(TAG, "[删除素材] 物理删除素材文件异常: relativePath=${target.relativePath}, error=${e.message}")
             }
         }
 
@@ -515,6 +546,7 @@ object StudioAssetManagerService {
             )
         }
 
+        AppLogger.i(TAG, "[删除素材] 素材删除成功: projectName=$projectName, deletedCount=${targets.size}, targetHashes=${targetHashes.joinToString()}")
         if (showToast) {
             val msg = if (targets.size == 1) {
                 "已删除素材: ${targets.first().name}"
@@ -661,6 +693,7 @@ object StudioAssetManagerService {
             selectedAssetHash = newAsset.hash
         )
 
+        AppLogger.i(TAG, "[保存图片入库] 图片入库完成: projectName=$projectName, assetHash=${newAsset.hash}, relativePath=$effectivePath, width=$w, height=$h, folderId=$targetFolderId")
         if (showToast) {
             Toast.show("已存入项目素材库: ${newAsset.name}", ToastType.SUCCESS)
         }
@@ -797,6 +830,7 @@ object StudioAssetManagerService {
             resolveActiveVm(sanitized)?.reload(finalProject)
         }
 
+        AppLogger.i(TAG, "[导入图集至工程] 图集切片导入工程完成: projectName=$projectName, totalItems=${items.size}, importedAssets=${outcomes.count { it.assetItem != null }}, pagesCount=${finalProject.studioPages.size}")
         finalProject to updatedLibrary
     }
 

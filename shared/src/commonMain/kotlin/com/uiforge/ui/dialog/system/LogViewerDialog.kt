@@ -118,62 +118,63 @@ fun LogViewerDialog(
     /**
      * 加载当前 Tab 对应的数据源
      */
-    fun loadCurrentLogs() {
-        coroutineScope.launch {
-            isLoading = true
-            errorMessage = null
-            try {
-                rawEntries.clear()
-                val logDir = getPlatformLogDirectory()
-                val fileName = when (activeTab) {
-                    LogFilterType.ERROR -> "app_error.log"
-                    LogFilterType.INFO -> "app_info.log"
-                    LogFilterType.COMMAND -> "app_command.log"
-                    else -> "app_debug.log"
-                }
-
-                val currentEntry = mutableListOf<String>()
-                var isCurrentEntryMatched = false
-                fun flushEntry() {
-                    if (currentEntry.isNotEmpty() && isCurrentEntryMatched) {
-                        rawEntries.add(currentEntry.toList())
-                    }
-                    currentEntry.clear()
-                    isCurrentEntryMatched = false
-                }
-
-                streamLocalFileLines("$logDir/$fileName") { chunk ->
-                    chunk.forEach { line ->
-                        val isNewEntryStart = line.startsWith("[") || line.startsWith("---")
-                        if (isNewEntryStart) {
-                            flushEntry()
-                            isCurrentEntryMatched = activeTab == LogFilterType.ALL ||
-                                    line.contains("[${activeTab.name}]") ||
-                                    line.startsWith("---")
-                            currentEntry.add(line)
-                        } else {
-                            if (currentEntry.isEmpty()) {
-                                isCurrentEntryMatched = activeTab == LogFilterType.ALL || line.contains("[${activeTab.name}]")
-                            }
-                            currentEntry.add(line)
-                        }
-                    }
-                }
-                flushEntry()
-
-                if (rawEntries.isEmpty()) {
-                    errorMessage = getString(Res.string.log_viewer_empty)
-                }
-            } catch (e: Exception) {
-                errorMessage = getString(Res.string.log_viewer_load_failed, e.message ?: "")
-            } finally {
-                isLoading = false
+    suspend fun loadCurrentLogs() {
+        isLoading = true
+        errorMessage = null
+        try {
+            rawEntries.clear()
+            val logDir = getPlatformLogDirectory()
+            val fileName = when (activeTab) {
+                LogFilterType.ERROR -> "app_error.log"
+                LogFilterType.INFO -> "app_info.log"
+                LogFilterType.COMMAND -> "app_command.log"
+                else -> "app_debug.log"
             }
+
+            val currentEntry = mutableListOf<String>()
+            var isCurrentEntryMatched = false
+            fun flushEntry() {
+                if (currentEntry.isNotEmpty() && isCurrentEntryMatched) {
+                    rawEntries.add(currentEntry.toList())
+                }
+                currentEntry.clear()
+                isCurrentEntryMatched = false
+            }
+
+            streamLocalFileLines("$logDir/$fileName") { chunk ->
+                chunk.forEach { line ->
+                    val isNewEntryStart = line.startsWith("[")
+                    if (isNewEntryStart) {
+                        flushEntry()
+                        isCurrentEntryMatched = activeTab == LogFilterType.ALL ||
+                                activeTab == LogFilterType.INFO ||
+                                line.contains("[${activeTab.name}]")
+                        currentEntry.add(line)
+                    } else {
+                        if (currentEntry.isEmpty()) {
+                            isCurrentEntryMatched = activeTab == LogFilterType.ALL ||
+                                    activeTab == LogFilterType.INFO ||
+                                    line.contains("[${activeTab.name}]")
+                        }
+                        currentEntry.add(line)
+                    }
+                }
+            }
+            flushEntry()
+
+            if (rawEntries.isEmpty()) {
+                errorMessage = getString(Res.string.log_viewer_empty)
+            }
+        } catch (e: Exception) {
+            errorMessage = getString(Res.string.log_viewer_load_failed, e.message ?: "")
+        } finally {
+            isLoading = false
         }
     }
 
-    // 当 Tab 切换时重新加载
+    // 当 Tab 切换时重新加载（挂载时先恢复磁盘持久化的查看级别）
     LaunchedEffect(activeTab) {
+        AppLogger.ensureActiveLogTabLoaded()
         loadCurrentLogs()
     }
 
@@ -250,7 +251,7 @@ fun LogViewerDialog(
                         // 刷新按钮
                         val refreshText = stringResource(Res.string.log_viewer_refresh)
                         AppIconButton(
-                            onClick = { loadCurrentLogs() },
+                            onClick = { coroutineScope.launch { loadCurrentLogs() } },
                             imageVector = Icons.Default.Refresh,
                             contentDescription = refreshText,
                             tooltip = refreshText,
@@ -346,7 +347,9 @@ fun LogViewerDialog(
                                     val line = displayLines[index]
                                     val color = when {
                                         line.contains("[ERROR]") -> MaterialTheme.colorScheme.error
+                                        line.contains("[WARN]") -> MaterialTheme.colorScheme.secondary
                                         line.contains("[INFO]") -> MaterialTheme.colorScheme.onSurface
+                                        line.contains("[DEBUG]") -> MaterialTheme.colorScheme.onSurfaceVariant
                                         line.contains("[COMMAND]") -> MaterialTheme.colorScheme.tertiary
                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     }

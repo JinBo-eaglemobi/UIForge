@@ -28,6 +28,9 @@ import com.uiforge.extension.DesktopWindowChromeState
 import com.uiforge.extension.LocalAppExtensionRegistry
 import com.uiforge.rendering.SkikoVmOptionsCodec
 import com.uiforge.rendering.SkikoVmOptionsStore
+import com.uiforge.utils.AppLogger
+import com.uiforge.utils.GlobalAppEnv
+import com.uiforge.utils.getPlatformLogDirectory
 import org.jetbrains.skiko.hostOs
 import java.io.File
 import kotlin.math.abs
@@ -56,6 +59,19 @@ fun main(args: Array<String>) {
 
     // 0.0 在任何 AWT/Compose/窗口初始化之前，从 .vmoptions 提取并挂载 Skiko 底层渲染引擎系统属性
     SkikoVmOptionsStore.applySystemPropertiesBeforeStartup()
+
+    val platform = getPlatform()
+    val startupDir = System.getProperty("user.dir") ?: runDir
+    val realSavePath = GlobalAppEnv.currentRootPath.ifBlank { File(userHomePath, ".uiforge").absolutePath }
+    val logDir = getPlatformLogDirectory()
+    val entryPath = System.getProperty("jpackage.app-path")
+        ?: System.getProperty("sun.java.command")?.take(160)
+        ?: "unknown"
+    val maxMemMB = Runtime.getRuntime().maxMemory() / (1024 * 1024)
+    AppLogger.d(
+        "Startup",
+        "启动环境信息: 启动路径=$startupDir, 应用目录=$appDir, 真实保存路径=$realSavePath, 日志目录=$logDir, devMode=$isDevMode, entry=$entryPath, maxMemMB=${maxMemMB}MB"
+    )
 
     // 0.1 Windows 平台管理员特权自检与自提权拦截 (Self-Elevation Gate)
     // 业务铁律：
@@ -137,7 +153,7 @@ fun main(args: Array<String>) {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLogger.w("DesktopMain", "解析 app.vmoptions 失败", e)
         }
     }
 

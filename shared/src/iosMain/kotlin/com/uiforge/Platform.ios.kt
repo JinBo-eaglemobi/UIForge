@@ -7,6 +7,7 @@ import platform.UIKit.UIDevice
 
 import platform.UIKit.UIApplication
 import platform.Foundation.NSURL
+import com.uiforge.utils.AppLogger
 
 class IOSPlatform: Platform {
     override val name: String = UIDevice.currentDevice.systemName() + " " + UIDevice.currentDevice.systemVersion
@@ -23,17 +24,17 @@ class IOSPlatform: Platform {
 
     override fun openInFileExplorer(path: String) {
         // Limited on iOS
-        println("Open path not fully supported on iOS: $path")
+        AppLogger.w("IOSPlatform", "iOS 平台不支持打开文件管理器: $path")
     }
 
     override fun openCredentialStore() {
         // iOS 平台暂无对应的凭据库管理入口，空实现
-        println("Open credential store not supported on iOS")
+        AppLogger.w("IOSPlatform", "iOS 平台不支持打开凭据存储")
     }
 
     override fun applyUpdateAndRestart(tempFilePath: String) {
         // iOS 平台不支持静默自更新，通常由 App Store 处理
-        println("Update not supported on iOS platform: $tempFilePath")
+        AppLogger.w("IOSPlatform", "iOS 平台不支持应用内自更新重启: $tempFilePath")
     }
 }
 

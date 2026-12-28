@@ -219,6 +219,7 @@ class AiAgentDelegate(
      * 主动中止当前正在进行的 AI 流式生成或网络长请求
      */
     fun cancelCurrentChatGeneration() {
+        AppLogger.d("AiAgent", "[中止生成] 取消当前对话生成: hasActiveJob=${activeChatJob?.isActive == true}")
         isUserExplicitStop = true
         val job = activeChatJob
         if (job != null && job.isActive) {
@@ -571,6 +572,7 @@ class AiAgentDelegate(
         checkpoint: com.uiforge.ui.uistudio.model.TurnCheckpoint,
         showToast: Boolean = false
     ) {
+        AppLogger.d("AiAgent", "[还原检查点] 还原轮次检查点: userMessageId=${checkpoint.userMessageId}, projectId=${checkpoint.projectId}")
         try {
             // 1. 极速还原素材库物理图片（增/删/改/重命名/移动）与文件夹及 asset_library.json
             com.uiforge.service.studio.StudioAssetManagerService.restoreAssetLibrarySnapshot(
@@ -671,6 +673,7 @@ class AiAgentDelegate(
         attachmentsList: List<CommonChatAttachment> = emptyList(),
         apiKey: String = ""
     ) {
+        AppLogger.d("AiAgent", "[发送消息] 发送对话消息: textLength=${userText.length}, attachmentsCount=${attachmentsList.size}")
         if (userText.isBlank() && attachmentsList.isEmpty()) return
         val activeSession = state.currentChatSession ?: run {
             chatSession.createNewChatSession()
@@ -1294,7 +1297,7 @@ class AiAgentDelegate(
                 }
 
                 if (remoteState == null) {
-                    AppLogger.i("AiAgentDelegate", "远端 Interaction (${snapshot.interactionId}) 已过期或不存在，降级为本地历史恢复模式续跑")
+                    AppLogger.w("AiAgentDelegate", "远端 Interaction (${snapshot.interactionId}) 已过期或不存在，降级为本地历史恢复模式续跑")
                     Toast.show("上次中断的 AI 任务服务端缓存已过期，已降级为基于本地历史从断点继续执行", ToastType.INFO)
 
                     val historyItems = targetSession.messages.filter { !it.isCompressed && it.id != liveMsgId }.map { msg ->
@@ -1475,6 +1478,7 @@ class AiAgentDelegate(
      * 若同时存在匹配当前会话的本地 PendingAiTurnSnapshot 且远端仍有效，优先走 checkAndResumePendingAiTurn 语义。
      */
     fun resumeInterruptedTurn(targetMessageId: String? = null) {
+        AppLogger.d("AiAgent", "[断点续跑] 恢复中断的对话轮次: targetMessageId=$targetMessageId")
         if (activeChatJob?.isActive == true) return
         val currentSession = state.currentChatSession ?: return
         val projectId = state.project?.projectId
@@ -2253,6 +2257,7 @@ class AiAgentDelegate(
      * 若传入的是用户提问，则直接重新触发回答。
      */
     fun regenerateChatMessage(messageId: String) {
+        AppLogger.d("AiAgent", "[重新生成] 重新生成对话消息: messageId=$messageId")
         val activeSession = state.currentChatSession ?: return
         val targetIndex = activeSession.messages.indexOfFirst { it.id == messageId }
         if (targetIndex < 0) return

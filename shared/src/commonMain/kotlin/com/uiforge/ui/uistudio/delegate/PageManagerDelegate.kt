@@ -33,6 +33,7 @@ import com.uiforge.ui.uistudio.model.UIStudioDataErrorType
 import com.uiforge.ui.uistudio.model.UIStudioRightTab
 import com.uiforge.ui.uistudio.utils.StudioDataDiagnostics
 import com.uiforge.ui.uistudio.utils.StudioNestingRepairService
+import com.uiforge.utils.AppLogger
 import com.uiforge.utils.Toast
 
 /**
@@ -69,6 +70,7 @@ class PageManagerDelegate(
      * 选中并激活指定视图界面，同时确保在顶部标签栏中处于打开状态。
      */
     fun selectView(viewId: String) {
+        AppLogger.d("PageManager", "[选中视图] 选择视图页面: viewId=$viewId")
         openViewTab(viewId)
     }
 
@@ -99,6 +101,7 @@ class PageManagerDelegate(
      * 若目标页尚未打开、无未保存脏标记或处于已卸载状态，则从磁盘异步重载最新内容。
      */
     fun openViewTab(viewId: String, repo: TemplateRepository = TemplateRepository()) {
+        AppLogger.d("PageManager", "[打开视图标签] 打开页面标签页: viewId=$viewId")
         viewport.cacheCurrentViewport()
         val proj = state.project
         val page = proj?.studioPages?.find { it.id == viewId }
@@ -333,6 +336,7 @@ class PageManagerDelegate(
      * 关闭指定视图的标签页；若该页面存在未保存修改则触发拦截弹窗。
      */
     fun closeViewTab(viewId: String) {
+        AppLogger.d("PageManager", "[关闭视图标签] 关闭页面标签页: viewId=$viewId")
         if (!state.openViewIds.contains(viewId)) return
         if (viewId in state.dirtyPageIds) {
             state = state.copy(pendingCloseViewIds = listOf(viewId))
@@ -495,6 +499,7 @@ class PageManagerDelegate(
      * 新建一个视图界面（Page）。
      */
     fun createView(name: String, width: Float, height: Float, repo: TemplateRepository) {
+        AppLogger.d("PageManager", "[新建视图] 创建新视图页面: name=$name, width=$width, height=$height")
         val proj = state.project ?: return
         val normalizedId = name.trim().replace('\\', '/').trim('/')
         val viewId = normalizedId.ifBlank { "View_${proj.studioPages.size + 1}" }
@@ -562,6 +567,7 @@ class PageManagerDelegate(
      * 复制并克隆指定视图界面 (含全部图元深度复制)。
      */
     fun duplicateView(page: UIStudioPage, repo: TemplateRepository) {
+        AppLogger.d("PageManager", "[克隆视图] 复制视图页面: sourcePageId=${page.id}")
         val proj = state.project ?: return
         val newViewId = "${page.id}_副本"
         val timestamp = getCurrentTimeMillis()
@@ -668,6 +674,7 @@ class PageManagerDelegate(
      * 确认执行删除当前待删除视图。
      */
     fun confirmDeleteView(repo: TemplateRepository) {
+        AppLogger.d("PageManager", "[确认删除视图] 执行删除待删页面: pageId=${state.deletingView?.id}")
         val page = state.deletingView ?: return
         deleteView(page.id, repo)
     }
@@ -1025,6 +1032,7 @@ class PageManagerDelegate(
      * - 保留内存中尚未落盘的脏页面。
      */
     fun refreshViewsFromDisk(repo: TemplateRepository = TemplateRepository()) {
+        AppLogger.d("PageManager", "[刷新磁盘视图] 从磁盘重新同步页面列表: projectId=${state.project?.projectId}")
         val proj = state.project ?: return
         scope.launch {
             val (diskFolders, diskPages) = repo.scanViewsFromDisk(proj.projectId)
@@ -1155,6 +1163,7 @@ class PageManagerDelegate(
      * 创建视图逻辑文件夹（支持嵌套子文件夹）。
      */
     fun createViewFolder(name: String, repo: TemplateRepository) {
+        AppLogger.d("PageManager", "[新建视图文件夹] 创建逻辑文件夹: name=$name, parentId=${state.targetParentViewFolderId}")
         val proj = state.project ?: return
         val trimmed = name.trim()
         if (trimmed.isBlank()) {
@@ -1200,6 +1209,7 @@ class PageManagerDelegate(
     }
 
     fun commitRenameViewFolder(folderId: String, newName: String, repo: TemplateRepository) {
+        AppLogger.d("PageManager", "[重命名视图文件夹] 提交重命名文件夹: folderId=$folderId, newName=$newName")
         val proj = state.project ?: return
         val trimmed = newName.trim().replace('\\', '/').trim('/')
         val target = proj.studioViewFolders.find { it.id == folderId } ?: return
@@ -1314,6 +1324,7 @@ class PageManagerDelegate(
      * 级联删除视图文件夹：一并删除该文件夹、所有子文件夹及内部包含的全部视图界面，并同步清理标签页与磁盘页面文件。
      */
     fun confirmDeleteViewFolder(repo: TemplateRepository) {
+        AppLogger.d("PageManager", "[确认删除视图文件夹] 级联删除文件夹: folderId=${state.deletingViewFolder?.id}")
         val proj = state.project ?: return
         val target = state.deletingViewFolder ?: return
 
@@ -1385,6 +1396,7 @@ class PageManagerDelegate(
      * 移动视图至指定物理文件夹（targetFolderId 为 null 表示移回根目录），同步更新 `page.id` 与磁盘路径。
      */
     fun moveViewToFolder(viewId: String, targetFolderId: String?, repo: TemplateRepository) {
+        AppLogger.d("PageManager", "[移动视图至文件夹] 移动视图路径: viewId=$viewId, targetFolderId=$targetFolderId")
         moveViewsAndFoldersToFolder(setOf(viewId), emptySet(), targetFolderId, repo)
     }
 

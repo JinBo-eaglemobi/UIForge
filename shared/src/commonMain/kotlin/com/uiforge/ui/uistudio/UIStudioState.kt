@@ -11,6 +11,7 @@ import com.uiforge.utils.findBlockById
 import com.uiforge.state.ui.ProjectState
 import com.uiforge.model.chat.VisualChatMessage
 import com.uiforge.model.chat.VisualChatSession
+import com.uiforge.ui.uistudio.model.AssetRecycleEntry
 import com.uiforge.ui.uistudio.model.ImportConflictState
 import com.uiforge.ui.uistudio.model.NestingRepairPlan
 import com.uiforge.ui.uistudio.model.PendingExportAction
@@ -225,6 +226,8 @@ data class UIStudioState(
     val isHistoryDialogVisible: Boolean = false,
     val editingImageTarget: com.uiforge.ui.uistudio.model.UIStudioImageEditTarget? = null,
     val isAiAssetGalleryVisible: Boolean = false,
+    val showAssetRecycleBinDialog: Boolean = false,
+    val assetRecycleEntries: List<AssetRecycleEntry> = emptyList(),
     val targetScrollChatMessageId: String? = null,
     /** 导出工程 `src` 源码目录映射标签与文件树节点 */
     val srcDirectoryLabel: String? = null,

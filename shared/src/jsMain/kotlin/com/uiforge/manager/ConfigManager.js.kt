@@ -3,6 +3,7 @@ package com.uiforge.manager
 import kotlinx.browser.window
 import kotlinx.coroutines.await
 import com.uiforge.userHomePath
+import com.uiforge.utils.AppLogger
 
 actual open class ConfigManager {
 
@@ -41,7 +42,7 @@ actual open class ConfigManager {
                 writable.close().unsafeCast<kotlin.js.Promise<dynamic>>().await()
             }
         } catch (e: Exception) {
-            println("OPFS Write Error Exception: ${e.message}")
+            AppLogger.w("ConfigManager", "OPFS Write Error Exception: ${e.message}", e)
         }
     }
 

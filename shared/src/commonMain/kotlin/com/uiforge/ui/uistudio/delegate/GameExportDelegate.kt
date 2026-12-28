@@ -273,6 +273,7 @@ class GameExportDelegate(
         repo: TemplateRepository
     ) {
         if (state.project == null) return
+        AppLogger.d("GameExport", "[导出预览] 请求导出并预览: targetDir=$targetDir, hasUnsavedChanges=${state.hasUnsavedChanges}")
         if (state.hasUnsavedChanges) {
             state = state.copy(
                 pendingExportAction = PendingExportAction.ExportAndPreview(
@@ -434,6 +435,7 @@ class GameExportDelegate(
     fun onRunPreviewClicked(repo: TemplateRepository) {
         val proj = state.project ?: return
         val gamePath = proj.gameProjectPath
+        AppLogger.d("GameExport", "[运行预览] 触发运行预览: projectId=${proj.projectId}, gameProjectPath=$gamePath, hasUnsavedChanges=${state.hasUnsavedChanges}")
 
         if (gamePath.isNullOrBlank() || proj.exportConfig == null) {
             showGameActivationDialog()
@@ -612,6 +614,7 @@ class GameExportDelegate(
     fun onCompileExportClicked(repo: TemplateRepository) {
         val proj = state.project ?: return
         val gamePath = proj.gameProjectPath
+        AppLogger.d("GameExport", "[强制导出] 触发强制导出 UI 资源: projectId=${proj.projectId}, gameProjectPath=$gamePath, hasUnsavedChanges=${state.hasUnsavedChanges}")
 
         if (gamePath.isNullOrBlank() || proj.exportConfig == null) {
             showGameActivationDialog()
@@ -738,6 +741,7 @@ class GameExportDelegate(
     fun onCompileCodeClicked() {
         val proj = state.project ?: return
         val gamePath = proj.gameProjectPath
+        AppLogger.d("GameExport", "[编译代码] 触发纯代码编译: projectId=${proj.projectId}, gameProjectPath=$gamePath")
 
         if (gamePath.isNullOrBlank() || proj.exportConfig == null) {
             showGameActivationDialog()
@@ -810,6 +814,7 @@ class GameExportDelegate(
         githubToken: String? = null
     ) {
         if (state.project == null || state.isGameActivating) return
+        AppLogger.d("GameExport", "[激活工程] 请求初始化激活游戏工程: name=$gameProjectName, targetDir=$targetDir, hasUnsavedChanges=${state.hasUnsavedChanges}")
         if (state.hasUnsavedChanges) {
             state = state.copy(
                 pendingExportAction = PendingExportAction.ActivateGameProject(
@@ -996,6 +1001,7 @@ class GameExportDelegate(
         exportConfig: UIExportConfig = state.project?.exportConfig ?: UIExportConfig()
     ) {
         if (state.project == null || state.isGameActivating) return
+        AppLogger.d("GameExport", "[绑定工程] 请求接入已有游戏工程: name=$gameProjectName, targetDir=$targetDir, hasUnsavedChanges=${state.hasUnsavedChanges}")
         if (state.hasUnsavedChanges) {
             state = state.copy(
                 pendingExportAction = PendingExportAction.BindExistingGameProject(
@@ -1320,6 +1326,7 @@ class GameExportDelegate(
      */
     fun clearGameProjectPath(repo: TemplateRepository) {
         val proj = state.project ?: return
+        AppLogger.d("GameExport", "[解绑工程] 清除游戏工程路径: projectId=${proj.projectId}, oldPath=${proj.gameProjectPath}")
         val updatedProj = proj.copy(gameProjectPath = null)
         state = state.copy(
             project = updatedProj,

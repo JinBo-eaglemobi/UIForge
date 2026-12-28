@@ -5,8 +5,9 @@ actual fun printToConsole(level: String, tag: String, message: String, throwable
     when (level) {
         "DEBUG" -> if (throwable != null) console.log(formattedMsg, throwable) else console.log(formattedMsg)
         "INFO" -> if (throwable != null) console.info(formattedMsg, throwable) else console.info(formattedMsg)
+        "WARN" -> if (throwable != null) console.warn(formattedMsg, throwable) else console.warn(formattedMsg)
         "ERROR" -> if (throwable != null) console.error(formattedMsg, throwable) else console.error(formattedMsg)
-        else -> console.log(formattedMsg)
+        else -> if (throwable != null) console.log(formattedMsg, throwable) else console.log(formattedMsg)
     }
 }
 

@@ -7,7 +7,9 @@ actual fun printToConsole(level: String, tag: String, message: String, throwable
     val prefix = when(level) {
         "DEBUG" -> "🔍"
         "INFO" -> "ℹ️"
+        "WARN" -> "⚠️"
         "ERROR" -> "❌"
+        "COMMAND" -> "⚙️"
         else -> "📝"
     }
     println("$prefix [$tag] $message")

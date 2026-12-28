@@ -149,7 +149,7 @@ class JVMPlatform : Platform {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLogger.w("JVMPlatform", "在文件管理器中定位文件失败: $path", e)
         }
     }
 
@@ -171,7 +171,7 @@ class JVMPlatform : Platform {
             if (cmd != null) {
                 com.uiforge.utils.CommandLogger.logLaunch("JVMPlatform", cmd, error = e)
             }
-            e.printStackTrace()
+            AppLogger.w("JVMPlatform", "唤起系统凭据管理器失败: ${e.message}", e)
         }
     }
 
@@ -383,7 +383,7 @@ class JVMPlatform : Platform {
             // 2. 立即退出，让影子脚本接管
             exitProcess(0)
         } catch (e: Exception) {
-            e.printStackTrace()
+            AppLogger.e("JVMPlatform", "应用更新并重启失败: ${e.message}", e)
         }
     }
 

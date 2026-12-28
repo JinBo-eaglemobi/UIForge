@@ -58,6 +58,9 @@ import kotlin.math.roundToInt
  * 4. 当关闭单个页签或退出沙盒时立即销毁对应内存快照与位图缓存。
  */
 class ExternalSandboxManager {
+    companion object {
+        private const val TAG = "ExternalSandbox"
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(ExternalSandboxState())
@@ -83,6 +86,7 @@ class ExternalSandboxManager {
     ) {
         setDragHovering(false)
         if (paths.isEmpty()) return
+        AppLogger.i(TAG, "[拖放外部文件] 接收到外部拖放文件: count=${paths.size}, currentScreen=$currentScreen")
 
         scope.launch {
             val taskId = "sandbox_drop_${getCurrentTimeMillis()}"
@@ -124,6 +128,7 @@ class ExternalSandboxManager {
                     Toast.show(message = msg, type = ToastType.INFO)
                 }
 
+                AppLogger.i(TAG, "[拖放外部文件] 校验拖放文件完成: acceptedCount=${acceptedPaths.size}, rejectedCount=${rejectedNames.size}")
                 BackgroundTaskManager.completeTask(taskId, "已接收 ${acceptedPaths.size} 个文件")
                 if (acceptedPaths.isEmpty()) return@launch
 
@@ -149,6 +154,7 @@ class ExternalSandboxManager {
         val srcRef = node.externalSrc?.takeIf { it.isNotBlank() }
             ?: node.targetPageId?.takeIf { it.isNotBlank() }?.let { "$it.json" }
             ?: return
+        AppLogger.i(TAG, "[打开外部引用页签] 打开引用界面: tabId=$tabId, srcRef=$srcRef, targetPageId=${node.targetPageId}")
 
         // 若目标界面本身就在当前合包的其它页签中，优先直接切换或打开
         val targetId = node.targetPageId
@@ -398,12 +404,14 @@ class ExternalSandboxManager {
     }
 
     fun switchTab(tabId: String) {
+        AppLogger.d(TAG, "[切换页签] 切换沙盒页签: tabId=$tabId")
         _state.update { cur ->
             if (cur.tabs.any { it.tabId == tabId }) cur.copy(activeTabId = tabId) else cur
         }
     }
 
     fun closeTab(tabId: String, onAllClosed: (AppScreen) -> Unit) {
+        AppLogger.i(TAG, "[关闭页签] 关闭沙盒页签: tabId=$tabId")
         var returnTarget: AppScreen? = null
         _state.update { cur ->
             val idx = cur.tabs.indexOfFirst { it.tabId == tabId }
@@ -429,12 +437,14 @@ class ExternalSandboxManager {
 
     fun closeAllAndClear(onClosed: (AppScreen) -> Unit) {
         val target = _state.value.returnScreen
+        AppLogger.i(TAG, "[清空沙盒] 全部关闭并清空沙盒: returnScreen=$target")
         _state.value = ExternalSandboxState(returnScreen = target)
         clearMemoryCachesAsync()
         onClosed(target)
     }
 
     fun switchContentMode(tabId: String, mode: SandboxContentType) {
+        AppLogger.d(TAG, "[切换展示模式] 切换页签展示模式: tabId=$tabId, mode=$mode")
         _state.update { cur ->
             cur.copy(
                 tabs = cur.tabs.map { tab ->

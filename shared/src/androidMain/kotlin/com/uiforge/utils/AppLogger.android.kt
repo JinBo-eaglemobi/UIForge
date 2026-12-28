@@ -13,7 +13,9 @@ actual fun printToConsole(level: String, tag: String, message: String, throwable
     when (level) {
         "DEBUG" -> Log.d(tag, message, throwable)
         "INFO" -> Log.i(tag, message, throwable)
+        "WARN" -> Log.w(tag, message, throwable)
         "ERROR" -> Log.e(tag, message, throwable)
+        "COMMAND" -> Log.i(tag, message, throwable)
         else -> Log.d(tag, message, throwable)
     }
 }

@@ -201,7 +201,7 @@ object McpServerManager {
     @Synchronized
     fun start(host: String = "127.0.0.1", port: Int = 18330, token: String? = null): Boolean {
         if (_isRunning.value) {
-            AppLogger.w("McpServer", "MCP 服务已在运行中，请先停止再启动")
+            AppLogger.w("McpServer", "[启动MCP服务] 服务已在运行中: port=${_currentPort.value}")
             return true
         }
 
@@ -269,10 +269,10 @@ object McpServerManager {
             val url = "http://$host:$port/mcp"
             _serverUrl.value = url
             _isRunning.value = true
-            AppLogger.i("McpServer", "🚀 MCP 服务已成功启动: $url (鉴权状态: ${if (activeToken != null) "已启用" else "无鉴权"})")
+            AppLogger.i("McpServer", "[启动MCP服务] 服务启动成功: url=$url, host=$host, port=$port, authEnabled=${activeToken != null}")
             return true
         } catch (e: Throwable) {
-            AppLogger.e("McpServer", "❌ MCP 服务启动失败: ${e.message}", e)
+            AppLogger.e("McpServer", "[启动MCP服务] 服务启动失败: host=$host, port=$port, error=${e.message}", e)
             _isRunning.value = false
             _serverUrl.value = null
             serverEngine = null
@@ -287,9 +287,9 @@ object McpServerManager {
     fun stop() {
         try {
             serverEngine?.stop(1000, 2000)
-            AppLogger.i("McpServer", "🛑 MCP 服务已停止")
+            AppLogger.i("McpServer", "[停止MCP服务] 服务已停止: port=${_currentPort.value}")
         } catch (e: Throwable) {
-            AppLogger.e("McpServer", "停止 MCP 服务时发生异常: ${e.message}", e)
+            AppLogger.e("McpServer", "[停止MCP服务] 停止服务异常: error=${e.message}", e)
         } finally {
             serverEngine = null
             _isRunning.value = false

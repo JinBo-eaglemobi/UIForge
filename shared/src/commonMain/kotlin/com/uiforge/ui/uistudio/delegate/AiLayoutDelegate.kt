@@ -58,6 +58,7 @@ class AiLayoutDelegate(
      * @param autoPromptDialog 是否在解析完成后主动弹出应用决策弹窗（默认 false，防止生图或会话收口时强行弹窗打断用户；当用户主动点击气泡按钮时传 true）
      */
     fun checkAndExecuteLayoutTool(rawResponseJson: String, responseText: String, autoPromptDialog: Boolean = false) {
+        AppLogger.d("AiLayout", "[执行排版] 检查并执行布局工具: autoPromptDialog=$autoPromptDialog, jsonLength=${rawResponseJson.length}")
         val extractedArgs = extractApplyViewLayoutArgs(rawResponseJson, responseText) ?: return
         val projId = state.project?.projectId ?: "default"
         val applyResult = UiStudioLayoutService.assembleViewPage(
@@ -82,6 +83,7 @@ class AiLayoutDelegate(
      * 从给定的消息或文本中重新提取排版方案并执行应用或弹出决策弹窗（用户主动点击气泡按钮时触发）
      */
     fun reapplyLayoutFromText(rawText: String) {
+        AppLogger.d("AiLayout", "[重新应用] 从文本重新提取并应用排版: textLength=${rawText.length}")
         val editArgs = extractEditViewLayoutArgs(rawText, rawText)
         if (editArgs != null) {
             executeEditViewLayout(editArgs)
@@ -97,6 +99,7 @@ class AiLayoutDelegate(
      * @param targetName 目标视图名称
      */
     fun confirmApplyLayout(replaceCurrent: Boolean, targetName: String) {
+        AppLogger.d("AiLayout", "[确认应用] 确认应用排版: replaceCurrent=$replaceCurrent, targetName=$targetName")
         val result = state.pendingLayoutResult ?: return
         val rawPage = result.createdPage ?: return
         val existingPages = state.project?.studioPages ?: emptyList()
@@ -167,6 +170,7 @@ class AiLayoutDelegate(
      * 若无轮次检查点则回退使用单页面快照 (lastLayoutUndoSnapshot)。
      */
     fun undoLastLayoutChanges() {
+        AppLogger.d("AiLayout", "[撤销排版] 撤销上一次 AI 排版变更: hasTurnCheckpoint=${state.lastTurnCheckpoint != null}")
         val turnCheckpoint = state.lastTurnCheckpoint
         if (turnCheckpoint != null) {
             scope.launch(Dispatchers.Default) {
@@ -247,6 +251,7 @@ class AiLayoutDelegate(
      * 放弃或关闭 AI 排版确认弹窗
      */
     fun cancelApplyLayout() {
+        AppLogger.d("AiLayout", "[取消应用] 放弃 AI 排版决策")
         state = state.copy(pendingLayoutResult = null)
     }
 
@@ -255,6 +260,7 @@ class AiLayoutDelegate(
      * 具备多操作组合事务性、整页/容器局部/节点微调统一调度、单页面独立原子保存，并自动联动所有引用该页面的图元实例。
      */
     fun executeEditViewLayout(args: JsonObject): UiStudioLayoutService.EditLayoutResult {
+        AppLogger.d("AiLayout", "[编辑排版] 执行视图排版微调: opsCount=${args.size}")
         val proj = state.project ?: return UiStudioLayoutService.EditLayoutResult(false, errorMessage = "当前未加载工程项目")
         val currentView = state.currentView ?: proj.studioPages.firstOrNull()
             ?: return UiStudioLayoutService.EditLayoutResult(false, errorMessage = "当前工作区无可用视图页面")

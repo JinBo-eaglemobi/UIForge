@@ -519,4 +519,15 @@ fun UIStudioDialogHost(
             onDismiss = { viewModel.motionController.closeControllerEditor() }
         )
     }
+
+    // 挂载素材回收站管理弹窗
+    if (state.showAssetRecycleBinDialog) {
+        AssetRecycleBinDialog(
+            entries = state.assetRecycleEntries,
+            onRestore = { entryId -> viewModel.assetLibrary.restoreRecycleEntry(entryId) },
+            onDelete = { entryId -> viewModel.assetLibrary.deleteRecycleEntry(entryId) },
+            onClearAll = { viewModel.assetLibrary.clearRecycleBin() },
+            onDismiss = { viewModel.assetLibrary.closeRecycleBinDialog() }
+        )
+    }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -53,6 +54,7 @@ import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.uistudio_integrity_fix_now
 import uiforge.composeapp.generated.resources.uistudio_integrity_ignore_type
+import uiforge.composeapp.generated.resources.uistudio_integrity_resize_fix
 
 /**
  * 判断诊断类型是否属于 WARNING 级别；其余类型统一归为 ERROR 级别（红色最高优先级）。
@@ -72,6 +74,7 @@ fun UIStudioDataIntegrityBanner(
     onNavigateToPage: (pageId: String) -> Unit,
     onFixRequested: (() -> Unit)? = null,
     onIgnoreErrorType: ((pageId: String, errorType: UIStudioDataErrorType) -> Unit)? = null,
+    onResizeOversizedImage: ((pageId: String, blockId: String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (errors.isEmpty()) return
@@ -299,6 +302,30 @@ fun UIStudioDataIntegrityBanner(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(start = spacing.small)
                                 ) {
+                                    if (error.errorType == UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING && error.blockId != null && onResizeOversizedImage != null) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .clickable { onResizeOversizedImage(error.pageId, error.blockId) }
+                                                .padding(end = spacing.small)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.AutoFixHigh,
+                                                contentDescription = stringResource(Res.string.uistudio_integrity_resize_fix),
+                                                tint = itemAccent,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(2.dp))
+                                            Text(
+                                                text = stringResource(Res.string.uistudio_integrity_resize_fix),
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                ),
+                                                color = itemAccent
+                                            )
+                                        }
+                                    }
                                     if (error.errorType == UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING && onIgnoreErrorType != null) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,

@@ -47,6 +47,7 @@ import com.uiforge.service.createPnpmDependencyService
 import com.uiforge.service.createResourceTreeService
 import com.uiforge.state.ui.GameProjectFormState
 import com.uiforge.ui.component.ToastType
+import com.uiforge.utils.AppLogger
 import com.uiforge.utils.LocalFileStorage
 import com.uiforge.utils.Toast
 import com.uiforge.utils.looseJson
@@ -231,11 +232,13 @@ class GameProjectViewModel(
 
     /** 刷新已纳管项目列表 */
     fun refreshProjects() {
+        AppLogger.d("GameProjectViewModel", "[刷新列表] 刷新已纳管游戏项目")
         vmScope.launch { projects = manager.listProjects() }
     }
 
     /** 打开已纳管项目：写入会话、刷新最近打开时间并加载工作台数据 */
     fun openProject(info: GameProjectInfo) {
+        AppLogger.d("GameProjectViewModel", "[打开项目] 打开游戏项目: id=${info.id}, name=${info.name}, localPath=${info.localPath}")
         GameProjectSession.currentProject = info
         loadWorkspace(info)
         vmScope.launch {
@@ -249,6 +252,7 @@ class GameProjectViewModel(
      * @param deleteFiles 是否同时删除磁盘上的项目目录（默认仅移除注册记录）
      */
     fun deleteProject(id: String, deleteFiles: Boolean = false) {
+        AppLogger.d("GameProjectViewModel", "[删除项目] 移除项目记录: id=$id, deleteFiles=$deleteFiles")
         vmScope.launch {
             manager.deleteProject(id, deleteFiles)
             refreshProjects()
@@ -285,6 +289,7 @@ class GameProjectViewModel(
 
     /** 重新执行 Node 环境检测并同步刷新集中缓存 */
     fun checkEnv() {
+        AppLogger.d("GameProjectViewModel", "[环境检测] 开始检测 Node / pnpm 环境")
         vmScope.launch {
             envChecking = true
             BackgroundTaskManager.startTask(
@@ -411,6 +416,10 @@ class GameProjectViewModel(
     fun startCreate() {
         if (!canCreate()) return
         val credential = currentCredential() ?: return
+        AppLogger.d(
+            "GameProjectViewModel",
+            "[创建项目] 开始按需克隆与创建流程: name=${form.name.trim()}, repoUrl=${form.repoUrl.trim()}, packageManager=${form.packageManager}"
+        )
         vmScope.launch {
             val name = form.name.trim()
             if (manager.isNameExists(name)) {
@@ -627,6 +636,7 @@ class GameProjectViewModel(
 
     /** 取消克隆流程（关闭弹窗并中止等待） */
     fun cancelClone() {
+        AppLogger.d("GameProjectViewModel", "[取消克隆] 用户中止克隆流程")
         gameDeferred?.cancel()
         versionDeferred?.cancel()
         cloneDialogVisible = false
@@ -639,6 +649,7 @@ class GameProjectViewModel(
      * 重复调用安全（幂等重载）。
      */
     fun loadWorkspace(info: GameProjectInfo) {
+        AppLogger.d("GameProjectViewModel", "[加载工作台] 构建资源树与扫描入口: id=${info.id}, localPath=${info.localPath}")
         vmScope.launch {
             resourceTree = treeService.buildTree(info.localPath)
             htmlFiles = treeService.listHtmlFiles(info.localPath)
@@ -658,6 +669,7 @@ class GameProjectViewModel(
 
     /** 切换当前预览的 HTML 页面 */
     fun selectHtml(path: String?) {
+        AppLogger.d("GameProjectViewModel", "[选择页面] 切换预览 HTML: path=$path")
         selectedHtml = path
     }
 
@@ -732,6 +744,7 @@ class GameProjectViewModel(
     /** 对用户标记为 pnpm 安装的缺失依赖执行安装 */
     fun installSelected() {
         val dir = pendingProjectInfo?.localPath ?: return
+        AppLogger.d("GameProjectViewModel", "[安装依赖] 执行依赖包安装: localPath=$dir")
         vmScope.launch {
             depsInstalling = true
             installLogs = emptyList()
@@ -783,6 +796,7 @@ class GameProjectViewModel(
     fun finishProject(): GameProjectInfo? {
         val info = pendingProjectInfo ?: return null
         if (cloneProgress.step != CloneStep.COMPLETE) return null
+        AppLogger.d("GameProjectViewModel", "[完成创建] 结束创建向导: id=${info.id}, name=${info.name}, step=${cloneProgress.step}")
         GameProjectSession.currentProject = info
         cloneDialogVisible = false
         return info

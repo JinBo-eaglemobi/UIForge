@@ -45,6 +45,7 @@ class GameProjectManager(
      * 列出全部已纳管项目（按最近打开时间倒序）。
      */
     suspend fun listProjects(): List<GameProjectInfo> {
+        AppLogger.d(TAG, "[查询工程] 列出纳管游戏工程列表")
         return loadRegistry().projects.sortedByDescending { it.lastOpenedAt }
     }
 
@@ -52,6 +53,7 @@ class GameProjectManager(
      * 新增或更新项目信息（按 id 匹配 upsert）。
      */
     suspend fun saveProject(info: GameProjectInfo) {
+        AppLogger.d(TAG, "[保存工程] 注册或更新游戏工程: id=${info.id}, name=${info.name}, localPath=${info.localPath}")
         val registry = loadRegistry()
         val others = registry.projects.filterNot { it.id == info.id }
         storeRegistry(GameProjectRegistry(projects = others + info))
@@ -62,6 +64,7 @@ class GameProjectManager(
      * @return 被移除的项目信息；id 不存在时返回 null
      */
     suspend fun deleteProject(id: String, deleteFiles: Boolean = false): GameProjectInfo? {
+        AppLogger.d(TAG, "[删除工程] 删除游戏工程记录: id=$id, deleteFiles=$deleteFiles")
         val registry = loadRegistry()
         val target = registry.projects.firstOrNull { it.id == id } ?: return null
         storeRegistry(GameProjectRegistry(projects = registry.projects.filterNot { it.id == id }))
@@ -78,6 +81,7 @@ class GameProjectManager(
      * 更新项目最近打开时间。
      */
     suspend fun updateLastOpened(id: String) {
+        AppLogger.d(TAG, "[打开工程] 刷新工程最后打开时间: id=$id")
         val registry = loadRegistry()
         val updated = registry.projects.map {
             if (it.id == id) it.copy(lastOpenedAt = getCurrentTimeMillis()) else it
@@ -118,6 +122,7 @@ class GameProjectManager(
      * @param token 令牌内容；传入 null 表示清除
      */
     suspend fun saveGitToken(id: String, token: String?) {
+        AppLogger.d(TAG, "[保存令牌] 游戏工程 Git 令牌: id=$id, ${if (token.isNullOrBlank()) "已清除" else "已保存, len=${token.length}"}")
         if (token.isNullOrBlank()) {
             // ConfigManager 无删除接口，以空字符串覆盖实现清除语义
             configManager.saveKey(tokenKeyName(id), "")

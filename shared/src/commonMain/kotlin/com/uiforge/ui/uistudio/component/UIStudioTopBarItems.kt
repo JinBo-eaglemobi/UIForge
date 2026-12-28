@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import uiforge.composeapp.generated.resources.ui_studio_btn_run_menu_tip
 import uiforge.composeapp.generated.resources.ui_studio_btn_run_preview
 import uiforge.composeapp.generated.resources.uistudio_export_settings_tip
 import uiforge.composeapp.generated.resources.uistudio_history_tip
+import uiforge.composeapp.generated.resources.uistudio_integrity_recycle_bin
 import uiforge.composeapp.generated.resources.uistudio_redo_tip
 import uiforge.composeapp.generated.resources.uistudio_save_dirty_tip
 import uiforge.composeapp.generated.resources.uistudio_undo_tip
@@ -105,6 +107,20 @@ fun uiStudioTopBarItems(
                 tier = AppIconButtonTier.LARGE,
                 tooltip = stringResource(Res.string.uistudio_history_tip, state.undoStack.size, state.maxHistorySteps),
                 tint = if (state.undoStack.isNotEmpty() || state.redoStack.isNotEmpty()) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        },
+        // 4.6 素材回收站弹窗入口（30 天自动清理、支持还原）
+        TopBarItem("recycle_bin") {
+            AppIconButton(
+                imageVector = Icons.Default.RestoreFromTrash,
+                onClick = { viewModel.assetLibrary.openRecycleBinDialog() },
+                tier = AppIconButtonTier.LARGE,
+                tooltip = stringResource(Res.string.uistudio_integrity_recycle_bin),
+                tint = if (state.assetRecycleEntries.isNotEmpty()) {
                     MaterialTheme.colorScheme.onSurface
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant

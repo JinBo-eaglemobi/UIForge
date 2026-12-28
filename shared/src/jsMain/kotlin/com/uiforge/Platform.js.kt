@@ -1,5 +1,7 @@
 package com.uiforge
 
+import com.uiforge.utils.AppLogger
+
 class JsPlatform : Platform {
     override val name: String = "Web with Kotlin/JS"
     override fun openInBrowser(url: String): Boolean {
@@ -8,17 +10,17 @@ class JsPlatform : Platform {
 
     override fun openInFileExplorer(path: String) {
         // Not supported in browser
-        println("Open in file explorer not supported in JS: $path")
+        AppLogger.w("JsPlatform", "JS 平台不支持打开文件管理器: $path")
     }
 
     override fun openCredentialStore() {
         // 浏览器环境无系统凭据库概念，空实现
-        println("Open credential store not supported in JS")
+        AppLogger.w("JsPlatform", "JS 平台不支持打开凭据存储")
     }
 
     override fun applyUpdateAndRestart(tempFilePath: String) {
         // JS 平台不支持本地静默更新
-        println("Update not supported on JS platform: $tempFilePath")
+        AppLogger.w("JsPlatform", "JS 平台不支持应用内自更新重启: $tempFilePath")
     }
 }
 

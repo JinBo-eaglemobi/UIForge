@@ -1489,7 +1489,7 @@ $depArrayItems
                     projectUrl = projectUrl
                 )
             } else {
-                AppLogger.i(TAG, "⚠️ 包详情请求失败, 响应码: ${connection.responseCode}")
+                AppLogger.w(TAG, "⚠️ 包详情请求失败, 响应码: ${connection.responseCode}")
                 null
             }
         } catch (e: Exception) {
@@ -1521,7 +1521,7 @@ $depArrayItems
 
                 repoMatch ?: sourceMatch ?: homeMatch
             } else {
-                AppLogger.i(TAG, "⚠️ URL 请求失败, 响应码: ${connection.responseCode}")
+                AppLogger.w(TAG, "⚠️ URL 请求失败, 响应码: ${connection.responseCode}")
                 null
             }
         } catch (e: Exception) {
@@ -1546,7 +1546,7 @@ $depArrayItems
                 val response = json.decodeFromString<com.uiforge.model.app.TopPipPackagesResponse>(responseText)
                 response.rows.map { it.project }
             } else {
-                AppLogger.i(TAG, "⚠️ 排行榜拉取失败, 响应码: ${connection.responseCode}")
+                AppLogger.w(TAG, "⚠️ 排行榜拉取失败, 响应码: ${connection.responseCode}")
                 emptyList()
             }
         } catch (e: Exception) {

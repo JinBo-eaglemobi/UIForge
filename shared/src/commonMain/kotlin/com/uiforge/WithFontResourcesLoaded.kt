@@ -3,6 +3,7 @@ package com.uiforge
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.toFontFamily
+import com.uiforge.utils.AppLogger
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.FontResource
 
@@ -38,7 +39,7 @@ fun WithFontResourcesLoaded(
             fontFamilyResolver.preload(font.toFontFamily())
         } catch (e: Throwable) {
             // 异常防御：若字体加载异常，捕获并打印，确保兜底降级至系统默认字体
-            println("WithFontResourcesLoaded: 字体预加载失败，自动降级系统默认字体: ${e.message}")
+            AppLogger.w("WithFontResourcesLoaded", "字体预加载失败，自动降级系统默认字体: ${e.message}", e)
         } finally {
             fontLoaded = true
         }

@@ -74,6 +74,7 @@ class PromptManager(
      * 按需获取指定枚举键的提示词内容（外部本地优先 -> 内置资源兜底 -> 内存缓存）
      */
     suspend fun getPrompt(key: PromptKey): String {
+        AppLogger.d(TAG, "[获取提示词] 加载提示词模板: key=${key.name}, file=${key.fileName}")
         return resourceLoader.syncBuiltinText(PROMPTS_DIR, key.fileName)
     }
 
@@ -88,6 +89,7 @@ class PromptManager(
      * 保存用户定制的提示词到外部本地文件并即时更新缓存
      */
     suspend fun savePrompt(key: PromptKey, content: String): Boolean {
+        AppLogger.d(TAG, "[保存提示词] 保存用户定制提示词: key=${key.name}, len=${content.length}")
         return resourceLoader.saveExternalText(PROMPTS_DIR, key.fileName, content)
     }
 
@@ -95,6 +97,7 @@ class PromptManager(
      * 重置提示词，删除外部定制文件并回滚出厂
      */
     suspend fun resetPrompt(key: PromptKey): Boolean {
+        AppLogger.d(TAG, "[重置提示词] 恢复出厂提示词: key=${key.name}")
         return resourceLoader.deleteExternalText(PROMPTS_DIR, key.fileName)
     }
 
@@ -172,6 +175,7 @@ class PromptManager(
      * 启动时自检并同步 Agent 人设（自动同步未定制的内置更新，同时保护用户手动定制版本）
      */
     suspend fun ensurePromptsSyncedToCache() {
+        AppLogger.d(TAG, "[同步提示词] 自检同步核心提示词出厂预设至本地缓存")
         val agentPromptRel = "$PROMPTS_DIR/${PromptKey.UI_STUDIO_AGENT_PROMPT.fileName}"
         try {
             resourceLoader.syncBuiltinText(PROMPTS_DIR, PromptKey.UI_STUDIO_AGENT_PROMPT.fileName)
@@ -202,6 +206,7 @@ class PromptManager(
          * 保存用户定制的 UI Studio 智能设计助理 Agent 系统提示词到全局外部缓存 (~/.uiforge/prompts/ui_studio_agent_prompt.md)
          */
         suspend fun saveUiStudioAgentPrompt(newPrompt: String, storage: LocalFileStorage = LocalFileStorage()): Boolean {
+            AppLogger.d("PromptManager", "[保存Agent人设] 保存 UI Studio Agent 提示词: len=${newPrompt.length}")
             return try {
                 val loader = ExternalResourceLoader(storage)
                 loader.saveExternalText(PROMPTS_DIR, AGENT_PROMPT_FILE, newPrompt)
@@ -215,6 +220,7 @@ class PromptManager(
          * 重置 UI Studio 智能设计助理 Agent 系统提示词为出厂预设
          */
         suspend fun resetUiStudioAgentPrompt(storage: LocalFileStorage = LocalFileStorage()): Boolean {
+            AppLogger.d("PromptManager", "[重置Agent人设] 重置 UI Studio Agent 提示词为出厂预设")
             return try {
                 val loader = ExternalResourceLoader(storage)
                 loader.deleteExternalText(PROMPTS_DIR, AGENT_PROMPT_FILE)

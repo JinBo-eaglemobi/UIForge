@@ -3,6 +3,7 @@ package com.uiforge.ui.uistudio.delegate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import com.uiforge.data.TemplateFile
 import com.uiforge.data.repository.TemplateRepository
@@ -10,10 +11,13 @@ import com.uiforge.getCurrentTimeMillis
 import com.uiforge.getPlatform
 import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.model.app.BackgroundTaskCategory
+import com.uiforge.model.ui.BlockProperties
+import com.uiforge.model.ui.ImageScaleMode
 import com.uiforge.model.ui.SerialRect
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.service.LocalMattingService
+import com.uiforge.service.studio.AssetRecycleBinService
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioLeftBottomTab
 import com.uiforge.ui.uistudio.UIStudioState
@@ -24,6 +28,7 @@ import com.uiforge.ui.uistudio.component.SYSTEM_VIEWS_FOLDER_ID
 import com.uiforge.ui.uistudio.model.AssetAtlasExportMode
 import com.uiforge.ui.uistudio.model.AssetHashRemapper
 import com.uiforge.ui.uistudio.model.AssetHashRevalidateResult
+import com.uiforge.ui.uistudio.model.AssetRecycleEntry
 import com.uiforge.ui.uistudio.model.UIAssetFolder
 import com.uiforge.ui.uistudio.model.UIAssetItem
 import com.uiforge.ui.uistudio.model.UIAssetLibrary
@@ -44,9 +49,11 @@ import com.uiforge.utils.copyLocalFile
 import com.uiforge.utils.isSupportedImageFile
 import com.uiforge.utils.listFilesRecursively
 import com.uiforge.utils.readLocalFileBytes
+import com.uiforge.utils.scaleImage
 import com.uiforge.utils.toShortHash
 import com.uiforge.utils.updateBlockInList
 import org.jetbrains.skia.Image
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
@@ -84,9 +91,14 @@ class AssetLibraryDelegate(
      * 账本就绪后顺带在后台重校验素材哈希一致性，纠偏外部改写文件导致的账本失配与页面悬挂引用。
      */
     fun loadAssetLibrary(projectId: String) {
+        AppLogger.d("AssetLibrary", "[加载素材库] 开始加载工程素材库: projectId=$projectId")
         scope.launch(Dispatchers.Default) {
             loadAssetLibraryFromDisk(projectId)
             revalidateAssetHashes("load")
+            val sanitized = projectId.trim().replace(" ", "_")
+            runCatching {
+                AssetRecycleBinService.cleanupExpired(sanitized)
+            }
         }
     }
 
@@ -94,6 +106,7 @@ class AssetLibraryDelegate(
      * 挂起实时从磁盘读取 asset_library.json 并执行自愈扫描，确保导出时获取最新素材清单而非内存缓存。
      */
     suspend fun loadAssetLibraryFromDisk(projectId: String): UIAssetLibrary {
+        AppLogger.d("AssetLibrary", "[磁盘重读] 挂起从磁盘加载素材库: projectId=$projectId")
         val sanitized = projectId.trim().replace(" ", "_")
         val path = "templates/$sanitized/asset_library.json"
         var loadedLib: UIAssetLibrary? = null
@@ -439,6 +452,7 @@ class AssetLibraryDelegate(
      * @param focusAssetPath 可选：刷新完成后需自动聚焦并高亮选中的素材相对路径
      */
     fun refreshAssetLibrary(focusAssetPath: String? = null) {
+        AppLogger.d("AssetLibrary", "[刷新素材库] 手动触发刷新: focusAssetPath=$focusAssetPath, isRefreshing=${state.isRefreshingAssetLibrary}")
         if (state.isRefreshingAssetLibrary) return
         val proj = state.project ?: return
         val sanitized = proj.projectId.trim().replace(" ", "_")
@@ -564,6 +578,7 @@ class AssetLibraryDelegate(
      * 将当前素材库状态持久化保存至本地磁盘 templates/{proj}/asset_library.json（异步非阻塞）。
      */
     fun saveAssetLibrary() {
+        AppLogger.d("AssetLibrary", "[保存素材库] 请求异步持久化: itemsCount=${state.assetLibrary.items.size}, foldersCount=${state.assetLibrary.folders.size}")
         val currentLib = state.assetLibrary
         scope.launch(Dispatchers.Default) {
             flushAssetLibraryDiskSync(currentLib)
@@ -593,6 +608,7 @@ class AssetLibraryDelegate(
      * 在素材库中创建新的分类文件夹（统一委托至公用服务 StudioAssetManagerService.createFolder）。
      */
     fun createAssetFolder(name: String, parentFolderId: String? = state.selectedFolderId) {
+        AppLogger.d("AssetLibrary", "[新建文件夹] 创建素材分类文件夹: name=$name, parentFolderId=$parentFolderId")
         if (name.isBlank()) return
         val proj = state.project?.projectId ?: "default"
         scope.launch {
@@ -619,6 +635,7 @@ class AssetLibraryDelegate(
      * 批量将多个素材移动至指定文件夹（targetFolderId 为 null 时移至根目录）。
      */
     fun moveAssetsToFolder(assetHashes: Set<String>, targetFolderId: String?, repo: TemplateRepository) {
+        AppLogger.d("AssetLibrary", "[移动素材] 批量移动素材至文件夹: count=${assetHashes.size}, targetFolderId=$targetFolderId")
         if (assetHashes.isEmpty()) return
         val proj = state.project?.projectId ?: "default"
         scope.launch {
@@ -811,6 +828,7 @@ class AssetLibraryDelegate(
      * 批量彻底删除选中的多个素材并清理磁盘物理文件，遵循二次确认即时物理落盘通用契约。
      */
     fun deleteAssets(targetHashes: Set<String>) {
+        AppLogger.d("AssetLibrary", "[删除素材] 批量彻底删除素材: count=${targetHashes.size}, hashes=$targetHashes")
         if (targetHashes.isEmpty()) return
         val targets = state.assetLibrary.items.filter { it.hash in targetHashes }
         if (targets.isEmpty()) return
@@ -938,6 +956,7 @@ class AssetLibraryDelegate(
      * @param targetFolderId 入库目标文件夹（默认当前选中的素材文件夹）
      */
     fun importExternalPaths(paths: List<String>, targetFolderId: String? = state.selectedFolderId) {
+        AppLogger.d("AssetLibrary", "[导入外部素材] 批量扫描并导入: count=${paths.size}, targetFolderId=$targetFolderId")
         val proj = state.project ?: run {
             Toast.show("尚未打开任何工程，无法导入素材", ToastType.ERROR)
             return
@@ -1138,6 +1157,7 @@ class AssetLibraryDelegate(
      * 跳过 = 放弃冲突文件。
      */
     fun resolveImportConflicts(strategy: ImportConflictStrategy) {
+        AppLogger.d("AssetLibrary", "[解决导入冲突] 处理冲突策略: strategy=$strategy, conflictsCount=${state.importConflictState?.conflicts?.size ?: 0}")
         val conflict = state.importConflictState ?: return
         state = state.copy(importConflictState = null)
         val taskId = "asset_import_ext"
@@ -1319,6 +1339,7 @@ class AssetLibraryDelegate(
     }
 
     fun commitRenameFolder(folderId: String, newName: String) {
+        AppLogger.d("AssetLibrary", "[重命名文件夹] 确认重命名: folderId=$folderId, newName=$newName")
         if (newName.isBlank()) return
         val proj = state.project?.projectId ?: "default"
         scope.launch {
@@ -1342,6 +1363,7 @@ class AssetLibraryDelegate(
     }
 
     suspend fun commitRenameAsset(assetHash: String, newName: String): Boolean {
+        AppLogger.d("AssetLibrary", "[重命名素材] 确认重命名: assetHash=$assetHash, newName=$newName")
         val proj = state.project?.projectId ?: "default"
         return com.uiforge.service.studio.StudioAssetManagerService.renameAsset(
             projectName = proj,
@@ -1410,6 +1432,7 @@ class AssetLibraryDelegate(
         logicalY: Float? = null,
         repo: TemplateRepository
     ) {
+        AppLogger.d("AssetLibrary", "[置入画布] 添加素材至当前画布: name=${asset.name}, hash=${asset.hash}, logicalX=$logicalX, logicalY=$logicalY")
         val view = state.currentView ?: run {
             Toast.show("当前没有处于活跃的视图界面，请先选择或新建视图", ToastType.INFO)
             return
@@ -1767,5 +1790,256 @@ class AssetLibraryDelegate(
             )
         )
         saveAssetLibrary()
+    }
+
+    /**
+     * 递归检索指定图元 ID 节点。
+     */
+    private fun findBlockRecursive(blocks: List<UIStudioBlock>, targetId: String): UIStudioBlock? {
+        for (b in blocks) {
+            if (b.id == targetId) return b
+            val found = findBlockRecursive(b.children, targetId)
+            if (found != null) return found
+        }
+        return null
+    }
+
+    /**
+     * 递归更新指定图元 ID 节点。
+     */
+    private fun updateBlockRecursive(
+        blocks: List<UIStudioBlock>,
+        targetId: String,
+        transform: (UIStudioBlock) -> UIStudioBlock
+    ): List<UIStudioBlock> {
+        return blocks.map { b ->
+            if (b.id == targetId) {
+                transform(b)
+            } else if (b.children.isNotEmpty()) {
+                b.copy(children = updateBlockRecursive(b.children, targetId, transform))
+            } else {
+                b
+            }
+        }
+    }
+
+    /**
+     * 针对组件绑定的超大图片素材执行一键等比 Cover 缩放以贴合图元边界，
+     * 原图自动备份至项目回收站，且强行锁定素材 Hash 不变。
+     */
+    fun resizeOversizedImageForBlock(pageId: String, blockId: String) {
+        val project = state.project ?: return
+        val page = project.studioPages.find { it.id == pageId } ?: return
+        val block = findBlockRecursive(page.blocks, blockId) ?: return
+        val asset = block.url?.let { h -> state.assetLibrary.items.firstOrNull { it.hash == h } }
+        if (asset == null) {
+            Toast.show("未找到关联素材资产", ToastType.WARNING)
+            return
+        }
+
+        val blockW = block.bounds.width
+        val blockH = block.bounds.height
+        val scale = maxOf(blockW / asset.width.toFloat(), blockH / asset.height.toFloat())
+        if (blockW <= 0f || blockH <= 0f || asset.width <= 0 || asset.height <= 0 || scale >= 1f) {
+            Toast.show("当前原图已贴合或小于组件尺寸，无需缩放", ToastType.INFO)
+            return
+        }
+        val targetW = (asset.width * scale).roundToInt().coerceAtLeast(1)
+        val targetH = (asset.height * scale).roundToInt().coerceAtLeast(1)
+
+        val projId = project.projectId.trim().replace(" ", "_")
+
+        scope.launch(Dispatchers.Default) {
+            val srcFile = TemplateFile(asset.relativePath)
+            if (!srcFile.exists()) {
+                withContext(Dispatchers.Main) {
+                    Toast.show("原图文件不存在: ${asset.relativePath}", ToastType.ERROR)
+                }
+                return@launch
+            }
+            val originalBytes = srcFile.readBytes()
+            if (originalBytes == null || originalBytes.isEmpty()) {
+                withContext(Dispatchers.Main) {
+                    Toast.show("读取原图文件失败", ToastType.ERROR)
+                }
+                return@launch
+            }
+
+            val isPng = !asset.relativePath.endsWith(".jpg", ignoreCase = true) &&
+                        !asset.relativePath.endsWith(".jpeg", ignoreCase = true)
+            val scaledBytes = scaleImage(originalBytes, targetW, targetH, isPng)
+            if (scaledBytes == null) {
+                withContext(Dispatchers.Main) {
+                    Toast.show("缩放图片处理失败", ToastType.ERROR)
+                }
+                return@launch
+            }
+
+            AssetRecycleBinService.backupBeforeReplace(
+                projectName = projId,
+                item = asset,
+                originalBytes = originalBytes,
+                newWidth = targetW,
+                newHeight = targetH,
+                reason = "超限一键等比缩放 (${asset.width}×${asset.height} → ${targetW}×${targetH})"
+            )
+
+            srcFile.writeBytes(scaledBytes)
+
+            withContext(Dispatchers.Main) {
+                val currentProject = state.project ?: return@withContext
+                val currentLib = state.assetLibrary
+                val updatedItems = currentLib.items.map { item ->
+                    if (item.hash == asset.hash) {
+                        item.copy(
+                            width = targetW,
+                            height = targetH,
+                            updatedAt = getCurrentTimeMillis(),
+                            hashLocked = true
+                        )
+                    } else {
+                        item
+                    }
+                }
+
+                var newDirtyPages = state.dirtyPageIds
+                var updatedPages = currentProject.studioPages
+                if (block.properties is BlockProperties.ImageProperties && block.properties.scaleMode == ImageScaleMode.NINE_PATCH) {
+                    val oldNine = block.properties.ninePatchConfig
+                    val newNine = oldNine.copy(
+                        left = (oldNine.left * scale).roundToInt().coerceAtLeast(0),
+                        top = (oldNine.top * scale).roundToInt().coerceAtLeast(0),
+                        right = (oldNine.right * scale).roundToInt().coerceAtLeast(0),
+                        bottom = (oldNine.bottom * scale).roundToInt().coerceAtLeast(0)
+                    )
+                    val updatedBlock = block.copy(
+                        properties = block.properties.copy(ninePatchConfig = newNine)
+                    )
+                    updatedPages = updatedPages.map { p ->
+                        if (p.id == pageId) {
+                            p.copy(blocks = updateBlockRecursive(p.blocks, blockId) { updatedBlock })
+                        } else {
+                            p
+                        }
+                    }
+                    newDirtyPages = newDirtyPages + pageId
+                }
+
+                val newEntries = if (state.showAssetRecycleBinDialog) {
+                    AssetRecycleBinService.listEntries(projId)
+                } else {
+                    state.assetRecycleEntries
+                }
+
+                state = state.copy(
+                    project = currentProject.copy(studioPages = updatedPages),
+                    dirtyPageIds = newDirtyPages,
+                    assetLibrary = currentLib.copy(items = updatedItems),
+                    assetRecycleEntries = newEntries
+                )
+
+                saveAssetLibrary()
+                Toast.show(
+                    "已等比缩放 ${asset.name}：${asset.width}×${asset.height} → ${targetW}×${targetH}（原图已移入回收站，Hash 未变）",
+                    ToastType.SUCCESS
+                )
+            }
+        }
+    }
+
+    /**
+     * 打开素材回收站弹窗并拉取历史备份清单。
+     */
+    fun openRecycleBinDialog() {
+        val proj = state.project ?: return
+        val sanitized = proj.projectId.trim().replace(" ", "_")
+        state = state.copy(showAssetRecycleBinDialog = true)
+        scope.launch(Dispatchers.Default) {
+            val entries = AssetRecycleBinService.listEntries(sanitized)
+            withContext(Dispatchers.Main) {
+                state = state.copy(assetRecycleEntries = entries)
+            }
+        }
+    }
+
+    /**
+     * 关闭素材回收站弹窗。
+     */
+    fun closeRecycleBinDialog() {
+        state = state.copy(showAssetRecycleBinDialog = false)
+    }
+
+    /**
+     * 从回收站还原指定备份条目。
+     */
+    fun restoreRecycleEntry(entryId: String) {
+        val proj = state.project ?: return
+        val sanitized = proj.projectId.trim().replace(" ", "_")
+        scope.launch(Dispatchers.Default) {
+            val entry = AssetRecycleBinService.restoreEntry(sanitized, entryId)
+            if (entry != null) {
+                val currentLib = state.assetLibrary
+                val updatedItems = currentLib.items.map { item ->
+                    if (item.hash == entry.assetHash) {
+                        item.copy(
+                            width = entry.originalWidth,
+                            height = entry.originalHeight,
+                            updatedAt = getCurrentTimeMillis()
+                        )
+                    } else {
+                        item
+                    }
+                }
+                val entries = AssetRecycleBinService.listEntries(sanitized)
+                withContext(Dispatchers.Main) {
+                    state = state.copy(
+                        assetLibrary = currentLib.copy(items = updatedItems),
+                        assetRecycleEntries = entries
+                    )
+                    saveAssetLibrary()
+                    Toast.show("已成功还原素材 ${entry.displayName}", ToastType.SUCCESS)
+                }
+            } else {
+                withContext(Dispatchers.Main) {
+                    Toast.show("还原素材失败", ToastType.ERROR)
+                }
+            }
+        }
+    }
+
+    /**
+     * 彻底删除回收站中的指定条目备份文件及记录。
+     */
+    fun deleteRecycleEntry(entryId: String) {
+        val proj = state.project ?: return
+        val sanitized = proj.projectId.trim().replace(" ", "_")
+        scope.launch(Dispatchers.Default) {
+            val success = AssetRecycleBinService.deleteEntry(sanitized, entryId)
+            val entries = AssetRecycleBinService.listEntries(sanitized)
+            withContext(Dispatchers.Main) {
+                state = state.copy(assetRecycleEntries = entries)
+                if (success) {
+                    Toast.show("已彻底删除该备份记录", ToastType.SUCCESS)
+                } else {
+                    Toast.show("删除失败", ToastType.ERROR)
+                }
+            }
+        }
+    }
+
+    /**
+     * 清空回收站中全部备份。
+     */
+    fun clearRecycleBin() {
+        val proj = state.project ?: return
+        val sanitized = proj.projectId.trim().replace(" ", "_")
+        scope.launch(Dispatchers.Default) {
+            val count = AssetRecycleBinService.clearAll(sanitized)
+            val entries = AssetRecycleBinService.listEntries(sanitized)
+            withContext(Dispatchers.Main) {
+                state = state.copy(assetRecycleEntries = entries)
+                Toast.show("已清空回收站（共清理 $count 项）", ToastType.SUCCESS)
+            }
+        }
     }
 }

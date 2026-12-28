@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import com.uiforge.event.LogEvent
+import com.uiforge.manager.ConfigManager
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -36,16 +37,39 @@ object AppLogger {
     private val _activeLogTab = MutableStateFlow(LogFilterType.ALL)
     val activeLogTab: StateFlow<LogFilterType> = _activeLogTab.asStateFlow()
 
+    private const val KEY_LOG_VIEWER_ACTIVE_TAB = "LOG_VIEWER_ACTIVE_TAB"
+    private val configManager by lazy { ConfigManager() }
+    private var hasLoadedPersistedLogTab = false
+
+    suspend fun ensureActiveLogTabLoaded() {
+        if (hasLoadedPersistedLogTab) return
+        runCatching {
+            val saved = configManager.loadKey(KEY_LOG_VIEWER_ACTIVE_TAB)
+            if (saved != null) {
+                val matched = LogFilterType.entries.firstOrNull { it.name == saved }
+                if (matched != null) {
+                    _activeLogTab.value = matched
+                }
+            }
+        }
+        hasLoadedPersistedLogTab = true
+    }
+
     fun showStatus(msg: String) {
         _statusMessage.value = msg
     }
 
     fun setActiveLogTab(tab: LogFilterType) {
         _activeLogTab.value = tab
+        loggerScope.launch {
+            runCatching {
+                configManager.saveKey(KEY_LOG_VIEWER_ACTIVE_TAB, tab.name)
+            }
+        }
     }
 
-    fun openLogViewer(tab: LogFilterType = LogFilterType.ALL) {
-        _activeLogTab.value = tab
+    fun openLogViewer(tab: LogFilterType = _activeLogTab.value) {
+        setActiveLogTab(tab)
         _showLogViewer.value = true
     }
 

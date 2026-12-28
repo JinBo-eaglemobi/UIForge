@@ -38,12 +38,12 @@ class AppLoggerWrapper(private val loggerName: String) : MarkerIgnoringBase() {
 
     override fun isWarnEnabled(): Boolean = true
     override fun warn(msg: String?) {
-        if (msg != null) AppLogger.i(loggerName, "WARN: $msg")
+        if (msg != null) AppLogger.w(loggerName, msg)
     }
-    override fun warn(format: String?, arg: Any?) = AppLogger.i(loggerName, "WARN: ${formatMessage(format, arg)}")
-    override fun warn(format: String?, arg1: Any?, arg2: Any?) = AppLogger.i(loggerName, "WARN: ${formatMessage(format, arg1, arg2)}")
-    override fun warn(format: String?, vararg arguments: Any?) = AppLogger.i(loggerName, "WARN: ${formatMessage(format, *arguments)}")
-    override fun warn(msg: String?, t: Throwable?) = AppLogger.i(loggerName, "WARN: $msg", t)
+    override fun warn(format: String?, arg: Any?) = AppLogger.w(loggerName, formatMessage(format, arg))
+    override fun warn(format: String?, arg1: Any?, arg2: Any?) = AppLogger.w(loggerName, formatMessage(format, arg1, arg2))
+    override fun warn(format: String?, vararg arguments: Any?) = AppLogger.w(loggerName, formatMessage(format, *arguments))
+    override fun warn(msg: String?, t: Throwable?) = AppLogger.w(loggerName, msg ?: "", t)
 
     override fun isErrorEnabled(): Boolean = true
     override fun error(msg: String?) {
