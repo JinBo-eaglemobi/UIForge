@@ -1,5 +1,6 @@
 package com.uiforge.ui.uistudio.utils
 
+import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIPageExtensionType
 import com.uiforge.model.ui.UIStudioBlock
@@ -8,6 +9,7 @@ import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.service.game.GameUiLayoutSerializer
 import com.uiforge.service.game.GameUiLayoutValidator
 import com.uiforge.state.ui.ProjectState
+import com.uiforge.ui.uistudio.model.UIAssetItem
 import com.uiforge.ui.uistudio.model.UIAssetLibrary
 import com.uiforge.ui.uistudio.model.UIStudioDataError
 import com.uiforge.ui.uistudio.model.UIStudioDataErrorType
@@ -17,6 +19,104 @@ import com.uiforge.ui.uistudio.model.UIStudioDataErrorType
  * 纯内存无损检测，用于在界面常驻提示任何异常数据状态。
  */
 object StudioDataDiagnostics {
+
+    /**
+     * 素材在工程视图中的单次几何引用上下文记录。
+     */
+    data class AssetRefBounds(val pageId: String, val blockId: String, val width: Float, val height: Float)
+
+    private val VARIANT_SUFFIX_REGEX = Regex("(_t|_v\\d+|_\\d{4,})$", RegexOption.IGNORE_CASE)
+
+    private val UIAssetItem.id: String get() = hash
+
+    /**
+     * 在 LIST 模板页中递归解析槽位图元。
+     * 若 templatePage == null 返回 null；
+     * 递归先找 id.equals("icon", ignoreCase = true) 且 bounds.width > 0f && bounds.height > 0f 的图元，
+     * 否则找首个 type == UIBlockType.LOADER || type == UIBlockType.IMAGE 且 bounds.width > 0f && bounds.height > 0f 的图元。
+     */
+    private fun findListItemIconSlot(templatePage: UIStudioPage?): UIStudioBlock? {
+        if (templatePage == null) return null
+        fun findInBlocks(blocks: List<UIStudioBlock>, predicate: (UIStudioBlock) -> Boolean): UIStudioBlock? {
+            for (block in blocks) {
+                if (predicate(block)) return block
+                val found = findInBlocks(block.children, predicate)
+                if (found != null) return found
+            }
+            return null
+        }
+        return findInBlocks(templatePage.blocks) { block ->
+            block.id.equals("icon", ignoreCase = true) && block.bounds.width > 0f && block.bounds.height > 0f
+        } ?: findInBlocks(templatePage.blocks) { block ->
+            (block.type == UIBlockType.LOADER || block.type == UIBlockType.IMAGE) && block.bounds.width > 0f && block.bounds.height > 0f
+        }
+    }
+
+    /**
+     * 收集工程中所有视图与 LIST 列表数据对素材的引用及尺寸约束。
+     */
+    fun collectAssetReferences(project: ProjectState): Map<String, List<AssetRefBounds>> {
+        val pages = project.studioPages
+        val pagesById = pages.associateBy { it.id }
+        val result = mutableMapOf<String, MutableList<AssetRefBounds>>()
+
+        fun scan(block: UIStudioBlock, page: UIStudioPage) {
+            if (block.type != UIBlockType.LIST && !block.url.isNullOrBlank()) {
+                result.getOrPut(block.url) { mutableListOf() }.add(
+                    AssetRefBounds(page.id, block.id, block.bounds.width, block.bounds.height)
+                )
+            } else if (block.type == UIBlockType.LIST && block.properties is BlockProperties.ListProperties) {
+                val listProps = block.properties
+                for (item in listProps.listItems) {
+                    val templatePageId = item.url.takeIf { it.isNotBlank() } ?: listProps.defaultItem
+                    val templatePage = pagesById[templatePageId]
+                    val slotBlock = findListItemIconSlot(templatePage)
+                    val slotW = slotBlock?.bounds?.width ?: 0f
+                    val slotH = slotBlock?.bounds?.height ?: 0f
+                    if (item.icon.isNotBlank()) {
+                        result.getOrPut(item.icon) { mutableListOf() }.add(
+                            AssetRefBounds(page.id, block.id, slotW, slotH)
+                        )
+                    }
+                    if (item.selectedIcon.isNotBlank()) {
+                        result.getOrPut(item.selectedIcon) { mutableListOf() }.add(
+                            AssetRefBounds(page.id, block.id, slotW, slotH)
+                        )
+                    }
+                }
+            }
+
+            for (child in block.children) {
+                scan(child, page)
+            }
+        }
+
+        for (page in pages) {
+            for (block in page.blocks) {
+                scan(block, page)
+            }
+        }
+        return result
+    }
+
+    /**
+     * 查询指定素材在工程所有引用处的最大显示尺寸。
+     */
+    fun findMaxReferencedSizeForAsset(project: ProjectState, assetHash: String): Pair<Float, Float>? {
+        val refs = collectAssetReferences(project)[assetHash]?.filter { it.width > 0f && it.height > 0f }
+        if (refs.isNullOrEmpty()) return null
+        return Pair(refs.maxOf { it.width }, refs.maxOf { it.height })
+    }
+
+    private fun normalizeAssetStem(name: String): String {
+        var stem = name.substringBeforeLast('.').lowercase()
+        while (true) {
+            val next = stem.replace(VARIANT_SUFFIX_REGEX, "")
+            if (next == stem) break
+            stem = next
+        }
+        return stem
+    }
 
     /**
      * 对工程全部页面的图元引用关系与结构做深度扫描诊断。
@@ -31,6 +131,8 @@ object StudioDataDiagnostics {
         val pages = project.studioPages
         val pagesById = pages.associateBy { it.id }
         val assetsByHash = assetLibrary?.items?.associateBy { it.hash }.orEmpty()
+        val allRefs = collectAssetReferences(project)
+        val referencedHashes = allRefs.keys
         val errors = mutableListOf<UIStudioDataError>()
 
         fun scanBlock(block: UIStudioBlock, page: UIStudioPage, parentPath: String) {
@@ -96,9 +198,9 @@ object StudioDataDiagnostics {
                 }
             }
 
-            // 3. 图片原图真实尺寸超限检测（任一边超过组件自身尺寸的 1.5 倍 / +50%；不豁免九宫格/平铺）
+            // 3. 非 LIST 图元原图真实尺寸超限检测（任一边超过组件自身尺寸的 1.5 倍 / +50%；不豁免九宫格/平铺）
             if (
-                (block.type == UIBlockType.IMAGE || block.type == UIBlockType.LOADER) &&
+                block.type != UIBlockType.LIST &&
                 !block.url.isNullOrBlank() &&
                 UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING.name !in page.ignoredDiagnosticTypes
             ) {
@@ -109,6 +211,13 @@ object StudioDataDiagnostics {
                     val maxAllowedW = blockW * 1.5f
                     val maxAllowedH = blockH * 1.5f
                     if (asset.width > maxAllowedW || asset.height > maxAllowedH) {
+                        val refs = allRefs[block.url].orEmpty()
+                        val multiRefHint = if (refs.size > 1) {
+                            val validRefs = refs.filter { it.width > 0f && it.height > 0f }
+                            val maxW = validRefs.maxOfOrNull { it.width } ?: blockW
+                            val maxH = validRefs.maxOfOrNull { it.height } ?: blockH
+                            "（全工程共 ${refs.size} 处引用，一键缩放将按最大尺寸 ${maxW.toInt()}×${maxH.toInt()} 处理）"
+                        } else ""
                         errors.add(
                             UIStudioDataError(
                                 pageId = page.id,
@@ -117,9 +226,61 @@ object StudioDataDiagnostics {
                                 blockName = block.id,
                                 targetPageId = null,
                                 errorType = UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING,
-                                message = "视图「${page.id}」中的图片「$currentPath」（${asset.name}）原始尺寸 (${asset.width}×${asset.height}) 超过组件自身尺寸 (${blockW.toInt()}×${blockH.toInt()}) 的 1.5 倍（阈值 ${maxAllowedW.toInt()}×${maxAllowedH.toInt()}）"
+                                message = "视图「${page.id}」中的图片「$currentPath」（${asset.name}）原始尺寸 (${asset.width}×${asset.height}) 超过组件自身尺寸 (${blockW.toInt()}×${blockH.toInt()}) 的 1.5 倍（阈值 ${maxAllowedW.toInt()}×${maxAllowedH.toInt()}）$multiRefHint",
+                                assetHash = block.url
                             )
                         )
+                    }
+                }
+            }
+
+            // 4. LIST.listItems 超限检测
+            if (
+                block.type == UIBlockType.LIST &&
+                block.properties is BlockProperties.ListProperties &&
+                UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING.name !in page.ignoredDiagnosticTypes
+            ) {
+                val listProps = block.properties
+                val checkedHashesInList = mutableSetOf<String>()
+                for (item in listProps.listItems) {
+                    val templatePageId = item.url.takeIf { it.isNotBlank() } ?: listProps.defaultItem
+                    val templatePage = pagesById[templatePageId]
+                    val slotBlock = findListItemIconSlot(templatePage)
+                    val slotW = slotBlock?.bounds?.width ?: 0f
+                    val slotH = slotBlock?.bounds?.height ?: 0f
+
+                    val icons = listOfNotNull(
+                        item.icon.takeIf { it.isNotBlank() },
+                        item.selectedIcon.takeIf { it.isNotBlank() }
+                    )
+                    for (hash in icons) {
+                        if (!checkedHashesInList.add(hash)) continue
+                        val asset = assetsByHash[hash]
+                        if (asset != null && slotW > 0f && slotH > 0f) {
+                            val maxAllowedW = slotW * 1.5f
+                            val maxAllowedH = slotH * 1.5f
+                            if (asset.width > maxAllowedW || asset.height > maxAllowedH) {
+                                val refs = allRefs[hash].orEmpty()
+                                val multiRefHint = if (refs.size > 1) {
+                                    val validRefs = refs.filter { it.width > 0f && it.height > 0f }
+                                    val maxW = validRefs.maxOfOrNull { it.width } ?: slotW
+                                    val maxH = validRefs.maxOfOrNull { it.height } ?: slotH
+                                    "（全工程共 ${refs.size} 处引用，一键缩放将按最大尺寸 ${maxW.toInt()}×${maxH.toInt()} 处理）"
+                                } else ""
+                                errors.add(
+                                    UIStudioDataError(
+                                        pageId = page.id,
+                                        pageName = page.id,
+                                        blockId = block.id,
+                                        blockName = block.id,
+                                        targetPageId = null,
+                                        errorType = UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING,
+                                        message = "视图「${page.id}」中的 LIST「$currentPath」的列表数据引用（${asset.name}）原始尺寸 (${asset.width}×${asset.height}) 超过模板「${templatePageId}」槽位尺寸 (${slotW.toInt()}×${slotH.toInt()}) 的 1.5 倍（阈值 ${maxAllowedW.toInt()}×${maxAllowedH.toInt()}）$multiRefHint",
+                                        assetHash = hash
+                                    )
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -182,6 +343,59 @@ object StudioDataDiagnostics {
                         message = "视图「${page.id}」${issue.format()}"
                     )
                 )
+            }
+        }
+
+        // 4. 工程级素材库审计
+        if (assetLibrary != null && assetLibrary.items.isNotEmpty()) {
+            val hostPageId = pages.firstOrNull()?.id.orEmpty()
+
+            // 未引用素材 UNUSED_ASSET_WARNING
+            if (pages.none { UIStudioDataErrorType.UNUSED_ASSET_WARNING.name in it.ignoredDiagnosticTypes }) {
+                for (item in assetLibrary.items) {
+                    if (item.hash !in referencedHashes) {
+                        errors.add(
+                            UIStudioDataError(
+                                pageId = hostPageId,
+                                pageName = "素材库审计",
+                                blockId = item.id,
+                                blockName = item.name,
+                                targetPageId = null,
+                                errorType = UIStudioDataErrorType.UNUSED_ASSET_WARNING,
+                                assetHash = item.hash,
+                                message = "未引用素材「${item.name}」（${item.width}×${item.height}，${item.relativePath}）未被任何视图图元或 LIST 列表数据引用"
+                            )
+                        )
+                    }
+                }
+            }
+
+            // 同名/同词干多版本冗余素材 DUPLICATE_ASSET_NAME_WARNING
+            if (pages.none { UIStudioDataErrorType.DUPLICATE_ASSET_NAME_WARNING.name in it.ignoredDiagnosticTypes }) {
+                val groups = assetLibrary.items
+                    .groupBy { normalizeAssetStem(it.name) }
+                    .filterKeys { it.isNotBlank() }
+
+                for ((stem, group) in groups) {
+                    if (group.size >= 2) {
+                        val details = group.joinToString("；") { item ->
+                            val refStatus = if (item.hash in referencedHashes) "已引用" else "未引用"
+                            "「${item.name}」（${item.width}×${item.height}，${refStatus}，${item.relativePath}）"
+                        }
+                        errors.add(
+                            UIStudioDataError(
+                                pageId = hostPageId,
+                                pageName = "素材库审计",
+                                blockId = group.first().id,
+                                blockName = stem,
+                                targetPageId = null,
+                                errorType = UIStudioDataErrorType.DUPLICATE_ASSET_NAME_WARNING,
+                                assetHash = group.first().hash,
+                                message = "素材库存在 ${group.size} 个同名/同词干「$stem」多版本素材：$details"
+                            )
+                        )
+                    }
+                }
             }
         }
 

@@ -65,7 +65,7 @@ fun AppMenuItemRow(
         else -> Color.Transparent
     }
 
-    val borderModifier = if (isSelected) {
+    val borderModifier = if (isSelected && !spacing.isCompact) {
         Modifier.border(1.dp, MaterialTheme.colorScheme.selectedBorder, AppShapes.small)
     } else {
         Modifier
@@ -74,7 +74,7 @@ fun AppMenuItemRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = spacing.menuItemMinHeight)
+            .defaultMinSize(minHeight = if (spacing.isCompact) spacing.inspectorFieldHeight else spacing.menuItemMinHeight)
             .clip(AppShapes.small)
             .then(borderModifier)
             .background(backgroundColor)
@@ -84,15 +84,18 @@ fun AppMenuItemRow(
                 enabled = isEnabled,
                 onClick = onClick
             )
-            .padding(horizontal = spacing.medium, vertical = spacing.extraSmall),
+            .padding(
+                horizontal = if (spacing.isCompact) spacing.inspectorFieldPaddingHorizontal else spacing.medium,
+                vertical = if (spacing.isCompact) spacing.inspectorFieldPaddingVertical else spacing.extraSmall
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.small)
+        horizontalArrangement = Arrangement.spacedBy(if (spacing.isCompact) spacing.inspectorControlGap else spacing.small)
     ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(spacing.iconStandardSize),
+                modifier = Modifier.size(if (spacing.isCompact) spacing.inspectorInlineIconSize else spacing.iconStandardSize),
                 tint = iconTint ?: if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = baseAlpha)
             )
         }
@@ -103,8 +106,8 @@ fun AppMenuItemRow(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                style = (if (spacing.isCompact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium).copy(
+                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal
                 ),
                 color = textColor ?: if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = baseAlpha),
                 maxLines = 1,
@@ -142,7 +145,7 @@ fun AppMenuItemRow(
             Icon(
                 imageVector = Icons.Default.Check,
                 contentDescription = "Selected",
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(if (spacing.isCompact) spacing.inspectorInlineIconSize else spacing.iconCompactSize),
                 tint = MaterialTheme.colorScheme.onSurface
             )
         }

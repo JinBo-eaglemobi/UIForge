@@ -56,6 +56,7 @@ object BlockPropertyConverter {
                         strokeColor = fromProps.strokeColor,
                         strokeWidth = fromProps.strokeWidth,
                         letterSpacing = fromProps.letterSpacing,
+                        fontId = fromProps.fontId,
                         singleLine = (fromProps as? BlockProperties.InputProperties)?.singleLine ?: defaultText.singleLine
                     )
                     is BlockProperties.ButtonProperties -> defaultText.copy(
@@ -78,6 +79,7 @@ object BlockPropertyConverter {
                         verticalAlign = fromProps.verticalAlign,
                         strokeColor = fromProps.strokeColor,
                         strokeWidth = fromProps.strokeWidth,
+                        fontId = fromProps.fontId,
                         singleLine = (fromProps as? BlockProperties.TextProperties)?.singleLine ?: defaultInput.singleLine
                     )
                     is BlockProperties.ButtonProperties -> defaultInput.copy(

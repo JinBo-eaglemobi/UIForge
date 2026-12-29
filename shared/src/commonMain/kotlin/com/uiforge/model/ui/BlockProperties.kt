@@ -28,6 +28,8 @@ interface TextStyled {
     val strokeWidth: Float
     /** 字符间距（像素，纯整数） */
     val letterSpacing: Int get() = 0
+    /** 位图字体唯一标识符（空字符串表示使用系统默认矢量字体） */
+    val fontId: String get() = ""
 }
 
 /**
@@ -164,6 +166,7 @@ sealed class BlockProperties {
      * @property isUbb 是否开启 UBB 富文本解析（支持颜色 [color] / 加粗 [b] 等）。
      * @property leading 文本行间距（像素）。
      * @property letterSpacing 字符间距（像素）。
+     * @property fontId 位图字体唯一标识符（空字符串表示使用系统默认矢量字体）。
      * @property underline 是否添加下划线。
      * @property singleLine 是否限制为单行文本。
      */
@@ -181,6 +184,7 @@ sealed class BlockProperties {
         val isUbb: Boolean = false,
         val leading: Int = 4,
         override val letterSpacing: Int = 0,
+        override val fontId: String = "",
         val autoSize: String = "both",
         val underline: Boolean = false,
         val singleLine: Boolean = false,
@@ -200,6 +204,7 @@ sealed class BlockProperties {
      * @property verticalAlign 垂直对齐方式: TOP, CENTER, BOTTOM。
      * @property strokeColor 描边颜色。
      * @property strokeWidth 描边宽度。
+     * @property fontId 位图字体唯一标识符（空字符串表示使用系统默认矢量字体）。
      * @property isPassword 是否为密码隐藏输入模式。
      * @property singleLine 是否限制为单行输入。
      */
@@ -215,6 +220,7 @@ sealed class BlockProperties {
         override val verticalAlign: String = "CENTER",
         override val strokeColor: String = "",
         override val strokeWidth: Float = 0f,
+        override val fontId: String = "",
         val isPassword: Boolean = false,
         val singleLine: Boolean = true,
         override val common: CommonElementProperties = CommonElementProperties()

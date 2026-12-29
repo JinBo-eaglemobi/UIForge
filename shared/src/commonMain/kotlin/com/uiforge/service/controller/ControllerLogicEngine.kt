@@ -271,6 +271,7 @@ object ControllerLogicEngine {
         var colorHex: String? = null
         var text: String? = null
         var icon: String? = null
+        var fontId: String? = null
 
         val controlledBindings = bindings.filter { it.role == ControllerBindingRole.CONTROLLED_BY }
         for (binding in controlledBindings) {
@@ -304,6 +305,9 @@ object ControllerLogicEngine {
             } else if (pLabel == "gearicon" || pLabel.contains("icon")) {
                 val i = parseIcon(rawVal)
                 if (i.isNotBlank()) icon = i
+            } else if (pLabel == "gearfont" || pLabel == "font") {
+                val f = rawVal.trim()
+                if (f.isNotBlank()) fontId = f
             }
         }
 
@@ -316,7 +320,8 @@ object ControllerLogicEngine {
             alpha = alpha,
             colorHex = colorHex,
             text = text,
-            icon = icon
+            icon = icon,
+            fontId = fontId
         )
     }
 
@@ -330,6 +335,7 @@ object ControllerLogicEngine {
         "look", "gearlook" -> "gearLook"
         "color", "gearcolor" -> "gearColor"
         "text", "geartext" -> "gearText"
+        "font", "gearfont" -> "gearFont"
         "icon", "gearicon" -> "gearIcon"
         "animation", "gearanimation" -> "gearAnimation"
         else -> gearType
@@ -516,7 +522,7 @@ object ControllerLogicEngine {
 
     val FLAT_GEAR_KEYS: List<String> = listOf(
         "gearDisplay", "gearXY", "gearSize", "gearLook", "gearColor",
-        "gearText", "gearIcon", "gearAnimation", "gearDisplay2", "gearFontSize"
+        "gearText", "gearIcon", "gearAnimation", "gearDisplay2", "gearFontSize", "gearFont"
     )
 
     /**

@@ -38,7 +38,8 @@ expect object ProjectArchiveService {
         targetZipPath: String,
         includeAiSessions: Boolean,
         appVersion: String = "",
-        onProgress: (ProjectArchiveProgress) -> Unit = {}
+        onProgress: (ProjectArchiveProgress) -> Unit = {},
+        excludedPaths: Set<String> = emptySet()
     ): ProjectArchiveResult
 
     /**

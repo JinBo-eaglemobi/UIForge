@@ -37,6 +37,7 @@ import com.uiforge.ui.uistudio.model.ImportConflictFile
 import com.uiforge.ui.uistudio.model.ImportConflictState
 import com.uiforge.ui.uistudio.model.ImportConflictStrategy
 import com.uiforge.ui.uistudio.model.compareNaturalAssetName
+import com.uiforge.ui.uistudio.utils.StudioDataDiagnostics
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.LocalFileStorage
 import com.uiforge.utils.Toast
@@ -1824,24 +1825,26 @@ class AssetLibraryDelegate(
     }
 
     /**
-     * 针对组件绑定的超大图片素材执行一键等比 Cover 缩放以贴合图元边界，
+     * 针对组件绑定的超大图片素材执行一键等比 Cover 缩放以贴合图元边界（或全工程最大引用尺寸），
      * 原图自动备份至项目回收站，且强行锁定素材 Hash 不变。
      */
-    fun resizeOversizedImageForBlock(pageId: String, blockId: String) {
+    fun resizeOversizedImageForBlock(pageId: String, blockId: String, targetAssetHash: String? = null) {
         val project = state.project ?: return
         val page = project.studioPages.find { it.id == pageId } ?: return
         val block = findBlockRecursive(page.blocks, blockId) ?: return
-        val asset = block.url?.let { h -> state.assetLibrary.items.firstOrNull { it.hash == h } }
+        val resolvedHash = targetAssetHash?.takeIf { it.isNotBlank() } ?: block.url
+        val asset = resolvedHash?.let { h -> state.assetLibrary.items.firstOrNull { it.hash == h } }
         if (asset == null) {
             Toast.show("未找到关联素材资产", ToastType.WARNING)
             return
         }
 
-        val blockW = block.bounds.width
-        val blockH = block.bounds.height
-        val scale = maxOf(blockW / asset.width.toFloat(), blockH / asset.height.toFloat())
-        if (blockW <= 0f || blockH <= 0f || asset.width <= 0 || asset.height <= 0 || scale >= 1f) {
-            Toast.show("当前原图已贴合或小于组件尺寸，无需缩放", ToastType.INFO)
+        val maxRef = StudioDataDiagnostics.findMaxReferencedSizeForAsset(project, asset.hash)
+        val targetRefW = maxRef?.first ?: block.bounds.width
+        val targetRefH = maxRef?.second ?: block.bounds.height
+        val scale = maxOf(targetRefW / asset.width.toFloat(), targetRefH / asset.height.toFloat())
+        if (targetRefW <= 0f || targetRefH <= 0f || asset.width <= 0 || asset.height <= 0 || scale >= 1f) {
+            Toast.show("当前原图已贴合或小于全工程最大引用尺寸（${targetRefW.toInt()}×${targetRefH.toInt()}），无需缩小", ToastType.INFO)
             return
         }
         val targetW = (asset.width * scale).roundToInt().coerceAtLeast(1)
@@ -1904,7 +1907,7 @@ class AssetLibraryDelegate(
 
                 var newDirtyPages = state.dirtyPageIds
                 var updatedPages = currentProject.studioPages
-                if (block.properties is BlockProperties.ImageProperties && block.properties.scaleMode == ImageScaleMode.NINE_PATCH) {
+                if (block.url == asset.hash && block.properties is BlockProperties.ImageProperties && block.properties.scaleMode == ImageScaleMode.NINE_PATCH) {
                     val oldNine = block.properties.ninePatchConfig
                     val newNine = oldNine.copy(
                         left = (oldNine.left * scale).roundToInt().coerceAtLeast(0),
@@ -1939,8 +1942,13 @@ class AssetLibraryDelegate(
                 )
 
                 saveAssetLibrary()
+                val protectNote = if (maxRef != null && (maxRef.first > block.bounds.width || maxRef.second > block.bounds.height)) {
+                    "（已按全工程最大引用尺寸 ${targetRefW.toInt()}×${targetRefH.toInt()} 保护缩放）"
+                } else {
+                    ""
+                }
                 Toast.show(
-                    "已等比缩放 ${asset.name}：${asset.width}×${asset.height} → ${targetW}×${targetH}（原图已移入回收站，Hash 未变）",
+                    "已等比缩放 ${asset.name}：${asset.width}×${asset.height} → ${targetW}×${targetH}$protectNote（原图已移入回收站，Hash 未变）",
                     ToastType.SUCCESS
                 )
             }

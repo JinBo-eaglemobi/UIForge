@@ -43,7 +43,7 @@ object GameUiLayoutValidator {
 
     private val BASE_FIELDS = setOf(
         "alpha", "asAnchor", "blendMode", "colorFilter", "data", "draggable",
-        "gearAnimation", "gearColor", "gearDisplay", "gearDisplay2", "gearFontSize",
+        "gearAnimation", "gearColor", "gearDisplay", "gearDisplay2", "gearFont", "gearFontSize",
         "gearIcon", "gearLook", "gearSize", "gearText", "gearXY", "graphics",
         "grayed", "group", "height", "id", "layout", "name", "pivotX", "pivotY",
         "position", "relations", "rotation", "scale", "scaleX", "scaleY", "src",
@@ -138,7 +138,7 @@ object GameUiLayoutValidator {
 
     private val GEAR_FIELDS = setOf(
         "gearDisplay", "gearXY", "gearSize", "gearLook", "gearColor",
-        "gearText", "gearIcon", "gearAnimation", "gearDisplay2", "gearFontSize"
+        "gearText", "gearIcon", "gearAnimation", "gearDisplay2", "gearFontSize", "gearFont"
     )
 
     private val INTEGER_PIXEL_FIELDS = setOf(

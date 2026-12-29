@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
@@ -52,6 +53,8 @@ import com.uiforge.service.controller.ControllerLogicEngine
 import com.uiforge.utils.UiGeometryHelper
 import com.uiforge.utils.findBlockById
 import com.uiforge.utils.findDirectScopeHitBlock
+import com.uiforge.utils.readLocalFileBytes
+import com.uiforge.utils.toImageBitmap
 import com.uiforge.utils.geometry.RectTransformHelper
 import com.uiforge.utils.geometry.TransformHandle
 import com.uiforge.ui.component.AppButton
@@ -134,6 +137,30 @@ fun UIStudioCanvasArea(
     val focusRequester = remember { FocusRequester() }
     val focusCoordinator = LocalAppFocusCoordinator.current
     val focusOwnerToken = remember { Any() }
+
+    val bitmapFontList by viewModel.bitmapFonts.fonts.collectAsState()
+    val bitmapFontMap = remember(bitmapFontList) { bitmapFontList.associateBy { it.id } }
+
+    val glyphBitmapCache = remember { mutableStateMapOf<String, ImageBitmap>() }
+    LaunchedEffect(bitmapFontList, assetPathResolver) {
+        withContext(Dispatchers.Default) {
+            val hashes = bitmapFontList.flatMap { font -> font.glyphs.map { it.assetHash } }.toSet()
+            for (hash in hashes) {
+                if (hash.isBlank() || glyphBitmapCache.containsKey(hash)) continue
+                val path = assetPathResolver(hash) ?: hash.takeIf { !it.startsWith("hash://") && (it.contains("/") || it.contains("\\")) }
+                if (!path.isNullOrBlank()) {
+                    val bytes = readLocalFileBytes(path)
+                    val bmp = bytes?.toImageBitmap()
+                    if (bmp != null) {
+                        glyphBitmapCache[hash] = bmp
+                    }
+                }
+            }
+        }
+    }
+    val resolveGlyphBitmap: ((String) -> ImageBitmap?) = remember {
+        { assetHash -> glyphBitmapCache[assetHash] }
+    }
 
     LaunchedEffect(currentView?.id, state.activeContainerId) {
         showContextMenu = false
@@ -943,6 +970,8 @@ fun UIStudioCanvasArea(
                                             scale = state.scale,
                                             assetPathResolver = assetPathResolver,
                                             assetUpdatedAtResolver = assetUpdatedAtResolver,
+                                            bitmapFonts = bitmapFontMap,
+                                            resolveGlyphBitmap = resolveGlyphBitmap,
                                             modifier = clipModifier.zIndex(if (bringSelectedBlockToFront && isBlockSelected) 1000f else (index + 1).toFloat()),
                                             onClick = {
                                                 if (activeContainer == null) {
@@ -1037,8 +1066,8 @@ fun UIStudioCanvasArea(
                     onIgnoreErrorType = { pageId, errorType ->
                         viewModel.pageManager.ignoreDiagnosticTypeForPage(pageId, errorType)
                     },
-                    onResizeOversizedImage = { pageId, blockId ->
-                        viewModel.assetLibrary.resizeOversizedImageForBlock(pageId, blockId)
+                    onResizeOversizedImage = { pageId, blockId, assetHash ->
+                        viewModel.assetLibrary.resizeOversizedImageForBlock(pageId, blockId, assetHash)
                     }
                 )
             }

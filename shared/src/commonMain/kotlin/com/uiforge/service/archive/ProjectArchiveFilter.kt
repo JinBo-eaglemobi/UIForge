@@ -11,11 +11,21 @@ object ProjectArchiveFilter {
     /** 模板主配置文件名 */
     const val TEMPLATE_FILE_NAME = "template.json"
 
+    /** 忽略规则文件名清单（按加载优先级检查） */
+    val IGNORE_FILE_NAMES = listOf(".gitignore", ".ignore", ".uiforgeignore")
+
     /** 强制排除的目录列表（统一小写带末尾斜杠） */
     private val EXCLUDED_DIR_PREFIXES = listOf(
         ".recycle_bin/",
         ".turn_trash/",
-        "assets/import/"
+        "assets/import/",
+        "node_modules/",
+        ".git/",
+        ".idea/",
+        ".gradle/",
+        "dist/",
+        "build/",
+        "out/"
     )
 
     /** 强制排除的文件列表（统一小写文件名） */
@@ -85,9 +95,14 @@ object ProjectArchiveFilter {
      *
      * @param relativeDirPath 目录相对路径
      * @param includeAiSessions 用户是否勾选包含 AI 会话数据（用于跳过未勾选的 sessions/、chat_attachments/）
+     * @param extraExcludedDirPrefixes 额外排除的相对目录前缀（统一按相对路径前缀匹配）
      * @return true 表示整个目录树均可直接跳过
      */
-    fun shouldSkipDirectory(relativeDirPath: String, includeAiSessions: Boolean): Boolean {
+    fun shouldSkipDirectory(
+        relativeDirPath: String,
+        includeAiSessions: Boolean,
+        extraExcludedDirPrefixes: List<String> = emptyList()
+    ): Boolean {
         val normalized = normalizeRelativePath(relativeDirPath).trimEnd('/')
         if (normalized.isBlank()) return false
 
@@ -95,6 +110,14 @@ object ProjectArchiveFilter {
         if (EXCLUDED_DIR_PREFIXES.any { prefix ->
                 dirWithSlash.equals(prefix, ignoreCase = true) ||
                     dirWithSlash.startsWith(prefix, ignoreCase = true)
+            }) {
+            return true
+        }
+
+        if (extraExcludedDirPrefixes.any { prefix ->
+                val normPrefix = normalizeRelativePath(prefix).trimEnd('/') + "/"
+                dirWithSlash.equals(normPrefix, ignoreCase = true) ||
+                    dirWithSlash.startsWith(normPrefix, ignoreCase = true)
             }) {
             return true
         }
@@ -111,9 +134,14 @@ object ProjectArchiveFilter {
      *
      * @param relativePath 文件的相对路径
      * @param includeAiSessions 用户是否勾选包含 AI 会话数据
+     * @param extraExcludedDirPrefixes 额外排除的相对目录前缀（统一按相对路径前缀匹配）
      * @return true 表示需要打包包含，false 表示排除
      */
-    fun shouldInclude(relativePath: String, includeAiSessions: Boolean): Boolean {
+    fun shouldInclude(
+        relativePath: String,
+        includeAiSessions: Boolean,
+        extraExcludedDirPrefixes: List<String> = emptyList()
+    ): Boolean {
         val normalized = normalizeRelativePath(relativePath)
         if (normalized.isBlank()) return false
 
@@ -121,6 +149,15 @@ object ProjectArchiveFilter {
         if (EXCLUDED_DIR_PREFIXES.any { prefix ->
                 normalized.equals(prefix.trimEnd('/'), ignoreCase = true) ||
                     normalized.startsWith(prefix, ignoreCase = true)
+            }) {
+            return false
+        }
+
+        // 1.1 额外排除目录
+        if (extraExcludedDirPrefixes.any { prefix ->
+                val normPrefix = normalizeRelativePath(prefix).trimEnd('/') + "/"
+                normalized.equals(normPrefix.trimEnd('/'), ignoreCase = true) ||
+                    normalized.startsWith(normPrefix, ignoreCase = true)
             }) {
             return false
         }

@@ -37,7 +37,10 @@ object ToolCategoryDictionary {
         val lower = raw?.trim()?.lowercase() ?: return null
         if (lower.isBlank()) return null
         return when (lower) {
-            in setOf("asset", "assets", "素材", "资源", "图片", "image", "images", "切片", "抠图") -> CATEGORY_ASSET
+            in setOf(
+                "asset", "assets", "素材", "资源", "图片", "image", "images", "切片", "抠图",
+                "font", "fonts", "bitmapfont", "bitmap_font", "字体", "位图字体", "艺术字"
+            ) -> CATEGORY_ASSET
             in setOf("view", "views", "layout", "layouts", "排版", "界面", "图元", "canvas", "block", "blocks", "画布") -> CATEGORY_VIEW
             in setOf("template", "templates", "project", "projects", "工程", "项目", "模板", "游戏", "game", "导出", "export") -> CATEGORY_TEMPLATE
             in setOf("discovery", "search", "元工具", "探索", "发现", "skill", "skills", "技能", "file", "spec", "tool", "tools") -> CATEGORY_DISCOVERY
@@ -56,7 +59,8 @@ object ToolCategoryDictionary {
                 "get_assets", "list_assets", "save_image_to_asset_library", "generate_image", "query_image_job",
                 "remove_background", "bake_nine_patch", "process_image_skia",
                 "execute_script",
-                "compare_with_reference", "list_matting_presets"
+                "compare_with_reference", "list_matting_presets",
+                "manage_bitmap_font"
             ) -> CATEGORY_ASSET
             in setOf(
                 "diagnose_view_data", "edit_view_layout", "calculate_geometry", "add_block",

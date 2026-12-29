@@ -171,9 +171,59 @@ class AssetHashRevalidator(
             }
         }
 
+        // 4. 同步纠偏位图字体中的切片哈希引用（glyph.assetHash 与 atlasAssetHash），防止去背/重算哈希断链
+        var migratedFontCount = 0
+        try {
+            val fontIds = repo.listBitmapFontIds(checkedProject.projectId)
+            for (fontId in fontIds) {
+                val font = repo.loadBitmapFont(checkedProject.projectId, fontId) ?: continue
+                var fontChanged = false
+
+                var currentAtlasHash = font.atlasAssetHash
+                for ((oldH, newH) in remapped) {
+                    if (currentAtlasHash == oldH) {
+                        currentAtlasHash = newH
+                        fontChanged = true
+                    }
+                }
+
+                val updatedGlyphs = font.glyphs.map { glyph ->
+                    var currentAssetHash = glyph.assetHash
+                    var glyphChanged = false
+                    for ((oldH, newH) in remapped) {
+                        if (currentAssetHash == oldH) {
+                            currentAssetHash = newH
+                            glyphChanged = true
+                        }
+                    }
+                    if (glyphChanged) {
+                        fontChanged = true
+                        glyph.copy(assetHash = currentAssetHash)
+                    } else {
+                        glyph
+                    }
+                }
+
+                if (fontChanged) {
+                    val updatedFont = font.copy(
+                        atlasAssetHash = currentAtlasHash,
+                        glyphs = updatedGlyphs
+                    )
+                    repo.saveBitmapFont(checkedProject.projectId, updatedFont)
+                    migratedFontCount++
+                    AppLogger.d("UIStudioViewModel", "🔤 素材哈希重校验($reason)已纠偏位图字体: $fontId (${checkedProject.projectId})")
+                }
+            }
+            if (migratedFontCount > 0) {
+                AppLogger.i("UIStudioViewModel", "🔤 素材哈希重校验($reason)共纠偏位图字体 $migratedFontCount 个")
+            }
+        } catch (e: Exception) {
+            AppLogger.w("UIStudioViewModel", "⚠️ 素材哈希重校验($reason)纠偏位图字体时异常: ${e.message}")
+        }
+
         AppLogger.i(
             "UIStudioViewModel",
-            "✅ 素材哈希重校验完成($reason): 校验 $checked 项, 纠偏 ${remapped.size} 项, 迁移页面 $migratedPageCount 个, 跳过 $skipped 项 (文件缺失 $missingCount, 哈希冲突 $conflictCount)"
+            "✅ 素材哈希重校验完成($reason): 校验 $checked 项, 纠偏 ${remapped.size} 项, 迁移页面 $migratedPageCount 个, 迁移字体 $migratedFontCount 个, 跳过 $skipped 项 (文件缺失 $missingCount, 哈希冲突 $conflictCount)"
         )
         return AssetHashRevalidateResult(checked, remapped.size, remapped, skipped)
     }

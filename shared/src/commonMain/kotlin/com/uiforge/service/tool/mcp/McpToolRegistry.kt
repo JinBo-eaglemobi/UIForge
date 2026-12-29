@@ -48,6 +48,7 @@ object McpToolRegistry {
             DeleteBlockTool(),
             ImportAssetSheetPipelineTool(),
             ManageAssetLibraryTool(),
+            ManageBitmapFontTool(),
             GetAssetsTool(),
 
             // 视图排版与数据诊断共享工具

@@ -10,6 +10,7 @@ package com.uiforge.ui.uistudio.model
  * @param targetPageId 图元引用的目标页面 ID
  * @param errorType 错误类型分类
  * @param message 面向开发者的详尽位置与错误诊断说明
+ * @param assetHash 关联素材 Hash（用于 LIST.listItems 或素材级审计精确指定目标素材）
  */
 data class UIStudioDataError(
     val pageId: String,
@@ -18,5 +19,6 @@ data class UIStudioDataError(
     val blockName: String? = null,
     val targetPageId: String? = null,
     val errorType: UIStudioDataErrorType,
-    val message: String
+    val message: String,
+    val assetHash: String? = null
 )

@@ -51,6 +51,7 @@ import uiforge.composeapp.generated.resources.uistudio_asset_missing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.uiforge.model.controller.ResolvedControllerState
+import com.uiforge.model.font.BitmapFontDefinition
 import com.uiforge.model.ui.ImageScaleMode
 import com.uiforge.model.ui.SerialRect
 import com.uiforge.model.ui.UIBlockType
@@ -92,6 +93,8 @@ fun UIStudioBlockItem(
     onDragEnd: () -> Unit = {},
     assetPathResolver: (String?) -> String? = { null },
     assetUpdatedAtResolver: (String?) -> Long? = { null },
+    bitmapFonts: Map<String, BitmapFontDefinition> = emptyMap(),
+    resolveGlyphBitmap: ((String) -> ImageBitmap?)? = null,
     modifier: Modifier = Modifier
 ) {
     val overrideIcon = controllerOverride?.icon?.takeIf { it.isNotBlank() }
@@ -489,9 +492,11 @@ fun UIStudioBlockItem(
                     }
                 } else if (block.type == UIBlockType.TEXT) {
                     val rawTextProps = block.properties as? BlockProperties.TextProperties ?: BlockProperties.TextProperties()
+                    val effectiveFontId = controllerOverride?.fontId ?: rawTextProps.fontId
                     val textProps = rawTextProps.copy(
                         text = controllerOverride?.text ?: rawTextProps.text,
-                        textColor = controllerOverride?.colorHex ?: rawTextProps.textColor
+                        textColor = controllerOverride?.colorHex ?: rawTextProps.textColor,
+                        fontId = effectiveFontId
                     )
                     if (textProps.text.isNotEmpty()) {
                         val alignMode = if (textProps.autoSize.equals("both", ignoreCase = true)) {
@@ -508,7 +513,9 @@ fun UIStudioBlockItem(
                         ) {
                             RenderStyledText(
                                 textProperties = textProps,
-                                baseScale = 1f
+                                baseScale = 1f,
+                                bitmapFont = bitmapFonts[effectiveFontId],
+                                resolveGlyphBitmap = resolveGlyphBitmap
                             )
                         }
                     } else {
@@ -521,9 +528,11 @@ fun UIStudioBlockItem(
                     }
                 } else if (block.type == UIBlockType.INPUT) {
                     val rawInputProps = block.properties as? BlockProperties.InputProperties ?: BlockProperties.InputProperties()
+                    val effectiveFontId = controllerOverride?.fontId ?: rawInputProps.fontId
                     val inputProps = rawInputProps.copy(
                         hintText = controllerOverride?.text ?: rawInputProps.hintText,
-                        textColor = controllerOverride?.colorHex ?: rawInputProps.textColor
+                        textColor = controllerOverride?.colorHex ?: rawInputProps.textColor,
+                        fontId = effectiveFontId
                     )
                     Box(
                         modifier = Modifier
@@ -540,7 +549,9 @@ fun UIStudioBlockItem(
                             RenderStyledText(
                                 textProperties = inputProps,
                                 baseScale = 1f,
-                                alpha = 0.7f
+                                alpha = 0.7f,
+                                bitmapFont = bitmapFonts[effectiveFontId],
+                                resolveGlyphBitmap = resolveGlyphBitmap
                             )
                         }
                     }

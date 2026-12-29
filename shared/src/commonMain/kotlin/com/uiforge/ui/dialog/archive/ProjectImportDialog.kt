@@ -85,6 +85,9 @@ fun ProjectImportDialog(
     var isImporting by remember { mutableStateOf(false) }
     var progressCurrent by remember { mutableStateOf(0) }
     var progressTotal by remember { mutableStateOf(0) }
+    var progressBytes by remember { mutableStateOf(0L) }
+    var progressTotalBytes by remember { mutableStateOf(0L) }
+    var progressFraction by remember { mutableStateOf(0f) }
     var currentExtractingFile by remember { mutableStateOf("") }
 
     val invalidArchiveFormat = stringResource(Res.string.archive_import_invalid)
@@ -174,6 +177,9 @@ fun ProjectImportDialog(
                         onProgress = { progress ->
                             progressCurrent = progress.processedFiles
                             progressTotal = progress.totalFiles
+                            progressBytes = progress.processedBytes
+                            progressTotalBytes = progress.totalBytes
+                            progressFraction = progress.fraction
                             currentExtractingFile = progress.currentFile
                         }
                     )
@@ -529,10 +535,10 @@ fun ProjectImportDialog(
                                 .fillMaxWidth()
                                 .padding(horizontal = spacing.medium, vertical = spacing.small)
                         ) {
-                            if (progressTotal > 0) {
-                                val progress = (progressCurrent.toFloat() / progressTotal.toFloat()).coerceIn(0f, 1f)
+                            val clampedProgress = progressFraction.coerceIn(0f, 1f)
+                            if (progressTotal > 0 || progressTotalBytes > 0L) {
                                 LinearProgressIndicator(
-                                    progress = { progress },
+                                    progress = { clampedProgress },
                                     modifier = Modifier.fillMaxWidth().height(6.dp)
                                 )
                             } else {
@@ -541,18 +547,39 @@ fun ProjectImportDialog(
                                 )
                             }
                             Spacer(modifier = Modifier.height(spacing.extraSmall))
-                            Text(
-                                text = stringResource(
-                                    Res.string.archive_import_progress,
-                                    progressCurrent,
-                                    progressTotal,
-                                    currentExtractingFile
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        Res.string.archive_import_progress,
+                                        progressCurrent,
+                                        progressTotal,
+                                        currentExtractingFile
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(spacing.small))
+                                val percent = (clampedProgress * 100f).toInt().coerceIn(0, 100)
+                                val byteText = if (progressTotalBytes > 0L) {
+                                    "$percent% · ${formatBytes(progressBytes)} / ${formatBytes(progressTotalBytes)}"
+                                } else {
+                                    "$percent%"
+                                }
+                                Text(
+                                    text = byteText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
 

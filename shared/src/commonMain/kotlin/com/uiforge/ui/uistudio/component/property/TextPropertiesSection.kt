@@ -1,13 +1,18 @@
 package com.uiforge.ui.uistudio.component.property
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.uiforge.model.font.BitmapFontIndexItem
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.ui.component.*
 import com.uiforge.ui.theme.LocalAppSpacing
+import org.jetbrains.compose.resources.stringResource
+import uiforge.composeapp.generated.resources.*
 
 /**
  * 文本组件 (TEXT) 专属属性配置面板。
@@ -17,6 +22,8 @@ import com.uiforge.ui.theme.LocalAppSpacing
 fun TextPropertiesSection(
     properties: BlockProperties.TextProperties,
     onPropertiesChanged: (BlockProperties.TextProperties) -> Unit,
+    bitmapFonts: List<BitmapFontIndexItem> = emptyList(),
+    onOpenBitmapFontManager: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
@@ -66,6 +73,54 @@ fun TextPropertiesSection(
             verticalAlign = properties.verticalAlign,
             onVerticalAlignChanged = { onPropertiesChanged(properties.copy(verticalAlign = it)) }
         )
+
+        // 2.5 位图字体选择与管理入口
+        val defaultFontLabel = stringResource(Res.string.bitmap_font_default_option)
+        val fontOptions = remember(bitmapFonts, properties.fontId) {
+            val list = mutableListOf("")
+            bitmapFonts.forEach { list.add(it.id) }
+            if (properties.fontId.isNotEmpty() && properties.fontId !in list) {
+                list.add(properties.fontId)
+            }
+            list
+        }
+        val selectedFontLabel = if (properties.fontId.isEmpty()) {
+            defaultFontLabel
+        } else {
+            bitmapFonts.find { it.id == properties.fontId }?.name?.ifBlank { properties.fontId } ?: properties.fontId
+        }
+        InspectorPropRow(label = stringResource(Res.string.bitmap_font_field_label)) {
+            DropdownInputField(
+                value = selectedFontLabel,
+                onValueChange = {},
+                items = fontOptions,
+                onItemSelected = { selectedId ->
+                    onPropertiesChanged(properties.copy(fontId = selectedId))
+                },
+                itemLabel = { id ->
+                    if (id.isEmpty()) {
+                        defaultFontLabel
+                    } else {
+                        bitmapFonts.find { it.id == id }?.name?.ifBlank { id } ?: id
+                    }
+                },
+                isSelected = { it == properties.fontId },
+                readOnly = true,
+                modifier = Modifier.weight(1f)
+            )
+            if (onOpenBitmapFontManager != null) {
+                Spacer(modifier = Modifier.width(spacing.extraSmall))
+                val manageTip = stringResource(Res.string.bitmap_font_manage)
+                AppIconButton(
+                    onClick = onOpenBitmapFontManager,
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = manageTip,
+                    tooltip = manageTip,
+                    tier = AppIconButtonTier.COMPACT,
+                    variant = AppIconButtonVariant.GHOST
+                )
+            }
+        }
 
         // 3. 文本颜色与字号
         InspectorPropRow(label = "颜色字号") {

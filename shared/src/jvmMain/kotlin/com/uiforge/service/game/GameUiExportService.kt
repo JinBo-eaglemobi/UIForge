@@ -6,19 +6,24 @@ import com.uiforge.model.export.AtlasMetadataFormat
 import com.uiforge.model.export.UIExportConfig
 import com.uiforge.model.export.UIExportFormat
 import com.uiforge.model.export.UIExportManifest
+import com.uiforge.model.font.BitmapFontDefinition
 import com.uiforge.model.gameproject.ForgeGameProjectConfig
 import com.uiforge.model.ui.BlockProperties
+import com.uiforge.model.ui.TextStyled
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.model.ui.UIViewFolder
 import com.uiforge.service.atlas.AtlasPackerService
+import com.uiforge.service.atlas.AtlasPackedFrame
 import com.uiforge.service.atlas.AtlasPageResult
 import com.uiforge.service.atlas.AtlasSpriteInput
 import com.uiforge.ui.uistudio.model.AssetAtlasExportMode
 import com.uiforge.ui.uistudio.model.UIAssetItem
 import com.uiforge.ui.uistudio.model.UIAssetLibrary
 import com.uiforge.utils.AppLogger
+import com.uiforge.utils.GlobalAppEnv
+import com.uiforge.utils.looseJson
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -153,6 +158,14 @@ object GameUiExportService {
                     }
                 }
             }
+            val fontsDir = File(projectDir, "fonts")
+            if (fontsDir.isDirectory) {
+                fontsDir.walkTopDown().forEach { f ->
+                    if (f.isFile && f.name.endsWith(".json")) {
+                        diskProjectMaxTime = maxOf(diskProjectMaxTime, f.lastModified())
+                    }
+                }
+            }
         }
         val effectiveProjectTime = maxOf(projectUpdatedAt, diskProjectMaxTime)
 
@@ -209,6 +222,7 @@ object GameUiExportService {
         val standaloneAssets = linkedMapOf<String, Pair<File, UIAssetItem>>() // fileName -> (sourceFile, assetItem)
         val atlasGroupsMap = linkedMapOf<String, LinkedHashMap<String, File>>() // groupKey -> (fileName -> sourceFile)
         val exportedAtlasFiles = mutableListOf<String>()
+        val usedFontIds = linkedSetOf<String>()
 
         fun syncAssetByHash(hash: String): String? {
             val assetItem = assetHashMap[hash] ?: return null
@@ -263,6 +277,32 @@ object GameUiExportService {
                     }
                 }
             }
+            val textStyled = block.properties as? TextStyled
+            if (textStyled != null && textStyled.fontId.isNotBlank()) {
+                usedFontIds.add(textStyled.fontId.trim())
+            }
+            for (gear in block.gears) {
+                val type = (gear["type"] as? JsonPrimitive)?.contentOrNull
+                    ?: (gear["property"] as? JsonPrimitive)?.contentOrNull
+                val fontGearObj = if (type.equals("gearFont", ignoreCase = true)) {
+                    gear
+                } else {
+                    gear["gearFont"] as? JsonObject
+                }
+                if (fontGearObj != null) {
+                    val pagesObj = fontGearObj["pages"] as? JsonObject
+                    pagesObj?.values?.forEach { v ->
+                        val fid = (v as? JsonPrimitive)?.contentOrNull
+                        if (!fid.isNullOrBlank()) {
+                            usedFontIds.add(fid.trim())
+                        }
+                    }
+                    val defVal = ((fontGearObj["default"] ?: fontGearObj["defaultValue"]) as? JsonPrimitive)?.contentOrNull
+                    if (!defVal.isNullOrBlank()) {
+                        usedFontIds.add(defVal.trim())
+                    }
+                }
+            }
             for (child in block.children) {
                 scanBlockAssets(child)
             }
@@ -274,7 +314,72 @@ object GameUiExportService {
             }
         }
 
-        // 先清理 outputAssetDir 下的旧图片与旧独立 atlas.json/atlas.atlas/atlas_*.json/atlas_*.atlas 文件
+        // 解析当前工程目录并加载被引用的位图字体定义，让字形切片同步进入图集分流
+        val sanitizedProjectName = if (projectName.isNotBlank()) {
+            projectName.trim().replace(" ", "_")
+        } else {
+            assetHashMap.values.firstNotNullOfOrNull { item ->
+                val norm = item.relativePath.replace("\\", "/").trimStart('/')
+                if (norm.startsWith("templates/")) {
+                    val after = norm.removePrefix("templates/")
+                    val slash = after.indexOf('/')
+                    if (slash >= 0) after.substring(0, slash) else after.takeIf { it.isNotBlank() }
+                } else null
+            } ?: ""
+        }
+        val templateDir = if (sanitizedProjectName.isNotBlank()) {
+            File(GlobalAppEnv.resolveProjectDir(sanitizedProjectName))
+        } else {
+            null
+        }
+
+        fun findFontDefinitionFile(fontId: String): File? {
+            if (templateDir != null) {
+                val f1 = File(templateDir, "fonts/$fontId.json")
+                if (f1.isFile) return f1
+            }
+            if (sanitizedProjectName.isNotBlank()) {
+                val remapped = GlobalAppEnv.remapTemplatePath("templates/$sanitizedProjectName/fonts/$fontId.json")
+                if (remapped != null) {
+                    val f2 = File(remapped)
+                    if (f2.isFile) return f2
+                }
+                val f3 = File(appDataDir, "templates/$sanitizedProjectName/fonts/$fontId.json")
+                if (f3.isFile) return f3
+            }
+            val f4 = File(appDataDir, "fonts/$fontId.json")
+            if (f4.isFile) return f4
+            return null
+        }
+
+        val loadedBitmapFonts = linkedMapOf<String, BitmapFontDefinition>()
+        for (fontId in usedFontIds) {
+            val fontFile = findFontDefinitionFile(fontId)
+            if (fontFile == null || !fontFile.isFile) {
+                val warnMsg = "未找到位图字体定义文件: fonts/$fontId.json"
+                AppLogger.w(TAG, "[位图字体导出] $warnMsg")
+                onLog("⚠️ $warnMsg")
+                continue
+            }
+            val fontDef = runCatching {
+                val content = fontFile.readText(Charsets.UTF_8)
+                looseJson.decodeFromString<BitmapFontDefinition>(content)
+            }.getOrElse { e ->
+                val warnMsg = "解析位图字体定义文件失败: fonts/$fontId.json (${e.message})"
+                AppLogger.w(TAG, "[位图字体导出] $warnMsg", e)
+                onLog("⚠️ $warnMsg")
+                null
+            } ?: continue
+
+            loadedBitmapFonts[fontId] = fontDef
+            for (glyph in fontDef.glyphs) {
+                if (glyph.assetHash.isNotBlank()) {
+                    syncAssetByHash(glyph.assetHash)
+                }
+            }
+        }
+
+        // 先清理 outputAssetDir 下的旧图片、旧独立 atlas 与旧位图字体配置文件
         outputAssetDir.listFiles()?.forEach { file ->
             if (file.isFile && (
                     file.extension.lowercase() in setOf("png", "webp", "jpg", "jpeg") ||
@@ -284,6 +389,14 @@ object GameUiExportService {
                 )
             ) {
                 file.delete()
+            }
+        }
+        val oldFontsDir = File(outputAssetDir, "fonts")
+        if (oldFontsDir.isDirectory) {
+            oldFontsDir.listFiles()?.forEach { f ->
+                if (f.isFile && f.extension.equals("json", ignoreCase = true)) {
+                    f.delete()
+                }
             }
         }
 
@@ -399,6 +512,78 @@ object GameUiExportService {
                 onLog("ℹ️ 未检测到需打包的切片资源，跳过图集生成")
             }
             null
+        }
+
+        // 构建切片名称到图集帧坐标信息的映射表（name -> (imageFileName, frame)）
+        val frameByName = mutableMapOf<String, Pair<String, AtlasPackedFrame>>()
+        for (atlasPage in allGroupPages) {
+            for (frame in atlasPage.frames) {
+                frameByName[frame.name] = atlasPage.imageFileName to frame
+            }
+        }
+
+        // 构造并导出位图字体配置文件（回写图集坐标 storage="atlas" 或独立切片 storage="standalone"）
+        if (loadedBitmapFonts.isNotEmpty()) {
+            val fontOutputDir = File(outputAssetDir, "fonts").apply { mkdirs() }
+            val fontPrettyJson = Json { prettyPrint = true; encodeDefaults = true }
+            for (font in loadedBitmapFonts.values) {
+                val glyphJsonList = mutableListOf<JsonObject>()
+                for (glyph in font.glyphs) {
+                    val fileName = if (glyph.assetHash.isNotBlank()) assetHashToFileName[glyph.assetHash] else null
+                    val glyphObj = buildJsonObject {
+                        put("charCode", glyph.charCode)
+                        put("char", glyph.char)
+                        put("xOffset", glyph.xOffset)
+                        put("yOffset", glyph.yOffset)
+                        put("xAdvance", glyph.xAdvance)
+
+                        val framePair = if (fileName != null) frameByName[fileName] else null
+                        if (framePair != null) {
+                            val (imageFileName, frame) = framePair
+                            put("storage", "atlas")
+                            put("atlas", imageFileName)
+                            put("frame", fileName)
+                            put("x", frame.x)
+                            put("y", frame.y)
+                            put("w", frame.width)
+                            put("h", frame.height)
+                            put("rotated", frame.rotated)
+                            put("offsetX", frame.offsetX)
+                            put("offsetY", frame.offsetY)
+                            put("sourceW", frame.origWidth)
+                            put("sourceH", frame.origHeight)
+                        } else if (fileName != null && standaloneAssetFiles.contains(fileName)) {
+                            put("storage", "standalone")
+                            put("file", fileName)
+                        } else {
+                            val warnMsg = "字体 '${font.id}' 字形 '${glyph.char}'(code=${glyph.charCode}) 未找到导出的切片图片 (hash=${glyph.assetHash})"
+                            AppLogger.w(TAG, "[位图字体导出] $warnMsg")
+                            onLog("⚠️ $warnMsg")
+                            put("storage", "missing")
+                        }
+                    }
+                    glyphJsonList.add(glyphObj)
+                }
+
+                val exportFontJson = buildJsonObject {
+                    put("id", font.id)
+                    put("name", font.name)
+                    put("formatVersion", font.formatVersion)
+                    put("baseSize", font.baseSize)
+                    put("lineHeight", font.lineHeight)
+                    put("baseLine", font.baseLine)
+                    put("spaceAdvance", font.spaceAdvance)
+                    put("letterSpacing", font.letterSpacing)
+                    put("tintable", font.tintable)
+                    put("autoScale", font.autoScale)
+                    put("glyphs", JsonArray(glyphJsonList))
+                }
+
+                val fontJsonFile = File(fontOutputDir, "${font.id}.json")
+                fontJsonFile.writeText(fontPrettyJson.encodeToString(exportFontJson), Charsets.UTF_8)
+                exportedAtlasFiles.add("${dirs.assetDirRelToBuild}/fonts/${font.id}.json")
+                onLog("🔤 导出位图字体配置: fonts/${font.id}.json (含 ${glyphJsonList.size} 个有效字形)")
+            }
         }
 
         // 3. 目标目录前置定点物理清理 (格式互斥输出，彻底清除异构历史产物与旧版 build/res)
@@ -823,6 +1008,15 @@ object GameUiExportService {
             val url = jsonCodec.encodeToString(toBaseUrlRelativePath("$cleanAssetDir/${meta.name}"))
             val metaType = if (meta.extension.equals("json", ignoreCase = true)) "json" else "text"
             entries.add("        {url: $url, type: \"$metaType\"}")
+        }
+
+        val fontFiles = File(outputAssetDir, "fonts").listFiles()
+            ?.filter { it.isFile && it.extension.lowercase() == "json" }
+            ?.sortedBy { it.name }
+            ?: emptyList()
+        for (fontFile in fontFiles) {
+            val url = jsonCodec.encodeToString(toBaseUrlRelativePath("$cleanAssetDir/fonts/${fontFile.name}"))
+            entries.add("        {url: $url, type: \"json\"}")
         }
 
         val resArrayBlock = if (entries.isEmpty()) {

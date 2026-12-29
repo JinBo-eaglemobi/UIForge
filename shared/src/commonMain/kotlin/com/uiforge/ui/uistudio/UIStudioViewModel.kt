@@ -151,6 +151,9 @@ class UIStudioViewModel : ViewModel() {
 
         // 异步加载外部参考文档配置 (reference_docs.json)
         aiConfig.loadExternalDocs(effectiveProject.projectId)
+
+        // 异步加载位图字体配置 (bitmap_fonts.json)
+        bitmapFonts.reloadFonts()
     }
 
     /**
@@ -404,6 +407,15 @@ class UIStudioViewModel : ViewModel() {
         mattingService = mattingService,
         canvasEditor = canvasEditor,
         onSaveWorkspaceLayout = { viewport.saveWorkspaceLayout() }
+    )
+
+    /**
+     * 位图字体域委托：承载位图字体的加载与落盘、创建与元数据修改、字形映射录入与删除。
+     */
+    val bitmapFonts: BitmapFontDelegate = BitmapFontDelegate(
+        getState = { state },
+        setState = { state = it },
+        scope = scope
     )
 
     /**

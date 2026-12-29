@@ -146,7 +146,11 @@ class DiagnoseViewDataTool(
                         UIStudioDataErrorType.EXTENSION_TYPE_MISMATCH ->
                             "引用节点的 type 与目标页面 [${err.targetPageId}] 的 extensionType 不一致。请将目标页面的 extensionType 调整为与引用节点匹配的类型（如 BUTTON/LABEL/SCROLL_BAR），或将引用节点的 type 改为与目标页面一致（如 PANEL 对应 COMPONENT）。"
                         UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING ->
-                            "该图片素材真实原始像素尺寸超过了组件自身尺寸的 1.5 倍（+50%，未豁免九宫格/平铺）。可点击画布警告横幅中的「一键缩放」等比缩小原图（旧图自动备份至 30 天回收站且 hash 不变）；若确认符合预期，可点击「屏蔽此类」对该页面持久化忽略此类检查。"
+                            "该图片素材真实原始像素尺寸超过了组件自身尺寸的 1.5 倍（+50%，未豁免九宫格/平铺）。可点击画布警告横幅中的「一键缩放」等比缩小原图（旧图自动备份至 30 天回收站且 hash 不变；含 BUTTON、PROGRESS_BAR 等图元及 LIST.listItems 引用，一键缩放会自动按全工程最大引用尺寸保护）；若确认符合预期，可点击「屏蔽此类」对该页面持久化忽略此类检查。"
+                        UIStudioDataErrorType.UNUSED_ASSET_WARNING ->
+                            "该素材在当前工程所有视图图元及 LIST 列表数据中均未被引用。若为运行期动态按名/Hash 加载的资源，可在画布诊断横幅点击「屏蔽此类」忽略；若确为废弃资源，建议核实后从素材库清理。"
+                        UIStudioDataErrorType.DUPLICATE_ASSET_NAME_WARNING ->
+                            "检测到多份同名或同词干多版本素材（如 _t / _v2 / 数字后缀变体）。请核对各文件路径、尺寸与引用状态，确认无用旧版本后可按需清理，或点击「屏蔽此类」忽略该审计。"
                     })
                 })
             }

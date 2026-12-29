@@ -61,6 +61,7 @@ object AiToolRegistry {
             DeleteBlockTool(),
             ImportAssetSheetPipelineTool(),
             ManageAssetLibraryTool(),
+            ManageBitmapFontTool(),
             GetAssetsTool(),
 
             // 图像生成与处理共享工具

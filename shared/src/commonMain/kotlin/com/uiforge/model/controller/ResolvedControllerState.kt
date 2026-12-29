@@ -12,6 +12,7 @@ package com.uiforge.model.controller
  * @property colorHex 覆盖的颜色十六进制值（例如 "#FF0000"）
  * @property text 覆盖的文本内容
  * @property icon 覆盖的图标资源路径或标识
+ * @property fontId 覆盖的位图字体 ID（对应 `fonts/{id}.json`）
  */
 data class ResolvedControllerState(
     val isVisible: Boolean = true,
@@ -22,5 +23,6 @@ data class ResolvedControllerState(
     val alpha: Float? = null,
     val colorHex: String? = null,
     val text: String? = null,
-    val icon: String? = null
+    val icon: String? = null,
+    val fontId: String? = null
 )

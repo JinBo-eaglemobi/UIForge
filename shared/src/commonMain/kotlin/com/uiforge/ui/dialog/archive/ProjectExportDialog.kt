@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.getPlatform
+import com.uiforge.model.archive.ProjectArchiveFileCategory
 import com.uiforge.model.archive.ProjectArchiveScanResult
 import com.uiforge.service.archive.ProjectArchiveService
 import com.uiforge.ui.component.AppButton
@@ -41,6 +42,10 @@ import com.uiforge.ui.component.AppButtonVariant
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.dialog.AppDialogHeader
 import com.uiforge.ui.component.dialog.AppDraggableDialog
+import com.uiforge.ui.dialog.archive.component.ProjectExportTreeNode
+import com.uiforge.ui.dialog.archive.component.ProjectExportTreeSection
+import com.uiforge.ui.dialog.archive.component.buildExportTreeRoots
+import com.uiforge.ui.dialog.archive.component.collectAllDirectoryIds
 import com.uiforge.ui.component.tip
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.utils.Toast
@@ -72,6 +77,8 @@ fun ProjectExportDialog(
     var scanResult by remember { mutableStateOf<ProjectArchiveScanResult?>(null) }
 
     var includeAiSessions by remember { mutableStateOf(false) }
+    var excludedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var expandedIds by remember { mutableStateOf<Set<String>>(setOf("group:pages", "group:assets")) }
 
     var isExporting by remember { mutableStateOf(false) }
     var exportCurrent by remember { mutableStateOf(0) }
@@ -98,6 +105,60 @@ fun ProjectExportDialog(
     val exportSuccessFormat = stringResource(Res.string.archive_export_success)
     val exportFailedFormat = stringResource(Res.string.archive_export_failed)
 
+    val pagesGroupTitle = stringResource(Res.string.archive_export_group_pages)
+    val assetsGroupTitle = stringResource(Res.string.archive_export_group_assets)
+    val treeRoots = remember(scanResult, pagesGroupTitle, assetsGroupTitle) {
+        val entries = scanResult?.fileEntries.orEmpty()
+        if (entries.isNotEmpty()) {
+            buildExportTreeRoots(entries, pagesGroupTitle, assetsGroupTitle)
+        } else {
+            emptyList()
+        }
+    }
+
+    LaunchedEffect(treeRoots) {
+        if (treeRoots.isNotEmpty() && expandedIds.isEmpty()) {
+            expandedIds = setOf("group:pages", "group:assets")
+        }
+    }
+
+    val allExportableLeafPaths = remember(treeRoots) {
+        treeRoots.flatMap { it.leafPaths }.toSet()
+    }
+    val allDirectoryIds = remember(treeRoots) {
+        collectAllDirectoryIds(treeRoots)
+    }
+
+    val handleToggleCheck: (ProjectExportTreeNode) -> Unit = { node ->
+        if (!isExporting) {
+            val nextExcluded = excludedPaths.toMutableSet()
+            if (node.isDirectory) {
+                val allLeaves = node.leafPaths
+                val isAllIncluded = allLeaves.all { it !in excludedPaths }
+                if (isAllIncluded) {
+                    nextExcluded.addAll(allLeaves)
+                } else {
+                    nextExcluded.removeAll(allLeaves)
+                }
+            } else {
+                if (node.relativePath in nextExcluded) {
+                    nextExcluded.remove(node.relativePath)
+                } else {
+                    nextExcluded.add(node.relativePath)
+                }
+            }
+            excludedPaths = nextExcluded
+        }
+    }
+
+    val handleToggleExpand: (String) -> Unit = { nodeId ->
+        expandedIds = if (nodeId in expandedIds) {
+            expandedIds - nodeId
+        } else {
+            expandedIds + nodeId
+        }
+    }
+
     val fileSaver = rememberFileSaver(
         title = saveDialogTitle,
         suggestedName = suggestedZipName,
@@ -112,6 +173,7 @@ fun ProjectExportDialog(
                     projectName = projectName,
                     targetZipPath = selectedPath,
                     includeAiSessions = includeAiSessions,
+                    excludedPaths = excludedPaths,
                     onProgress = { progress ->
                         exportCurrent = progress.processedFiles
                         exportTotal = progress.totalFiles
@@ -172,7 +234,7 @@ fun ProjectExportDialog(
             tonalElevation = 6.dp,
             shadowElevation = 24.dp,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-            modifier = Modifier.width(spacing.dialogConfigWidth)
+            modifier = Modifier.width(spacing.dialogMediumWidth)
         ) {
             Column(
                 modifier = Modifier
@@ -232,9 +294,30 @@ fun ProjectExportDialog(
                     }
                 } else {
                     val currentScan = scanResult
-                    val pageCount = currentScan?.pageCount ?: 0
-                    val assetCount = currentScan?.assetCount ?: 0
-                    val totalBytes = currentScan?.coreTotalBytes ?: 0L
+                    val entries = currentScan?.fileEntries.orEmpty()
+                    val selectedPageCount: Int
+                    val selectedAssetCount: Int
+                    val selectedTotalBytes: Long
+
+                    if (entries.isNotEmpty()) {
+                        val selectedPageEntries = entries.filter { it.category == ProjectArchiveFileCategory.PAGE && it.relativePath !in excludedPaths }
+                        val selectedAssetEntries = entries.filter { it.category == ProjectArchiveFileCategory.ASSET && it.relativePath !in excludedPaths }
+                        selectedPageCount = selectedPageEntries.size
+                        selectedAssetCount = selectedAssetEntries.size
+
+                        val otherEntries = entries.filter { it.category == ProjectArchiveFileCategory.OTHER }
+                        val otherBytes = if (otherEntries.isNotEmpty()) {
+                            otherEntries.sumOf { it.sizeBytes }
+                        } else {
+                            ((currentScan?.coreTotalBytes ?: 0L) - entries.sumOf { it.sizeBytes }).coerceAtLeast(0L)
+                        }
+                        selectedTotalBytes = selectedPageEntries.sumOf { it.sizeBytes } + selectedAssetEntries.sumOf { it.sizeBytes } + otherBytes
+                    } else {
+                        selectedPageCount = currentScan?.pageCount ?: 0
+                        selectedAssetCount = currentScan?.assetCount ?: 0
+                        selectedTotalBytes = currentScan?.coreTotalBytes ?: 0L
+                    }
+
                     val aiFileCount = currentScan?.aiSessionFileCount ?: 0
                     val aiBytes = currentScan?.aiSessionTotalBytes ?: 0L
                     val hasAiSessions = aiFileCount > 0
@@ -248,9 +331,9 @@ fun ProjectExportDialog(
                         Text(
                             text = stringResource(Res.string.archive_export_project_name),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.width(76.dp)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(modifier = Modifier.width(spacing.small))
                         Text(
                             text = projectName,
                             style = MaterialTheme.typography.bodyMedium,
@@ -263,9 +346,9 @@ fun ProjectExportDialog(
 
                     val summaryText = stringResource(
                         Res.string.archive_export_summary,
-                        pageCount,
-                        assetCount,
-                        formatBytes(totalBytes)
+                        selectedPageCount,
+                        selectedAssetCount,
+                        formatBytes(selectedTotalBytes)
                     )
                     Row(
                         modifier = Modifier
@@ -280,6 +363,20 @@ fun ProjectExportDialog(
                             fontWeight = FontWeight.Medium
                         )
                     }
+
+                    ProjectExportTreeSection(
+                        roots = treeRoots,
+                        expandedIds = expandedIds,
+                        excludedPaths = excludedPaths,
+                        enabled = !isExporting,
+                        onToggleExpand = handleToggleExpand,
+                        onToggleCheck = handleToggleCheck,
+                        onSelectAll = { if (!isExporting) excludedPaths = emptySet() },
+                        onDeselectAll = { if (!isExporting) excludedPaths = allExportableLeafPaths },
+                        onExpandAll = { expandedIds = allDirectoryIds },
+                        onCollapseAll = { expandedIds = emptySet() },
+                        modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.extraSmall)
+                    )
 
                     val aiCheckboxLabel = stringResource(
                         Res.string.archive_export_include_ai_sessions,
@@ -319,6 +416,16 @@ fun ProjectExportDialog(
                                 modifier = Modifier.padding(start = 36.dp, top = 2.dp)
                             )
                         }
+                    }
+
+                    val ignoredCount = currentScan?.ignoredByRulesCount ?: 0
+                    if (ignoredCount > 0) {
+                        Text(
+                            text = stringResource(Res.string.archive_export_ignored_note, ignoredCount),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.extraSmall)
+                        )
                     }
 
                     Text(

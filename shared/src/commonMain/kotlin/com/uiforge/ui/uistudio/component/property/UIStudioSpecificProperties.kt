@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.uiforge.model.font.BitmapFontIndexItem
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
@@ -40,6 +41,8 @@ fun UIStudioSpecificProperties(
     draggedAssetHash: String? = null,
     dragCursorPosition: androidx.compose.ui.geometry.Offset? = null,
     onOpenEditListData: (() -> Unit)? = null,
+    bitmapFonts: List<BitmapFontIndexItem> = emptyList(),
+    onOpenBitmapFontManager: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
@@ -82,7 +85,9 @@ fun UIStudioSpecificProperties(
                         ?: BlockProperties.TextProperties()
                     TextPropertiesSection(
                         properties = textProps,
-                        onPropertiesChanged = onPropertiesChanged
+                        onPropertiesChanged = onPropertiesChanged,
+                        bitmapFonts = bitmapFonts,
+                        onOpenBitmapFontManager = onOpenBitmapFontManager
                     )
                 }
 

@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -13,6 +14,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
+import com.uiforge.model.font.BitmapFontDefinition
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.TextStyled
 
@@ -25,8 +27,27 @@ fun RenderStyledText(
     textProperties: TextStyled,
     baseScale: Float,
     alpha: Float = 1f,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bitmapFont: BitmapFontDefinition? = null,
+    resolveGlyphBitmap: ((String) -> ImageBitmap?)? = null
 ) {
+    if (bitmapFont != null && resolveGlyphBitmap != null) {
+        RenderBitmapFontText(
+            text = textProperties.text,
+            font = bitmapFont,
+            textSize = textProperties.textSize,
+            textColorHex = textProperties.textColor,
+            letterSpacing = textProperties.letterSpacing,
+            horizontalAlign = textProperties.horizontalAlign,
+            verticalAlign = textProperties.verticalAlign,
+            baseScale = baseScale,
+            alpha = alpha,
+            resolveGlyphBitmap = resolveGlyphBitmap,
+            modifier = modifier
+        )
+        return
+    }
+
     val color = parseHexColor(textProperties.textColor).copy(alpha = alpha)
     val density = LocalDensity.current
     val effectiveTextSize = textProperties.textSize.coerceAtLeast(10)

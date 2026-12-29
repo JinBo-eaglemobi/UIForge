@@ -61,7 +61,9 @@ import uiforge.composeapp.generated.resources.uistudio_integrity_resize_fix
  */
 private fun isWarningErrorType(errorType: UIStudioDataErrorType): Boolean =
     errorType == UIStudioDataErrorType.LAYOUT_SCHEMA_WARNING ||
-        errorType == UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING
+        errorType == UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING ||
+        errorType == UIStudioDataErrorType.UNUSED_ASSET_WARNING ||
+        errorType == UIStudioDataErrorType.DUPLICATE_ASSET_NAME_WARNING
 
 /**
  * UI Studio 画布顶部常驻的数据健康与完整性诊断横幅。
@@ -74,7 +76,7 @@ fun UIStudioDataIntegrityBanner(
     onNavigateToPage: (pageId: String) -> Unit,
     onFixRequested: (() -> Unit)? = null,
     onIgnoreErrorType: ((pageId: String, errorType: UIStudioDataErrorType) -> Unit)? = null,
-    onResizeOversizedImage: ((pageId: String, blockId: String) -> Unit)? = null,
+    onResizeOversizedImage: ((pageId: String, blockId: String, assetHash: String?) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (errors.isEmpty()) return
@@ -302,11 +304,11 @@ fun UIStudioDataIntegrityBanner(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(start = spacing.small)
                                 ) {
-                                    if (error.errorType == UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING && error.blockId != null && onResizeOversizedImage != null) {
+                                    if (error.errorType == UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING && error.blockId.isNotBlank() && onResizeOversizedImage != null) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier
-                                                .clickable { onResizeOversizedImage(error.pageId, error.blockId) }
+                                                .clickable { onResizeOversizedImage(error.pageId, error.blockId, error.assetHash) }
                                                 .padding(end = spacing.small)
                                         ) {
                                             Icon(
@@ -326,7 +328,11 @@ fun UIStudioDataIntegrityBanner(
                                             )
                                         }
                                     }
-                                    if (error.errorType == UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING && onIgnoreErrorType != null) {
+                                    if ((error.errorType == UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING ||
+                                            error.errorType == UIStudioDataErrorType.UNUSED_ASSET_WARNING ||
+                                            error.errorType == UIStudioDataErrorType.DUPLICATE_ASSET_NAME_WARNING) &&
+                                        onIgnoreErrorType != null
+                                    ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier
@@ -350,25 +356,29 @@ fun UIStudioDataIntegrityBanner(
                                             )
                                         }
                                     }
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.clickable { onNavigateToPage(error.pageId) }
-                                    ) {
-                                        Text(
-                                            text = "前往该页面",
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            ),
-                                            color = itemAccent
-                                        )
-                                        Spacer(modifier = Modifier.width(2.dp))
-                                        Icon(
-                                            imageVector = Icons.Default.OpenInNew,
-                                            contentDescription = "前往",
-                                            tint = itemAccent,
-                                            modifier = Modifier.size(13.dp)
-                                        )
+                                    val isProjectLevelAudit = error.errorType == UIStudioDataErrorType.UNUSED_ASSET_WARNING ||
+                                        error.errorType == UIStudioDataErrorType.DUPLICATE_ASSET_NAME_WARNING
+                                    if (!isProjectLevelAudit && error.pageId.isNotBlank()) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.clickable { onNavigateToPage(error.pageId) }
+                                        ) {
+                                            Text(
+                                                text = "前往该页面",
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                ),
+                                                color = itemAccent
+                                            )
+                                            Spacer(modifier = Modifier.width(2.dp))
+                                            Icon(
+                                                imageVector = Icons.Default.OpenInNew,
+                                                contentDescription = "前往",
+                                                tint = itemAccent,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }

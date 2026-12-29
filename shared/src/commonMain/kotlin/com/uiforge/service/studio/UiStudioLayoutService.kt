@@ -674,7 +674,7 @@ object UiStudioLayoutService {
         val result = mutableListOf<JsonObject>()
         val gearKeys = listOf(
             "gearDisplay", "gearXY", "gearSize", "gearLook", "gearColor",
-            "gearText", "gearIcon", "gearAnimation", "gearDisplay2", "gearFontSize"
+            "gearText", "gearIcon", "gearAnimation", "gearDisplay2", "gearFontSize", "gearFont"
         )
         for (key in gearKeys) {
             val elem = obj[key] ?: continue

@@ -33,9 +33,11 @@ import androidx.compose.ui.unit.dp
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.extend.copyOnClick
 import com.uiforge.extend.rememberClipboardAction
+import com.uiforge.model.font.BitmapFontIndexItem
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.BlockRelation
 import com.uiforge.model.ui.CommonElementProperties
+import com.uiforge.model.ui.TextStyled
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.createDefaultPropertiesForType
@@ -91,6 +93,11 @@ fun UIStudioPropertyPanel(
     val state = viewModel.state
     val selectedId = state.selectedBlockId
     val selectedAsset = state.selectedAsset
+
+    val bitmapFontList by viewModel.bitmapFonts.fonts.collectAsState()
+    val bitmapFontIndexes = remember(bitmapFontList) {
+        bitmapFontList.map { BitmapFontIndexItem(it.id, it.name, it.mode, it.glyphs.size) }
+    }
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -767,6 +774,10 @@ fun UIStudioPropertyPanel(
                                 dragCursorPosition = state.dragCursorPosition,
                                 onOpenEditListData = {
                                     viewModel.canvasEditor.openEditListDataDialog(selectedBlock.id)
+                                },
+                                bitmapFonts = bitmapFontIndexes,
+                                onOpenBitmapFontManager = {
+                                    viewModel.bitmapFonts.openManagerDialog((selectedBlock.properties as? TextStyled)?.fontId?.takeIf { it.isNotBlank() })
                                 }
                             )
                         }
@@ -902,7 +913,8 @@ fun UIStudioPropertyPanel(
                             controllers = pageControllers,
                             onGearsChanged = { updatedGears ->
                                 viewModel.motionController.updateBlockGears(selectedBlock.id, updatedGears)
-                            }
+                            },
+                            bitmapFonts = bitmapFontIndexes
                         )
 
                         // 6. 通用属性配置（效果：混合模式与颜色滤镜，其它：自定义数据）

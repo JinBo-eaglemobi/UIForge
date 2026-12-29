@@ -11,6 +11,8 @@ package com.uiforge.model.archive
  * @property coreTotalBytes 核心文件原始总字节数
  * @property aiSessionFileCount AI 会话文件数量（sessions/ 与 chat_attachments/）
  * @property aiSessionTotalBytes AI 会话文件原始总字节数
+ * @property fileEntries 待导出的核心文件清单
+ * @property ignoredByRulesCount 命中 .gitignore / 过滤规则被忽略的文件/目录数量
  */
 data class ProjectArchiveScanResult(
     val projectDir: String,
@@ -20,5 +22,7 @@ data class ProjectArchiveScanResult(
     val coreFileCount: Int,
     val coreTotalBytes: Long,
     val aiSessionFileCount: Int,
-    val aiSessionTotalBytes: Long
+    val aiSessionTotalBytes: Long,
+    val fileEntries: List<ProjectArchiveFileEntry> = emptyList(),
+    val ignoredByRulesCount: Int = 0
 )

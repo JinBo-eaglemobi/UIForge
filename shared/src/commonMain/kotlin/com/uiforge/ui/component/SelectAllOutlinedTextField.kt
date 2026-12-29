@@ -8,6 +8,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.*
@@ -167,7 +169,13 @@ fun SelectAllOutlinedTextField(
                         contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
                     ) {
                         if (textFieldValue.text.isEmpty() && placeholder != null) {
-                            placeholder()
+                            val placeholderColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                            CompositionLocalProvider(
+                                LocalContentColor provides placeholderColor,
+                                LocalTextStyle provides effectiveStyle.copy(color = placeholderColor)
+                            ) {
+                                placeholder()
+                            }
                         }
                         innerTextField()
                     }

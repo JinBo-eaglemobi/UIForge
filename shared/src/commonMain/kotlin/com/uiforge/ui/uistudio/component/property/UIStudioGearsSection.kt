@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.uiforge.model.controller.ControllerDef
+import com.uiforge.model.font.BitmapFontIndexItem
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.ui.component.AppDropdownSelect
 import com.uiforge.ui.component.AppDropdownSelectVariant
@@ -52,7 +53,8 @@ private val GEAR_TYPES = listOf(
     "gearLook",
     "gearColor",
     "gearText",
-    "gearIcon"
+    "gearIcon",
+    "gearFont"
 )
 
 private fun normalizeGearType(raw: String): String = when (raw.lowercase()) {
@@ -63,6 +65,7 @@ private fun normalizeGearType(raw: String): String = when (raw.lowercase()) {
     "color", "gearcolor" -> "gearColor"
     "text", "geartext" -> "gearText"
     "icon", "gearicon" -> "gearIcon"
+    "font", "gearfont" -> "gearFont"
     else -> raw
 }
 
@@ -71,12 +74,13 @@ private fun normalizeGearType(raw: String): String = when (raw.lowercase()) {
  *
  * 遵循 FairyGUI/UIFactory 控制器与图元属性联动交互范式：
  * 1. 默认展开，头部右侧支持添加联动规则；
- * 2. 每条联动规则支持绑定控制器与联动属性类型（7 种）；
- * 3. 显隐联动 (gearDisplay) 按状态页勾选；其他属性按状态页提供独立覆盖输入框。
+ * 2. 每条联动规则支持绑定控制器与联动属性类型（8 种）；
+ * 3. 显隐联动 (gearDisplay) 按状态页勾选；字体联动 (gearFont) 下拉选择字体；其他属性按状态页提供独立覆盖输入框。
  *
  * @param block 当前选中的图元数据对象
  * @param controllers 当前页面可用的控制器定义列表
  * @param onGearsChanged 联动规则变更回调
+ * @param bitmapFonts 可用的位图字体索引列表
  * @param modifier 外部修饰符
  */
 @Composable
@@ -84,6 +88,7 @@ fun UIStudioGearsSection(
     block: UIStudioBlock,
     controllers: List<ControllerDef>,
     onGearsChanged: (List<JsonObject>) -> Unit,
+    bitmapFonts: List<BitmapFontIndexItem> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
@@ -116,6 +121,7 @@ fun UIStudioGearsSection(
     val gearTypeColorLabel = stringResource(Res.string.gears_type_color)
     val gearTypeTextLabel = stringResource(Res.string.gears_type_text)
     val gearTypeIconLabel = stringResource(Res.string.gears_type_icon)
+    val gearTypeFontLabel = stringResource(Res.string.gears_type_font)
     val gearTypeLabels = remember(
         gearTypeDisplayLabel,
         gearTypeXyLabel,
@@ -123,7 +129,8 @@ fun UIStudioGearsSection(
         gearTypeLookLabel,
         gearTypeColorLabel,
         gearTypeTextLabel,
-        gearTypeIconLabel
+        gearTypeIconLabel,
+        gearTypeFontLabel
     ) {
         mapOf(
             "gearDisplay" to gearTypeDisplayLabel,
@@ -132,7 +139,8 @@ fun UIStudioGearsSection(
             "gearLook" to gearTypeLookLabel,
             "gearColor" to gearTypeColorLabel,
             "gearText" to gearTypeTextLabel,
-            "gearIcon" to gearTypeIconLabel
+            "gearIcon" to gearTypeIconLabel,
+            "gearFont" to gearTypeFontLabel
         )
     }
 
@@ -278,6 +286,8 @@ fun UIStudioGearsSection(
                                                 "pages",
                                                 JsonArray(targetCtrl?.pages?.map { JsonPrimitive(it.index.toString()) } ?: emptyList())
                                             )
+                                        } else if (newType == "gearFont") {
+                                            put("pages", buildJsonObject {})
                                         } else {
                                             put("values", buildJsonObject {})
                                         }
@@ -326,6 +336,59 @@ fun UIStudioGearsSection(
                                             updateGear(index, updatedGear)
                                         }
                                     )
+                                }
+                            } else if (currentType == "gearFont") {
+                                val defaultFontOptionLabel = stringResource(Res.string.bitmap_font_default_option)
+                                val pagesObj = (gearObj["pages"] as? JsonObject) ?: (gearObj["values"] as? JsonObject)
+                                val fontOptions = remember(bitmapFonts) {
+                                    listOf("") + bitmapFonts.map { it.id }
+                                }
+                                targetCtrl.pages.forEach { p ->
+                                    val curFontId = pagesObj?.get(p.index.toString())?.jsonPrimitive?.contentOrNull
+                                        ?: pagesObj?.get(p.name)?.jsonPrimitive?.contentOrNull
+                                        ?: ""
+                                    val candidateFontOptions = remember(fontOptions, curFontId) {
+                                        if (curFontId.isNotEmpty() && curFontId !in fontOptions) {
+                                            fontOptions + curFontId
+                                        } else {
+                                            fontOptions
+                                        }
+                                    }
+                                    InspectorPropRow(
+                                        label = "[${p.index}] ${p.name}"
+                                    ) {
+                                        AppDropdownSelect(
+                                            items = candidateFontOptions,
+                                            selectedItem = curFontId,
+                                            onItemSelected = { selectedFontId ->
+                                                val newPagesMap = pagesObj?.toMutableMap() ?: mutableMapOf()
+                                                if (selectedFontId.isEmpty()) {
+                                                    newPagesMap.remove(p.index.toString())
+                                                    newPagesMap.remove(p.name)
+                                                } else {
+                                                    newPagesMap[p.index.toString()] = JsonPrimitive(selectedFontId)
+                                                }
+                                                val updatedGear = buildJsonObject {
+                                                    gearObj.forEach { (k, v) ->
+                                                        if (k != "pages" && k != "values") put(k, v)
+                                                    }
+                                                    put("type", "gearFont")
+                                                    put("controller", ctrlName)
+                                                    put("pages", JsonObject(newPagesMap))
+                                                }
+                                                updateGear(index, updatedGear)
+                                            },
+                                            itemLabel = { id ->
+                                                if (id.isEmpty()) {
+                                                    defaultFontOptionLabel
+                                                } else {
+                                                    bitmapFonts.find { it.id == id }?.name?.ifBlank { id } ?: id
+                                                }
+                                            },
+                                            variant = AppDropdownSelectVariant.OUTLINED,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
                                 }
                             } else {
                                 val valuesObj = gearObj["values"] as? JsonObject

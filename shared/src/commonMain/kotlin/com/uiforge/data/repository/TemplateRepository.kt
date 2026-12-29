@@ -8,6 +8,7 @@ import com.uiforge.utils.*
 import com.uiforge.getCurrentTimeMillis
 import com.uiforge.getPlatform
 import com.uiforge.model.app.UIModule
+import com.uiforge.model.font.BitmapFontDefinition
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.model.ui.UIStudioProjectConfig
@@ -23,7 +24,7 @@ import com.uiforge.ui.uistudio.model.BuiltInViewTemplates
 /**
  * 模板持久化仓库类，负责 UI Studio 项目模板及关联资源的保存、读取和删除
  */
-class TemplateRepository(
+open class TemplateRepository(
     val fileStorage: LocalFileStorage = LocalFileStorage()
 ) {
 
@@ -227,7 +228,8 @@ class TemplateRepository(
             pageIndex = projectState.studioPages.map { page ->
                 UIStudioPageIndexItem(id = page.id)
             },
-            projectDir = projectState.projectDir
+            projectDir = projectState.projectDir,
+            fontIndex = loadProjectConfig(sanitizedName)?.fontIndex ?: emptyList()
         )
         val jsonRelPath = "$PROJECTS_DIR/$sanitizedName/template.json"
         val configJson = looseJson.encodeToString(projectConfig)
@@ -473,6 +475,104 @@ class TemplateRepository(
         } catch (e: Exception) {
             AppLogger.w("TemplateRepository", "⚠️ 删除页面文件失败: $pageId: ${e.message}")
         }
+    }
+
+    /**
+     * 获取指定工程位图字体目录的相对存储路径。
+     */
+    fun getBitmapFontsDirRelPath(templateName: String): String {
+        val sanitizedName = sanitizeName(templateName)
+        return "$PROJECTS_DIR/$sanitizedName/fonts"
+    }
+
+    /**
+     * 获取指定工程中特定位图字体 JSON 文件的相对存储路径。
+     */
+    fun getBitmapFontRelPath(templateName: String, fontId: String): String {
+        return "${getBitmapFontsDirRelPath(templateName)}/$fontId.json"
+    }
+
+    /**
+     * 列出指定工程下所有位图字体的 ID 列表（去后缀并升序排序）。
+     * 若目录不存在或扫描发生异常则返回空列表。
+     */
+    suspend fun listBitmapFontIds(templateName: String): List<String> {
+        val fontsDir = getBitmapFontsDirRelPath(templateName)
+        return try {
+            fileStorage.listFiles(fontsDir)
+                .filter { it.endsWith(".json", ignoreCase = true) }
+                .map { it.substringBeforeLast('.') }
+                .sorted()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * 从本地磁盘加载指定位图字体配置 `fonts/{fontId}.json`。
+     */
+    suspend fun loadBitmapFont(templateName: String, fontId: String): BitmapFontDefinition? {
+        val fontRelPath = getBitmapFontRelPath(templateName, fontId)
+        val content = fileStorage.readFromFile(fontRelPath) ?: return null
+        return try {
+            looseJson.decodeFromString<BitmapFontDefinition>(content)
+        } catch (e: Exception) {
+            AppLogger.e("TemplateRepository", "❌ 读取位图字体失败: $fontRelPath", e)
+            null
+        }
+    }
+
+    /**
+     * 单独保存指定位图字体到 `fonts/{font.id}.json`（原子持久化落盘）。
+     */
+    suspend fun saveBitmapFont(templateName: String, font: BitmapFontDefinition) {
+        val fontRelPath = getBitmapFontRelPath(templateName, font.id)
+        val json = looseJson.encodeToString(font)
+        fileStorage.saveToFileAtomic(fontRelPath, json)
+        AppLogger.d("TemplateRepository", "🔤 位图字体已原子更新: ${font.id} ($templateName)")
+    }
+
+    /**
+     * 删除指定的位图字体文件。
+     */
+    suspend fun deleteBitmapFont(templateName: String, fontId: String) {
+        val fontRelPath = getBitmapFontRelPath(templateName, fontId)
+        try {
+            deleteLocalFile(fileStorage.getFilePath(fontRelPath))
+            AppLogger.d("TemplateRepository", "🗑️ 位图字体文件已删除: $fontId ($templateName)")
+        } catch (e: Exception) {
+            AppLogger.w("TemplateRepository", "⚠️ 删除位图字体文件失败: $fontId: ${e.message}")
+        }
+    }
+
+    /**
+     * 读取指定工程的主公用配置文件 (template.json)。
+     */
+    suspend fun loadProjectConfig(templateName: String): UIStudioProjectConfig? {
+        val sanitizedName = sanitizeName(templateName)
+        val relPath = "$PROJECTS_DIR/$sanitizedName/template.json"
+        val content = fileStorage.readFromFile(relPath) ?: return null
+        return try {
+            val cleanBomContent = content.trim().removePrefix("\uFEFF")
+            val normalizedContent = if (cleanBomContent.contains("org.gemini.ui.forge")) {
+                cleanBomContent.replace("org.gemini.ui.forge", "com.uiforge")
+            } else cleanBomContent
+            looseJson.decodeFromString<UIStudioProjectConfig>(normalizedContent)
+        } catch (e: Exception) {
+            AppLogger.w("TemplateRepository", "⚠️ 读取项目公用配置失败: $relPath: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * 原子保存指定工程的主公用配置文件 (template.json)。
+     */
+    suspend fun saveProjectConfig(templateName: String, config: UIStudioProjectConfig) {
+        val sanitizedName = sanitizeName(templateName)
+        val relPath = "$PROJECTS_DIR/$sanitizedName/template.json"
+        val json = looseJson.encodeToString(config)
+        fileStorage.saveToFileAtomic(relPath, json)
+        AppLogger.d("TemplateRepository", "📝 项目公用配置 (template.json) 已原子更新: $sanitizedName")
     }
 
     /**
@@ -986,4 +1086,6 @@ class TemplateRepository(
             }
         }
     }
+
+    companion object : TemplateRepository()
 }

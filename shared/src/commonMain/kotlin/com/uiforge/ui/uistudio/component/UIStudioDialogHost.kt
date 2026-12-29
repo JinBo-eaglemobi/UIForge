@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.model.app.AppScreen
 import com.uiforge.model.app.SettingCategory
@@ -25,6 +26,7 @@ import com.uiforge.ui.uistudio.UIStudioViewModel
 import com.uiforge.ui.uistudio.chat.UIProjectAiStudioDialog
 import com.uiforge.ui.uistudio.component.property.ListDataEditorDialog
 import com.uiforge.ui.uistudio.dialog.*
+import com.uiforge.ui.uistudio.dialog.BitmapFontManagerDialog
 import com.uiforge.ui.uistudio.dialog.ExportWarningConfirmDialog
 import com.uiforge.ui.uistudio.model.AiGeneratedAssetEntry
 import com.uiforge.ui.uistudio.model.AssetAtlasExportMode
@@ -32,8 +34,11 @@ import com.uiforge.ui.uistudio.verify.AssetSliceVerifyDialog
 import com.uiforge.utils.deleteLocalFile
 import com.uiforge.utils.findBlockById
 import com.uiforge.utils.readLocalFileBytes
+import com.uiforge.utils.toImageBitmap
 import com.uiforge.viewmodel.AppViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.*
 
@@ -49,6 +54,9 @@ fun UIStudioDialogHost(
 ) {
     val state = viewModel.state
     val spacing = LocalAppSpacing.current
+    val isBitmapFontDialogOpen by viewModel.bitmapFonts.isManagerDialogOpen.collectAsState()
+    val bitmapFontList by viewModel.bitmapFonts.fonts.collectAsState()
+    val initialBitmapFontId by viewModel.bitmapFonts.selectedFontId.collectAsState()
     var pendingSliceItems by remember { mutableStateOf<List<NormalizedAssetItem>?>(null) }
     var isSaveLocationDialogOpen by remember { mutableStateOf(false) }
     var customSliceSubPath by remember { mutableStateOf("") }
@@ -589,5 +597,38 @@ fun UIStudioDialogHost(
                 }
             )
         }
+    }
+
+    // 挂载位图字体管理弹窗 (BitmapFontManagerDialog)
+    if (isBitmapFontDialogOpen) {
+        val glyphBitmapCache = remember { mutableStateMapOf<String, ImageBitmap>() }
+        LaunchedEffect(bitmapFontList, state.assetLibrary.items) {
+            withContext(Dispatchers.Default) {
+                val hashes = bitmapFontList.flatMap { font -> font.glyphs.map { it.assetHash } }.toSet()
+                for (hash in hashes) {
+                    if (hash.isBlank() || glyphBitmapCache.containsKey(hash)) continue
+                    val path = viewModel.assetLibrary.findAssetByHash(hash)?.relativePath
+                        ?: hash.takeIf { !it.startsWith("hash://") && (it.contains("/") || it.contains("\\")) }
+                    if (!path.isNullOrBlank()) {
+                        val bmp = readLocalFileBytes(path)?.toImageBitmap()
+                        if (bmp != null) {
+                            glyphBitmapCache[hash] = bmp
+                        }
+                    }
+                }
+            }
+        }
+        BitmapFontManagerDialog(
+            fonts = bitmapFontList,
+            assetItems = state.assetLibrary.items,
+            initialFontId = initialBitmapFontId,
+            resolveGlyphBitmap = { assetHash -> glyphBitmapCache[assetHash] },
+            onDismiss = { viewModel.bitmapFonts.closeManagerDialog() },
+            onCreateFont = { id, name -> viewModel.bitmapFonts.createFont(id, name) },
+            onUpdateFontMeta = { viewModel.bitmapFonts.updateFontMeta(it) },
+            onUpsertGlyph = { fontId, glyph -> viewModel.bitmapFonts.upsertGlyph(fontId, glyph) },
+            onRemoveGlyph = { fontId, charCode -> viewModel.bitmapFonts.removeGlyph(fontId, charCode) },
+            onDeleteFont = { fontId -> viewModel.bitmapFonts.deleteFont(fontId) }
+        )
     }
 }

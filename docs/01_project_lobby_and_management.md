@@ -153,13 +153,17 @@
    - **包清单**：根目录附带 `uiforge_package_manifest.json`（格式版本、应用版本、工程名、页面/素材计数、是否包含 AI 会话、导出时间戳与原始总字节数）；
    - **默认包含**：`template.json`（导出时自动清空本机绝对路径 `projectDir` / `gameProjectPath`）、`pages/**`、`asset_library.json`、`assets/image/**`、`assets/{hash}/**`、`reference_docs.json`、`detected_coords.json`；
    - **可选包含（默认不勾选）**：`sessions/**`、`chat_attachments/**`；
-   - **强制排除**：`.recycle_bin/`、`.turn_trash/`、`assets/import/`、`workspace_layout.json`、`viewport_cache.json`、`config.conf`、`agent_pref.json`、`agent_config.json`、`pending_ai_turn.json`、`import_draft.json`、`uiforge_package_manifest.json`。
+   - **强制排除与兜底排除目录**：`.recycle_bin/`、`.turn_trash/`、`assets/import/`、`workspace_layout.json`、`viewport_cache.json`、`config.conf`、`agent_pref.json`、`agent_config.json`、`pending_ai_turn.json`、`import_draft.json`、`uiforge_package_manifest.json`；新增构建与环境兜底排除目录：`node_modules/`、`.git/`、`.idea/`、`.gradle/`、`dist/`、`build/`、`out/` 以及 `template.json` 中位于工程内部的子目录 `gameProjectPath`（如 `*_Runtime/`）；
+   - **多层级作用域忽略规则**：自动识别并按目录层级作用域执行 `.gitignore`、`.ignore`、`.uiforgeignore` 忽略规则（复用 `GitIgnoreMatcher`，命中目录且无反选覆盖时直接 `SKIP_SUBTREE` 剪枝）。
 3. **多线程并行扫描与打包流水线（JVM 桌面端）**：
-   - **并行扫描整理 + 目录剪枝**：`shouldSkipDirectory` 配合 `walkTopDown().onEnter` 在进入排除目录前直接剪枝；`scanDirectoryParallel` 按顶层目录（子目录数 `≥ 4` 的大节点自动二级拆分）分发至 `Dispatchers.IO` 并发统计，并发度 `availableProcessors().coerceIn(2, 8)`，各协程局部无锁累积汇总；
-   - **生产者-消费者并发预读**：使用有界 `Channel`（容量 `parallelism * 2`）与 `Semaphore(parallelism)` 并发执行 `template.json` 清洗、中小文件（`≤ 16 MB`）预读及已压缩二进制格式（`.png` / `.jpg` / `.jpeg` / `.webp` / `.gif` / `.mp4` / `.mp3` / `.ogg` / `.zip` / `.gz` / `.7z` / `.woff2` / `.pdf` 等）的 `CRC32` 计算；写盘时对已压缩格式采用 `ZipEntry.STORED` 跳过二次 `DEFLATED` 压缩；`> 16 MB` 超大文件自动回退流式分块写入防止 OOM；
+   - **单次 Syscall 扫描与防软链接穿透**：JVM 端改用 `Files.walkFileTree`（默认不跟随符号链接/Junction）配合 `BasicFileAttributes` 单次 syscall 完成属性与体积统计，从底层避免 pnpm `node_modules` 等软链接穿透导致的体积虚增与无限递归；
+   - **并行扫描整理 + 目录剪枝**：`shouldSkipDirectory` 配合 `SKIP_SUBTREE` 在进入排除目录前直接剪枝；`scanDirectoryParallel` 按顶层目录（子目录数 `≥ 4` 的大节点自动二级拆分）分发至 `Dispatchers.IO` 并发统计，并发度 `availableProcessors().coerceIn(2, 8)`，各协程局部无锁累积汇总；
+   - **树形查看与三态勾选排除**：导出弹窗（`ProjectExportDialog`）支持树形查看视图（`pages/`）与素材（`assets/`）、三态勾选排除指定文件或目录（透传 `excludedPaths` 至导出流水线与 `manifest.json` 统计），并支持一键全部折叠/展开；
+   - **纯流式多线程预处理流水线**：使用有界 `Channel`（容量 `parallelism * 2`）与 `Semaphore(parallelism)` 并发执行 `template.json` 脱敏清洗与已压缩二进制格式（`.png` / `.jpg` / `.jpeg` / `.webp` / `.gif` / `.mp4` / `.mp3` / `.ogg` / `.zip` / `.gz` / `.7z` / `.woff2` / `.pdf` 等）的 `64 KB` 流式 `CRC32` 计算（零业务文件整块读入内存）；写盘时统一采用 `64 KB` 缓冲区边读边写直入 `ZipOutputStream`，已压缩格式使用 `ZipEntry.STORED` 跳过二次 `DEFLATED` 压缩；
    - **进度节流与原子落盘**：`onProgress` 按 `80ms` 节流（首尾强制触发），避免 UI 刷屏；导出临时文件 `.tmp` 落盘后优先 `ATOMIC_MOVE` 原子替换（跨文件系统不支持时回退 `REPLACE_EXISTING`）。
-4. **导入安全防御与冲突策略**：
-   - 校验 Zip Slip 路径穿越、条目数上限 `20,000`、总解压大小上限 `2 GB`，兼容单层顶级包裹目录 `entryPrefix`；
+4. **导入多线程纯流式解压、安全防御与冲突策略**：
+   - **无硬性条数/大小限制 & 全量原样解压**：移除历史 `20,000` 条与 `2 GB` 硬拦截，不忽略任何文件，单纯将压缩包内全部文件夹与文件原样解压至目标目录（仅保留严格的 Zip Slip 路径穿越安全校验，兼容单层顶级包裹目录 `entryPrefix`）；
+   - **真多线程 + 纯 64KB 流式直落磁盘**：先顺序创建显式目录条目，再按 CPU 核心数并发（`availableProcessors().coerceIn(2, 8)`）调用线程安全的 `ZipFile.getInputStream(entry)`，每个工作线程独立 `64 KB` 缓冲边读边写直落磁盘（零整文件驻留内存）；通过 `AtomicInteger` / `AtomicLong` 按 `80ms` 节流实时上报字节级进度（导入弹窗按字节比例驱动进度条并显示百分比与 `已解压 / 总体积`）；
    - 先解压至临时目录校验通过后再原子替换目标目录，支持同名冲突策略：`KEEP_BOTH`（默认自动重命名）/ `OVERWRITE` / `CANCEL`。
 5. **跨平台现状**：桌面端（JVM）完整实现；Android / iOS / JS 端已提供 `expect/actual` 桩（待适配 / 未验证）。
 

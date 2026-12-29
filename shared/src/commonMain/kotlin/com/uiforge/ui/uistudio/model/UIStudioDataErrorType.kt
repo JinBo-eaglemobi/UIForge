@@ -51,5 +51,11 @@ enum class UIStudioDataErrorType {
     EXTENSION_TYPE_MISMATCH,
 
     /** 页面引用的图片素材真实原始像素尺寸超过组件自身尺寸的 1.5 倍（+50%），WARNING 级 */
-    IMAGE_OVERSIZED_WARNING
+    IMAGE_OVERSIZED_WARNING,
+
+    /** 工程素材库中存在未被任何视图图元或 LIST 列表数据引用的图片素材，WARNING 级 */
+    UNUSED_ASSET_WARNING,
+
+    /** 工程素材库中存在跨目录同名或同词干多版本冗余素材，WARNING 级 */
+    DUPLICATE_ASSET_NAME_WARNING
 }
