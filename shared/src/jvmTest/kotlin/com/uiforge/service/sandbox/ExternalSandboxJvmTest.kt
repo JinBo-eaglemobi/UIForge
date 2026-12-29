@@ -342,9 +342,10 @@ class ExternalSandboxJvmTest {
                       "text": "HOT",
                       "fontSize": 18,
                       "color": "#FFFF5252",
-                      "gears": [
-                        { "type": 0, "controller": "c1", "pages": ["1"] }
-                      ]
+                      "gearDisplay": {
+                        "controller": "c1",
+                        "pages": ["1"]
+                      }
                     }
                   ]
                 }

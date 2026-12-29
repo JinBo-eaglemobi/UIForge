@@ -53,8 +53,10 @@ import com.uiforge.model.app.ShortcutAction
 import com.uiforge.model.app.UpdateStatus
 import com.uiforge.model.gameproject.GameProjectInfo
 import com.uiforge.service.AIGenerationService
+import com.uiforge.service.game.createPreviewServerBridge
 import com.uiforge.service.sandbox.ExternalSandboxManager
 import com.uiforge.ui.component.*
+import com.uiforge.ui.component.PreviewServerStatusCapsule
 import com.uiforge.ui.component.chat.drop.onFileDrop
 import com.uiforge.ui.component.topbar.homeTopBarItems
 import com.uiforge.ui.dialog.system.*
@@ -284,6 +286,23 @@ fun App(typography: Typography? = null) {
                 } catch (e: Exception) {
                 }
                 appViewModel.syncInitialSettings(settingsViewModel.getConfigManager())
+                val previewServerConfig = settingsViewModel.loadPreviewServerConfig()
+                val previewServerBridge = createPreviewServerBridge()
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    previewServerBridge.applyConfig(
+                        allowLan = previewServerConfig.allowLan,
+                        preferredHttpPort = previewServerConfig.httpPort,
+                        preferredHttpsPort = previewServerConfig.httpsPort,
+                        restartIfRunning = false
+                    )
+                    if (previewServerConfig.autoStart) {
+                        previewServerBridge.startServers(
+                            allowLan = previewServerConfig.allowLan,
+                            preferredHttpPort = previewServerConfig.httpPort,
+                            preferredHttpsPort = previewServerConfig.httpsPort
+                        )
+                    }
+                }
                 // 启动系统与进程性能监控 (1.5秒实时轮询)
                 com.uiforge.service.SystemPerformanceMonitor.start()
             }
@@ -679,7 +698,14 @@ fun App(typography: Typography? = null) {
                                         // 1. 系统与进程性能监控微胶囊 (常驻显示实时 RAM/CPU，Hover 展开 Bento 详情面板)
                                         SystemResourceCapsule()
 
-                                        // 2. 当 MCP 启动运行后动态显现
+                                        // 2. 本地 Web 预览服务运行态指示微胶囊 (仅启动时显现，Hover 查看全部可访问地址)
+                                        PreviewServerStatusCapsule(
+                                            onOpenServerSettings = {
+                                                appViewModel.openSettings(SettingCategory.SERVER)
+                                            }
+                                        )
+
+                                        // 3. 当 MCP 启动运行后动态显现
                                         if (isMcpRunning) {
                                             Surface(
                                                 shape = AppShapes.small,

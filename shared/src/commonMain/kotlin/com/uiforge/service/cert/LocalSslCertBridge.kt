@@ -15,6 +15,8 @@ interface LocalSslCertBridge {
     suspend fun revokeTrust(targets: Set<CertTrustTarget>): Result<List<CertTrustProbeResult>>
     fun openCertDirectory(): Result<String>
     fun getCertDirectoryPath(): String
+    fun getRootCaPemPath(): String
+    fun getLocalIpv4Addresses(): List<String>
 
     companion object {
         val DEFAULT_SAN_ENTRIES: List<String> = listOf("DNS:localhost", "IP:127.0.0.1", "IP:::1")

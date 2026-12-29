@@ -3,6 +3,7 @@ package com.uiforge.ui.uistudio.model
 import com.uiforge.model.ui.UIStudioBlock
 import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.model.ui.UIViewFolder
+import com.uiforge.service.controller.ControllerLogicEngine
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.bindParents
 import com.uiforge.utils.looseJson
@@ -113,7 +114,7 @@ object BuiltInViewTemplates {
                 val normalizedKey = relPageKey.replace('\\', '/').trim('/')
                 val relDir = if (normalizedKey.contains('/')) normalizedKey.substringBeforeLast('/') else ""
                 val leafFolderId = ensureSubFolder(relDir)
-                val page = looseJson.decodeFromString<UIStudioPage>(jsonText)
+                val page = ControllerLogicEngine.decodeStudioPageWithFlatGears(jsonText, looseJson)
                 val fixedBlocks = remapTargetPageIds(page.blocks.bindParents())
                 val canonicalId = "$rootPrefix/$normalizedKey"
                 page.copy(

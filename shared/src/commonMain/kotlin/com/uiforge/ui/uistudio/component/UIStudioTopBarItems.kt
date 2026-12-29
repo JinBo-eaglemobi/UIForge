@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.History
@@ -44,6 +45,8 @@ import uiforge.composeapp.generated.resources.ui_studio_btn_run_preview
 import uiforge.composeapp.generated.resources.uistudio_export_settings_tip
 import uiforge.composeapp.generated.resources.uistudio_history_tip
 import uiforge.composeapp.generated.resources.uistudio_integrity_recycle_bin
+import uiforge.composeapp.generated.resources.uistudio_menu_export_archive
+import uiforge.composeapp.generated.resources.uistudio_menu_export_archive_tip
 import uiforge.composeapp.generated.resources.uistudio_redo_tip
 import uiforge.composeapp.generated.resources.uistudio_save_dirty_tip
 import uiforge.composeapp.generated.resources.uistudio_undo_tip
@@ -156,6 +159,19 @@ fun uiStudioTopBarItems(
                         onClick = {
                             dismiss()
                             viewModel.gameExport.onCompileExportClicked(templateRepo)
+                        }
+                    )
+                    AppMenuItemRow(
+                        title = stringResource(Res.string.uistudio_menu_export_archive),
+                        subtitle = stringResource(Res.string.uistudio_menu_export_archive_tip),
+                        icon = Icons.Default.Archive,
+                        onClick = {
+                            dismiss()
+                            if (state.hasUnsavedChanges) {
+                                viewModel.state = viewModel.state.copy(showExportArchiveDirtyDialog = true)
+                            } else {
+                                viewModel.state = viewModel.state.copy(showProjectExportDialog = true)
+                            }
                         }
                     )
                 }

@@ -27,6 +27,10 @@ private object IosLocalSslCertBridge : LocalSslCertBridge {
         Result.failure(UnsupportedOperationException("当前平台暂不支持本地 SSL 证书发布"))
 
     override fun getCertDirectoryPath(): String = ""
+
+    override fun getRootCaPemPath(): String = ""
+
+    override fun getLocalIpv4Addresses(): List<String> = emptyList()
 }
 
 actual fun createLocalSslCertBridge(): LocalSslCertBridge = IosLocalSslCertBridge

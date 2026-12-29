@@ -30,6 +30,10 @@ import com.uiforge.model.app.LayoutMode
  * @property hasCompletedOnboarding 是否已完成首次启动引导向导
  * @property showOnboardingWizard 是否正在展示首次启动引导向导弹窗
  * @property updateCheckIntervalMinutes 自动检查更新的运行时间间隔（分钟，0为永不检查，默认 10）
+ * @property previewServerAllowLan Web 预览服务是否允许局域网设备跨机访问（默认开启）
+ * @property previewServerHttpPort Web 预览服务指定的 HTTP 监听端口（0 为动态随机分配，默认 0）
+ * @property previewServerHttpsPort Web 预览服务指定的 HTTPS 监听端口（0 为动态随机分配，默认 0）
+ * @property previewServerAutoStart Web 预览服务是否在应用启动时自动开启（默认关闭）
  */
 data class AppGlobalState(
     val currentScreen: AppScreen = AppScreen.HOME,
@@ -54,5 +58,9 @@ data class AppGlobalState(
     val frameDropMonitorEnabled: Boolean = false,
     val hasCompletedOnboarding: Boolean = true,
     val showOnboardingWizard: Boolean = false,
-    val updateCheckIntervalMinutes: Int = 10
+    val updateCheckIntervalMinutes: Int = 10,
+    val previewServerAllowLan: Boolean = true,
+    val previewServerHttpPort: Int = 0,
+    val previewServerHttpsPort: Int = 0,
+    val previewServerAutoStart: Boolean = false
 )

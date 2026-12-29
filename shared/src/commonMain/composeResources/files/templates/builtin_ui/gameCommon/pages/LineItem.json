@@ -37,7 +37,21 @@
             }
           ]
         }
-      ]
+      ],
+      "gearLook": {
+        "controller": "c1",
+        "values": {
+          "0": "0.5,0,0,1"
+        },
+        "default": "1,0,0,1"
+      },
+      "gearColor": {
+        "controller": "c1",
+        "values": {
+          "1": "#dfb557"
+        },
+        "default": "#ffffff"
+      }
     }
   ],
   "extensionType": "PANEL",

@@ -80,7 +80,7 @@ class MotionControllerDelegate(
      * 切换指定控制器的当前激活页面索引 (selectedIndex)。
      */
     fun selectControllerPage(controllerName: String, pageIndex: Int) {
-        updateCurrentPage(snapshotLabel = null) { page ->
+        updateCurrentPage(snapshotLabel = null, markDirty = false) { page ->
             val updatedControllers = page.controllers.map { ctrl ->
                 val name = ctrl["name"]?.jsonPrimitive?.contentOrNull
                 if (name == controllerName) {
@@ -459,6 +459,7 @@ class MotionControllerDelegate(
      */
     private inline fun updateCurrentPage(
         snapshotLabel: String? = null,
+        markDirty: Boolean = true,
         transform: (UIStudioPage) -> UIStudioPage
     ) {
         val currentView = state.currentView ?: return
@@ -475,7 +476,7 @@ class MotionControllerDelegate(
 
         state = state.copy(
             project = proj.copy(studioPages = updatedPages),
-            dirtyPageIds = state.dirtyPageIds + currentView.id
+            dirtyPageIds = if (markDirty) state.dirtyPageIds + currentView.id else state.dirtyPageIds
         )
     }
 

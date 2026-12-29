@@ -83,7 +83,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
+      }
     },
     {
       "id": "n10",
@@ -128,7 +134,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "0"
+        ]
+      }
     },
     {
       "id": "icon",
@@ -165,7 +177,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "0"
+        ]
+      }
     }
   ],
   "extensionType": "BUTTON",

@@ -28,6 +28,7 @@ class AndroidGameScaffoldBridge : GameScaffoldBridge {
         canvasHeight: Int,
         resBasePath: String,
         subPageKeys: List<String>,
+        githubToken: String?,
         onProgress: (step: Int, total: Int, message: String) -> Unit,
         onLog: (String) -> Unit
     ): Result<ForgeGameProjectConfig> = Result.failure(UnsupportedOperationException("Android 不支持直接构建游戏脚手架"))

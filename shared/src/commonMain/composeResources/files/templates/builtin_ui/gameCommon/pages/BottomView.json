@@ -476,7 +476,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "turbo",
+        "pages": [
+          "1"
+        ]
+      }
     }
   ],
   "extensionType": "PANEL",

@@ -161,6 +161,12 @@
       "targetPageId": "gameCommon/奖金池/BonusView",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "0"
+        ]
       }
     },
     {
@@ -179,6 +185,12 @@
       "targetPageId": "gameCommon/奖金池/RuleView",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
       }
     }
   ],

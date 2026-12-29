@@ -38,7 +38,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "button",
+        "pages": [
+          "0"
+        ]
+      }
     },
     {
       "id": "icon",
@@ -75,7 +81,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "button",
+        "pages": [
+          "0"
+        ]
+      }
     }
   ],
   "extensionType": "COMBO_BOX",

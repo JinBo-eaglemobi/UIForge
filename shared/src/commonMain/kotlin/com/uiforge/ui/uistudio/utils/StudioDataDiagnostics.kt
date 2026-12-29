@@ -96,17 +96,19 @@ object StudioDataDiagnostics {
                 }
             }
 
-            // 3. 图片原图真实尺寸超限检测（任一边超过当前页面自身尺寸的一半；不豁免九宫格/平铺）
+            // 3. 图片原图真实尺寸超限检测（任一边超过组件自身尺寸的 1.5 倍 / +50%；不豁免九宫格/平铺）
             if (
                 (block.type == UIBlockType.IMAGE || block.type == UIBlockType.LOADER) &&
                 !block.url.isNullOrBlank() &&
                 UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING.name !in page.ignoredDiagnosticTypes
             ) {
                 val asset = assetsByHash[block.url]
-                if (asset != null && page.width > 0f && page.height > 0f) {
-                    val halfPageW = page.width * 0.5f
-                    val halfPageH = page.height * 0.5f
-                    if (asset.width > halfPageW || asset.height > halfPageH) {
+                val blockW = block.bounds.width
+                val blockH = block.bounds.height
+                if (asset != null && blockW > 0f && blockH > 0f) {
+                    val maxAllowedW = blockW * 1.5f
+                    val maxAllowedH = blockH * 1.5f
+                    if (asset.width > maxAllowedW || asset.height > maxAllowedH) {
                         errors.add(
                             UIStudioDataError(
                                 pageId = page.id,
@@ -115,7 +117,7 @@ object StudioDataDiagnostics {
                                 blockName = block.id,
                                 targetPageId = null,
                                 errorType = UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING,
-                                message = "视图「${page.id}」(${page.width.toInt()}×${page.height.toInt()}) 中的图片「$currentPath」（${asset.name}）原始尺寸 (${asset.width}×${asset.height}) 超过页面自身尺寸的一半（${halfPageW.toInt()}×${halfPageH.toInt()}）"
+                                message = "视图「${page.id}」中的图片「$currentPath」（${asset.name}）原始尺寸 (${asset.width}×${asset.height}) 超过组件自身尺寸 (${blockW.toInt()}×${blockH.toInt()}) 的 1.5 倍（阈值 ${maxAllowedW.toInt()}×${maxAllowedH.toInt()}）"
                             )
                         )
                     }

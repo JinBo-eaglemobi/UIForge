@@ -36,7 +36,20 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "0"
+        ]
+      },
+      "gearColor": {
+        "controller": "c1",
+        "values": {
+          "0": "#ff5881",
+          "1": "#14aeff"
+        }
+      }
     },
     {
       "id": "n2",
@@ -54,6 +67,12 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
       }
     },
     {
@@ -98,7 +117,14 @@
             }
           ]
         }
-      ]
+      ],
+      "gearColor": {
+        "controller": "c1",
+        "values": {
+          "0": "#ffffff,#000000",
+          "1": "#ffffff,#000000"
+        }
+      }
     }
   ],
   "controllers": [

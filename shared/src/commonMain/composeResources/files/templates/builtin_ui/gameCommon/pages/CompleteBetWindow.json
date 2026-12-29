@@ -125,7 +125,21 @@
             }
           ]
         }
-      ]
+      ],
+      "gearSize": {
+        "controller": "type",
+        "values": {
+          "0": "505,206,1,1"
+        },
+        "default": "720,172,1,1"
+      },
+      "gearText": {
+        "controller": "c1",
+        "values": {
+          "0": "You're only one step away from winning big in our Cash giveaway. Spin the reels now and enter for your chance to win a huge cash prize.\r\n\r\nGood luck!",
+          "1": "You've been selected to participate our {0} Cash giveaway. Please be patient while the lucky winners being chosen. Check your inbox for updates on the winners and don't forget to keep playing {1} for your chance to win big in the future."
+        }
+      }
     },
     {
       "id": "n3",
@@ -154,7 +168,14 @@
             }
           ]
         }
-      ]
+      ],
+      "gearXY": {
+        "controller": "type",
+        "values": {
+          "0": "245,414",
+          "1": "245,387"
+        }
+      }
     }
   ],
   "extensionType": "LABEL",

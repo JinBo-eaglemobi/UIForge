@@ -21,7 +21,14 @@
         "align": "center",
         "verticalAlign": "middle"
       },
-      "url": "86efe2d9e7ebff97"
+      "url": "86efe2d9e7ebff97",
+      "gearIcon": {
+        "controller": "button",
+        "values": {
+          "1": "ui://gbpkjnxnkof88u"
+        },
+        "default": "ui://gbpkjnxnkof88t"
+      }
     }
   ],
   "controllers": [

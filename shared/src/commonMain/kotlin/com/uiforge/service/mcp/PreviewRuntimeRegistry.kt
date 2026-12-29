@@ -28,7 +28,10 @@ data class PreviewRuntimeSnapshot(
     val httpPortFallback: Boolean = false,
     val httpsPortFallback: Boolean = false,
     val activePreviewUrl: String? = null,
-    val mountedPreviews: Map<String, MountedPreviewEntry> = emptyMap()
+    val mountedPreviews: Map<String, MountedPreviewEntry> = emptyMap(),
+    val allowLan: Boolean = false,
+    val bindHost: String = "127.0.0.1",
+    val lanAddresses: List<String> = emptyList()
 )
 
 /**
@@ -50,7 +53,10 @@ object PreviewRuntimeRegistry {
         preferredHttpPort: Int,
         preferredHttpsPort: Int,
         httpPortFallback: Boolean,
-        httpsPortFallback: Boolean
+        httpsPortFallback: Boolean,
+        allowLan: Boolean = _snapshot.value.allowLan,
+        bindHost: String = _snapshot.value.bindHost,
+        lanAddresses: List<String> = _snapshot.value.lanAddresses
     ) {
         _snapshot.update { prev ->
             prev.copy(
@@ -60,7 +66,10 @@ object PreviewRuntimeRegistry {
                 preferredHttpPort = preferredHttpPort,
                 preferredHttpsPort = preferredHttpsPort,
                 httpPortFallback = httpPortFallback,
-                httpsPortFallback = httpsPortFallback
+                httpsPortFallback = httpsPortFallback,
+                allowLan = allowLan,
+                bindHost = bindHost,
+                lanAddresses = lanAddresses
             )
         }
     }

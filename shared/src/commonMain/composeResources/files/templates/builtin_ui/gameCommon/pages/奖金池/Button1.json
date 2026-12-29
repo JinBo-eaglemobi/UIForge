@@ -26,6 +26,12 @@
           "bottom": 36
         },
         "scaleMode": "NINE_PATCH"
+      },
+      "gearDisplay": {
+        "controller": "button",
+        "pages": [
+          "1"
+        ]
       }
     },
     {

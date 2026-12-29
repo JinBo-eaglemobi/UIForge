@@ -26,7 +26,11 @@ import com.uiforge.viewmodel.AppViewModel
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.state.ui.ProjectState
 import com.uiforge.getPlatform
+import com.uiforge.service.archive.ProjectArchiveService
+import com.uiforge.ui.dialog.archive.ProjectExportDialog
+import com.uiforge.ui.dialog.archive.ProjectImportDialog
 import com.uiforge.utils.Toast
+import com.uiforge.utils.rememberFilePicker
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.dialog.AppDraggableAlertDialog
 import com.uiforge.ui.theme.LocalAppSpacing
@@ -57,7 +61,20 @@ fun HomeScreen(
     val coroutineScope = rememberCoroutineScope()
     var moduleToDelete by remember { mutableStateOf<UIModule?>(null) }
     var projectToDelete by remember { mutableStateOf<GameProjectInfo?>(null) }
+    var moduleToExport by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var importArchivePath by remember { mutableStateOf<String?>(null) }
     val refreshSuccessMsg = stringResource(Res.string.home_refresh_success)
+    val notSupportedMsg = stringResource(Res.string.archive_not_supported)
+
+    val pickImportArchive = rememberFilePicker(
+        title = stringResource(Res.string.archive_import_pick_dialog_title),
+        isFolder = false,
+        extensions = listOf("zip", "uiforge")
+    ) { path ->
+        if (!path.isNullOrBlank()) {
+            importArchivePath = path
+        }
+    }
 
     // 每次进入大厅时，重新从本地物理磁盘扫描加载最新的模板数据，杜绝脏内存复用
     LaunchedEffect(Unit) {
@@ -71,6 +88,17 @@ fun HomeScreen(
             templatesList = templateRepo.getTemplates()
             onRefreshGameProjects()
             Toast.show(refreshSuccessMsg, ToastType.SUCCESS)
+        }
+    }
+
+    // 监听导入工程压缩包事件
+    LaunchedEffect(Unit) {
+        appViewModel.importProjectEvent.collect {
+            if (!ProjectArchiveService.isSupported) {
+                Toast.show(notSupportedMsg, ToastType.INFO)
+            } else {
+                pickImportArchive()
+            }
         }
     }
 
@@ -141,6 +169,12 @@ fun HomeScreen(
                             onOpenFileDir = {
                                 coroutineScope.launch {
                                     templateRepo.openFileDir(module)
+                                }
+                            },
+                            onExport = {
+                                coroutineScope.launch {
+                                    val resolvedDir = templateRepo.resolveProjectPhysicalDir(module.id)
+                                    moduleToExport = (module.nameStr ?: module.id) to resolvedDir
                                 }
                             },
                             onDelete = { moduleToDelete = module }
@@ -223,6 +257,30 @@ fun HomeScreen(
             dismissButton = {
                 TextButton(onClick = { projectToDelete = null }, shape = AppShapes.medium) {
                     Text(stringResource(Res.string.gp_clone_cancel))
+                }
+            }
+        )
+    }
+
+    // 工程压缩包导出弹窗
+    moduleToExport?.let { (name, dir) ->
+        ProjectExportDialog(
+            projectName = name,
+            projectDir = dir,
+            templateRepo = templateRepo,
+            onDismiss = { moduleToExport = null }
+        )
+    }
+
+    // 工程压缩包导入弹窗
+    importArchivePath?.let { path ->
+        ProjectImportDialog(
+            archivePath = path,
+            templateRepo = templateRepo,
+            onDismiss = { importArchivePath = null },
+            onImportSuccess = { _, _ ->
+                coroutineScope.launch {
+                    templatesList = templateRepo.getTemplates()
                 }
             }
         )

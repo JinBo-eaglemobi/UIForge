@@ -36,7 +36,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "0"
+        ]
+      }
     },
     {
       "id": "n9",
@@ -71,7 +77,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
+      }
     },
     {
       "id": "n1",

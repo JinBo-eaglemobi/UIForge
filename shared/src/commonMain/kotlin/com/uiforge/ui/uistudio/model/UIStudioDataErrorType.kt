@@ -50,6 +50,6 @@ enum class UIStudioDataErrorType {
      */
     EXTENSION_TYPE_MISMATCH,
 
-    /** 页面引用的图片素材真实原始像素尺寸超过当前页面自身尺寸的一半，WARNING 级 */
+    /** 页面引用的图片素材真实原始像素尺寸超过组件自身尺寸的 1.5 倍（+50%），WARNING 级 */
     IMAGE_OVERSIZED_WARNING
 }

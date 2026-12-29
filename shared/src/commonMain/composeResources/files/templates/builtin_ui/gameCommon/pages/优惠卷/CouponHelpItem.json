@@ -26,6 +26,12 @@
         "swing": false,
         "timeScale": 1.0,
         "color": "#FFFFFF"
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "0"
+        ]
       }
     },
     {

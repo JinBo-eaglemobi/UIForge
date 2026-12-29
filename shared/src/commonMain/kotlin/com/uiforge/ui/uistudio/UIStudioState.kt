@@ -227,6 +227,8 @@ data class UIStudioState(
     val editingImageTarget: com.uiforge.ui.uistudio.model.UIStudioImageEditTarget? = null,
     val isAiAssetGalleryVisible: Boolean = false,
     val showAssetRecycleBinDialog: Boolean = false,
+    val showProjectExportDialog: Boolean = false,
+    val showExportArchiveDirtyDialog: Boolean = false,
     val assetRecycleEntries: List<AssetRecycleEntry> = emptyList(),
     val targetScrollChatMessageId: String? = null,
     /** 导出工程 `src` 源码目录映射标签与文件树节点 */

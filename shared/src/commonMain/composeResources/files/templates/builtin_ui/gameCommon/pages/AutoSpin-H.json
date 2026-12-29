@@ -83,7 +83,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "autoSpin",
+        "pages": [
+          "1"
+        ]
+      }
     },
     {
       "id": "icon",
@@ -120,7 +126,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "autoSpin",
+        "pages": [
+          "0"
+        ]
+      }
     }
   ],
   "extensionType": "BUTTON",

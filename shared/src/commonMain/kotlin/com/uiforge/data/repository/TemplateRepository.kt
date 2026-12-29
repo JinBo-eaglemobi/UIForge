@@ -1,5 +1,6 @@
 package com.uiforge.data.repository
 
+import com.uiforge.data.isFileExistsInternal
 import kotlinx.serialization.json.Json
 import com.uiforge.state.ui.ProjectState
 import com.uiforge.utils.LocalFileStorage
@@ -12,6 +13,7 @@ import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.model.ui.UIStudioProjectConfig
 import com.uiforge.model.ui.UIStudioPageIndexItem
 import com.uiforge.model.ui.UIViewFolder
+import com.uiforge.service.controller.ControllerLogicEngine
 import com.uiforge.service.studio.NameConflictPolicy
 import com.uiforge.service.studio.StudioAssetManagerService
 import com.uiforge.ui.uistudio.model.BuiltInTemplateResourceLoader
@@ -192,7 +194,7 @@ class TemplateRepository(
         projectState.studioPages.forEach { page ->
             if (page.id in unloadedPageIds) return@forEach
             try {
-                val pageJson = looseJson.encodeToString(page)
+                val pageJson = ControllerLogicEngine.encodeStudioPageWithFlatGears(page, looseJson)
                 fileStorage.saveToFileAtomic("$pagesDir/${page.id.replace('\\', '/').trim('/')}.json", pageJson)
             } catch (e: Exception) {
                 AppLogger.e("TemplateRepository", "❌ 保存独立页面失败: ${page.id}", e)
@@ -241,7 +243,7 @@ class TemplateRepository(
         val pageRelPath = getStudioPageRelPath(templateName, pageId)
         val content = fileStorage.readFromFile(pageRelPath) ?: return null
         return try {
-            val rawPage = looseJson.decodeFromString<UIStudioPage>(content)
+            val rawPage = ControllerLogicEngine.decodeStudioPageWithFlatGears(content, looseJson)
             val boundBlocks = rawPage.blocks.bindParents().filterIsInstance<UIStudioBlock>()
             rawPage.copy(
                 id = rawPage.id.ifBlank { pageId },
@@ -391,7 +393,7 @@ class TemplateRepository(
         val sanitizedName = sanitizeName(templateName)
         val newCleanId = newPageId.replace('\\', '/').trim('/')
         val oldCleanId = oldPageId.replace('\\', '/').trim('/')
-        val pageJson = looseJson.encodeToString(updatedPage.copy(id = newCleanId))
+        val pageJson = ControllerLogicEngine.encodeStudioPageWithFlatGears(updatedPage.copy(id = newCleanId), looseJson)
         fileStorage.saveToFileAtomic("$PROJECTS_DIR/$sanitizedName/pages/$newCleanId.json", pageJson)
         if (!oldCleanId.equals(newCleanId, ignoreCase = true)) {
             deleteStudioPage(templateName, oldCleanId)
@@ -425,7 +427,7 @@ class TemplateRepository(
                 val normalized = if (cleanBom.contains("org.gemini.ui.forge")) {
                     cleanBom.replace("org.gemini.ui.forge", "com.uiforge")
                 } else cleanBom
-                val rawPage = looseJson.decodeFromString<UIStudioPage>(normalized)
+                val rawPage = ControllerLogicEngine.decodeStudioPageWithFlatGears(normalized, looseJson)
                 val diskPageId = relPath.removeSuffix(".json").replace('\\', '/').trim('/')
                 val relDir = if (diskPageId.contains('/')) diskPageId.substringBeforeLast('/') else ""
                 val resolvedFolderId = if (relDir.isNotEmpty()) {
@@ -454,7 +456,7 @@ class TemplateRepository(
     suspend fun saveStudioPage(templateName: String, page: UIStudioPage) {
         val sanitizedName = sanitizeName(templateName)
         val pageRelPath = "$PROJECTS_DIR/$sanitizedName/pages/${page.id}.json"
-        val pageJson = looseJson.encodeToString(page)
+        val pageJson = ControllerLogicEngine.encodeStudioPageWithFlatGears(page, looseJson)
         fileStorage.saveToFileAtomic(pageRelPath, pageJson)
         AppLogger.d("TemplateRepository", "📄 独立页面已原子更新: ${page.id}")
     }
@@ -618,7 +620,7 @@ class TemplateRepository(
                         val normalized = if (cleanBom.contains("org.gemini.ui.forge")) {
                             cleanBom.replace("org.gemini.ui.forge", "com.uiforge")
                         } else cleanBom
-                        val page = looseJson.decodeFromString<UIStudioPage>(normalized)
+                        val page = ControllerLogicEngine.decodeStudioPageWithFlatGears(normalized, looseJson)
                         val diskPageId = relPath.removeSuffix(".json").replace('\\', '/').trim('/')
                         val relDir = if (diskPageId.contains('/')) diskPageId.substringBeforeLast('/') else ""
                         val resolvedFolderId = if (relDir.isNotEmpty()) {
@@ -655,7 +657,7 @@ class TemplateRepository(
             AppLogger.i("TemplateRepository", "🔄 检测到存量工程，正在自动拆分为独立页面存储: $sanitizedName")
             for (page in projectState.studioPages) {
                 try {
-                    val pageJson = looseJson.encodeToString(page)
+                    val pageJson = ControllerLogicEngine.encodeStudioPageWithFlatGears(page, looseJson)
                     fileStorage.saveToFileAtomic("$pagesDir/${page.id}.json", pageJson)
                 } catch (e: Exception) {
                     AppLogger.w("TemplateRepository", "⚠️ 老工程拆分保存失败: ${page.id}: ${e.message}")
@@ -746,7 +748,7 @@ class TemplateRepository(
                     val normalized = if (cleanBom.contains("org.gemini.ui.forge")) {
                         cleanBom.replace("org.gemini.ui.forge", "com.uiforge")
                     } else cleanBom
-                    val page = looseJson.decodeFromString<UIStudioPage>(normalized)
+                    val page = ControllerLogicEngine.decodeStudioPageWithFlatGears(normalized, looseJson)
                     val diskPageId = relPath.removeSuffix(".json").replace('\\', '/').trim('/')
                     val relDir = if (diskPageId.contains('/')) diskPageId.substringBeforeLast('/') else ""
                     val resolvedFolderId = if (relDir.isNotEmpty()) {
@@ -907,5 +909,81 @@ class TemplateRepository(
         val path = GlobalAppEnv.resolveProjectDir(sanitizedName)
         AppLogger.i("TemplateRepository", "📂 正在打开模板目录: $path")
         getPlatform().openInFileExplorer(path)
+    }
+
+    /**
+     * 解析指定工程在本地的物理绝对根目录。
+     *
+     * @param projectNameOrId 项目名称或项目 ID
+     * @return 对应的物理目录绝对路径
+     */
+    suspend fun resolveProjectPhysicalDir(projectNameOrId: String): String {
+        val sanitized = sanitizeName(projectNameOrId)
+        return GlobalAppEnv.resolveProjectDir(sanitized)
+    }
+
+    /**
+     * 获取内置工程的默认父级存储物理目录（数据目录下的 templates 目录）。
+     *
+     * @return 默认父目录绝对路径
+     */
+    suspend fun getDefaultProjectsParentDir(): String {
+        return "${fileStorage.getDataDir().replace("\\", "/").trimEnd('/')}/$PROJECTS_DIR"
+    }
+
+    /**
+     * 检查目标父目录下是否存在同名的工程物理目录。
+     *
+     * @param parentDir 目标父目录绝对路径
+     * @param projectName 待检查的项目名称
+     * @return true 表示存在同名工程，false 表示不存在
+     */
+    suspend fun isProjectNameExists(parentDir: String, projectName: String): Boolean {
+        val sanitized = sanitizeName(projectName)
+        val candidateDir = "${parentDir.replace("\\", "/").trimEnd('/')}/$sanitized"
+        return isFileExistsInternal(candidateDir)
+    }
+
+    /**
+     * 在目标父目录下寻找一个不发生命名冲突的唯一项目名称。
+     * 若原名称已存在，则自动添加数字后缀递增，例如 "Project (2)", "Project (3)"。
+     *
+     * @param parentDir 目标父目录绝对路径
+     * @param desiredName 期望的项目名称
+     * @return 不冲突的唯一项目名称
+     */
+    suspend fun resolveUniqueProjectName(parentDir: String, desiredName: String): String {
+        val baseName = desiredName.trim()
+        if (!isProjectNameExists(parentDir, baseName)) {
+            return baseName
+        }
+
+        var counter = 2
+        while (true) {
+            val candidateName = "$baseName ($counter)"
+            if (!isProjectNameExists(parentDir, candidateName)) {
+                return candidateName
+            }
+            counter++
+        }
+    }
+
+    /**
+     * 注册导入落地后的工程。
+     * 若为自定义外部父目录工程，将建立自定义物理路径映射并记录到最近父目录列表。
+     *
+     * @param projectName 工程显示名称
+     * @param projectDir 工程绝对物理路径
+     * @param isCustomParentDir 是否为外部自定义父目录
+     */
+    suspend fun registerImportedProject(projectName: String, projectDir: String, isCustomParentDir: Boolean) {
+        val sanitized = sanitizeName(projectName)
+        if (isCustomParentDir) {
+            registerCustomProject(sanitized, projectDir)
+            val parentDir = projectDir.replace("\\", "/").substringBeforeLast('/')
+            if (parentDir.isNotBlank()) {
+                addRecentParentDir(parentDir)
+            }
+        }
     }
 }

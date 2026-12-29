@@ -122,7 +122,28 @@
             }
           ]
         }
-      ]
+      ],
+      "gearXY": {
+        "controller": "c1",
+        "values": {
+          "0": "212,269",
+          "1": "45,270"
+        }
+      },
+      "gearColor": {
+        "controller": "c1",
+        "values": {
+          "1": "#e505ff"
+        },
+        "default": "#ffffff"
+      },
+      "gearIcon": {
+        "controller": "c1",
+        "values": {
+          "0": "ui://gbpkjnxnpm13bm"
+        },
+        "default": "ui://gbpkjnxnqluo95"
+      }
     },
     {
       "id": "continue",
@@ -156,7 +177,20 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
+      },
+      "gearIcon": {
+        "controller": "c1",
+        "values": {
+          "1": "ui://gbpkjnxnpm13bm"
+        },
+        "default": "ui://gbpkjnxnqluo95"
+      }
     },
     {
       "id": "n6",

@@ -26,6 +26,13 @@
           "bottom": 63
         },
         "scaleMode": "NINE_PATCH"
+      },
+      "gearSize": {
+        "controller": "c2",
+        "values": {
+          "0": "644,720,1,1"
+        },
+        "default": "644,809,1,1"
       }
     },
     {
@@ -63,6 +70,13 @@
       "targetPageId": "common/按钮/普通变暗",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      },
+      "gearXY": {
+        "controller": "c2",
+        "values": {
+          "1": "552,-62",
+          "0": "647,54"
+        }
       }
     },
     {
@@ -84,6 +98,12 @@
         "defaultItem": "gameCommon/优惠卷/ActivityItem",
         "listLayout": "SingleColumn",
         "columnGap": 0
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
       }
     },
     {
@@ -121,6 +141,13 @@
       "targetPageId": "gameCommon/优惠卷/GetMoreGiftBtn",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
+      },
+      "gearIcon": {
+        "controller": "c1",
+        "values": {
+          "0": "ui://t12j4xzjpmdmaz",
+          "1": "ui://t12j4xzjpmdmay"
+        }
       }
     },
     {
@@ -151,6 +178,12 @@
         "leading": 10,
         "autoSize": "none",
         "singleLine": false
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "0"
+        ]
       }
     },
     {
@@ -218,6 +251,12 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "0"
+        ]
       }
     },
     {
@@ -302,6 +341,12 @@
         "excludeInvisibles": false,
         "mainGridIndex": -1,
         "mainGridMinSize": 50
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
       }
     }
   ],

@@ -5,12 +5,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -24,16 +22,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.uiforge.model.cert.CertTrustStatus
 import com.uiforge.model.cert.LocalSslCertStatus
 import com.uiforge.ui.component.AppButton
 import com.uiforge.ui.component.AppButtonTier
 import com.uiforge.ui.component.AppButtonVariant
-import com.uiforge.ui.component.SelectAllOutlinedTextField
 import com.uiforge.ui.component.tip
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.cardBackground
@@ -46,18 +41,14 @@ import uiforge.composeapp.generated.resources.*
  * 核心能力：
  * 1. 切换内置预览服务器 HTTP / HTTPS 传输协议；
  * 2. 状态徽章直观反馈当前证书就绪度与信任库导入状态；
- * 3. 一键打开本地 SSL 证书管理与信任发布对话框。
+ * 3. 一键打开服务与证书全局设置。
  */
 @Composable
 fun PreviewHttpsConfigSection(
     useHttps: Boolean,
     onUseHttpsChange: (Boolean) -> Unit,
     certStatus: LocalSslCertStatus?,
-    onOpenCertDialog: () -> Unit,
-    previewPort: Int,
-    onPreviewPortChange: (Int) -> Unit,
-    previewHttpsPort: Int,
-    onPreviewHttpsPortChange: (Int) -> Unit,
+    onOpenServerSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
@@ -107,12 +98,12 @@ fun PreviewHttpsConfigSection(
             }
 
             AppButton(
-                onClick = onOpenCertDialog,
-                text = stringResource(Res.string.project_config_preview_https_manage_btn),
+                onClick = onOpenServerSettings,
+                text = stringResource(Res.string.project_config_preview_open_server_settings_btn),
                 icon = Icons.Default.Security,
                 tier = AppButtonTier.COMPACT,
                 variant = AppButtonVariant.OUTLINED,
-                tooltip = stringResource(Res.string.project_config_preview_https_manage_tip)
+                tooltip = stringResource(Res.string.project_config_preview_open_server_settings_tip)
             )
         }
 
@@ -174,91 +165,6 @@ fun PreviewHttpsConfigSection(
                     color = badgeTextColor,
                     modifier = Modifier.padding(horizontal = spacing.small, vertical = spacing.extraSmall)
                 )
-            }
-        }
-
-        // 紧凑的端口设置 Row：始终展示 HTTP 服务端口，启用 HTTPS 时在右侧展示 HTTPS 服务端口
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.small)
-        ) {
-            // HTTP 服务端口输入
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.small)
-            ) {
-                Text(
-                    text = stringResource(Res.string.project_config_preview_http_port_label),
-                    style = typography.bodySmall,
-                    color = theme.onSurface
-                )
-                SelectAllOutlinedTextField(
-                    value = if (previewPort > 0) previewPort.toString() else "",
-                    onValueChange = { input ->
-                        val digits = input.filter { it.isDigit() }.take(5)
-                        if (digits.isEmpty()) {
-                            onPreviewPortChange(0)
-                        } else {
-                            val parsed = digits.toIntOrNull() ?: 0
-                            onPreviewPortChange(parsed.coerceAtMost(65535))
-                        }
-                    },
-                    placeholder = {
-                        Text(
-                            text = stringResource(Res.string.project_config_preview_port_placeholder),
-                            style = typography.bodySmall
-                        )
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    textStyle = typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                    modifier = Modifier
-                        .weight(1f)
-                        .tip(stringResource(Res.string.project_config_preview_port_tip))
-                )
-            }
-
-            if (useHttps) {
-                // HTTPS 服务端口输入
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.small)
-                ) {
-                    Text(
-                        text = stringResource(Res.string.project_config_preview_https_port_label),
-                        style = typography.bodySmall,
-                        color = theme.onSurface
-                    )
-                    SelectAllOutlinedTextField(
-                        value = if (previewHttpsPort > 0) previewHttpsPort.toString() else "",
-                        onValueChange = { input ->
-                            val digits = input.filter { it.isDigit() }.take(5)
-                            if (digits.isEmpty()) {
-                                onPreviewHttpsPortChange(0)
-                            } else {
-                                val parsed = digits.toIntOrNull() ?: 0
-                                onPreviewHttpsPortChange(parsed.coerceAtMost(65535))
-                            }
-                        },
-                        placeholder = {
-                            Text(
-                                text = stringResource(Res.string.project_config_preview_port_placeholder),
-                                style = typography.bodySmall
-                            )
-                        },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        modifier = Modifier
-                            .weight(1f)
-                            .tip(stringResource(Res.string.project_config_preview_port_tip))
-                    )
-                }
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
             }
         }
     }

@@ -81,7 +81,11 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "button",
+        "pages": []
+      }
     },
     {
       "id": "title",
@@ -126,7 +130,11 @@
             }
           ]
         }
-      ]
+      ],
+      "gearColor": {
+        "controller": "button",
+        "default": "#ffffff,#000000"
+      }
     }
   ],
   "extensionType": "BUTTON",

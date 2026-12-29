@@ -650,6 +650,7 @@ object UiStudioLayoutService {
         }
 
         val parsedRelations = parseBlockRelations(obj["relations"] as? JsonArray)
+        val parsedGears = parseBlockGears(obj)
         val block = UIStudioBlock(
             id = id,
             type = finalType,
@@ -659,9 +660,43 @@ object UiStudioLayoutService {
             children = childBlocks,
             targetPageId = targetPageId,
             isVisible = isVisible,
-            relations = parsedRelations
+            relations = parsedRelations,
+            gears = parsedGears
         )
         outList.add(block)
+    }
+
+    /**
+     * 解析图元控制器 Gear 绑定规则：
+     * - 仅读取 UIFactory / GameUiLayoutValidator 标准的平铺字段（`gearDisplay`/`gearXY` 等，支持对象或数组）
+     */
+    private fun parseBlockGears(obj: JsonObject): List<JsonObject> {
+        val result = mutableListOf<JsonObject>()
+        val gearKeys = listOf(
+            "gearDisplay", "gearXY", "gearSize", "gearLook", "gearColor",
+            "gearText", "gearIcon", "gearAnimation", "gearDisplay2", "gearFontSize"
+        )
+        for (key in gearKeys) {
+            val elem = obj[key] ?: continue
+            when (elem) {
+                is JsonObject -> result.add(buildJsonObject {
+                    put("type", key)
+                    for ((k, v) in elem) {
+                        if (k != "type") put(k, v)
+                    }
+                })
+                is JsonArray -> elem.filterIsInstance<JsonObject>().forEach { item ->
+                    result.add(buildJsonObject {
+                        put("type", key)
+                        for ((k, v) in item) {
+                            if (k != "type") put(k, v)
+                        }
+                    })
+                }
+                else -> Unit
+            }
+        }
+        return result
     }
 
     /**

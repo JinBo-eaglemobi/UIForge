@@ -146,7 +146,7 @@ class DiagnoseViewDataTool(
                         UIStudioDataErrorType.EXTENSION_TYPE_MISMATCH ->
                             "引用节点的 type 与目标页面 [${err.targetPageId}] 的 extensionType 不一致。请将目标页面的 extensionType 调整为与引用节点匹配的类型（如 BUTTON/LABEL/SCROLL_BAR），或将引用节点的 type 改为与目标页面一致（如 PANEL 对应 COMPONENT）。"
                         UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING ->
-                            "该图片素材真实原始像素尺寸超过了宿主页面自身尺寸的一半（未豁免九宫格/平铺）。请评估是否需要压缩/裁剪原图以降低显存与图集占用；若确认符合预期，可在 UI Studio 画布警告横幅中点击「屏蔽此类」以对该页面持久化忽略此类检查。"
+                            "该图片素材真实原始像素尺寸超过了组件自身尺寸的 1.5 倍（+50%，未豁免九宫格/平铺）。可点击画布警告横幅中的「一键缩放」等比缩小原图（旧图自动备份至 30 天回收站且 hash 不变）；若确认符合预期，可点击「屏蔽此类」对该页面持久化忽略此类检查。"
                     })
                 })
             }

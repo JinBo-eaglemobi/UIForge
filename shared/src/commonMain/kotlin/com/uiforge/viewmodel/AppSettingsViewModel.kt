@@ -9,6 +9,7 @@ import com.uiforge.model.app.PromptLanguage
 import com.uiforge.model.app.ShortcutAction
 import com.uiforge.manager.ConfigManager
 import com.uiforge.manager.AppConfigStore
+import com.uiforge.model.app.PreviewServerConfig
 import com.uiforge.model.app.ThemeMode
 import com.uiforge.service.PerformanceMonitor
 import com.uiforge.utils.AppLogger
@@ -26,6 +27,10 @@ class AppSettingsViewModel(
         const val KEY_SHOW_FPS_HUD = "SHOW_FPS_HUD"
         const val KEY_FRAME_DROP_MONITOR_ENABLED = "FRAME_DROP_MONITOR_ENABLED"
         const val KEY_UPDATE_CHECK_INTERVAL_MINUTES = "update_check_interval_minutes"
+        const val KEY_PREVIEW_SERVER_ALLOW_LAN = "preview_server_allow_lan"
+        const val KEY_PREVIEW_SERVER_HTTP_PORT = "preview_server_http_port"
+        const val KEY_PREVIEW_SERVER_HTTPS_PORT = "preview_server_https_port"
+        const val KEY_PREVIEW_SERVER_AUTO_START = "preview_server_auto_start"
     }
 
     /**
@@ -345,7 +350,49 @@ class AppSettingsViewModel(
             maxFrameMsThreshold = maxMs
         )
     }
-    
+
+    /**
+     * 加载 Web 预览服务网络与端口配置
+     * @return [PreviewServerConfig] 包含 allowLan, httpPort, httpsPort, autoStart
+     */
+    suspend fun loadPreviewServerConfig(): PreviewServerConfig {
+        val allowLan = configManager.loadKey(KEY_PREVIEW_SERVER_ALLOW_LAN)?.toBooleanStrictOrNull() ?: true
+        val httpPort = configManager.loadKey(KEY_PREVIEW_SERVER_HTTP_PORT)?.toIntOrNull()?.coerceIn(0, 65535) ?: 0
+        val httpsPort = configManager.loadKey(KEY_PREVIEW_SERVER_HTTPS_PORT)?.toIntOrNull()?.coerceIn(0, 65535) ?: 0
+        val autoStart = configManager.loadKey(KEY_PREVIEW_SERVER_AUTO_START)?.toBooleanStrictOrNull() ?: false
+        AppLogger.d("AppSettingsViewModel", "[加载预览服务配置] allowLan=$allowLan, httpPort=$httpPort, httpsPort=$httpsPort, autoStart=$autoStart")
+        return PreviewServerConfig(
+            allowLan = allowLan,
+            httpPort = httpPort,
+            httpsPort = httpsPort,
+            autoStart = autoStart
+        )
+    }
+
+    /**
+     * 更新 Web 预览服务网络与端口配置并持久化
+     */
+    fun updatePreviewServerConfig(
+        allowLan: Boolean,
+        httpPort: Int,
+        httpsPort: Int,
+        autoStart: Boolean = false
+    ) {
+        val safeHttpPort = httpPort.coerceIn(0, 65535)
+        val safeHttpsPort = httpsPort.coerceIn(0, 65535)
+        AppLogger.d(
+            "AppSettingsViewModel",
+            "[保存预览服务配置] allowLan=$allowLan, httpPort=$safeHttpPort, httpsPort=$safeHttpsPort, autoStart=$autoStart"
+        )
+        viewModelScope.launch {
+            configManager.saveKey(KEY_PREVIEW_SERVER_ALLOW_LAN, allowLan.toString())
+            configManager.saveKey(KEY_PREVIEW_SERVER_HTTP_PORT, safeHttpPort.toString())
+            configManager.saveKey(KEY_PREVIEW_SERVER_HTTPS_PORT, safeHttpsPort.toString())
+            configManager.saveKey(KEY_PREVIEW_SERVER_AUTO_START, autoStart.toString())
+            AppConfigStore.notifyConfigChanged()
+        }
+    }
+
     /**
      * 获取 ConfigManager 实例，用于初始化加载
      */

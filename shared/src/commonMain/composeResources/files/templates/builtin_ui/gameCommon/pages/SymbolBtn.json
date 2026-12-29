@@ -23,6 +23,10 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
+      },
+      "gearLook": {
+        "controller": "button",
+        "default": "1,0,0,1"
       }
     }
   ],

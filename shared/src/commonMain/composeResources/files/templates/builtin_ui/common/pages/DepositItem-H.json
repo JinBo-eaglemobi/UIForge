@@ -52,6 +52,12 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
+      },
+      "gearDisplay": {
+        "controller": "button",
+        "pages": [
+          "1"
+        ]
       }
     },
     {
@@ -96,7 +102,14 @@
             }
           ]
         }
-      ]
+      ],
+      "gearColor": {
+        "controller": "button",
+        "values": {
+          "0": "#ffffff,#000000",
+          "1": "#fc01b5,#000000"
+        }
+      }
     }
   ],
   "controllers": [

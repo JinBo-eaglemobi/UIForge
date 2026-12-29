@@ -7,12 +7,17 @@ import com.uiforge.model.controller.ControllerPageDef
 import com.uiforge.model.controller.ResolvedControllerState
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.UIStudioBlock
+import com.uiforge.model.ui.UIStudioPage
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.intOrNull
 
 /**
@@ -124,19 +129,7 @@ object ControllerLogicEngine {
             )
         }
 
-        // 2. 显式 gears 数组声明
-        val gearsElem = obj["gears"] ?: propsObj?.get("gears")
-        if (gearsElem is JsonArray) {
-            gearsElem.forEach { gearItem ->
-                val gearObj = gearItem as? JsonObject ?: return@forEach
-                val binding = parseGearObject(gearObj, controllers, fallbackCtrlName = relCtrl)
-                if (binding != null) {
-                    bindings += binding
-                }
-            }
-        }
-
-        // 3. 兼容直接挂在节点属性上的 gearDisplay / gearXY / gearSize 等简写映射
+        // 2. 解析直接挂在节点属性上的平铺 gearDisplay / gearXY / gearSize 等标准字段（支持单对象或数组）
         val gearKeys = listOf(
             "gearDisplay" to "gearDisplay",
             "gearXY" to "gearXY",
@@ -147,15 +140,22 @@ object ControllerLogicEngine {
             "gearIcon" to "gearIcon"
         )
         gearKeys.forEach { (key, propLabel) ->
-            val gObj = (obj[key] ?: propsObj?.get(key)) as? JsonObject ?: return@forEach
-            val binding = parseGearObject(
-                gearObj = gObj,
-                controllers = controllers,
-                fallbackCtrlName = relCtrl,
-                fallbackGearType = propLabel
-            )
-            if (binding != null) {
-                bindings += binding
+            val rawElem = obj[key] ?: propsObj?.get(key) ?: return@forEach
+            val gObjects = when (rawElem) {
+                is JsonObject -> listOf(rawElem)
+                is JsonArray -> rawElem.filterIsInstance<JsonObject>()
+                else -> emptyList()
+            }
+            gObjects.forEach { gObj ->
+                val binding = parseGearObject(
+                    gearObj = gObj,
+                    controllers = controllers,
+                    fallbackCtrlName = relCtrl,
+                    fallbackGearType = propLabel
+                )
+                if (binding != null) {
+                    bindings += binding
+                }
             }
         }
 
@@ -513,4 +513,118 @@ object ControllerLogicEngine {
 
     private fun JsonObject.boolVal(key: String): Boolean? =
         (this[key] as? JsonPrimitive)?.booleanOrNull
+
+    val FLAT_GEAR_KEYS: List<String> = listOf(
+        "gearDisplay", "gearXY", "gearSize", "gearLook", "gearColor",
+        "gearText", "gearIcon", "gearAnimation", "gearDisplay2", "gearFontSize"
+    )
+
+    /**
+     * 仅从标准平铺字段（`gearDisplay`/`gearXY` 等，支持单对象或数组）提取内存 Gear 规则列表；
+     * 不兼容旧版 `"gears"` 数组。
+     */
+    fun extractFlatGearsFromJson(obj: JsonObject): List<JsonObject> {
+        val result = mutableListOf<JsonObject>()
+        for (key in FLAT_GEAR_KEYS) {
+            val elem = obj[key] ?: continue
+            when (elem) {
+                is JsonObject -> result.add(buildJsonObject {
+                    put("type", JsonPrimitive(key))
+                    for ((k, v) in elem) {
+                        if (k != "type") put(k, v)
+                    }
+                })
+                is JsonArray -> elem.filterIsInstance<JsonObject>().forEach { item ->
+                    result.add(buildJsonObject {
+                        put("type", JsonPrimitive(key))
+                        for ((k, v) in item) {
+                            if (k != "type") put(k, v)
+                        }
+                    })
+                }
+                else -> Unit
+            }
+        }
+        return result
+    }
+
+    /**
+     * 将 [UIStudioPage] JSON 文本解码为对象，并将各图元节点上的标准平铺 `gear*` 字段还原到 `UIStudioBlock.gears`。
+     * 不读取旧版 `"gears"` 数组。
+     */
+    fun decodeStudioPageWithFlatGears(jsonText: String, codec: Json): UIStudioPage {
+        val rootElem = codec.parseToJsonElement(jsonText)
+        val rootObj = rootElem as? JsonObject ?: return codec.decodeFromString(UIStudioPage.serializer(), jsonText)
+        val decoded = codec.decodeFromJsonElement(UIStudioPage.serializer(), rootObj)
+        val blocksArr = rootObj["blocks"] as? JsonArray ?: return decoded
+        return decoded.copy(blocks = attachFlatGearsRecursive(decoded.blocks, blocksArr))
+    }
+
+    /**
+     * 将 [UIStudioPage] 编码为 JSON 文本，移除内存态 `"gears"` 数组键，
+     * 按 `type` 将绑定规则平铺输出为标准 `gearDisplay` / `gearXY` 等字段。
+     */
+    fun encodeStudioPageWithFlatGears(page: UIStudioPage, codec: Json): String {
+        val rawElem = codec.encodeToJsonElement(UIStudioPage.serializer(), page)
+        val rootObj = rawElem as? JsonObject ?: return codec.encodeToString(UIStudioPage.serializer(), page)
+        val blocksArr = rootObj["blocks"] as? JsonArray
+        val transformedRoot = if (blocksArr != null) {
+            val newBlocks = flattenBlocksGearsRecursive(page.blocks, blocksArr)
+            JsonObject(rootObj.toMutableMap().apply { put("blocks", newBlocks) })
+        } else {
+            rootObj
+        }
+        return codec.encodeToString(JsonObject.serializer(), transformedRoot)
+    }
+
+    private fun attachFlatGearsRecursive(blocks: List<UIStudioBlock>, rawArray: JsonArray): List<UIStudioBlock> {
+        return blocks.mapIndexed { index, block ->
+            val rawObj = rawArray.getOrNull(index) as? JsonObject
+            val flatGears = if (rawObj != null) extractFlatGearsFromJson(rawObj) else emptyList()
+            val rawChildren = rawObj?.get("children") as? JsonArray
+            val nextChildren = if (block.children.isNotEmpty() && rawChildren != null) {
+                attachFlatGearsRecursive(block.children, rawChildren)
+            } else {
+                block.children
+            }
+            if (flatGears == block.gears && nextChildren === block.children) {
+                block
+            } else {
+                block.copy(gears = flatGears, children = nextChildren)
+            }
+        }
+    }
+
+    private fun flattenBlocksGearsRecursive(blocks: List<UIStudioBlock>, rawArray: JsonArray): JsonArray {
+        val out = mutableListOf<JsonElement>()
+        rawArray.forEachIndexed { index, elem ->
+            val block = blocks.getOrNull(index)
+            val rawObj = elem as? JsonObject
+            if (block == null || rawObj == null) {
+                out.add(elem)
+                return@forEachIndexed
+            }
+            val map = rawObj.toMutableMap()
+            // 确保绝不写出内部 "gears" 数组键
+            map.remove("gears")
+            if (block.gears.isNotEmpty()) {
+                val grouped = linkedMapOf<String, MutableList<JsonObject>>()
+                for (gear in block.gears) {
+                    val gearType = gear.str("type")?.trim().orEmpty()
+                    if (gearType.isBlank()) continue
+                    val payload = JsonObject(gear.filterKeys { it != "type" })
+                    grouped.getOrPut(gearType) { mutableListOf() }.add(payload)
+                }
+                for ((gearType, payloads) in grouped) {
+                    map[gearType] = if (payloads.size == 1) payloads.first() else JsonArray(payloads)
+                }
+            }
+            val rawChildren = rawObj["children"] as? JsonArray
+            if (rawChildren != null && block.children.isNotEmpty()) {
+                map["children"] = flattenBlocksGearsRecursive(block.children, rawChildren)
+            }
+            out.add(JsonObject(map))
+        }
+        return JsonArray(out)
+    }
 }

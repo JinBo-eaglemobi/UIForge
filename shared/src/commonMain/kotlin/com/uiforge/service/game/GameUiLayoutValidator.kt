@@ -164,8 +164,17 @@ object GameUiLayoutValidator {
                 val obj = ctrl as? JsonObject ?: continue
                 val name = obj["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: continue
                 val pages = buildSet {
-                    (obj["pages"] as? JsonArray)?.forEach { p ->
-                        p.jsonPrimitive.contentOrNull?.let(::add)
+                    (obj["pages"] as? JsonArray)?.forEachIndexed { idx, p ->
+                        val raw = p.jsonPrimitive.contentOrNull ?: return@forEachIndexed
+                        add(raw)
+                        if (raw.contains(',')) {
+                            val idxPart = raw.substringBefore(',').trim()
+                            val namePart = raw.substringAfter(',').trim()
+                            if (idxPart.isNotEmpty()) add(idxPart)
+                            if (namePart.isNotEmpty()) add(namePart)
+                        } else {
+                            add(idx.toString())
+                        }
                     }
                     (obj["pageIds"] as? JsonArray)?.forEach { p ->
                         p.jsonPrimitive.contentOrNull?.let(::add)

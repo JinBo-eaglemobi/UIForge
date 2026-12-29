@@ -129,6 +129,20 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
+      },
+      "gearXY": {
+        "controller": "c3",
+        "values": {
+          "0": "170,32,0.331,0.279",
+          "1": "170,20,0.331,0.178"
+        }
+      },
+      "gearText": {
+        "controller": "c2",
+        "values": {
+          "0": "On Stakes of {num=500} or More"
+        },
+        "default": "No Stakes Restrict"
       }
     },
     {
@@ -159,6 +173,13 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": false
+      },
+      "gearColor": {
+        "controller": "c1",
+        "values": {
+          "1": "#f45226,#000000"
+        },
+        "default": "#4d4d4d,#000000"
       }
     },
     {
@@ -181,7 +202,15 @@
         "align": "center",
         "verticalAlign": "middle"
       },
-      "url": "2dccb2a8a24c1566"
+      "url": "2dccb2a8a24c1566",
+      "gearIcon": {
+        "controller": "button",
+        "values": {
+          "1": "ui://t12j4xzjpmdmas",
+          "3": "ui://t12j4xzjpmdmas"
+        },
+        "default": "ui://t12j4xzjpmdmau"
+      }
     },
     {
       "id": "count",
@@ -230,6 +259,19 @@
       "targetPageId": "gameCommon/ActivityFirstDeposit",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
+      },
+      "gearDisplay": {
+        "controller": "c3",
+        "pages": [
+          "1"
+        ]
+      },
+      "gearSize": {
+        "controller": "c3",
+        "values": {
+          "0": "134,0,1,1",
+          "1": "105,26,1,1"
+        }
       }
     }
   ],

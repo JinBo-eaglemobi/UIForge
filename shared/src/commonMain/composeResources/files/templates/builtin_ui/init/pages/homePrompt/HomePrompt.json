@@ -41,6 +41,13 @@
         "lineSize": 0,
         "lineColor": "",
         "cornerRadius": 0
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "0",
+          "4"
+        ]
       }
     },
     {
@@ -61,6 +68,12 @@
         "lineSize": 0,
         "lineColor": "",
         "cornerRadius": 0
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "4"
+        ]
       }
     },
     {
@@ -90,6 +103,13 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": false
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "0",
+          "4"
+        ]
       }
     },
     {
@@ -109,7 +129,21 @@
         "text": "OK",
         "mode": "Common"
       },
-      "targetPageId": "init/homePrompt/Component3"
+      "targetPageId": "init/homePrompt/Component3",
+      "gearXY": {
+        "controller": "c1",
+        "values": {
+          "0": "142,229",
+          "4": "284,229"
+        }
+      },
+      "gearText": {
+        "controller": "c1",
+        "values": {
+          "4": "Resend"
+        },
+        "default": "OK"
+      }
     },
     {
       "id": "n16",
@@ -128,7 +162,17 @@
         "text": "Cancel",
         "mode": "Common"
       },
-      "targetPageId": "init/homePrompt/Component3"
+      "targetPageId": "init/homePrompt/Component3",
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "4"
+        ]
+      },
+      "gearText": {
+        "controller": "c1",
+        "default": "Cancel"
+      }
     }
   ],
   "controllers": [

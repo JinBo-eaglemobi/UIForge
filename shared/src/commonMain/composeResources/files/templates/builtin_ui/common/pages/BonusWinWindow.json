@@ -19,6 +19,13 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
+      },
+      "gearXY": {
+        "controller": "c1",
+        "values": {
+          "0": "236,55",
+          "1": "114,55"
+        }
       }
     },
     {
@@ -147,6 +154,12 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
+      },
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
       }
     },
     {
@@ -191,7 +204,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
+      }
     },
     {
       "id": "n7",
@@ -224,7 +243,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
+      }
     },
     {
       "id": "n8",
@@ -268,7 +293,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
+      }
     }
   ],
   "controllers": [

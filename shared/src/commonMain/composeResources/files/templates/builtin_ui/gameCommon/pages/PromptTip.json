@@ -41,7 +41,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "0"
+        ]
+      }
     },
     {
       "id": "n3",
@@ -81,7 +87,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "1"
+        ]
+      }
     },
     {
       "id": "n4",
@@ -121,7 +133,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "2"
+        ]
+      }
     },
     {
       "id": "n5",
@@ -161,7 +179,13 @@
             }
           ]
         }
-      ]
+      ],
+      "gearDisplay": {
+        "controller": "c1",
+        "pages": [
+          "3"
+        ]
+      }
     },
     {
       "id": "title",
@@ -206,7 +230,16 @@
             }
           ]
         }
-      ]
+      ],
+      "gearXY": {
+        "controller": "c1",
+        "values": {
+          "0": "28,19",
+          "1": "28,43",
+          "3": "28,43"
+        },
+        "default": "28,19"
+      }
     }
   ],
   "extensionType": "LABEL",

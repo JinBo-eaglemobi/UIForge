@@ -36,6 +36,7 @@
 
 ### 1. 顶层全局导航操作链
 - **工程刷新 (Refresh)**：点击循环箭头按钮，实时扫描本地磁盘 `~/.uiforge/templates/`、自定义目录注册表 `~/.uiforge/ui_projects_registry.json`（含 `projects` 目录映射及 `recentParentDirs` 保存父目录历史记忆）与 Git 游戏工程目录，触发双通道冷启动自愈；
+- **导入工程 (`import_project`, `Icons.Default.Unarchive`)**：点击顶栏导入按钮唤起文件选择器，支持选择 `.zip` / `.uiforge` 项目归档包，自动预检并弹出 `ProjectImportDialog` 完成安全解压、冲突处理（默认保留两者 / 覆盖 / 取消）与工程注册；
 - **独立 UI 项目自定义保存目录与历史记忆**：在「新建项目」表单中选择「保存目录」时，复用 `DropdownInputField` 展示默认保存根目录（带「默认」徽标且不可删除）与最近使用过的自定义父目录历史记录（支持点击 `×` 直接删除单条历史记忆），并支持文件夹选择器与多级不存在父目录自动递归创建及写盘失败映射回滚；
 - **云端资产管理器 (`☁️ 云端资产`)**：提供模态弹窗，支持将本地图元资产上传至团队云端，或从云端拉取共享资源（支持 `Upload` 与 `Sync` 操作）；
 - **MCP 服务中心快捷入口 (`MCP Service`)**：快速启停 18330 本地 MCP 调试服务，并支持一键配置 5 大主流 AI 客户端；
@@ -63,7 +64,7 @@
 3. **UI Studio 独立工程卡片 (UI Studio Card)**：
    - 左上角悬浮徽章：`✨ UI Studio`，中央展示层叠菱形图层图标；
    - 醒目点缀主视图设计分辨率胶囊（如 `1920 × 1080`）；
-   - 展示项目名称（如 `New UI Project`）、创建时间与本地工程/视图计数信息；
+   - 展示项目名称（如 `New UI Project`）、创建时间与本地工程/视图计数信息，右下角配备 `导出工程 (.zip)`（`Icons.Default.Archive`）等快捷操作按钮；
    - 点击直接路由至 [03 UI Studio独立切片排版工作台](03_ui_studio_workbench_and_layout.md)。
 
 ### 4. 应用设置动态扩展中心 (AppSettingsDialog)
@@ -141,6 +142,26 @@
    - **Step 2 工程目录 (`OnboardingWorkspaceStep`)**：选择或保持默认本地工程存储根目录（Web 端自动跳过此步）；
    - **Step 3 AI 与环境 (`OnboardingAiEnvStep`)**：支持环境变量自动识别（`GEMINI_API_KEY` 自动回填徽章及输入框加密掩码占位符提示）、API Key 与通信协议配置，以及 Python / Rembg 抠图依赖实时检测与非阻塞后台一键安装；
    - **Step 4 就绪起航 (`OnboardingReadyStep`)**：汇总 4 项配置就绪状态，提供「进入工程大厅」与「创建第一个项目」直达 `AppScreen.GAME_PROJECT_MANAGER`。
+
+### 6. 项目归档导出与导入体系 (`ProjectArchiveService`)
+支持将 UI Studio 工程完整打包为标准 `.zip` 归档包用于跨设备分享（零新增第三方依赖，基于 JDK `java.util.zip` 实现）：
+1. **多入口触达**：
+   - 工程大厅顶栏：`导入工程`（支持 `.zip` 与 `.uiforge` 扩展名）；
+   - 工程大厅 `ModuleCard` 右下角：`导出工程`（`ProjectExportDialog`）；
+   - UI Studio 顶栏 `run_preview` 分裂菜单：`导出工程包 (.zip)`（若存在未保存改动，先弹出脏数据拦截确认框提示保存后再导出）。
+2. **归档包结构与过滤规则 (`ProjectArchiveFilter`)**：
+   - **包清单**：根目录附带 `uiforge_package_manifest.json`（格式版本、应用版本、工程名、页面/素材计数、是否包含 AI 会话、导出时间戳与原始总字节数）；
+   - **默认包含**：`template.json`（导出时自动清空本机绝对路径 `projectDir` / `gameProjectPath`）、`pages/**`、`asset_library.json`、`assets/image/**`、`assets/{hash}/**`、`reference_docs.json`、`detected_coords.json`；
+   - **可选包含（默认不勾选）**：`sessions/**`、`chat_attachments/**`；
+   - **强制排除**：`.recycle_bin/`、`.turn_trash/`、`assets/import/`、`workspace_layout.json`、`viewport_cache.json`、`config.conf`、`agent_pref.json`、`agent_config.json`、`pending_ai_turn.json`、`import_draft.json`、`uiforge_package_manifest.json`。
+3. **多线程并行扫描与打包流水线（JVM 桌面端）**：
+   - **并行扫描整理 + 目录剪枝**：`shouldSkipDirectory` 配合 `walkTopDown().onEnter` 在进入排除目录前直接剪枝；`scanDirectoryParallel` 按顶层目录（子目录数 `≥ 4` 的大节点自动二级拆分）分发至 `Dispatchers.IO` 并发统计，并发度 `availableProcessors().coerceIn(2, 8)`，各协程局部无锁累积汇总；
+   - **生产者-消费者并发预读**：使用有界 `Channel`（容量 `parallelism * 2`）与 `Semaphore(parallelism)` 并发执行 `template.json` 清洗、中小文件（`≤ 16 MB`）预读及已压缩二进制格式（`.png` / `.jpg` / `.jpeg` / `.webp` / `.gif` / `.mp4` / `.mp3` / `.ogg` / `.zip` / `.gz` / `.7z` / `.woff2` / `.pdf` 等）的 `CRC32` 计算；写盘时对已压缩格式采用 `ZipEntry.STORED` 跳过二次 `DEFLATED` 压缩；`> 16 MB` 超大文件自动回退流式分块写入防止 OOM；
+   - **进度节流与原子落盘**：`onProgress` 按 `80ms` 节流（首尾强制触发），避免 UI 刷屏；导出临时文件 `.tmp` 落盘后优先 `ATOMIC_MOVE` 原子替换（跨文件系统不支持时回退 `REPLACE_EXISTING`）。
+4. **导入安全防御与冲突策略**：
+   - 校验 Zip Slip 路径穿越、条目数上限 `20,000`、总解压大小上限 `2 GB`，兼容单层顶级包裹目录 `entryPrefix`；
+   - 先解压至临时目录校验通过后再原子替换目标目录，支持同名冲突策略：`KEEP_BOTH`（默认自动重命名）/ `OVERWRITE` / `CANCEL`。
+5. **跨平台现状**：桌面端（JVM）完整实现；Android / iOS / JS 端已提供 `expect/actual` 桩（待适配 / 未验证）。
 
 ---
 

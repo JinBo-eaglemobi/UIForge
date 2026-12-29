@@ -69,6 +69,9 @@ class AppViewModel(
     private val _refreshHomeEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val refreshHomeEvent: SharedFlow<Unit> = _refreshHomeEvent.asSharedFlow()
 
+    private val _importProjectEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val importProjectEvent: SharedFlow<Unit> = _importProjectEvent.asSharedFlow()
+
     private val _openSettingsEvent = MutableSharedFlow<SettingCategory>(extraBufferCapacity = 1)
     val openSettingsEvent: SharedFlow<SettingCategory> = _openSettingsEvent.asSharedFlow()
 
@@ -99,6 +102,15 @@ class AppViewModel(
     fun dispatchRefreshHomeEvent() {
         viewModelScope.launch {
             _refreshHomeEvent.emit(Unit)
+        }
+    }
+
+    /**
+     * 派发大厅项目导入工程包事件
+     */
+    fun dispatchImportProjectEvent() {
+        viewModelScope.launch {
+            _importProjectEvent.emit(Unit)
         }
     }
 

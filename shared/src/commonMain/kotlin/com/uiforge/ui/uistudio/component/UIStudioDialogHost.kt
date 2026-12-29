@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.model.app.AppScreen
+import com.uiforge.model.app.SettingCategory
 import com.uiforge.model.assetsheet.NormalizedAssetItem
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.ImageScaleMode
@@ -17,6 +18,7 @@ import com.uiforge.ui.component.AppButton
 import com.uiforge.ui.component.AppButtonTier
 import com.uiforge.ui.component.AppButtonVariant
 import com.uiforge.ui.component.dialog.AppDraggableAlertDialog
+import com.uiforge.ui.dialog.archive.ProjectExportDialog
 import com.uiforge.ui.dialog.system.AppConfirmDialog
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.uistudio.UIStudioViewModel
@@ -289,7 +291,8 @@ fun UIStudioDialogHost(
     if (state.isGameActivationDialogVisible) {
         GameProjectActivationDialog(
             viewModel = viewModel,
-            templateRepo = templateRepository
+            templateRepo = templateRepository,
+            onOpenServerSettings = { appViewModel.openSettings(SettingCategory.SERVER) }
         )
     }
 
@@ -529,5 +532,62 @@ fun UIStudioDialogHost(
             onClearAll = { viewModel.assetLibrary.clearRecycleBin() },
             onDismiss = { viewModel.assetLibrary.closeRecycleBinDialog() }
         )
+    }
+
+    // 挂载未保存导出工程包提示弹窗
+    if (state.showExportArchiveDirtyDialog) {
+        AppDraggableAlertDialog(
+            onDismissRequest = {
+                viewModel.state = viewModel.state.copy(showExportArchiveDirtyDialog = false)
+            },
+            modifier = Modifier.width(spacing.dialogConfirmWidth),
+            title = { Text(stringResource(Res.string.uistudio_export_dirty_title)) },
+            text = { Text(stringResource(Res.string.uistudio_export_archive_dirty_message)) },
+            confirmButton = {
+                AppButton(
+                    onClick = {
+                        viewModel.saveProject(templateRepository)
+                        viewModel.state = viewModel.state.copy(
+                            showExportArchiveDirtyDialog = false,
+                            showProjectExportDialog = true
+                        )
+                    },
+                    text = stringResource(Res.string.uistudio_action_save_and_export),
+                    tier = AppButtonTier.STANDARD
+                )
+            },
+            dismissButton = {
+                AppButton(
+                    onClick = {
+                        viewModel.state = viewModel.state.copy(showExportArchiveDirtyDialog = false)
+                    },
+                    text = stringResource(Res.string.archive_cancel),
+                    tier = AppButtonTier.STANDARD,
+                    variant = AppButtonVariant.GHOST
+                )
+            }
+        )
+    }
+
+    // 挂载工程压缩包导出弹窗
+    if (state.showProjectExportDialog) {
+        val currentProjectName = remember(state.project?.projectId, appViewModel.state.value.projectName) {
+            val projId = state.project?.projectId
+            if (!projId.isNullOrBlank()) projId else appViewModel.state.value.projectName
+        }
+        var resolvedExportDir by remember(currentProjectName) { mutableStateOf<String?>(null) }
+        LaunchedEffect(currentProjectName) {
+            resolvedExportDir = templateRepository.resolveProjectPhysicalDir(currentProjectName)
+        }
+        resolvedExportDir?.let { dir ->
+            ProjectExportDialog(
+                projectName = currentProjectName,
+                projectDir = dir,
+                templateRepo = templateRepository,
+                onDismiss = {
+                    viewModel.state = viewModel.state.copy(showProjectExportDialog = false)
+                }
+            )
+        }
     }
 }

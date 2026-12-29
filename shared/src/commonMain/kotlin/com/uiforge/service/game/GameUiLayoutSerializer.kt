@@ -854,7 +854,24 @@ object GameUiLayoutSerializer {
             })
         }
         if (block.gears.isNotEmpty()) {
-            put("gears", JsonArray(block.gears))
+            val groupedGears = linkedMapOf<String, MutableList<JsonObject>>()
+            for (gear in block.gears) {
+                val gearType = gear["type"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                if (gearType.isBlank()) continue
+                val payload = buildJsonObject {
+                    for ((k, v) in gear) {
+                        if (k != "type") put(k, v)
+                    }
+                }
+                groupedGears.getOrPut(gearType) { mutableListOf() }.add(payload)
+            }
+            for ((gearType, payloads) in groupedGears) {
+                if (payloads.size == 1) {
+                    put(gearType, payloads.first())
+                } else {
+                    put(gearType, JsonArray(payloads))
+                }
+            }
         }
         if (commonProps != null) {
             if (commonProps.blendMode.isNotBlank() && commonProps.blendMode.lowercase() != "normal") {

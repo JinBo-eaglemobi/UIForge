@@ -67,6 +67,7 @@ import uiforge.composeapp.generated.resources.*
 fun GameProjectActivationDialog(
     viewModel: UIStudioViewModel,
     templateRepo: TemplateRepository,
+    onOpenServerSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
@@ -115,9 +116,6 @@ fun GameProjectActivationDialog(
     var followActivePage by remember { mutableStateOf(existingExportConfig.followActivePage) }
     var previewParams by remember { mutableStateOf(existingExportConfig.previewParams) }
     var useHttps by remember { mutableStateOf(existingExportConfig.useHttps) }
-    var previewPort by remember { mutableStateOf(existingExportConfig.previewPort) }
-    var previewHttpsPort by remember { mutableStateOf(existingExportConfig.previewHttpsPort) }
-    var isCertDialogVisible by remember { mutableStateOf(false) }
     var certStatus by remember { mutableStateOf<LocalSslCertStatus?>(null) }
     val certBridge = remember { createLocalSslCertBridge() }
     val coroutineScope = rememberCoroutineScope()
@@ -324,11 +322,7 @@ fun GameProjectActivationDialog(
                             }
                         },
                         certStatus = certStatus,
-                        onOpenCertDialog = { isCertDialogVisible = true },
-                        previewPort = previewPort,
-                        onPreviewPortChange = { previewPort = it },
-                        previewHttpsPort = previewHttpsPort,
-                        onPreviewHttpsPortChange = { previewHttpsPort = it }
+                        onOpenServerSettings = onOpenServerSettings
                     )
 
                     // 板块四：纯代码 UIFactory 资源导出格式定制
@@ -439,8 +433,8 @@ fun GameProjectActivationDialog(
                 followActivePage = followActivePage,
                 previewParams = previewParams,
                 useHttps = useHttps,
-                previewPort = previewPort,
-                previewHttpsPort = previewHttpsPort
+                previewPort = existingExportConfig.previewPort,
+                previewHttpsPort = existingExportConfig.previewHttpsPort
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
@@ -522,13 +516,6 @@ fun GameProjectActivationDialog(
             }
         }
     )
-
-    if (isCertDialogVisible) {
-        LocalSslCertDialog(
-            onDismiss = { isCertDialogVisible = false },
-            onStatusChanged = { certStatus = it }
-        )
-    }
 
     if (isCertInstallConfirmVisible) {
         val confirmMsg = if (certNeedsEnvInstall) {

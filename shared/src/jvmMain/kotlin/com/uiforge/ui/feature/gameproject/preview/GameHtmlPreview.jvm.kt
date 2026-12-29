@@ -69,9 +69,7 @@ import com.uiforge.utils.DownloadResult
 import com.uiforge.utils.FileDownloader
 import com.uiforge.utils.Toast
 import com.uiforge.utils.AppLogger
-import com.sun.net.httpserver.HttpServer
-import java.net.InetSocketAddress
-import java.nio.file.Files
+import com.uiforge.service.game.LocalPreviewServer
 import org.jetbrains.compose.resources.stringResource
 import java.awt.BorderLayout
 import java.io.File
@@ -269,84 +267,44 @@ actual fun GameHtmlPreview(
     // 记录最近一次加载 of URL，避免 update 回调重复触发 loadURL
     var lastLoadedUrl by remember { mutableStateOf<String?>(null) }
 
-    // 本地 HTTP 服务器状态，避免本地 HTML 在 file:/// 协议下遇到的各类跨源限制
-    var localServer by remember { mutableStateOf<HttpServer?>(null) }
-    var serverPort by remember { mutableStateOf<Int?>(null) }
-    var currentRootDirPath by remember { mutableStateOf<String?>(null) }
+    // 统一复用全局 LocalPreviewServer，避免重复创建临时 HttpServer
+    var basePreviewUrl by remember { mutableStateOf<String?>(null) }
     var serverUrl by remember { mutableStateOf<String?>(null) }
 
-    // 动态管理本地预览服务器的生命周期（只有目录变化时才重启服务器，保持物理端口相对稳定）
+    // 通过全局 LocalPreviewServer 挂载目标运行目录并获取基础预览 URL
     LaunchedEffect(htmlPath) {
         val path = htmlPath
         if (path == null) {
-            localServer?.stop(0)
-            localServer = null
-            serverPort = null
+            basePreviewUrl = null
             serverUrl = null
-            currentRootDirPath = null
             return@LaunchedEffect
         }
 
         val htmlFile = File(path)
-        val rootDir = htmlFile.parentFile ?: return@LaunchedEffect
-
-        val currentServer = localServer
-        if (currentServer != null && rootDir.absolutePath == currentRootDirPath) {
-            // 同一工作目录，直接重用当前 Server，不关闭，避免重新分配端口
-            AppLogger.d("GameHtmlPreview", "重用当前本地服务，目录: ${rootDir.absolutePath}")
-        } else {
-            // 目录改变，重启本地预览服务
-            currentServer?.stop(0)
-            localServer = null
-            serverPort = null
-            try {
-                // 使用随机空闲端口启动 JDK 轻量 HttpServer，默认绑定 localhost
-                val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-                server.createContext("/") { exchange ->
-                    val uriPath = exchange.requestURI.path
-                    // 防止路径遍历安全问题，简单过滤
-                    val normalizedPath = uriPath.removePrefix("/").replace("..", "")
-                    val targetFile = File(rootDir, normalizedPath)
-                    if (targetFile.exists() && targetFile.isFile) {
-                        val bytes = targetFile.readBytes()
-                        val contentType = when (targetFile.extension.lowercase()) {
-                            "html" -> "text/html; charset=utf-8"
-                            "js" -> "application/javascript; charset=utf-8"
-                            "css" -> "text/css; charset=utf-8"
-                            "png" -> "image/png"
-                            "jpg", "jpeg" -> "image/jpeg"
-                            "xml" -> "text/xml; charset=utf-8"
-                            "json" -> "application/json; charset=utf-8"
-                            "wasm" -> "application/wasm"
-                            else -> Files.probeContentType(targetFile.toPath()) ?: "application/octet-stream"
-                        }
-                        exchange.responseHeaders.set("Content-Type", contentType)
-                        // 开启全跨域 CORS，让任何 AJAX 行为顺滑通畅
-                        exchange.responseHeaders.set("Access-Control-Allow-Origin", "*")
-                        exchange.sendResponseHeaders(200, bytes.size.toLong())
-                        exchange.responseBody.use { it.write(bytes) }
-                    } else {
-                        val resp = "404 Not Found"
-                        exchange.sendResponseHeaders(404, resp.length.toLong())
-                        exchange.responseBody.use { it.write(resp.toByteArray()) }
-                    }
-                }
-                server.executor = null
-                server.start()
-                localServer = server
-                serverPort = server.address.port
-                currentRootDirPath = rootDir.absolutePath
-                AppLogger.i("GameHtmlPreview", "🚀 游戏预览本地服务器启动成功，分配端口: ${server.address.port}")
-            } catch (e: Exception) {
-                AppLogger.e("GameHtmlPreview", "❌ 启动本地服务失败: ${e.message}", e)
-            }
+        val rootDir = htmlFile.parentFile
+        if (rootDir == null || !htmlFile.exists()) {
+            basePreviewUrl = null
+            serverUrl = null
+            return@LaunchedEffect
         }
+
+        val resolvedBaseUrl = withContext(Dispatchers.IO) {
+            runCatching {
+                LocalPreviewServer.ensureStartedAndGetUrl(
+                    htmlFile = htmlFile,
+                    rootDir = rootDir
+                )
+            }.onFailure { e ->
+                AppLogger.e("GameHtmlPreview", "❌ 通过 LocalPreviewServer 获取预览地址失败: ${e.message}", e)
+            }.getOrNull()
+        }
+        basePreviewUrl = resolvedBaseUrl
     }
 
     // 反应式拼接并热交换 URL（参数 gameId/demo/debug 变化时毫秒级重算，不重启服务器）
-    LaunchedEffect(htmlPath, serverPort, isDemoSelected, isDebugSelected) {
+    LaunchedEffect(htmlPath, basePreviewUrl, isDemoSelected, isDebugSelected) {
         val path = htmlPath ?: return@LaunchedEffect
-        val port = serverPort ?: return@LaunchedEffect
+        val baseUrl = basePreviewUrl ?: return@LaunchedEffect
         val htmlFile = File(path)
         val rootDir = htmlFile.parentFile ?: return@LaunchedEffect
 
@@ -390,7 +348,7 @@ actual fun GameHtmlPreview(
         val debugVal = if (isDebugSelected) 1 else 0
 
         // 3. 构建含有参数的完整 URL，热提供给 JCEF
-        val finalUrl = "http://127.0.0.1:$port/${htmlFile.name}?gameId=$resolvedGameId&gameName=$selectedGame&demo=$demoVal&debug=$debugVal"
+        val finalUrl = "$baseUrl?gameId=$resolvedGameId&gameName=$selectedGame&demo=$demoVal&debug=$debugVal"
         serverUrl = finalUrl
         onUrlComputed(finalUrl) // ★ 回传给上层工作台，以供拟真地址栏展示与一键复制！
         AppLogger.i("GameHtmlPreview", "🔗 游戏预览参数已重组: $serverUrl")
@@ -517,12 +475,11 @@ actual fun GameHtmlPreview(
         }
     }
 
-    // 面板销毁时释放浏览器资源与本地服务器
+    // 面板销毁时释放浏览器资源（共享的 LocalPreviewServer 由全局 JVM ShutdownHook 托管）
     DisposableEffect(Unit) {
         onDispose {
             runCatching { browserRef?.close(true) }
             runCatching { clientRef?.dispose() }
-            runCatching { localServer?.stop(0) }
         }
     }
 

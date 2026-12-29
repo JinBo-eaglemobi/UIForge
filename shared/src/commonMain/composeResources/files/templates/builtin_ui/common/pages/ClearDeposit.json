@@ -21,6 +21,13 @@
         "lineSize": 0,
         "lineColor": "",
         "cornerRadius": 20
+      },
+      "gearDisplay": {
+        "controller": "button",
+        "pages": [
+          "0",
+          "1"
+        ]
       }
     },
     {
@@ -41,6 +48,13 @@
         "lineSize": 0,
         "lineColor": "",
         "cornerRadius": 20
+      },
+      "gearDisplay": {
+        "controller": "button",
+        "pages": [
+          "2",
+          "3"
+        ]
       }
     },
     {
@@ -85,7 +99,15 @@
             }
           ]
         }
-      ]
+      ],
+      "gearColor": {
+        "controller": "button",
+        "values": {
+          "2": "#2a2b40,#000000",
+          "3": "#2a2b40,#000000"
+        },
+        "default": "#e505ff,#000000"
+      }
     }
   ],
   "controllers": [

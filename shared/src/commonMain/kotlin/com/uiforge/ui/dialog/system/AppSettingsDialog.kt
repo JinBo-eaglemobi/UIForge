@@ -4,6 +4,7 @@ import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.component.AppIconButtonVariant
 import com.uiforge.ui.dialog.system.settings.*
+import com.uiforge.ui.dialog.system.settings.ServerAndCertSettings
 import com.uiforge.extension.AppExtensionSlots
 import com.uiforge.extension.LocalAppExtensionRegistry
 import com.uiforge.extension.SettingsCategoryExtension
@@ -128,6 +129,10 @@ fun AppSettingsDialog(
                         )
                         SettingCategory.ENVIRONMENT -> EnvironmentSettings(
                             envViewModel = ctx.envViewModel
+                        )
+                        SettingCategory.SERVER -> ServerAndCertSettings(
+                            globalState = ctx.globalState,
+                            settingsViewModel = ctx.settingsViewModel
                         )
                         SettingCategory.SHORTCUTS -> ShortcutSettings(
                             globalState = ctx.globalState,

@@ -11,7 +11,9 @@ import com.uiforge.utils.AppLogger
 import java.io.File
 import java.io.IOException
 import java.net.BindException
+import java.net.Inet4Address
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.file.Files
@@ -53,6 +55,9 @@ object LocalPreviewServer {
     /** 偏好指定的 HTTPS 回环端口（0 表示由系统分配随机端口） */
     private var preferredHttpsPort: Int = 0
 
+    /** 是否允许局域网设备跨机访问（false: 仅监听 127.0.0.1，true: 监听 0.0.0.0） */
+    private var allowLan: Boolean = true
+
     /** HTTP 端口是否因被占用而回退至随机端口 */
     private var httpPortFallback: Boolean = false
 
@@ -75,6 +80,50 @@ object LocalPreviewServer {
      * 规范化端口号，仅允许非特权范围 [1024..65535]，非法或 0 均返回 0（随机分配）。
      */
     private fun normalizePreferredPort(raw: Int): Int = if (raw in 1024..65535) raw else 0
+
+    /**
+     * 当前绑定的主机地址。
+     */
+    private fun currentBindHost(): String = if (allowLan) "0.0.0.0" else "127.0.0.1"
+
+    /**
+     * 探测本机所有有效物理/局域网网络接口条目（排除回环、链路本地与未启用的虚拟网卡），按 IP 去重并排序。
+     */
+    private fun detectLocalNetworkEntries(): List<PreviewNetworkInterfaceInfo> {
+        return try {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return emptyList()
+            val entryMap = mutableMapOf<String, PreviewNetworkInterfaceInfo>()
+            for (ni in interfaces.asSequence()) {
+                try {
+                    if (!ni.isUp || ni.isLoopback || ni.isVirtual) continue
+                    val ifName = (ni.displayName?.takeIf { it.isNotBlank() } ?: ni.name ?: "").trim()
+                    for (addr in ni.inetAddresses.asSequence()) {
+                        if (addr is Inet4Address && !addr.isLoopbackAddress && !addr.isLinkLocalAddress) {
+                            val hostAddress = addr.hostAddress
+                            if (!hostAddress.isNullOrBlank() && !entryMap.containsKey(hostAddress)) {
+                                entryMap[hostAddress] = PreviewNetworkInterfaceInfo(
+                                    ip = hostAddress,
+                                    interfaceName = ifName
+                                )
+                            }
+                        }
+                    }
+                } catch (_: Throwable) {
+                    // 忽略单个网卡读取异常（如权限或虚拟网卡状态未就绪）
+                }
+            }
+            entryMap.values.sortedBy { it.ip }
+        } catch (e: Throwable) {
+            AppLogger.w(TAG, "探测本地网络接口失败: ${e.message}")
+            emptyList()
+        }
+    }
+
+    /**
+     * 探测本机所有有效物理/局域网 IPv4 地址（排除回环、链路本地与未启用的虚拟网卡），去重并排序。
+     */
+    private fun detectLocalIpv4Addresses(): List<String> =
+        detectLocalNetworkEntries().map { it.ip }
 
     /**
      * 确保服务已启动并挂载目标运行根目录，返回指定的 HTML 预览入口文件的本地 URL。
@@ -110,7 +159,10 @@ object LocalPreviewServer {
                 preferredHttpPort = this.preferredHttpPort,
                 preferredHttpsPort = this.preferredHttpsPort,
                 httpPortFallback = httpPortFallback,
-                httpsPortFallback = httpsPortFallback
+                httpsPortFallback = httpsPortFallback,
+                allowLan = allowLan,
+                bindHost = currentBindHost(),
+                lanAddresses = detectLocalIpv4Addresses()
             )
             port to activeHttpsPort
         }
@@ -173,18 +225,19 @@ object LocalPreviewServer {
             Executors.newCachedThreadPool(threadFactory).also { executor = it }
         }
 
+        val bindHost = currentBindHost()
         val (newServer, fallback) = if (normalizedTarget > 0) {
             try {
-                HttpServer.create(InetSocketAddress("127.0.0.1", normalizedTarget), 0) to false
+                HttpServer.create(InetSocketAddress(bindHost, normalizedTarget), 0) to false
             } catch (e: BindException) {
                 AppLogger.w(TAG, "偏好 HTTP 端口 $normalizedTarget 被占用 (${e.message})，自动回退至随机端口")
-                HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0) to true
+                HttpServer.create(InetSocketAddress(bindHost, 0), 0) to true
             } catch (e: Throwable) {
                 AppLogger.w(TAG, "偏好 HTTP 端口 $normalizedTarget 绑定异常 (${e.message})，自动回退至随机端口")
-                HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0) to true
+                HttpServer.create(InetSocketAddress(bindHost, 0), 0) to true
             }
         } else {
-            HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0) to false
+            HttpServer.create(InetSocketAddress(bindHost, 0), 0) to false
         }
 
         newServer.executor = pool
@@ -210,7 +263,7 @@ object LocalPreviewServer {
             }
         }
 
-        AppLogger.i(TAG, "内置本地 Web 预览服务已启动，监听地址: http://127.0.0.1:$port/preview/")
+        AppLogger.i(TAG, "内置本地 Web 预览服务已启动，监听地址: http://$bindHost:$port/preview/")
     }
 
     /**
@@ -254,18 +307,19 @@ object LocalPreviewServer {
         }
 
         return try {
+            val bindHost = currentBindHost()
             val (newHttpsServer, fallback) = if (normalizedTarget > 0) {
                 try {
-                    HttpsServer.create(InetSocketAddress("127.0.0.1", normalizedTarget), 0) to false
+                    HttpsServer.create(InetSocketAddress(bindHost, normalizedTarget), 0) to false
                 } catch (e: BindException) {
                     AppLogger.w(TAG, "偏好 HTTPS 端口 $normalizedTarget 被占用 (${e.message})，自动回退至随机端口")
-                    HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0) to true
+                    HttpsServer.create(InetSocketAddress(bindHost, 0), 0) to true
                 } catch (e: Throwable) {
                     AppLogger.w(TAG, "偏好 HTTPS 端口 $normalizedTarget 绑定异常 (${e.message})，自动回退至随机端口")
-                    HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0) to true
+                    HttpsServer.create(InetSocketAddress(bindHost, 0), 0) to true
                 }
             } else {
-                HttpsServer.create(InetSocketAddress("127.0.0.1", 0), 0) to false
+                HttpsServer.create(InetSocketAddress(bindHost, 0), 0) to false
             }
 
             newHttpsServer.httpsConfigurator = object : HttpsConfigurator(sslContext) {
@@ -294,7 +348,7 @@ object LocalPreviewServer {
             preferredHttpsPort = normalizedTarget
             httpsPortFallback = fallback
             executor = pool
-            AppLogger.i(TAG, "内置本地 Web HTTPS 预览服务已启动，监听地址: https://127.0.0.1:$httpsPort/preview/")
+            AppLogger.i(TAG, "内置本地 Web HTTPS 预览服务已启动，监听地址: https://$bindHost:$httpsPort/preview/")
             httpsPort
         } catch (e: Throwable) {
             AppLogger.w(TAG, "启动 HTTPS 服务器失败: ${e.message}")
@@ -325,9 +379,224 @@ object LocalPreviewServer {
                     preferredHttpPort = preferredHttpPort,
                     preferredHttpsPort = preferredHttpsPort,
                     httpPortFallback = httpPortFallback,
-                    httpsPortFallback = httpsPortFallback
+                    httpsPortFallback = httpsPortFallback,
+                    allowLan = allowLan,
+                    bindHost = currentBindHost(),
+                    lanAddresses = detectLocalIpv4Addresses()
                 )
             }
+        }
+    }
+
+    /**
+     * 应用配置变更（是否允许局域网访问、偏好端口），并按需平滑重启正在运行的服务。
+     */
+    fun applyConfig(
+        allowLan: Boolean,
+        preferredHttpPort: Int,
+        preferredHttpsPort: Int,
+        restartIfRunning: Boolean = true
+    ) {
+        synchronized(lock) {
+            val normalizedHttp = normalizePreferredPort(preferredHttpPort)
+            val normalizedHttps = normalizePreferredPort(preferredHttpsPort)
+
+            val lanChanged = this.allowLan != allowLan
+            val httpPortChanged = this.preferredHttpPort != normalizedHttp
+            val httpsPortChanged = this.preferredHttpsPort != normalizedHttps
+
+            val needRestartHttp = restartIfRunning && server != null && (lanChanged || httpPortChanged)
+            val needRestartHttps = restartIfRunning && httpsServer != null && (lanChanged || httpsPortChanged)
+
+            this.allowLan = allowLan
+            this.preferredHttpPort = normalizedHttp
+            this.preferredHttpsPort = normalizedHttps
+
+            if (needRestartHttp) {
+                AppLogger.i(TAG, "配置变更触发重启 HTTP 预览服务 (allowLan=$allowLan, port=$normalizedHttp)...")
+                try {
+                    server?.stop(0)
+                } catch (e: Throwable) {
+                    AppLogger.w(TAG, "停止 HTTP 服务器异常: ${e.message}")
+                }
+                server = null
+                port = 0
+                ensureStartedLocked(this.preferredHttpPort)
+            }
+
+            if (needRestartHttps) {
+                AppLogger.i(TAG, "配置变更触发重启 HTTPS 预览服务 (allowLan=$allowLan, port=$normalizedHttps)...")
+                try {
+                    httpsServer?.stop(0)
+                } catch (e: Throwable) {
+                    AppLogger.w(TAG, "停止 HTTPS 服务器异常: ${e.message}")
+                }
+                httpsServer = null
+                httpsPort = 0
+                ensureHttpsStartedLocked(this.preferredHttpsPort)
+            }
+
+            PreviewRuntimeRegistry.updateServerState(
+                httpPort = port,
+                httpsPort = httpsPort,
+                preferredHttpPort = this.preferredHttpPort,
+                preferredHttpsPort = this.preferredHttpsPort,
+                httpPortFallback = httpPortFallback,
+                httpsPortFallback = httpsPortFallback,
+                allowLan = this.allowLan,
+                bindHost = currentBindHost(),
+                lanAddresses = detectLocalIpv4Addresses()
+            )
+        }
+    }
+
+    /** 当前是否已有 HTTP 或 HTTPS 预览服务在运行 */
+    fun isRunning(): Boolean = synchronized(lock) { server != null || httpsServer != null }
+
+    /** 当前是否允许局域网设备跨机访问 */
+    fun isAllowLan(): Boolean = synchronized(lock) { allowLan }
+
+    /** 获取当前运行的 HTTP 端口（0 表示未启动） */
+    fun getCurrentHttpPort(): Int = synchronized(lock) { port }
+
+    /** 获取当前运行的 HTTPS 端口（0 表示未启动） */
+    fun getCurrentHttpsPort(): Int = synchronized(lock) { httpsPort }
+
+    /** 获取本机当前可用的 IPv4 地址列表（自然排序） */
+    fun getLocalIpv4Addresses(): List<String> = detectLocalIpv4Addresses()
+
+    /** 获取本机当前可用的网络接口条目列表（自然排序） */
+    fun getLocalNetworkEntries(): List<PreviewNetworkInterfaceInfo> = detectLocalNetworkEntries()
+
+    /**
+     * 手动启动或重新启动 HTTP 与 HTTPS 预览服务。
+     *
+     * @param allowLan 是否允许局域网设备跨机访问
+     * @param preferredHttpPort 偏好的 HTTP 端口
+     * @param preferredHttpsPort 偏好的 HTTPS 端口
+     */
+    fun startServers(
+        allowLan: Boolean,
+        preferredHttpPort: Int,
+        preferredHttpsPort: Int
+    ) {
+        synchronized(lock) {
+            this.allowLan = allowLan
+            this.preferredHttpPort = normalizePreferredPort(preferredHttpPort)
+            this.preferredHttpsPort = normalizePreferredPort(preferredHttpsPort)
+
+            ensureStartedLocked(this.preferredHttpPort)
+
+            val certReady = try {
+                LocalSslCertManager.loadServerSslContext() != null
+            } catch (_: Throwable) {
+                false
+            }
+            if (certReady) {
+                try {
+                    ensureHttpsStartedLocked(this.preferredHttpsPort)
+                } catch (e: Throwable) {
+                    AppLogger.w(TAG, "尝试启动 HTTPS 服务失败: ${e.message}")
+                }
+            }
+
+            PreviewRuntimeRegistry.updateServerState(
+                httpPort = port,
+                httpsPort = httpsPort,
+                preferredHttpPort = this.preferredHttpPort,
+                preferredHttpsPort = this.preferredHttpsPort,
+                httpPortFallback = httpPortFallback,
+                httpsPortFallback = httpsPortFallback,
+                allowLan = this.allowLan,
+                bindHost = currentBindHost(),
+                lanAddresses = detectLocalIpv4Addresses()
+            )
+        }
+    }
+
+    /**
+     * 手动停止 HTTP 与 HTTPS 预览服务，保留配置与挂载目录供下次启动复用。
+     */
+    fun stopServers() {
+        synchronized(lock) {
+            try {
+                server?.stop(0)
+            } catch (e: Throwable) {
+                AppLogger.w(TAG, "停止 HTTP 服务器异常: ${e.message}")
+            }
+            server = null
+            port = 0
+
+            try {
+                httpsServer?.stop(0)
+            } catch (e: Throwable) {
+                AppLogger.w(TAG, "停止 HTTPS 服务器异常: ${e.message}")
+            }
+            httpsServer = null
+            httpsPort = 0
+
+            httpPortFallback = false
+            httpsPortFallback = false
+
+            PreviewRuntimeRegistry.updateServerState(
+                httpPort = 0,
+                httpsPort = 0,
+                preferredHttpPort = preferredHttpPort,
+                preferredHttpsPort = preferredHttpsPort,
+                httpPortFallback = false,
+                httpsPortFallback = false,
+                allowLan = allowLan,
+                bindHost = currentBindHost(),
+                lanAddresses = detectLocalIpv4Addresses()
+            )
+
+            AppLogger.i(TAG, "内置本地 Web 预览服务已停止")
+        }
+    }
+
+    /**
+     * 手动平滑重启当前正在运行的预览服务实例。
+     */
+    fun restartRunningServers() {
+        synchronized(lock) {
+            val wasHttpRunning = server != null
+            val wasHttpsRunning = httpsServer != null
+
+            if (wasHttpRunning) {
+                AppLogger.i(TAG, "主动触发重启 HTTP 预览服务...")
+                try {
+                    server?.stop(0)
+                } catch (e: Throwable) {
+                    AppLogger.w(TAG, "停止 HTTP 服务器异常: ${e.message}")
+                }
+                server = null
+                port = 0
+                ensureStartedLocked(preferredHttpPort)
+            }
+
+            if (wasHttpsRunning) {
+                AppLogger.i(TAG, "主动触发重启 HTTPS 预览服务...")
+                try {
+                    httpsServer?.stop(0)
+                } catch (e: Throwable) {
+                    AppLogger.w(TAG, "停止 HTTPS 服务器异常: ${e.message}")
+                }
+                httpsServer = null
+                httpsPort = 0
+                ensureHttpsStartedLocked(preferredHttpsPort)
+            }
+
+            PreviewRuntimeRegistry.updateServerState(
+                httpPort = port,
+                httpsPort = httpsPort,
+                preferredHttpPort = preferredHttpPort,
+                preferredHttpsPort = preferredHttpsPort,
+                httpPortFallback = httpPortFallback,
+                httpsPortFallback = httpsPortFallback,
+                allowLan = allowLan,
+                bindHost = currentBindHost(),
+                lanAddresses = detectLocalIpv4Addresses()
+            )
         }
     }
 

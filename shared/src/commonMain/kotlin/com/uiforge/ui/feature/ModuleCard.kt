@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
@@ -48,6 +49,7 @@ import uiforge.composeapp.generated.resources.*
  * @param module 模块元数据
  * @param onOpenWorkspace 点击打开工作区的回调
  * @param onOpenFileDir 点击打开本地目录的回调
+ * @param onExport 点击导出工程压缩包的回调
  * @param onDelete 点击删除图标的回调
  */
 @Composable
@@ -55,6 +57,7 @@ fun ModuleCard(
     module: UIModule,
     onOpenWorkspace: () -> Unit,
     onOpenFileDir: () -> Unit,
+    onExport: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     val spacing = LocalAppSpacing.current
@@ -71,6 +74,7 @@ fun ModuleCard(
     val generatingStatus = matchedGeneratingEntry?.value ?: defaultGeneratingStatus
     val openBlockedMsg = stringResource(Res.string.card_generating_open_blocked)
     val deleteBlockedMsg = stringResource(Res.string.card_generating_delete_blocked)
+    val exportBlockedMsg = stringResource(Res.string.card_generating_export_blocked_tip)
 
     val rawTitle = if (module.nameRes != null) stringResource(module.nameRes) else module.nameStr ?: "Unknown"
     val studioPages = module.projectState?.studioPages.orEmpty()
@@ -268,6 +272,23 @@ fun ModuleCard(
                         horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall / 2),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        AppIconButton(
+                            onClick = {
+                                if (isGenerating) {
+                                    Toast.show(exportBlockedMsg, ToastType.INFO)
+                                } else {
+                                    onExport()
+                                }
+                            },
+                            imageVector = Icons.Default.Archive,
+                            contentDescription = stringResource(Res.string.card_export_project_tip),
+                            tooltip = stringResource(
+                                if (isGenerating) Res.string.card_generating_export_blocked_tip else Res.string.card_export_project_tip
+                            ),
+                            tier = AppIconButtonTier.STANDARD,
+                            enabled = !isGenerating,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         AppIconButton(
                             onClick = onOpenFileDir,
                             imageVector = Icons.Default.FolderOpen,

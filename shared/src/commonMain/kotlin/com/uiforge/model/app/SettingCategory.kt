@@ -19,6 +19,7 @@ enum class SettingCategory(val labelRes: org.jetbrains.compose.resources.StringR
     AI(Res.string.settings_category_ai, Icons.Default.AutoAwesome),
     PROMPTS(Res.string.settings_category_prompts, Icons.Default.Description),
     ENVIRONMENT(Res.string.settings_category_environment, Icons.Default.Dns),
+    SERVER(Res.string.settings_category_server, Icons.Default.Hub),
     SHORTCUTS(Res.string.settings_category_shortcuts, Icons.Default.Keyboard),
     ABOUT(Res.string.settings_category_about, Icons.Default.Info)
 }

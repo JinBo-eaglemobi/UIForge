@@ -127,16 +127,13 @@ class ControllerLogicEngineTest {
             // 1. relatedController 触发绑定
             put("relatedController", "c1")
             put("pageId", "1")
-            // 2. gears 显式数组
-            put("gears", buildJsonArray {
-                addJsonObject {
-                    put("controller", "c1")
-                    put("type", "gearXY")
-                    put("values", buildJsonObject {
-                        put("0", "10,20")
-                        put("1", "30,40")
-                    })
-                }
+            // 2. gearXY 平铺声明
+            put("gearXY", buildJsonObject {
+                put("controller", "c1")
+                put("values", buildJsonObject {
+                    put("0", "10,20")
+                    put("1", "30,40")
+                })
             })
             // 3. gearDisplay 简写
             put("gearDisplay", buildJsonObject {
