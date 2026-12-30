@@ -62,5 +62,6 @@ data class AppGlobalState(
     val previewServerAllowLan: Boolean = true,
     val previewServerHttpPort: Int = 0,
     val previewServerHttpsPort: Int = 0,
-    val previewServerAutoStart: Boolean = false
+    val previewServerAutoStart: Boolean = false,
+    val disabledDiagnosticTypes: Set<String> = com.uiforge.ui.uistudio.model.UIStudioDataErrorType.DEFAULT_DISABLED_TYPES
 )

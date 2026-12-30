@@ -70,6 +70,7 @@ object AssetRecycleBinService {
                 if (bakFile.exists()) {
                     bakFile.delete()
                 }
+                deletePreviewFileLocked(sanitized, entry)
             } catch (e: Exception) {
                 AppLogger.w(TAG, "删除过期回收站备份失败: ${entry.id}: ${e.message}")
             }
@@ -185,12 +186,61 @@ object AssetRecycleBinService {
             }
             try {
                 bakFile.delete()
+                deletePreviewFileLocked(sanitized, entry)
             } catch (_: Exception) {}
 
             entries.removeAll { it.id == entryId }
             saveIndexLocked(sanitized, entries)
             AppLogger.i(TAG, "成功恢复素材: ${entry.displayName} -> ${entry.relativePath}")
             entry
+        }
+    }
+
+    private fun resolveExtension(entry: AssetRecycleEntry): String {
+        val fromRel = entry.relativePath.substringAfterLast('/', entry.relativePath)
+            .substringAfterLast('.', "")
+        val fromName = entry.displayName.substringAfterLast('.', "")
+        return fromRel.ifBlank { fromName }.lowercase().ifBlank { "png" }
+    }
+
+    private suspend fun deletePreviewFileLocked(sanitized: String, entry: AssetRecycleEntry) {
+        val ext = resolveExtension(entry)
+        val previewFile = TemplateFile("templates/$sanitized/.recycle_bin/preview/${entry.id}.$ext")
+        if (previewFile.exists()) {
+            try {
+                previewFile.delete()
+            } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * 生成可供系统默认软件直接打开的备份文件绝对路径：
+     * 将 `.bak` 懒复制为带原始扩展名的预览文件 `.recycle_bin/preview/{entryId}.{ext}`。
+     *
+     * @return 可打开文件的绝对路径；若条目或备份缺失返回 null
+     */
+    suspend fun prepareOpenableFilePath(projectName: String, entryId: String): String? = withContext(Dispatchers.Default) {
+        mutex.withLock {
+            val sanitized = sanitizeProjectName(projectName)
+            val entries = readIndexLocked(sanitized)
+            val entry = entries.find { it.id == entryId } ?: return@withLock null
+            val bakFile = TemplateFile("templates/$sanitized/.recycle_bin/${entry.id}.bak")
+            if (!bakFile.exists()) {
+                AppLogger.w(TAG, "打开回收站备份失败，备份文件缺失: ${bakFile.relativePath}")
+                return@withLock null
+            }
+            val ext = resolveExtension(entry)
+            val previewFile = TemplateFile("templates/$sanitized/.recycle_bin/preview/${entry.id}.$ext")
+            if (!previewFile.exists()) {
+                val bytes = bakFile.readBytes() ?: return@withLock null
+                if (bytes.isEmpty()) return@withLock null
+                previewFile.createParentDirs()
+                if (!previewFile.writeBytes(bytes)) {
+                    AppLogger.w(TAG, "生成回收站预览文件失败: ${previewFile.relativePath}")
+                    return@withLock null
+                }
+            }
+            previewFile.getAbsolutePath()
         }
     }
 
@@ -209,6 +259,7 @@ object AssetRecycleBinService {
                 if (bakFile.exists()) {
                     bakFile.delete()
                 }
+                deletePreviewFileLocked(sanitized, entry)
             } catch (_: Exception) {}
 
             entries.removeAll { it.id == entryId }

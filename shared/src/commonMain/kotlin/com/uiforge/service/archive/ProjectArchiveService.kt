@@ -59,6 +59,7 @@ expect object ProjectArchiveService {
      * @param isCustomParentDir 是否为外部自定义父目录
      * @param conflictStrategy 同名冲突策略
      * @param onProgress 进度回调
+     * @param excludedPaths 导入时需排除的文件相对路径集合（支持跳过部分大文件或冗余资源）
      * @return 导入结果
      */
     suspend fun importProject(
@@ -67,6 +68,7 @@ expect object ProjectArchiveService {
         targetProjectName: String,
         isCustomParentDir: Boolean,
         conflictStrategy: ProjectImportConflictStrategy,
-        onProgress: (ProjectArchiveProgress) -> Unit = {}
+        onProgress: (ProjectArchiveProgress) -> Unit = {},
+        excludedPaths: Set<String> = emptySet()
     ): ProjectArchiveResult
 }

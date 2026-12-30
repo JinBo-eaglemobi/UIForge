@@ -634,6 +634,7 @@ fun UIStudioScreen(
                                 viewModel = viewModel,
                                 templateRepo = templateRepository,
                                 bringSelectedBlockToFront = appGlobalState.bringSelectedBlockToFrontInCanvas,
+                                disabledDiagnosticTypes = appGlobalState.disabledDiagnosticTypes,
                                 isSpacePressed = isSpacePressed,
                                 isHandToolActive = isHandToolActive,
                                 onToggleHandTool = {

@@ -1006,21 +1006,37 @@ actual object ProjectArchiveService {
             var assetCount = 0
             var includesAiSessions = false
             var estimatedRawBytes = 0L
+            val fileEntries = mutableListOf<ProjectArchiveFileEntry>()
 
             for (entry in entries) {
                 if (entry.isDirectory) continue
                 val rawSize = if (entry.size >= 0) entry.size else entry.compressedSize
+                val entrySizeBytes = if (entry.size >= 0) entry.size.coerceAtLeast(0L) else entry.compressedSize.coerceAtLeast(0L)
                 estimatedRawBytes += rawSize
 
                 val normalizedRel = ProjectArchiveFilter.normalizeRelativePath(entry.name.removePrefix(entryPrefix))
-                if (ProjectArchiveFilter.isPagePath(normalizedRel)) {
-                    pageCount++
-                } else if (ProjectArchiveFilter.isAssetPath(normalizedRel)) {
-                    assetCount++
+                val category = when {
+                    ProjectArchiveFilter.isPagePath(normalizedRel) -> {
+                        pageCount++
+                        ProjectArchiveFileCategory.PAGE
+                    }
+                    ProjectArchiveFilter.isAssetPath(normalizedRel) -> {
+                        assetCount++
+                        ProjectArchiveFileCategory.ASSET
+                    }
+                    else -> ProjectArchiveFileCategory.OTHER
                 }
                 if (ProjectArchiveFilter.isAiSessionPath(normalizedRel)) {
                     includesAiSessions = true
                 }
+
+                fileEntries.add(
+                    ProjectArchiveFileEntry(
+                        relativePath = normalizedRel,
+                        sizeBytes = entrySizeBytes,
+                        category = category
+                    )
+                )
             }
 
             val finalProjectName = manifest?.projectName?.ifBlank { null }
@@ -1038,7 +1054,8 @@ actual object ProjectArchiveService {
                 assetCount = manifest?.assetCount ?: assetCount,
                 includesAiSessions = manifest?.includesAiSessions ?: includesAiSessions,
                 archiveSizeBytes = archiveSizeBytes,
-                estimatedRawBytes = if (manifest?.totalRawBytes != null && manifest.totalRawBytes > 0) manifest.totalRawBytes else estimatedRawBytes
+                estimatedRawBytes = if (manifest?.totalRawBytes != null && manifest.totalRawBytes > 0) manifest.totalRawBytes else estimatedRawBytes,
+                fileEntries = fileEntries.sortedBy { it.relativePath }
             )
         }
     }
@@ -1052,8 +1069,13 @@ actual object ProjectArchiveService {
         targetProjectName: String,
         isCustomParentDir: Boolean,
         conflictStrategy: ProjectImportConflictStrategy,
-        onProgress: (ProjectArchiveProgress) -> Unit
+        onProgress: (ProjectArchiveProgress) -> Unit,
+        excludedPaths: Set<String>
     ): ProjectArchiveResult = withContext(Dispatchers.IO) {
+        val normalizedExcluded = excludedPaths.map { ProjectArchiveFilter.normalizeRelativePath(it) }
+            .filter { it.isNotEmpty() }
+            .toSet()
+
         // 1. 基础参数与名称校验
         val invalidChars = listOf('\\', '/', ':', '*', '?', '"', '<', '>', '|')
         if (targetProjectName.isBlank() || targetProjectName.any { it in invalidChars }) {
@@ -1118,7 +1140,7 @@ actual object ProjectArchiveService {
             // 5. 多线程纯流式安全解压到 staging 目录（不忽略任何文件，不限制条目数/总大小，仅保留 Zip Slip 防御）
             val zipFileObj = File(archivePath)
             val parallelism = workerParallelism
-            val stagingRootCanonicalPath = stagingRoot.canonicalFile.toPath()
+            val stagingRootCanonicalPath = stagingRoot.canonicalFile.toPath().normalize()
 
             ZipFile(zipFileObj, StandardCharsets.UTF_8).use { zip ->
                 val entries = zip.entries().asSequence().toList()
@@ -1134,15 +1156,24 @@ actual object ProjectArchiveService {
                     val normalizedRel = ProjectArchiveFilter.normalizeRelativePath(relName.removePrefix(entryPrefix))
                     if (normalizedRel.isBlank()) continue
 
-                    val outFile = File(stagingRoot, normalizedRel)
-                    // 严格 Zip Slip 防御：必须在 stagingRoot 内部
-                    if (!outFile.canonicalFile.toPath().startsWith(stagingRootCanonicalPath)) {
+                    // 严格 Zip Slip 防御（纯内存词法归一化，避免 JDK 25 Windows 下逐条调用 canonicalFile 触发 FindFirstFile0 系统调用卡死）
+                    if (normalizedRel.contains('\u0000') || normalizedRel.startsWith('/') || (normalizedRel.length >= 2 && normalizedRel[1] == ':' && normalizedRel[0].isLetter())) {
                         throw SecurityException("潜在的 Zip Slip 路径穿越威胁: ${entry.name}")
                     }
+                    val resolvedPath = stagingRootCanonicalPath.resolve(normalizedRel).normalize()
+                    if (!resolvedPath.startsWith(stagingRootCanonicalPath) || resolvedPath == stagingRootCanonicalPath) {
+                        throw SecurityException("潜在的 Zip Slip 路径穿越威胁: ${entry.name}")
+                    }
+                    val outFile = resolvedPath.toFile()
 
                     if (entry.isDirectory) {
                         dirsToCreate.add(outFile)
                     } else {
+                        val isEssential = normalizedRel == ProjectArchiveFilter.TEMPLATE_FILE_NAME ||
+                            normalizedRel == ProjectArchiveFilter.MANIFEST_FILE_NAME
+                        if (!isEssential && normalizedExcluded.contains(normalizedRel)) {
+                            continue
+                        }
                         if (entry.size > 0L) {
                             totalUncompressedBytes += entry.size
                         }
@@ -1150,18 +1181,33 @@ actual object ProjectArchiveService {
                     }
                 }
 
-                // 先顺序创建全部显式目录条目，避免多线程 mkdirs 竞争
-                for (dir in dirsToCreate) {
-                    if (!dir.exists()) {
-                        dir.mkdirs()
-                    }
-                }
-
                 val totalFiles = fileEntries.size
-                val estimatedTotalBytes = totalUncompressedBytes.coerceAtLeast(inspectResult.estimatedRawBytes)
+                val estimatedTotalBytes = if (totalUncompressedBytes > 0L) totalUncompressedBytes else inspectResult.estimatedRawBytes
                 val processedFiles = AtomicInteger(0)
                 val totalExtractedBytes = AtomicLong(0L)
                 val lastNotifyTimeMs = AtomicLong(0L)
+
+                // 提前推送一次初始总数，避免目录创建/首包写入前界面停留 0/0
+                onProgress(
+                    ProjectArchiveProgress(
+                        currentFile = "",
+                        processedFiles = 0,
+                        totalFiles = totalFiles,
+                        processedBytes = 0L,
+                        totalBytes = estimatedTotalBytes,
+                        fraction = 0f
+                    )
+                )
+
+                // 当无排除项时，先顺序创建全部显式目录条目，避免多线程 mkdirs 竞争；
+                // 当存在排除项时，跳过预创建以避免留下无保留文件的空目录，由 worker 的 parent.mkdirs() 按需创建。
+                if (normalizedExcluded.isEmpty()) {
+                    for (dir in dirsToCreate) {
+                        if (!dir.exists()) {
+                            dir.mkdirs()
+                        }
+                    }
+                }
 
                 fun notifyExtractProgress(currentFile: String, force: Boolean = false) {
                     val now = System.currentTimeMillis()

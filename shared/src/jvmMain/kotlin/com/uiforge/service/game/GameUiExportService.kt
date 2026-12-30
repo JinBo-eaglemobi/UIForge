@@ -895,7 +895,8 @@ object GameUiExportService {
         val configJsFile = File(gameRootDir, "build/config.js")
         if (!configJsFile.exists() || !configJsFile.isFile) return
         val exportJson = Json { prettyPrint = true; encodeDefaults = true }
-        val initType = if (isBinary) "arraybuffer" else "json"
+        // 明文 JSON 与二进制 .bin 导出内容语义一致，统一按 arraybuffer 加载以走同一条 UIFactory.loadBundle 路径（parsePayload 对明文 JSON 会跳过解密直接解析，且能正确截取目录前缀注册合图）
+        val initType = "arraybuffer"
         try {
             val initEntries = mutableListOf<String>()
             (folderBundles["init"] ?: folderBundles["init_layout"])?.let { path ->
@@ -979,7 +980,8 @@ object GameUiExportService {
 
         val jsonCodec = Json { encodeDefaults = true }
         val cleanAssetDir = assetDirRel.trim().trim('/')
-        val layoutType = if (isBinary) "arraybuffer" else "json"
+        // 布局包无论明文 JSON 还是二进制 .bin，统一按 arraybuffer 加载以复用同一条 loadBundle + 目录前缀合图注册流程
+        val layoutType = "arraybuffer"
         val entries = mutableListOf<String>()
 
         for (relPath in exportedPagePaths) {

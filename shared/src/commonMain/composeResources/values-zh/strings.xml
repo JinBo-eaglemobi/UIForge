@@ -58,6 +58,8 @@
 
     <string name="dialog_delete_title">删除模板</string>
     <string name="dialog_delete_message">确定要删除这个模板吗？此操作无法撤销。</string>
+    <string name="dialog_delete_queued">模板已删除，正在后台清理磁盘文件</string>
+    <string name="dialog_delete_failed">删除模板失败，部分文件可能被占用</string>
     <string name="dialog_action_delete">删除</string>
     <string name="dialog_action_cancel">取消</string>
 
@@ -146,6 +148,7 @@
     <string name="env_status_install_failed">安装失败</string>
     <string name="env_status_uninstall_success">卸载成功</string>
     <string name="env_status_uninstall_failed">卸载失败</string>
+    <string name="settings_category_diagnostics">检查与审计</string>
     <string name="settings_category_about">关于软件</string>
     <string name="about_title">关于 UI Forge</string>
     <string name="about_version">版本 v%1$s</string>
@@ -761,10 +764,13 @@
     <string name="uistudio_integrity_ignore_type">屏蔽此类</string>
     <string name="uistudio_integrity_ignored_toast">已屏蔽视图「%1$s」的此类警告检查</string>
     <string name="uistudio_integrity_resize_fix">一键缩放</string>
+    <string name="uistudio_integrity_locate_asset">定位到素材库</string>
     <string name="uistudio_integrity_recycle_bin">回收站</string>
     <string name="uistudio_recycle_bin_title">素材回收站</string>
     <string name="uistudio_recycle_bin_empty">回收站为空，原地缩放替换前的原图会自动备份到这里</string>
     <string name="uistudio_recycle_bin_restore">还原</string>
+    <string name="uistudio_recycle_bin_open">使用系统软件打开</string>
+    <string name="uistudio_recycle_bin_open_failed">无法打开回收站文件（备份可能已缺失）</string>
     <string name="uistudio_recycle_bin_clear_all">清空回收站</string>
     <string name="uistudio_recycle_bin_delete">永久删除</string>
     <string name="uistudio_recycle_bin_days_left">剩 %1$d 天</string>
@@ -1823,6 +1829,12 @@
     <string name="archive_import_invalid">无效的工程压缩包：%1$s</string>
     <string name="archive_import_source_file">压缩包</string>
     <string name="archive_import_summary">%1$d 个视图 · %2$d 个素材 · %3$s</string>
+    <string name="archive_import_summary_dynamic">%1$d 个视图 · %2$d 个素材 · 预计 %3$s</string>
+    <string name="archive_import_package_size">压缩包 %1$s</string>
+    <string name="archive_import_excluded_hint">已排除 %1$d 项</string>
+    <string name="archive_import_tree_title">导入内容</string>
+    <string name="archive_import_tree_empty">压缩包内暂无可选的视图或素材文件</string>
+    <string name="archive_import_include_ai_sessions">包含 AI 对话历史与附件</string>
     <string name="archive_import_target_name">目标工程名</string>
     <string name="archive_import_target_dir">保存目录</string>
     <string name="archive_import_browse_dir">浏览</string>
@@ -1842,7 +1854,7 @@
     <string name="archive_contains_ai_sessions">包含 AI 对话记录</string>
 
     <!-- Bitmap Font & GearFont -->
-    <string name="gears_type_font">字体</string>
+    <string name="gears_type_font">字体 (gearFont)</string>
     <string name="bitmap_font_field_label">字体</string>
     <string name="bitmap_font_default_option">系统默认字体</string>
     <string name="bitmap_font_manage">管理位图字体</string>

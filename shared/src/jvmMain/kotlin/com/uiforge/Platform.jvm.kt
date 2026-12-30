@@ -153,6 +153,34 @@ class JVMPlatform : Platform {
         }
     }
 
+    override fun openFileWithSystemApp(path: String) {
+        try {
+            val file = File(path)
+            if (!file.exists()) return
+            val opened = try {
+                if (Desktop.isDesktopSupported()) {
+                    val desktop = Desktop.getDesktop()
+                    if (desktop.isSupported(Desktop.Action.OPEN)) {
+                        desktop.open(file)
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+            } catch (e: Exception) {
+                AppLogger.w("JVMPlatform", "Desktop.open 打开文件失败，回退至系统命令/文件管理器: $path", e)
+                false
+            }
+            if (!opened) {
+                openInFileExplorer(path)
+            }
+        } catch (e: Exception) {
+            AppLogger.w("JVMPlatform", "使用系统软件打开文件失败: $path", e)
+        }
+    }
+
     override fun openCredentialStore() {
         var cmd: List<String>? = null
         try {

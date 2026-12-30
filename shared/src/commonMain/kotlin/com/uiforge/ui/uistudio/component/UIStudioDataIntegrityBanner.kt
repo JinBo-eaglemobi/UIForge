@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WarningAmber
@@ -45,6 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uiforge.ui.common.VerticalScrollbarAdapter
+import com.uiforge.ui.component.AppIconButton
+import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.warning
 import com.uiforge.ui.theme.warningContainer
@@ -54,6 +57,7 @@ import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.uistudio_integrity_fix_now
 import uiforge.composeapp.generated.resources.uistudio_integrity_ignore_type
+import uiforge.composeapp.generated.resources.uistudio_integrity_locate_asset
 import uiforge.composeapp.generated.resources.uistudio_integrity_resize_fix
 
 /**
@@ -77,6 +81,7 @@ fun UIStudioDataIntegrityBanner(
     onFixRequested: (() -> Unit)? = null,
     onIgnoreErrorType: ((pageId: String, errorType: UIStudioDataErrorType) -> Unit)? = null,
     onResizeOversizedImage: ((pageId: String, blockId: String, assetHash: String?) -> Unit)? = null,
+    onLocateAsset: ((assetHash: String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (errors.isEmpty()) return
@@ -302,83 +307,58 @@ fun UIStudioDataIntegrityBanner(
                                 }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall),
                                     modifier = Modifier.padding(start = spacing.small)
                                 ) {
                                     if (error.errorType == UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING && error.blockId.isNotBlank() && onResizeOversizedImage != null) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier
-                                                .clickable { onResizeOversizedImage(error.pageId, error.blockId, error.assetHash) }
-                                                .padding(end = spacing.small)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.AutoFixHigh,
-                                                contentDescription = stringResource(Res.string.uistudio_integrity_resize_fix),
-                                                tint = itemAccent,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(2.dp))
-                                            Text(
-                                                text = stringResource(Res.string.uistudio_integrity_resize_fix),
-                                                style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.SemiBold
-                                                ),
-                                                color = itemAccent
-                                            )
-                                        }
+                                        val resizeLabel = stringResource(Res.string.uistudio_integrity_resize_fix)
+                                        AppIconButton(
+                                            onClick = { onResizeOversizedImage(error.pageId, error.blockId, error.assetHash) },
+                                            imageVector = Icons.Default.AutoFixHigh,
+                                            contentDescription = resizeLabel,
+                                            tooltip = resizeLabel,
+                                            tier = AppIconButtonTier.MICRO,
+                                            tint = itemAccent
+                                        )
                                     }
                                     if ((error.errorType == UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING ||
                                             error.errorType == UIStudioDataErrorType.UNUSED_ASSET_WARNING ||
                                             error.errorType == UIStudioDataErrorType.DUPLICATE_ASSET_NAME_WARNING) &&
                                         onIgnoreErrorType != null
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier
-                                                .clickable { onIgnoreErrorType(error.pageId, error.errorType) }
-                                                .padding(end = spacing.small)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.VisibilityOff,
-                                                contentDescription = stringResource(Res.string.uistudio_integrity_ignore_type),
-                                                tint = itemAccent,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(2.dp))
-                                            Text(
-                                                text = stringResource(Res.string.uistudio_integrity_ignore_type),
-                                                style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.SemiBold
-                                                ),
-                                                color = itemAccent
-                                            )
-                                        }
+                                        val ignoreLabel = stringResource(Res.string.uistudio_integrity_ignore_type)
+                                        AppIconButton(
+                                            onClick = { onIgnoreErrorType(error.pageId, error.errorType) },
+                                            imageVector = Icons.Default.VisibilityOff,
+                                            contentDescription = ignoreLabel,
+                                            tooltip = ignoreLabel,
+                                            tier = AppIconButtonTier.MICRO,
+                                            tint = itemAccent
+                                        )
                                     }
                                     val isProjectLevelAudit = error.errorType == UIStudioDataErrorType.UNUSED_ASSET_WARNING ||
                                         error.errorType == UIStudioDataErrorType.DUPLICATE_ASSET_NAME_WARNING
+                                    if (!error.assetHash.isNullOrBlank() && onLocateAsset != null) {
+                                        val targetHash = error.assetHash
+                                        val locateLabel = stringResource(Res.string.uistudio_integrity_locate_asset)
+                                        AppIconButton(
+                                            onClick = { onLocateAsset(targetHash) },
+                                            imageVector = Icons.Default.MyLocation,
+                                            contentDescription = locateLabel,
+                                            tooltip = locateLabel,
+                                            tier = AppIconButtonTier.MICRO,
+                                            tint = itemAccent
+                                        )
+                                    }
                                     if (!isProjectLevelAudit && error.pageId.isNotBlank()) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.clickable { onNavigateToPage(error.pageId) }
-                                        ) {
-                                            Text(
-                                                text = "前往该页面",
-                                                style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.SemiBold
-                                                ),
-                                                color = itemAccent
-                                            )
-                                            Spacer(modifier = Modifier.width(2.dp))
-                                            Icon(
-                                                imageVector = Icons.Default.OpenInNew,
-                                                contentDescription = "前往",
-                                                tint = itemAccent,
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                        }
+                                        AppIconButton(
+                                            onClick = { onNavigateToPage(error.pageId) },
+                                            imageVector = Icons.Default.OpenInNew,
+                                            contentDescription = "前往该页面",
+                                            tooltip = "前往该页面",
+                                            tier = AppIconButtonTier.MICRO,
+                                            tint = itemAccent
+                                        )
                                     }
                                 }
                             }

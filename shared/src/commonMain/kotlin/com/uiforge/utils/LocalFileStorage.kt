@@ -92,6 +92,21 @@ expect class LocalFileStorage() {
     suspend fun deleteDirectory(dirName: String): Boolean
 
     /**
+     * 将目录移动/重命名到新路径（同盘下优先原子重命名，O(1) 完成）。
+     * @param sourceDirName 源目录路径
+     * @param targetDirName 目标目录路径
+     * @return 是否移动成功
+     */
+    suspend fun moveDirectory(sourceDirName: String, targetDirName: String): Boolean
+
+    /**
+     * 高性能递归删除目录（桌面端使用有界并发文件删除加速大目录清理）。
+     * @param dirName 要删除的目录名称
+     * @return 删除是否成功
+     */
+    suspend fun deleteDirectoryFast(dirName: String): Boolean
+
+    /**
      * 更新数据存储根目录并迁移现有数据
      * @param newPath 新的绝对路径
      */

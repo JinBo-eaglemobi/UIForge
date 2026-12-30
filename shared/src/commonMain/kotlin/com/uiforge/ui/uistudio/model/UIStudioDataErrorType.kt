@@ -57,5 +57,26 @@ enum class UIStudioDataErrorType {
     UNUSED_ASSET_WARNING,
 
     /** 工程素材库中存在跨目录同名或同词干多版本冗余素材，WARNING 级 */
-    DUPLICATE_ASSET_NAME_WARNING
+    DUPLICATE_ASSET_NAME_WARNING;
+
+    companion object {
+        /** 默认关闭的检查项（仅未引用素材审计默认关闭，其余全部默认开启） */
+        val DEFAULT_DISABLED_TYPES: Set<String> = setOf(UNUSED_ASSET_WARNING.name)
+
+        /** 属于 WARNING 级别的诊断项 */
+        val WARNING_TYPES: Set<UIStudioDataErrorType> = setOf(
+            LAYOUT_SCHEMA_WARNING,
+            IMAGE_OVERSIZED_WARNING,
+            UNUSED_ASSET_WARNING,
+            DUPLICATE_ASSET_NAME_WARNING
+        )
+
+        /** 解析持久化配置字符串（未保存过则返回 [DEFAULT_DISABLED_TYPES]；空串表示全部开启） */
+        fun parseDisabledTypes(raw: String?): Set<String> =
+            when {
+                raw == null -> DEFAULT_DISABLED_TYPES
+                raw.isBlank() -> emptySet()
+                else -> raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+            }
+    }
 }

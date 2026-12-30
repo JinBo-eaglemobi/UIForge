@@ -27,12 +27,14 @@ import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.state.ui.ProjectState
 import com.uiforge.getPlatform
 import com.uiforge.service.archive.ProjectArchiveService
+import com.uiforge.service.template.PendingDeletionService
 import com.uiforge.ui.dialog.archive.ProjectExportDialog
 import com.uiforge.ui.dialog.archive.ProjectImportDialog
 import com.uiforge.utils.Toast
 import com.uiforge.utils.rememberFilePicker
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.dialog.AppDraggableAlertDialog
+import com.uiforge.ui.dialog.system.AppConfirmDialog
 import com.uiforge.ui.theme.LocalAppSpacing
 
 /**
@@ -65,6 +67,8 @@ fun HomeScreen(
     var importArchivePath by remember { mutableStateOf<String?>(null) }
     val refreshSuccessMsg = stringResource(Res.string.home_refresh_success)
     val notSupportedMsg = stringResource(Res.string.archive_not_supported)
+    val deleteQueuedMsg = stringResource(Res.string.dialog_delete_queued)
+    val deleteFailedMsg = stringResource(Res.string.dialog_delete_failed)
 
     val pickImportArchive = rememberFilePicker(
         title = stringResource(Res.string.archive_import_pick_dialog_title),
@@ -78,6 +82,7 @@ fun HomeScreen(
 
     // 每次进入大厅时，重新从本地物理磁盘扫描加载最新的模板数据，杜绝脏内存复用
     LaunchedEffect(Unit) {
+        PendingDeletionService.resumePendingDeletions()
         templatesList = templateRepo.getTemplates()
         onRefreshGameProjects()
     }
@@ -185,36 +190,28 @@ fun HomeScreen(
         }
     }
 
-    // 模板删除确认对话框
+    // 模板删除确认对话框：原子移入待删除队列后立即移除 UI 卡片并后台清理
     moduleToDelete?.let { module ->
         val title = if (module.nameRes != null) stringResource(module.nameRes) else module.nameStr ?: "Unknown"
-        AppDraggableAlertDialog(
-            onDismissRequest = { moduleToDelete = null },
-            modifier = Modifier.width(LocalAppSpacing.current.dialogConfirmWidth),
-            title = { Text(stringResource(Res.string.dialog_delete_title)) },
-            text = { Text("${stringResource(Res.string.dialog_delete_message)}\n($title)") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        coroutineScope.launch {
-                            templateRepo.deleteTemplate(module.id)
-                            templatesList = templateRepo.getTemplates()
-                            moduleToDelete = null
-                        }
-                    },
-                    shape = AppShapes.medium
-                ) {
-                    Text(stringResource(Res.string.dialog_action_delete), color = MaterialTheme.colorScheme.error)
+        AppConfirmDialog(
+            title = stringResource(Res.string.dialog_delete_title),
+            message = "${stringResource(Res.string.dialog_delete_message)}\n($title)",
+            confirmText = stringResource(Res.string.dialog_action_delete),
+            isDestructive = true,
+            onConfirm = {
+                val targetId = module.id
+                moduleToDelete = null
+                coroutineScope.launch {
+                    val enqueued = templateRepo.deleteTemplate(targetId)
+                    if (enqueued) {
+                        templatesList = templatesList.filterNot { it.first == targetId }
+                        Toast.show(deleteQueuedMsg, ToastType.SUCCESS)
+                    } else {
+                        Toast.show(deleteFailedMsg, ToastType.ERROR)
+                    }
                 }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = { moduleToDelete = null },
-                    shape = AppShapes.medium
-                ) {
-                    Text(stringResource(Res.string.dialog_action_cancel))
-                }
-            }
+            onDismiss = { moduleToDelete = null }
         )
     }
 

@@ -31,6 +31,7 @@ class AppSettingsViewModel(
         const val KEY_PREVIEW_SERVER_HTTP_PORT = "preview_server_http_port"
         const val KEY_PREVIEW_SERVER_HTTPS_PORT = "preview_server_https_port"
         const val KEY_PREVIEW_SERVER_AUTO_START = "preview_server_auto_start"
+        const val KEY_DISABLED_DIAGNOSTIC_TYPES = "DISABLED_DIAGNOSTIC_TYPES"
     }
 
     /**
@@ -283,6 +284,26 @@ class AppSettingsViewModel(
      */
     suspend fun getBringSelectedBlockToFrontInCanvas(): Boolean {
         return configManager.loadKey(KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS)?.toBooleanStrictOrNull() ?: false
+    }
+
+    /**
+     * 保存全局禁用的数据完整性诊断检查类型集合（逗号分隔；空串表示全部开启）
+     */
+    fun saveDisabledDiagnosticTypes(types: Set<String>) {
+        val serialized = types.sorted().joinToString(",")
+        AppLogger.d("AppSettingsViewModel", "[保存诊断开关] 禁用检查项: [$serialized]")
+        viewModelScope.launch {
+            configManager.saveKey(KEY_DISABLED_DIAGNOSTIC_TYPES, serialized)
+        }
+    }
+
+    /**
+     * 读取全局禁用的数据完整性诊断检查类型集合（默认仅关闭 UNUSED_ASSET_WARNING）
+     */
+    suspend fun getDisabledDiagnosticTypes(): Set<String> {
+        return com.uiforge.ui.uistudio.model.UIStudioDataErrorType.parseDisabledTypes(
+            configManager.loadKey(KEY_DISABLED_DIAGNOSTIC_TYPES)
+        )
     }
 
     /**

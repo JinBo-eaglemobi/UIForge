@@ -139,6 +139,11 @@ fun AppSettingsDialog(
                             appViewModel = ctx.appViewModel,
                             settingsViewModel = ctx.settingsViewModel
                         )
+                        SettingCategory.DIAGNOSTICS -> DiagnosticsSettings(
+                            globalState = ctx.globalState,
+                            appViewModel = ctx.appViewModel,
+                            settingsViewModel = ctx.settingsViewModel
+                        )
                         SettingCategory.ABOUT -> AboutSection(
                             updateViewModel = ctx.updateViewModel,
                             updateCheckIntervalMinutes = ctx.globalState.updateCheckIntervalMinutes,

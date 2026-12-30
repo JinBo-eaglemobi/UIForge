@@ -118,6 +118,16 @@ actual class LocalFileStorage {
         return@withContext dir.deleteRecursively()
     }
 
+    actual suspend fun moveDirectory(sourceDirName: String, targetDirName: String): Boolean = withContext(Dispatchers.IO) {
+        val src = File(currentDir, sourceDirName)
+        val dst = File(currentDir, targetDirName)
+        if (!src.exists()) return@withContext false
+        dst.parentFile?.let { if (!it.exists()) it.mkdirs() }
+        return@withContext src.renameTo(dst)
+    }
+
+    actual suspend fun deleteDirectoryFast(dirName: String): Boolean = deleteDirectory(dirName)
+
     actual suspend fun exists(fileName: String): Boolean = withContext(Dispatchers.IO) {
         return@withContext File(currentDir, fileName).exists()
     }

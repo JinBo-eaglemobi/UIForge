@@ -109,6 +109,7 @@ fun UIStudioCanvasArea(
     viewModel: UIStudioViewModel,
     templateRepo: TemplateRepository = remember { TemplateRepository() },
     bringSelectedBlockToFront: Boolean = false,
+    disabledDiagnosticTypes: Set<String> = com.uiforge.ui.uistudio.model.UIStudioDataErrorType.DEFAULT_DISABLED_TYPES,
     isSpacePressed: Boolean = false,
     isHandToolActive: Boolean = false,
     onToggleHandTool: () -> Unit = {},
@@ -1032,7 +1033,7 @@ fun UIStudioCanvasArea(
 
         // 独立覆盖层：顶部中央常驻数据完整性警示横幅（后台异步防抖扫描，零阻塞首屏与重组）
         var dataErrors by remember { mutableStateOf<List<UIStudioDataError>>(emptyList()) }
-        LaunchedEffect(state.project, state.assetLibrary) {
+        LaunchedEffect(state.project, state.assetLibrary, disabledDiagnosticTypes) {
             val projectSnapshot = state.project
             val assetLibrarySnapshot = state.assetLibrary
             if (projectSnapshot == null) {
@@ -1043,7 +1044,8 @@ fun UIStudioCanvasArea(
             val scanned = withContext(Dispatchers.Default) {
                 StudioDataDiagnostics.diagnoseProject(
                     project = projectSnapshot,
-                    assetLibrary = assetLibrarySnapshot
+                    assetLibrary = assetLibrarySnapshot,
+                    disabledTypes = disabledDiagnosticTypes
                 )
             }
             dataErrors = scanned
@@ -1068,6 +1070,9 @@ fun UIStudioCanvasArea(
                     },
                     onResizeOversizedImage = { pageId, blockId, assetHash ->
                         viewModel.assetLibrary.resizeOversizedImageForBlock(pageId, blockId, assetHash)
+                    },
+                    onLocateAsset = { assetHash ->
+                        viewModel.assetLibrary.locateAssetInLibraryByHash(assetHash)
                     }
                 )
             }

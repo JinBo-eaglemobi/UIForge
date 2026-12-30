@@ -576,13 +576,23 @@ open class TemplateRepository(
     }
 
     /**
-     * 删除指定的模板及其所有关联资源
+     * 删除指定的模板及其所有关联资源：
+     * 先原子移入 `.pending_deletes/` 暂存区并写入持久化队列，后台并发清理，
+     * 避免大目录同步删除造成界面假死，且重启后自动续删。
+     *
+     * @return true 表示已成功移入待删除队列（界面可立即移除）；false 表示移入失败
      */
-    suspend fun deleteTemplate(templateName: String) {
+    suspend fun deleteTemplate(templateName: String): Boolean {
         val sanitizedName = templateName.replace(" ", "_")
-        AppLogger.i("TemplateRepository", "🗑️ 正在删除模板目录: $sanitizedName")
-        fileStorage.deleteDirectory("$PROJECTS_DIR/$sanitizedName")
-        unregisterCustomProject(sanitizedName)
+        AppLogger.i("TemplateRepository", "🗑️ 正在将模板移入后台待删除队列: $sanitizedName")
+        val enqueued = com.uiforge.service.template.PendingDeletionService.enqueueTemplateDeletion(
+            sourceRelativePath = "$PROJECTS_DIR/$sanitizedName",
+            templateName = sanitizedName
+        )
+        if (enqueued) {
+            unregisterCustomProject(sanitizedName)
+        }
+        return enqueued
     }
 
     /**

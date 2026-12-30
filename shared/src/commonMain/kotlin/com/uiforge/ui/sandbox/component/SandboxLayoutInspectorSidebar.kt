@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
@@ -326,7 +326,7 @@ fun SandboxLayoutInspectorSidebar(
                                     AppButton(
                                         onClick = { onOpenExternalSrc(selectedNode) },
                                         text = stringResource(Res.string.sandbox_src_open_btn),
-                                        icon = Icons.Default.OpenInNew,
+                                        icon = Icons.AutoMirrored.Filled.OpenInNew,
                                         tier = AppButtonTier.COMPACT,
                                         variant = AppButtonVariant.TONAL,
                                         modifier = Modifier.fillMaxWidth()
@@ -397,7 +397,7 @@ fun SandboxLayoutInspectorSidebar(
                             }
                             val badgeLabel = when {
                                 selectedNode.isAssetMissing -> stringResource(Res.string.sandbox_asset_status_missing)
-                                isFound -> if (resolution?.atlasRegion != null) {
+                                isFound -> if (resolution.atlasRegion != null) {
                                     stringResource(Res.string.sandbox_asset_source_atlas)
                                 } else {
                                     stringResource(Res.string.sandbox_asset_source_file)
@@ -414,7 +414,8 @@ fun SandboxLayoutInspectorSidebar(
                             ) {
                                 selectedNode.assetUrl?.takeIf { it.isNotBlank() }?.let { reqUrl ->
                                     val statusDesc = if (isFound) {
-                                        stringResource(Res.string.sandbox_layout_asset_located, resolution?.resolvedPath ?: reqUrl)
+                                        stringResource(Res.string.sandbox_layout_asset_located, resolution.resolvedPath
+                                            ?: reqUrl)
                                     } else {
                                         stringResource(Res.string.sandbox_layout_asset_missing_detail, reqUrl)
                                     }

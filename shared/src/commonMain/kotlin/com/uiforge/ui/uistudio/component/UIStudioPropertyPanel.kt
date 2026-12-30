@@ -875,7 +875,7 @@ fun UIStudioPropertyPanel(
                         }
 
                         // 4. 关联规则配置 (UIStudioRelationsSection)
-                        val availableTargets = remember(currentView?.blocks, selectedBlock.id) {
+                        val availableTargets = remember(currentView.blocks, selectedBlock.id) {
                             val allBlocks = mutableListOf<UIStudioBlock>()
                             fun collect(list: List<UIStudioBlock>) {
                                 for (b in list) {
@@ -885,7 +885,7 @@ fun UIStudioPropertyPanel(
                                     }
                                 }
                             }
-                            collect(currentView?.blocks ?: emptyList())
+                            collect(currentView.blocks)
                             allBlocks.filter { it.id != selectedBlock.id }.map { it.id to it.id }
                         }
 
@@ -905,8 +905,8 @@ fun UIStudioPropertyPanel(
                         )
 
                         // 5. 控制器联动规则配置 (UIStudioGearsSection)
-                        val pageControllers = remember(currentView?.controllers) {
-                            ControllerLogicEngine.parseControllers(currentView?.controllers.orEmpty())
+                        val pageControllers = remember(currentView.controllers) {
+                            ControllerLogicEngine.parseControllers(currentView.controllers.orEmpty())
                         }
                         UIStudioGearsSection(
                             block = selectedBlock,

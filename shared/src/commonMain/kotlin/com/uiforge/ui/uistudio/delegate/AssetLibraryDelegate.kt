@@ -886,9 +886,23 @@ class AssetLibraryDelegate(
         if (hash.isNullOrBlank()) return null
         val target = hash.trim().lowercase()
         return state.assetLibrary.items.firstOrNull { item ->
-            val itemHash = item.hash.trim().lowercase() ?: return@firstOrNull false
+            val itemHash = item.hash.trim().lowercase()
             itemHash == target || itemHash.startsWith(target) || target.startsWith(itemHash)
         }
+    }
+
+    /**
+     * 按素材 Hash 在左侧资源库中定位并高亮对应素材切片：
+     * 自动展开左侧视图面板及「资源」手风琴、清空搜索过滤、展开目标所在文件夹及其祖先文件夹，
+     * 并派发滚动定位请求。
+     */
+    fun locateAssetInLibraryByHash(assetHash: String?) {
+        val asset = findAssetByHash(assetHash)
+        if (asset == null) {
+            Toast.show("资源库中未找到对应图片资源", com.uiforge.ui.component.ToastType.INFO)
+            return
+        }
+        revealAssetInLibrary(asset)
     }
 
     /**
@@ -906,7 +920,10 @@ class AssetLibraryDelegate(
             Toast.show("资源库中未找到对应图片资源", com.uiforge.ui.component.ToastType.INFO)
             return
         }
+        revealAssetInLibrary(asset)
+    }
 
+    private fun revealAssetInLibrary(asset: UIAssetItem) {
         val prevExpandedFolders = state.expandedFolderIds
         val prevExpandedViewFolders = state.expandedViewFolderIds
         val newExpandedFolders = prevExpandedFolders.toMutableSet()
@@ -1839,7 +1856,7 @@ class AssetLibraryDelegate(
             return
         }
 
-        val maxRef = StudioDataDiagnostics.findMaxReferencedSizeForAsset(project, asset.hash)
+        val maxRef = StudioDataDiagnostics.findMaxReferencedSizeForAsset(project, asset.hash, state.assetLibrary)
         val targetRefW = maxRef?.first ?: block.bounds.width
         val targetRefH = maxRef?.second ?: block.bounds.height
         val scale = maxOf(targetRefW / asset.width.toFloat(), targetRefH / asset.height.toFloat())
@@ -2010,6 +2027,24 @@ class AssetLibraryDelegate(
             } else {
                 withContext(Dispatchers.Main) {
                     Toast.show("还原素材失败", ToastType.ERROR)
+                }
+            }
+        }
+    }
+
+    /**
+     * 使用系统默认关联软件直接打开回收站中的备份文件（按原扩展名懒生成预览副本）。
+     */
+    fun openRecycleBinEntry(entryId: String) {
+        val proj = state.project ?: return
+        val sanitized = proj.projectId.trim().replace(" ", "_")
+        scope.launch(Dispatchers.Default) {
+            val openPath = AssetRecycleBinService.prepareOpenableFilePath(sanitized, entryId)
+            withContext(Dispatchers.Main) {
+                if (openPath != null) {
+                    getPlatform().openFileWithSystemApp(openPath)
+                } else {
+                    Toast.show("无法打开回收站文件（备份可能已缺失）", ToastType.ERROR)
                 }
             }
         }

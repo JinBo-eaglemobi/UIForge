@@ -535,6 +535,7 @@ fun UIStudioDialogHost(
     if (state.showAssetRecycleBinDialog) {
         AssetRecycleBinDialog(
             entries = state.assetRecycleEntries,
+            onOpenWithSystemApp = { entryId -> viewModel.assetLibrary.openRecycleBinEntry(entryId) },
             onRestore = { entryId -> viewModel.assetLibrary.restoreRecycleEntry(entryId) },
             onDelete = { entryId -> viewModel.assetLibrary.deleteRecycleEntry(entryId) },
             onClearAll = { viewModel.assetLibrary.clearRecycleBin() },

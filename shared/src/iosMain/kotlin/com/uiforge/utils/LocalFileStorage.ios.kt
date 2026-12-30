@@ -128,6 +128,14 @@ actual class LocalFileStorage {
         return fileManager.removeItemAtPath(targetPath, error = null)
     }
 
+    actual suspend fun moveDirectory(sourceDirName: String, targetDirName: String): Boolean {
+        val src = "$dataDir/$sourceDirName"
+        val dst = "$dataDir/$targetDirName"
+        return fileManager.moveItemAtPath(src, dst, error = null)
+    }
+
+    actual suspend fun deleteDirectoryFast(dirName: String): Boolean = deleteDirectory(dirName)
+
     actual suspend fun getFilePath(fileName: String): String {
         return "$dataDir/$fileName"
     }

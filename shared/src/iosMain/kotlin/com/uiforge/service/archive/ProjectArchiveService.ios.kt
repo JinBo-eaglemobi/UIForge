@@ -43,7 +43,8 @@ actual object ProjectArchiveService {
         targetProjectName: String,
         isCustomParentDir: Boolean,
         conflictStrategy: ProjectImportConflictStrategy,
-        onProgress: (ProjectArchiveProgress) -> Unit
+        onProgress: (ProjectArchiveProgress) -> Unit,
+        excludedPaths: Set<String>
     ): ProjectArchiveResult {
         return ProjectArchiveResult(
             success = false,

@@ -56,7 +56,9 @@ fun ProjectExportTreeSection(
     onDeselectAll: () -> Unit,
     onExpandAll: () -> Unit,
     onCollapseAll: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    titleText: String = stringResource(Res.string.archive_export_tree_title),
+    emptyText: String = stringResource(Res.string.archive_export_tree_empty)
 ) {
     val spacing = LocalAppSpacing.current
     val lazyListState = rememberLazyListState()
@@ -102,7 +104,7 @@ fun ProjectExportTreeSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(Res.string.archive_export_tree_title),
+                    text = titleText,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -180,7 +182,7 @@ fun ProjectExportTreeSection(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = stringResource(Res.string.archive_export_tree_empty),
+                            text = emptyText,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )

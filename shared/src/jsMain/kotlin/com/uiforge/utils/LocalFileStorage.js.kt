@@ -225,6 +225,10 @@ actual class LocalFileStorage {
         }
     }
 
+    actual suspend fun moveDirectory(sourceDirName: String, targetDirName: String): Boolean = false
+
+    actual suspend fun deleteDirectoryFast(dirName: String): Boolean = deleteDirectory(dirName)
+
     actual suspend fun exists(fileName: String): Boolean {
         return try {
             val (dirPath, name) = getParentPathAndName(fileName)

@@ -217,6 +217,9 @@ class AppViewModel(
         val bringSelectedBlockToFrontInCanvas = configManager.loadKey(
             AppSettingsViewModel.KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS
         )?.toBooleanStrictOrNull() ?: false
+        val disabledDiagnosticTypes = com.uiforge.ui.uistudio.model.UIStudioDataErrorType.parseDisabledTypes(
+            configManager.loadKey(AppSettingsViewModel.KEY_DISABLED_DIAGNOSTIC_TYPES)
+        )
         val showFpsHud = configManager.loadKey(
             AppSettingsViewModel.KEY_SHOW_FPS_HUD
         )?.toBooleanStrictOrNull() ?: false
@@ -283,6 +286,7 @@ class AppViewModel(
                     promptOptimizeModel = promptOptimizeModel,
                     maxHistorySteps = maxHistorySteps,
                     bringSelectedBlockToFrontInCanvas = bringSelectedBlockToFrontInCanvas,
+                    disabledDiagnosticTypes = disabledDiagnosticTypes,
                     showFpsHud = showFpsHud,
                     frameDropMonitorEnabled = frameDropMonitorEnabled,
                     hasCompletedOnboarding = isCompleted,
@@ -357,6 +361,23 @@ class AppViewModel(
                 configManager.saveKey(
                     AppSettingsViewModel.KEY_BRING_SELECTED_BLOCK_TO_FRONT_IN_CANVAS,
                     enabled.toString()
+                )
+            }
+        }
+    }
+
+    fun setDisabledDiagnosticTypes(types: Set<String>) =
+        _state.update {
+            it.copy(globalState = it.globalState.copy(disabledDiagnosticTypes = types))
+        }
+
+    fun updateDisabledDiagnosticTypes(types: Set<String>) {
+        setDisabledDiagnosticTypes(types)
+        cachedConfigManager?.let { configManager ->
+            viewModelScope.launch {
+                configManager.saveKey(
+                    AppSettingsViewModel.KEY_DISABLED_DIAGNOSTIC_TYPES,
+                    types.sorted().joinToString(",")
                 )
             }
         }

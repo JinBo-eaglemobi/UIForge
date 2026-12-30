@@ -46,7 +46,7 @@ import uiforge.composeapp.generated.resources.*
  * UI Studio 画布渲染区顶部不透明自动换行控制器栏组件。
  *
  * 遵循 8pt/4pt 人机工程学空间网格系统、实色防遮挡规范与单文件单 Composable 原则：
- * 1. 当 [controllers] 为空时直接返回，不占位不留白；
+ * 1. 始终常驻显示至少一行，空态下展示控制器标签与快捷添加按钮，避免找不到添加入口；
  * 2. 实色 surfaceContainerLow 背景 + 底部 outlineVariant 1dp 分割线，严禁半透明露底；
  * 3. 采用 Compose FlowRow 实现无横向滚动的自然流式折行；
  * 4. 每个控制器以胶囊组呈现，点击控制器名称唤起完整属性编辑弹窗，支持页签切换；
@@ -62,10 +62,6 @@ fun UIStudioControllerBar(
     onEditController: (JsonObject) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    if (controllers.isEmpty()) {
-        return
-    }
-
     val spacing = LocalAppSpacing.current
 
     Column(
@@ -81,8 +77,19 @@ fun UIStudioControllerBar(
                     vertical = spacing.small
                 ),
             horizontalArrangement = Arrangement.spacedBy(spacing.small),
-            verticalArrangement = Arrangement.spacedBy(spacing.small)
+            verticalArrangement = Arrangement.spacedBy(spacing.small),
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
+            if (controllers.isEmpty()) {
+                Text(
+                    text = stringResource(Res.string.gears_label_controller),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             controllers.forEach { ctrl ->
                 val ctrlName = ctrl["name"]?.jsonPrimitive?.contentOrNull ?: ""
                 val selectedIndex = ctrl["selectedIndex"]?.jsonPrimitive?.intOrNull ?: 0

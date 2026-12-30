@@ -29,6 +29,7 @@ import com.uiforge.ui.component.AppDropdownSelectVariant
 import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.component.AppIconButtonVariant
+import com.uiforge.ui.component.DropdownInputField
 import com.uiforge.ui.component.InspectorCheckboxRow
 import com.uiforge.ui.component.InspectorPropRow
 import com.uiforge.ui.component.InspectorSectionHeader
@@ -230,6 +231,12 @@ fun UIStudioGearsSection(
                             .padding(spacing.small),
                         verticalArrangement = Arrangement.spacedBy(spacing.small)
                     ) {
+                        val compactFieldTextStyle = if (spacing.isCompact) {
+                            MaterialTheme.typography.bodySmall
+                        } else {
+                            MaterialTheme.typography.bodyMedium
+                        }
+
                         // 第一行：控制器选择 + 删除按钮
                         InspectorPropRow(
                             label = stringResource(Res.string.gears_label_controller)
@@ -254,7 +261,8 @@ fun UIStudioGearsSection(
                                     updateGear(index, updatedGear)
                                 },
                                 itemLabel = { it },
-                                variant = AppDropdownSelectVariant.OUTLINED,
+                                variant = AppDropdownSelectVariant.CAPSULE,
+                                textStyle = compactFieldTextStyle,
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(modifier = Modifier.width(spacing.extraSmall))
@@ -295,7 +303,8 @@ fun UIStudioGearsSection(
                                     updateGear(index, updatedGear)
                                 },
                                 itemLabel = { type -> gearTypeLabels[type] ?: type },
-                                variant = AppDropdownSelectVariant.OUTLINED,
+                                variant = AppDropdownSelectVariant.CAPSULE,
+                                textStyle = compactFieldTextStyle,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -354,12 +363,18 @@ fun UIStudioGearsSection(
                                             fontOptions
                                         }
                                     }
+                                    val selectedFontLabel = if (curFontId.isEmpty()) {
+                                        defaultFontOptionLabel
+                                    } else {
+                                        bitmapFonts.find { it.id == curFontId }?.name?.ifBlank { curFontId } ?: curFontId
+                                    }
                                     InspectorPropRow(
                                         label = "[${p.index}] ${p.name}"
                                     ) {
-                                        AppDropdownSelect(
+                                        DropdownInputField(
+                                            value = selectedFontLabel,
+                                            onValueChange = {},
                                             items = candidateFontOptions,
-                                            selectedItem = curFontId,
                                             onItemSelected = { selectedFontId ->
                                                 val newPagesMap = pagesObj?.toMutableMap() ?: mutableMapOf()
                                                 if (selectedFontId.isEmpty()) {
@@ -385,7 +400,8 @@ fun UIStudioGearsSection(
                                                     bitmapFonts.find { it.id == id }?.name?.ifBlank { id } ?: id
                                                 }
                                             },
-                                            variant = AppDropdownSelectVariant.OUTLINED,
+                                            isSelected = { it == curFontId },
+                                            readOnly = true,
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                     }

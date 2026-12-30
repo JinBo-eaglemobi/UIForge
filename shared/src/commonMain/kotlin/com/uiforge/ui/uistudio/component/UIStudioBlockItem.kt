@@ -869,20 +869,19 @@ private fun createBlockColorFilter(
         return tintColor?.let { ColorFilter.tint(it, BlendMode.Modulate) }
     }
 
-    val config = colorFilterConfig!!
     val cm = ColorMatrix()
 
     // 1. 饱和度 (saturation)
-    val satNorm = if (kotlin.math.abs(config.saturation) > 1f) config.saturation / 100f else config.saturation
+    val satNorm = if (kotlin.math.abs(colorFilterConfig.saturation) > 1f) colorFilterConfig.saturation / 100f else colorFilterConfig.saturation
     val satFactor = (satNorm + 1f).coerceAtLeast(0f)
     if (satFactor != 1f) {
         cm.setToSaturation(satFactor)
     }
 
     // 2. 对比度 (contrast) 与 亮度 (brightness)
-    val contrastNorm = if (kotlin.math.abs(config.contrast) > 1f) config.contrast / 100f else config.contrast
+    val contrastNorm = if (kotlin.math.abs(colorFilterConfig.contrast) > 1f) colorFilterConfig.contrast / 100f else colorFilterConfig.contrast
     val contrastScale = (contrastNorm + 1f).coerceAtLeast(0f)
-    val brightnessNorm = if (kotlin.math.abs(config.brightness) > 1f) config.brightness / 100f else config.brightness
+    val brightnessNorm = if (kotlin.math.abs(colorFilterConfig.brightness) > 1f) colorFilterConfig.brightness / 100f else colorFilterConfig.brightness
     val brightnessOffset = brightnessNorm * 255f
 
     if (contrastScale != 1f || brightnessOffset != 0f) {
@@ -898,8 +897,8 @@ private fun createBlockColorFilter(
     }
 
     // 3. 色相 (hue)
-    if (config.hue != 0f) {
-        val hueDegrees = if (kotlin.math.abs(config.hue) <= 100f) config.hue * 1.8f else config.hue
+    if (colorFilterConfig.hue != 0f) {
+        val hueDegrees = if (kotlin.math.abs(colorFilterConfig.hue) <= 100f) colorFilterConfig.hue * 1.8f else colorFilterConfig.hue
         val angleRad = (hueDegrees * kotlin.math.PI / 180.0)
         val cosA = kotlin.math.cos(angleRad).toFloat()
         val sinA = kotlin.math.sin(angleRad).toFloat()

@@ -58,6 +58,8 @@
 
     <string name="dialog_delete_title">Delete Template</string>
     <string name="dialog_delete_message">Are you sure you want to delete this template? This action cannot be undone.</string>
+    <string name="dialog_delete_queued">Template deleted. Cleaning up disk files in background...</string>
+    <string name="dialog_delete_failed">Failed to delete template (files may be in use)</string>
     <string name="dialog_action_delete">Delete</string>
     <string name="dialog_action_cancel">Cancel</string>
 
@@ -146,6 +148,7 @@
     <string name="env_status_install_failed">Installation failed</string>
     <string name="env_status_uninstall_success">Uninstalled successfully</string>
     <string name="env_status_uninstall_failed">Uninstallation failed</string>
+    <string name="settings_category_diagnostics">Diagnostics</string>
     <string name="settings_category_about">About</string>
     <string name="about_title">About UI Forge</string>
     <string name="about_version">Version v%1$s</string>
@@ -761,10 +764,13 @@
     <string name="uistudio_integrity_ignore_type">Ignore Type</string>
     <string name="uistudio_integrity_ignored_toast">Suppressed this warning type for view '%1$s'</string>
     <string name="uistudio_integrity_resize_fix">Scale Fix</string>
+    <string name="uistudio_integrity_locate_asset">Locate in Library</string>
     <string name="uistudio_integrity_recycle_bin">Recycle Bin</string>
     <string name="uistudio_recycle_bin_title">Asset Recycle Bin</string>
     <string name="uistudio_recycle_bin_empty">Recycle bin is empty. Original images replaced by in-place scaling are backed up here.</string>
     <string name="uistudio_recycle_bin_restore">Restore</string>
+    <string name="uistudio_recycle_bin_open">Open with System App</string>
+    <string name="uistudio_recycle_bin_open_failed">Unable to open recycle bin file (backup may be missing)</string>
     <string name="uistudio_recycle_bin_clear_all">Clear All</string>
     <string name="uistudio_recycle_bin_delete">Delete Forever</string>
     <string name="uistudio_recycle_bin_days_left">%1$d d left</string>
@@ -1823,6 +1829,12 @@
     <string name="archive_import_invalid">Invalid project archive: %1$s</string>
     <string name="archive_import_source_file">Archive</string>
     <string name="archive_import_summary">%1$d pages · %2$d assets · %3$s</string>
+    <string name="archive_import_summary_dynamic">%1$d pages · %2$d assets · est. %3$s</string>
+    <string name="archive_import_package_size">Archive %1$s</string>
+    <string name="archive_import_excluded_hint">Excluded %1$d</string>
+    <string name="archive_import_tree_title">Import Contents</string>
+    <string name="archive_import_tree_empty">No selectable pages or assets in this archive</string>
+    <string name="archive_import_include_ai_sessions">Include AI chat history and attachments</string>
     <string name="archive_import_target_name">Project Name</string>
     <string name="archive_import_target_dir">Save Directory</string>
     <string name="archive_import_browse_dir">Browse</string>

@@ -1,7 +1,17 @@
 package com.uiforge.utils
 
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.util.Comparator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 actual class LocalFileStorage {
@@ -212,6 +222,86 @@ actual class LocalFileStorage {
             AppLogger.w("LocalFileStorage", "⚠️ 目录删除失败（不存在或被占用）: ${dir.absolutePath}")
         }
         return@withContext success
+    }
+
+    actual suspend fun moveDirectory(sourceDirName: String, targetDirName: String): Boolean = withContext(Dispatchers.IO) {
+        val src = resolveEntryPath(sourceDirName)
+        val dst = resolveEntryPath(targetDirName)
+        if (!src.exists()) return@withContext false
+        return@withContext try {
+            dst.parentFile?.let { if (!it.exists()) it.mkdirs() }
+            try {
+                Files.move(src.toPath(), dst.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(src.toPath(), dst.toPath())
+            }
+            AppLogger.i("LocalFileStorage", "📦 目录已原子移动: ${src.absolutePath} -> ${dst.absolutePath}")
+            true
+        } catch (e: Exception) {
+            AppLogger.w("LocalFileStorage", "⚠️ 目录移动失败: ${src.absolutePath} -> ${dst.absolutePath}: ${e.message}")
+            false
+        }
+    }
+
+    actual suspend fun deleteDirectoryFast(dirName: String): Boolean = withContext(Dispatchers.IO) {
+        val dir = resolveEntryPath(dirName)
+        if (!dir.exists()) return@withContext false
+        val startNs = System.nanoTime()
+        return@withContext try {
+            val rootPath = dir.toPath()
+            val files = ArrayList<Path>()
+            val dirs = ArrayList<Path>()
+            Files.walk(rootPath).use { stream ->
+                stream.forEach { path ->
+                    if (Files.isDirectory(path)) {
+                        dirs.add(path)
+                    } else {
+                        files.add(path)
+                    }
+                }
+            }
+
+            var hasFailure = false
+            val semaphore = Semaphore(8)
+            coroutineScope {
+                files.chunked(256).map { chunk ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            for (filePath in chunk) {
+                                try {
+                                    Files.deleteIfExists(filePath)
+                                } catch (_: Exception) {
+                                    hasFailure = true
+                                }
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+
+            // 目录按深度从深到浅顺序删除
+            dirs.sortWith(Comparator.comparingInt<Path> { it.nameCount }.reversed())
+            for (dirPath in dirs) {
+                try {
+                    Files.deleteIfExists(dirPath)
+                } catch (_: Exception) {
+                    hasFailure = true
+                }
+            }
+
+            val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+            val success = !hasFailure && !dir.exists()
+            if (success) {
+                AppLogger.i("LocalFileStorage", "🗑️ 目录已并发删除: ${dir.absolutePath} (文件=${files.size}, 目录=${dirs.size}, 耗时=${elapsedMs}ms)")
+            } else {
+                AppLogger.w("LocalFileStorage", "⚠️ 目录并发删除部分失败: ${dir.absolutePath} (耗时=${elapsedMs}ms)")
+            }
+            success
+        } catch (e: Exception) {
+            val elapsedMs = (System.nanoTime() - startNs) / 1_000_000L
+            AppLogger.w("LocalFileStorage", "⚠️ 目录并发删除异常，回退标准递归删除: ${dir.absolutePath} (耗时=${elapsedMs}ms): ${e.message}")
+            dir.deleteRecursively()
+        }
     }
 
     actual suspend fun exists(fileName: String): Boolean = withContext(Dispatchers.IO) {

@@ -228,7 +228,7 @@ fun AISettings(
             } else {
                 specializedImageModels.firstOrNull { it.model.modelName == globalState.defaultImageGenModel }?.let {
                     "${it.model.displayName} (${it.model.modelName})"
-                } ?: globalState.defaultImageGenModel ?: autoLabel
+                } ?: globalState.defaultImageGenModel
             }
 
             SettingItemRow(
@@ -266,7 +266,7 @@ fun AISettings(
             } else {
                 chatAndReasoningModels.firstOrNull { it.model.modelName == globalState.promptOptimizeModel }?.let {
                     "${it.model.displayName} (${it.model.modelName})"
-                } ?: globalState.promptOptimizeModel ?: defaultOptimizeModelLabel
+                } ?: globalState.promptOptimizeModel
             }
 
             SettingItemRow(

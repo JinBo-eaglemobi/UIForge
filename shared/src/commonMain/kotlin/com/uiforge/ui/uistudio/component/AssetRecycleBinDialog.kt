@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.*
@@ -41,6 +42,7 @@ import uiforge.composeapp.generated.resources.*
 @Composable
 fun AssetRecycleBinDialog(
     entries: List<AssetRecycleEntry>,
+    onOpenWithSystemApp: (String) -> Unit,
     onRestore: (String) -> Unit,
     onDelete: (String) -> Unit,
     onClearAll: () -> Unit,
@@ -187,6 +189,14 @@ fun AssetRecycleBinDialog(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
                                         ) {
+                                            AppIconButton(
+                                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                                contentDescription = stringResource(Res.string.uistudio_recycle_bin_open),
+                                                tooltip = stringResource(Res.string.uistudio_recycle_bin_open),
+                                                tier = AppIconButtonTier.COMPACT,
+                                                onClick = { onOpenWithSystemApp(entry.id) }
+                                            )
+
                                             AppButton(
                                                 text = stringResource(Res.string.uistudio_recycle_bin_restore),
                                                 tier = AppButtonTier.COMPACT,

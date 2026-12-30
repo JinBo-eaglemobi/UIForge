@@ -162,7 +162,9 @@
    - **纯流式多线程预处理流水线**：使用有界 `Channel`（容量 `parallelism * 2`）与 `Semaphore(parallelism)` 并发执行 `template.json` 脱敏清洗与已压缩二进制格式（`.png` / `.jpg` / `.jpeg` / `.webp` / `.gif` / `.mp4` / `.mp3` / `.ogg` / `.zip` / `.gz` / `.7z` / `.woff2` / `.pdf` 等）的 `64 KB` 流式 `CRC32` 计算（零业务文件整块读入内存）；写盘时统一采用 `64 KB` 缓冲区边读边写直入 `ZipOutputStream`，已压缩格式使用 `ZipEntry.STORED` 跳过二次 `DEFLATED` 压缩；
    - **进度节流与原子落盘**：`onProgress` 按 `80ms` 节流（首尾强制触发），避免 UI 刷屏；导出临时文件 `.tmp` 落盘后优先 `ATOMIC_MOVE` 原子替换（跨文件系统不支持时回退 `REPLACE_EXISTING`）。
 4. **导入多线程纯流式解压、安全防御与冲突策略**：
-   - **无硬性条数/大小限制 & 全量原样解压**：移除历史 `20,000` 条与 `2 GB` 硬拦截，不忽略任何文件，单纯将压缩包内全部文件夹与文件原样解压至目标目录（仅保留严格的 Zip Slip 路径穿越安全校验，兼容单层顶级包裹目录 `entryPrefix`）；
+   - **预检明细与按需排除解压**：`ProjectArchiveInspectResult.fileEntries` 在导入预检阶段精准返回压缩包内文件明细（含相对路径、解压体积与压缩体积）；`ProjectArchiveService.importProject` 支持 `excludedPaths` 集合，按需跳过指定文件解压并自动剪枝空目录；
+   - **树形三态选择与弹窗交互升级**：`ProjectImportDialog` 升级为 `dialogMediumWidth`，优化摘要卡片与表单排版（「默认」徽标外置、「浏览」按钮行对齐），复用 `ProjectExportTreeSection` 提供与导出一致的树形三态选择（支持视图/素材层级勾选与一键折叠/展开）及可选 AI 对话历史开关，顶部统计随勾选状态实时动态更新；
+   - **无硬性条数/大小限制 & 全量原样解压**：移除历史 `20,000` 条与 `2 GB` 硬拦截，不忽略任何文件，单纯将压缩包内未排除的全部文件夹与文件原样解压至目标目录（仅保留严格的 Zip Slip 路径穿越安全校验，兼容单层顶级包裹目录 `entryPrefix`）；
    - **真多线程 + 纯 64KB 流式直落磁盘**：先顺序创建显式目录条目，再按 CPU 核心数并发（`availableProcessors().coerceIn(2, 8)`）调用线程安全的 `ZipFile.getInputStream(entry)`，每个工作线程独立 `64 KB` 缓冲边读边写直落磁盘（零整文件驻留内存）；通过 `AtomicInteger` / `AtomicLong` 按 `80ms` 节流实时上报字节级进度（导入弹窗按字节比例驱动进度条并显示百分比与 `已解压 / 总体积`）；
    - 先解压至临时目录校验通过后再原子替换目标目录，支持同名冲突策略：`KEEP_BOTH`（默认自动重命名）/ `OVERWRITE` / `CANCEL`。
 5. **跨平台现状**：桌面端（JVM）完整实现；Android / iOS / JS 端已提供 `expect/actual` 桩（待适配 / 未验证）。

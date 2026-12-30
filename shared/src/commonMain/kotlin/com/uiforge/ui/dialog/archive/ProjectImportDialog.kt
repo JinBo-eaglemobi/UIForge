@@ -1,7 +1,6 @@
 package com.uiforge.ui.dialog.archive
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,11 +13,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
@@ -37,15 +39,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.uiforge.data.repository.TemplateRepository
+import com.uiforge.model.archive.ProjectArchiveFileCategory
 import com.uiforge.model.archive.ProjectArchiveInspectResult
 import com.uiforge.model.archive.ProjectImportConflictStrategy
+import com.uiforge.service.archive.ProjectArchiveFilter
 import com.uiforge.service.archive.ProjectArchiveService
 import com.uiforge.ui.component.AppButton
 import com.uiforge.ui.component.AppButtonVariant
+import com.uiforge.ui.component.SelectAllOutlinedTextField
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.dialog.AppDialogHeader
 import com.uiforge.ui.component.dialog.AppDraggableDialog
-import com.uiforge.ui.component.tip
+import com.uiforge.ui.dialog.archive.component.ProjectExportTreeNode
+import com.uiforge.ui.dialog.archive.component.ProjectExportTreeSection
+import com.uiforge.ui.dialog.archive.component.buildExportTreeRoots
+import com.uiforge.ui.dialog.archive.component.collectAllDirectoryIds
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.utils.Toast
 import com.uiforge.utils.rememberFilePicker
@@ -57,6 +65,7 @@ import uiforge.composeapp.generated.resources.*
  * 工程压缩包导入弹窗。
  *
  * 预检压缩包元数据（视图数、素材数、体积与 AI 会话记录），
+ * 内嵌树形细粒度文件选择（支持单文件勾选、目录三态、全选/全不选与展开/折叠），
  * 支持工程名实时校验、目标存放目录浏览选择、重名冲突仲裁（保留两者自动重命名或覆盖现有工程），
  * 并展示解压进度条与导入完成后的持久化注册。
  */
@@ -81,6 +90,10 @@ fun ProjectImportDialog(
     var isConflict by remember { mutableStateOf(false) }
     var resolvedUniqueName by remember { mutableStateOf("") }
     var conflictResolution by remember { mutableStateOf(ProjectImportConflictStrategy.KEEP_BOTH) }
+
+    var includeAiSessions by remember { mutableStateOf(true) }
+    var excludedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var expandedIds by remember { mutableStateOf<Set<String>>(setOf("group:pages", "group:assets")) }
 
     var isImporting by remember { mutableStateOf(false) }
     var progressCurrent by remember { mutableStateOf(0) }
@@ -112,6 +125,12 @@ fun ProjectImportDialog(
         } finally {
             isInspecting = false
         }
+    }
+
+    LaunchedEffect(inspectResult) {
+        excludedPaths = emptySet()
+        includeAiSessions = true
+        expandedIds = setOf("group:pages", "group:assets")
     }
 
     val illegalCharsRegex = remember { Regex("[\\\\/:*?\"<>|]") }
@@ -161,6 +180,73 @@ fun ProjectImportDialog(
         trimmedName
     }
 
+    val pagesGroupTitle = stringResource(Res.string.archive_export_group_pages)
+    val assetsGroupTitle = stringResource(Res.string.archive_export_group_assets)
+    val treeRoots = remember(inspectResult?.fileEntries, pagesGroupTitle, assetsGroupTitle) {
+        val entries = inspectResult?.fileEntries.orEmpty()
+        if (entries.isNotEmpty()) {
+            buildExportTreeRoots(entries, pagesGroupTitle, assetsGroupTitle)
+        } else {
+            emptyList()
+        }
+    }
+
+    val allExportableLeafPaths = remember(treeRoots) {
+        treeRoots.flatMap { it.leafPaths }.toSet()
+    }
+    val allDirectoryIds = remember(treeRoots) {
+        collectAllDirectoryIds(treeRoots)
+    }
+
+    val aiSessionEntries = remember(inspectResult?.fileEntries) {
+        inspectResult?.fileEntries.orEmpty().filter { ProjectArchiveFilter.isAiSessionPath(it.relativePath) }
+    }
+    val aiSessionPaths = remember(aiSessionEntries) {
+        aiSessionEntries.map { it.relativePath }.toSet()
+    }
+    val hasAiSessions = inspectResult?.includesAiSessions == true || aiSessionEntries.isNotEmpty()
+
+    val handleToggleCheck: (ProjectExportTreeNode) -> Unit = { node ->
+        if (!isImporting) {
+            val nextExcluded = excludedPaths.toMutableSet()
+            if (node.isDirectory) {
+                val allLeaves = node.leafPaths
+                val isAllIncluded = allLeaves.all { it !in excludedPaths }
+                if (isAllIncluded) {
+                    nextExcluded.addAll(allLeaves)
+                } else {
+                    nextExcluded.removeAll(allLeaves)
+                }
+            } else {
+                if (node.relativePath in nextExcluded) {
+                    nextExcluded.remove(node.relativePath)
+                } else {
+                    nextExcluded.add(node.relativePath)
+                }
+            }
+            excludedPaths = nextExcluded
+        }
+    }
+
+    val handleToggleExpand: (String) -> Unit = { nodeId ->
+        expandedIds = if (nodeId in expandedIds) {
+            expandedIds - nodeId
+        } else {
+            expandedIds + nodeId
+        }
+    }
+
+    val handleAiSessionsToggle: (Boolean) -> Unit = { checked ->
+        if (!isImporting && hasAiSessions) {
+            includeAiSessions = checked
+            if (checked) {
+                excludedPaths = excludedPaths - aiSessionPaths
+            } else {
+                excludedPaths = excludedPaths + aiSessionPaths
+            }
+        }
+    }
+
     val handleImport = {
         if (!isNameInvalid && targetParentDir.isNotBlank() && !isImporting) {
             coroutineScope.launch {
@@ -181,7 +267,8 @@ fun ProjectImportDialog(
                             progressTotalBytes = progress.totalBytes
                             progressFraction = progress.fraction
                             currentExtractingFile = progress.currentFile
-                        }
+                        },
+                        excludedPaths = excludedPaths
                     )
                     if (result.success && !result.outputPath.isNullOrBlank()) {
                         val outputPath = result.outputPath
@@ -233,7 +320,7 @@ fun ProjectImportDialog(
             tonalElevation = 6.dp,
             shadowElevation = 24.dp,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-            modifier = Modifier.width(spacing.dialogConfigWidth)
+            modifier = Modifier.width(spacing.dialogMediumWidth)
         ) {
             Column(
                 modifier = Modifier
@@ -299,11 +386,33 @@ fun ProjectImportDialog(
                     }
                 } else {
                     val currentInspect = inspectResult
-                    val pageCount = currentInspect?.pageCount ?: 0
-                    val assetCount = currentInspect?.assetCount ?: 0
-                    val totalBytes = currentInspect?.estimatedRawBytes ?: 0L
-                    val hasAiSessions = currentInspect?.includesAiSessions ?: false
+                    val entries = currentInspect?.fileEntries.orEmpty()
+                    val selectedPageCount = remember(entries, excludedPaths, currentInspect) {
+                        if (entries.isNotEmpty()) {
+                            entries.count { it.category == ProjectArchiveFileCategory.PAGE && it.relativePath !in excludedPaths }
+                        } else {
+                            currentInspect?.pageCount ?: 0
+                        }
+                    }
+                    val selectedAssetCount = remember(entries, excludedPaths, currentInspect) {
+                        if (entries.isNotEmpty()) {
+                            entries.count { it.category == ProjectArchiveFileCategory.ASSET && it.relativePath !in excludedPaths }
+                        } else {
+                            currentInspect?.assetCount ?: 0
+                        }
+                    }
+                    val selectedEstimatedBytes = remember(entries, excludedPaths, currentInspect) {
+                        if (entries.isNotEmpty()) {
+                            entries.filter { it.relativePath !in excludedPaths }.sumOf { it.sizeBytes }
+                        } else {
+                            currentInspect?.estimatedRawBytes ?: 0L
+                        }
+                    }
+                    val excludedTreeCount = remember(allExportableLeafPaths, excludedPaths) {
+                        allExportableLeafPaths.count { it in excludedPaths }
+                    }
                     val fileName = archivePath.replace('\\', '/').substringAfterLast('/')
+                    val archiveSizeBytes = currentInspect?.archiveSizeBytes ?: 0L
 
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -317,39 +426,41 @@ fun ProjectImportDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = stringResource(Res.string.archive_import_source_file),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.width(60.dp)
+                                Icon(
+                                    imageVector = Icons.Default.Archive,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
+                                Spacer(modifier = Modifier.width(spacing.small))
                                 Text(
                                     text = fileName,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        Res.string.archive_import_summary,
-                                        pageCount,
-                                        assetCount,
-                                        formatBytes(totalBytes)
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Medium
-                                )
+                                Spacer(modifier = Modifier.width(spacing.small))
+                                if (archiveSizeBytes > 0L) {
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
+                                    ) {
+                                        Text(
+                                            text = stringResource(
+                                                Res.string.archive_import_package_size,
+                                                formatBytes(archiveSizeBytes)
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                                 if (hasAiSessions) {
-                                    Spacer(modifier = Modifier.width(spacing.small))
+                                    Spacer(modifier = Modifier.width(spacing.extraSmall))
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
                                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
@@ -363,74 +474,109 @@ fun ProjectImportDialog(
                                     }
                                 }
                             }
+
+                            Spacer(modifier = Modifier.height(spacing.extraSmall))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        Res.string.archive_import_summary_dynamic,
+                                        selectedPageCount,
+                                        selectedAssetCount,
+                                        formatBytes(selectedEstimatedBytes)
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                if (excludedTreeCount > 0) {
+                                    Spacer(modifier = Modifier.width(spacing.small))
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+                                    ) {
+                                        Text(
+                                            text = stringResource(Res.string.archive_import_excluded_hint, excludedTreeCount),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onErrorContainer,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(spacing.extraSmall))
 
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = spacing.medium)
+                            .padding(horizontal = spacing.medium, vertical = spacing.extraSmall)
                     ) {
-                        OutlinedTextField(
+                        Text(
+                            text = stringResource(Res.string.archive_import_target_name),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        SelectAllOutlinedTextField(
                             value = targetName,
                             onValueChange = { if (!isImporting) targetName = it },
-                            label = { Text(stringResource(Res.string.archive_import_target_name)) },
+                            placeholder = { Text(stringResource(Res.string.archive_import_target_name)) },
                             singleLine = true,
                             enabled = !isImporting,
                             isError = isNameInvalid,
-                            supportingText = if (isNameInvalid) {
-                                {
-                                    Text(
-                                        text = stringResource(Res.string.archive_import_name_invalid),
-                                        color = MaterialTheme.colorScheme.error,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                            } else null,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                            ),
                             modifier = Modifier.fillMaxWidth()
                         )
+                        if (isNameInvalid) {
+                            Text(
+                                text = stringResource(Res.string.archive_import_name_invalid),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(start = spacing.extraSmall, top = 2.dp)
+                            )
+                        }
 
-                        Spacer(modifier = Modifier.height(spacing.extraSmall))
+                        Spacer(modifier = Modifier.height(spacing.small))
 
+                        val isDefaultDir = targetParentDir.equals(defaultParentDir, ignoreCase = true)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.archive_import_target_dir),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (isDefaultDir) {
+                                Spacer(modifier = Modifier.width(spacing.extraSmall))
+                                Surface(
+                                    shape = RoundedCornerShape(3.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                                ) {
+                                    Text(
+                                        text = stringResource(Res.string.archive_import_default_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val isDefaultDir = targetParentDir.equals(defaultParentDir, ignoreCase = true)
-                            OutlinedTextField(
+                            SelectAllOutlinedTextField(
                                 value = targetParentDir,
                                 onValueChange = { if (!isImporting) targetParentDir = it },
-                                label = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(stringResource(Res.string.archive_import_target_dir))
-                                        if (isDefaultDir) {
-                                            Spacer(modifier = Modifier.width(spacing.extraSmall))
-                                            Surface(
-                                                shape = RoundedCornerShape(3.dp),
-                                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
-                                            ) {
-                                                Text(
-                                                    text = stringResource(Res.string.archive_import_default_badge),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                },
+                                placeholder = { Text(stringResource(Res.string.archive_import_target_dir)) },
                                 singleLine = true,
                                 enabled = !isImporting,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                                ),
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(modifier = Modifier.width(spacing.small))
@@ -441,6 +587,61 @@ fun ProjectImportDialog(
                                 enabled = !isImporting,
                                 tooltip = stringResource(Res.string.archive_import_browse_dir)
                             )
+                        }
+                    }
+
+                    ProjectExportTreeSection(
+                        roots = treeRoots,
+                        expandedIds = expandedIds,
+                        excludedPaths = excludedPaths,
+                        enabled = !isImporting,
+                        onToggleExpand = handleToggleExpand,
+                        onToggleCheck = handleToggleCheck,
+                        onSelectAll = { if (!isImporting) excludedPaths = excludedPaths - allExportableLeafPaths },
+                        onDeselectAll = { if (!isImporting) excludedPaths = excludedPaths + allExportableLeafPaths },
+                        onExpandAll = { expandedIds = allDirectoryIds },
+                        onCollapseAll = { expandedIds = emptySet() },
+                        titleText = stringResource(Res.string.archive_import_tree_title),
+                        emptyText = stringResource(Res.string.archive_import_tree_empty),
+                        modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.extraSmall)
+                    )
+
+                    if (hasAiSessions) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = spacing.medium, vertical = spacing.extraSmall)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isImporting) {
+                                        handleAiSessionsToggle(!includeAiSessions)
+                                    }
+                                    .padding(horizontal = spacing.small, vertical = 4.dp)
+                            ) {
+                                Checkbox(
+                                    checked = includeAiSessions,
+                                    onCheckedChange = { handleAiSessionsToggle(it) },
+                                    enabled = !isImporting,
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                                Spacer(modifier = Modifier.width(spacing.extraSmall))
+                                Text(
+                                    text = stringResource(Res.string.archive_import_include_ai_sessions),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isImporting) {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
+                            }
                         }
                     }
 

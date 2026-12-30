@@ -100,12 +100,116 @@ object StudioDataDiagnostics {
     }
 
     /**
-     * 查询指定素材在工程所有引用处的最大显示尺寸。
+     * 查询指定素材在工程所有引用处的最大显示尺寸（含可选的 LIST 同目录同前缀候选素材关联槽位）。
      */
-    fun findMaxReferencedSizeForAsset(project: ProjectState, assetHash: String): Pair<Float, Float>? {
-        val refs = collectAssetReferences(project)[assetHash]?.filter { it.width > 0f && it.height > 0f }
-        if (refs.isNullOrEmpty()) return null
+    fun findMaxReferencedSizeForAsset(
+        project: ProjectState,
+        assetHash: String,
+        assetLibrary: UIAssetLibrary? = null
+    ): Pair<Float, Float>? {
+        val directRefs = collectAssetReferences(project)[assetHash].orEmpty()
+        val siblingRefs = if (assetLibrary != null) {
+            collectListSiblingReferences(project, assetLibrary)[assetHash].orEmpty()
+        } else {
+            emptyList()
+        }
+        val refs = (directRefs + siblingRefs).filter { it.width > 0f && it.height > 0f }
+        if (refs.isEmpty()) return null
         return Pair(refs.maxOf { it.width }, refs.maxOf { it.height })
+    }
+
+    private fun extractAssetDirectory(relativePath: String): String {
+        val normalized = relativePath.replace('\\', '/')
+        val lastSlash = normalized.lastIndexOf('/')
+        return if (lastSlash > 0) normalized.substring(0, lastSlash).lowercase() else ""
+    }
+
+    private fun extractNamingPrefix(name: String): String? {
+        val base = name.substringBeforeLast('.').lowercase()
+        val idx = base.indexOf('_')
+        if (idx < 2) return null
+        return base.substring(0, idx + 1)
+    }
+
+    /**
+     * 收集工程中所有 LIST 组件引用素材所在目录与同命名前缀（如 sym_*）的候选兄弟素材槽位尺寸。
+     * 仅用于超限诊断与一键缩放尺寸保护，不影响 UNUSED_ASSET_WARNING 的直接引用判定。
+     */
+    fun collectListSiblingReferences(
+        project: ProjectState,
+        assetLibrary: UIAssetLibrary
+    ): Map<String, List<AssetRefBounds>> {
+        if (assetLibrary.items.isEmpty()) return emptyMap()
+        val pages = project.studioPages
+        val pagesById = pages.associateBy { it.id }
+        val assetsByHash = assetLibrary.items.associateBy { it.hash }
+        val result = mutableMapOf<String, MutableList<AssetRefBounds>>()
+
+        fun scan(block: UIStudioBlock, page: UIStudioPage) {
+            if (block.type == UIBlockType.LIST && block.properties is BlockProperties.ListProperties) {
+                val listProps = block.properties
+                val patterns = mutableMapOf<Pair<String, String>, Triple<String, Float, Float>>()
+
+                fun recordPattern(hash: String?, templatePageId: String, slotW: Float, slotH: Float) {
+                    if (hash.isNullOrBlank() || slotW <= 0f || slotH <= 0f) return
+                    val asset = assetsByHash[hash] ?: return
+                    val dir = extractAssetDirectory(asset.relativePath)
+                    val prefix = extractNamingPrefix(asset.name) ?: return
+                    if (dir.isEmpty()) return
+                    val key = dir to prefix
+                    val existing = patterns[key]
+                    if (existing == null || slotW > existing.second || slotH > existing.third) {
+                        patterns[key] = Triple(
+                            templatePageId,
+                            maxOf(existing?.second ?: 0f, slotW),
+                            maxOf(existing?.third ?: 0f, slotH)
+                        )
+                    }
+                }
+
+                val defaultTemplatePage = pagesById[listProps.defaultItem]
+                val defaultSlot = findListItemIconSlot(defaultTemplatePage)
+                if (defaultSlot != null) {
+                    recordPattern(defaultSlot.url, listProps.defaultItem, defaultSlot.bounds.width, defaultSlot.bounds.height)
+                }
+
+                for (item in listProps.listItems) {
+                    val templatePageId = item.url.takeIf { it.isNotBlank() } ?: listProps.defaultItem
+                    val templatePage = pagesById[templatePageId]
+                    val slotBlock = findListItemIconSlot(templatePage) ?: continue
+                    val slotW = slotBlock.bounds.width
+                    val slotH = slotBlock.bounds.height
+                    recordPattern(slotBlock.url, templatePageId, slotW, slotH)
+                    recordPattern(item.icon, templatePageId, slotW, slotH)
+                    recordPattern(item.selectedIcon, templatePageId, slotW, slotH)
+                }
+
+                for ((key, info) in patterns) {
+                    val (dir, prefix) = key
+                    val (_, slotW, slotH) = info
+                    for (candidate in assetLibrary.items) {
+                        if (extractAssetDirectory(candidate.relativePath) == dir &&
+                            candidate.name.lowercase().startsWith(prefix)
+                        ) {
+                            result.getOrPut(candidate.hash) { mutableListOf() }.add(
+                                AssetRefBounds(page.id, block.id, slotW, slotH)
+                            )
+                        }
+                    }
+                }
+            }
+
+            for (child in block.children) {
+                scan(child, page)
+            }
+        }
+
+        for (page in pages) {
+            for (block in page.blocks) {
+                scan(block, page)
+            }
+        }
+        return result
     }
 
     private fun normalizeAssetStem(name: String): String {
@@ -125,7 +229,11 @@ object StudioDataDiagnostics {
      * @param assetLibrary 素材库（可空，传入时支持图片超限检测）
      * @return 异常诊断列表（若数据完全健康则返回空列表）
      */
-    fun diagnoseProject(project: ProjectState?, assetLibrary: UIAssetLibrary? = null): List<UIStudioDataError> {
+    fun diagnoseProject(
+        project: ProjectState?,
+        assetLibrary: UIAssetLibrary? = null,
+        disabledTypes: Set<String> = UIStudioDataErrorType.DEFAULT_DISABLED_TYPES
+    ): List<UIStudioDataError> {
         if (project == null) return emptyList()
 
         val pages = project.studioPages
@@ -234,7 +342,7 @@ object StudioDataDiagnostics {
                 }
             }
 
-            // 4. LIST.listItems 超限检测
+            // 4. LIST.listItems 超限检测（含同目录同命名前缀候选兄弟素材）
             if (
                 block.type == UIBlockType.LIST &&
                 block.properties is BlockProperties.ListProperties &&
@@ -242,18 +350,47 @@ object StudioDataDiagnostics {
             ) {
                 val listProps = block.properties
                 val checkedHashesInList = mutableSetOf<String>()
+                val listSiblingPatterns = mutableMapOf<Pair<String, String>, Triple<String, Float, Float>>()
+
+                fun recordListPattern(hash: String?, templatePageId: String, slotW: Float, slotH: Float) {
+                    if (hash.isNullOrBlank() || slotW <= 0f || slotH <= 0f) return
+                    val refAsset = assetsByHash[hash] ?: return
+                    val dir = extractAssetDirectory(refAsset.relativePath)
+                    val prefix = extractNamingPrefix(refAsset.name) ?: return
+                    if (dir.isEmpty()) return
+                    val key = dir to prefix
+                    val existing = listSiblingPatterns[key]
+                    if (existing == null || slotW > existing.second || slotH > existing.third) {
+                        listSiblingPatterns[key] = Triple(
+                            templatePageId,
+                            maxOf(existing?.second ?: 0f, slotW),
+                            maxOf(existing?.third ?: 0f, slotH)
+                        )
+                    }
+                }
+
+                val defaultTemplatePage = pagesById[listProps.defaultItem]
+                val defaultSlot = findListItemIconSlot(defaultTemplatePage)
+                if (defaultSlot != null) {
+                    recordListPattern(defaultSlot.url, listProps.defaultItem, defaultSlot.bounds.width, defaultSlot.bounds.height)
+                }
+
                 for (item in listProps.listItems) {
                     val templatePageId = item.url.takeIf { it.isNotBlank() } ?: listProps.defaultItem
                     val templatePage = pagesById[templatePageId]
                     val slotBlock = findListItemIconSlot(templatePage)
                     val slotW = slotBlock?.bounds?.width ?: 0f
                     val slotH = slotBlock?.bounds?.height ?: 0f
+                    if (slotBlock != null) {
+                        recordListPattern(slotBlock.url, templatePageId, slotW, slotH)
+                    }
 
                     val icons = listOfNotNull(
                         item.icon.takeIf { it.isNotBlank() },
                         item.selectedIcon.takeIf { it.isNotBlank() }
                     )
                     for (hash in icons) {
+                        recordListPattern(hash, templatePageId, slotW, slotH)
                         if (!checkedHashesInList.add(hash)) continue
                         val asset = assetsByHash[hash]
                         if (asset != null && slotW > 0f && slotH > 0f) {
@@ -277,6 +414,37 @@ object StudioDataDiagnostics {
                                         errorType = UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING,
                                         message = "视图「${page.id}」中的 LIST「$currentPath」的列表数据引用（${asset.name}）原始尺寸 (${asset.width}×${asset.height}) 超过模板「${templatePageId}」槽位尺寸 (${slotW.toInt()}×${slotH.toInt()}) 的 1.5 倍（阈值 ${maxAllowedW.toInt()}×${maxAllowedH.toInt()}）$multiRefHint",
                                         assetHash = hash
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 4b. 检查与该 LIST 已引用素材同目录且同命名前缀（如 sym_*）的未直接引用候选素材
+                if (assetLibrary != null && listSiblingPatterns.isNotEmpty()) {
+                    for ((key, info) in listSiblingPatterns) {
+                        val (dir, prefix) = key
+                        val (templatePageId, slotW, slotH) = info
+                        val maxAllowedW = slotW * 1.5f
+                        val maxAllowedH = slotH * 1.5f
+                        for (candidate in assetLibrary.items) {
+                            if (candidate.hash in checkedHashesInList) continue
+                            if (candidate.hash in referencedHashes) continue
+                            if (extractAssetDirectory(candidate.relativePath) != dir) continue
+                            if (!candidate.name.lowercase().startsWith(prefix)) continue
+                            if (!checkedHashesInList.add(candidate.hash)) continue
+                            if (candidate.width > maxAllowedW || candidate.height > maxAllowedH) {
+                                errors.add(
+                                    UIStudioDataError(
+                                        pageId = page.id,
+                                        pageName = page.id,
+                                        blockId = block.id,
+                                        blockName = block.id,
+                                        targetPageId = null,
+                                        errorType = UIStudioDataErrorType.IMAGE_OVERSIZED_WARNING,
+                                        message = "视图「${page.id}」中的 LIST「$currentPath」同目录同前缀（${prefix}*）候选素材（${candidate.name}）原始尺寸 (${candidate.width}×${candidate.height}) 超过模板「${templatePageId}」槽位尺寸 (${slotW.toInt()}×${slotH.toInt()}) 的 1.5 倍（阈值 ${maxAllowedW.toInt()}×${maxAllowedH.toInt()}）",
+                                        assetHash = candidate.hash
                                     )
                                 )
                             }
@@ -351,7 +519,9 @@ object StudioDataDiagnostics {
             val hostPageId = pages.firstOrNull()?.id.orEmpty()
 
             // 未引用素材 UNUSED_ASSET_WARNING
-            if (pages.none { UIStudioDataErrorType.UNUSED_ASSET_WARNING.name in it.ignoredDiagnosticTypes }) {
+            if (UIStudioDataErrorType.UNUSED_ASSET_WARNING.name !in disabledTypes &&
+                pages.none { UIStudioDataErrorType.UNUSED_ASSET_WARNING.name in it.ignoredDiagnosticTypes }
+            ) {
                 for (item in assetLibrary.items) {
                     if (item.hash !in referencedHashes) {
                         errors.add(
@@ -371,7 +541,9 @@ object StudioDataDiagnostics {
             }
 
             // 同名/同词干多版本冗余素材 DUPLICATE_ASSET_NAME_WARNING
-            if (pages.none { UIStudioDataErrorType.DUPLICATE_ASSET_NAME_WARNING.name in it.ignoredDiagnosticTypes }) {
+            if (UIStudioDataErrorType.DUPLICATE_ASSET_NAME_WARNING.name !in disabledTypes &&
+                pages.none { UIStudioDataErrorType.DUPLICATE_ASSET_NAME_WARNING.name in it.ignoredDiagnosticTypes }
+            ) {
                 val groups = assetLibrary.items
                     .groupBy { normalizeAssetStem(it.name) }
                     .filterKeys { it.isNotBlank() }
@@ -399,6 +571,6 @@ object StudioDataDiagnostics {
             }
         }
 
-        return errors
+        return if (disabledTypes.isEmpty()) errors else errors.filter { it.errorType.name !in disabledTypes }
     }
 }
