@@ -420,12 +420,12 @@ class AppSettingsViewModel(
     }
 
     /**
-     * 加载全局运行预览浏览器模式（默认外置浏览器）。
+     * 加载全局运行预览浏览器模式（默认内置浏览器 EMBEDDED）。
      */
     suspend fun loadPreviewBrowserMode(): com.uiforge.model.export.PreviewBrowserMode {
         val raw = configManager.loadKey(KEY_PREVIEW_BROWSER_MODE)
         return com.uiforge.model.export.PreviewBrowserMode.entries.firstOrNull { it.name == raw }
-            ?: com.uiforge.model.export.PreviewBrowserMode.EXTERNAL
+            ?: com.uiforge.model.export.PreviewBrowserMode.EMBEDDED
     }
 
     /**
@@ -440,21 +440,19 @@ class AppSettingsViewModel(
     }
 
     /**
-     * 加载全局内置浏览器预览打开形态（默认独立窗口）。
+     * 加载全局内置浏览器预览打开形态（固定独立窗口 WINDOW，不兼容旧配置）。
      */
     suspend fun loadEmbeddedPreviewPresentation(): com.uiforge.model.export.EmbeddedPreviewPresentation {
-        val raw = configManager.loadKey(KEY_EMBEDDED_PREVIEW_PRESENTATION)
-        return com.uiforge.model.export.EmbeddedPreviewPresentation.entries.firstOrNull { it.name == raw }
-            ?: com.uiforge.model.export.EmbeddedPreviewPresentation.WINDOW
+        return com.uiforge.model.export.EmbeddedPreviewPresentation.WINDOW
     }
 
     /**
-     * 保存全局内置浏览器预览打开形态并持久化。
+     * 保存全局内置浏览器预览打开形态并持久化（固定独立窗口 WINDOW）。
      */
-    fun saveEmbeddedPreviewPresentation(presentation: com.uiforge.model.export.EmbeddedPreviewPresentation) {
-        AppLogger.d("AppSettingsViewModel", "[保存内置预览形态] presentation=$presentation")
+    fun saveEmbeddedPreviewPresentation(presentation: com.uiforge.model.export.EmbeddedPreviewPresentation = com.uiforge.model.export.EmbeddedPreviewPresentation.WINDOW) {
+        AppLogger.d("AppSettingsViewModel", "[保存内置预览形态] presentation=${com.uiforge.model.export.EmbeddedPreviewPresentation.WINDOW}")
         viewModelScope.launch {
-            configManager.saveKey(KEY_EMBEDDED_PREVIEW_PRESENTATION, presentation.name)
+            configManager.saveKey(KEY_EMBEDDED_PREVIEW_PRESENTATION, com.uiforge.model.export.EmbeddedPreviewPresentation.WINDOW.name)
             AppConfigStore.notifyConfigChanged()
         }
     }

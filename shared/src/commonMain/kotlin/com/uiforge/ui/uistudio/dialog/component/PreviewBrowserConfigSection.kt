@@ -14,10 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material.icons.filled.WebAsset
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -30,7 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.uiforge.model.export.EmbeddedPreviewPresentation
 import com.uiforge.model.export.PreviewBrowserMode
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.cardBackground
@@ -43,24 +40,18 @@ import uiforge.composeapp.generated.resources.preview_browser_mode_embedded
 import uiforge.composeapp.generated.resources.preview_browser_mode_embedded_desc
 import uiforge.composeapp.generated.resources.preview_browser_mode_external
 import uiforge.composeapp.generated.resources.preview_browser_mode_external_desc
-import uiforge.composeapp.generated.resources.preview_browser_presentation_label
-import uiforge.composeapp.generated.resources.preview_browser_presentation_page
-import uiforge.composeapp.generated.resources.preview_browser_presentation_page_desc
-import uiforge.composeapp.generated.resources.preview_browser_presentation_window
 import uiforge.composeapp.generated.resources.preview_browser_presentation_window_desc
 import uiforge.composeapp.generated.resources.preview_browser_section_desc
 import uiforge.composeapp.generated.resources.preview_browser_section_title
 
 /**
  * 导出/运行预览设置弹窗中的「运行预览浏览器」配置区块。
- * 支持切换外置系统浏览器 / 内置 Chromium 浏览器，并选择内置打开形态（独立窗口 / 页面浮层）。
+ * 支持切换外置系统浏览器 / 内置 Chromium 浏览器（内置模式默认且统一在独立桌面窗口打开）。
  */
 @Composable
 fun PreviewBrowserConfigSection(
     browserMode: PreviewBrowserMode,
     onBrowserModeChange: (PreviewBrowserMode) -> Unit,
-    presentation: EmbeddedPreviewPresentation,
-    onPresentationChange: (EmbeddedPreviewPresentation) -> Unit,
     isKernelReady: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -125,35 +116,14 @@ fun PreviewBrowserConfigSection(
             )
         }
 
-        // 选中内置浏览器时展开打开形态与内核状态提示
+        // 选中内置浏览器时展示独立窗口说明与内核状态提示
         if (browserMode == PreviewBrowserMode.EMBEDDED) {
             Text(
-                text = stringResource(Res.string.preview_browser_presentation_label),
-                style = typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                text = stringResource(Res.string.preview_browser_presentation_window_desc),
+                style = typography.bodySmall,
                 color = theme.onSurfaceVariant,
                 modifier = Modifier.padding(top = spacing.extraSmall)
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.small)
-            ) {
-                BrowserOptionCard(
-                    title = stringResource(Res.string.preview_browser_presentation_window),
-                    desc = stringResource(Res.string.preview_browser_presentation_window_desc),
-                    icon = Icons.Default.DesktopWindows,
-                    selected = presentation == EmbeddedPreviewPresentation.WINDOW,
-                    onClick = { onPresentationChange(EmbeddedPreviewPresentation.WINDOW) },
-                    modifier = Modifier.weight(1f)
-                )
-                BrowserOptionCard(
-                    title = stringResource(Res.string.preview_browser_presentation_page),
-                    desc = stringResource(Res.string.preview_browser_presentation_page_desc),
-                    icon = Icons.Default.WebAsset,
-                    selected = presentation == EmbeddedPreviewPresentation.PAGE,
-                    onClick = { onPresentationChange(EmbeddedPreviewPresentation.PAGE) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
 
             // 内核状态单行提示
             Row(

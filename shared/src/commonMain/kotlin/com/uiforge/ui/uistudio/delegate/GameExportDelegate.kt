@@ -2,6 +2,7 @@ package com.uiforge.ui.uistudio.delegate
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.uiforge.data.TemplateFile
 import com.uiforge.data.repository.TemplateRepository
@@ -19,6 +20,7 @@ import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.service.game.GameScaffoldBridge
 import com.uiforge.service.game.GameUiLayoutSerializer
 import com.uiforge.service.game.GameUiLayoutValidator
+import com.uiforge.service.game.createEmbeddedBrowserControlBridge
 import com.uiforge.service.game.createEmbeddedPreviewBridge
 import com.uiforge.service.mcp.PreviewRuntimeRegistry
 import com.uiforge.state.ui.ProjectState
@@ -50,6 +52,30 @@ class GameExportDelegate(
 
     /** 内置 Chromium 浏览器与后台内核下载跨平台桥接 */
     val embeddedPreviewBridge = createEmbeddedPreviewBridge()
+
+    init {
+        createEmbeddedBrowserControlBridge().registerPreviewWindowLauncher { url ->
+            openEmbeddedPreviewForAi(url)
+        }
+    }
+
+    private fun openEmbeddedPreviewForAi(previewUrl: String): Boolean {
+        if (!embeddedPreviewBridge.isKernelReady()) {
+            AppLogger.w("GameExportDelegate", "AI 请求拉起内置预览窗口失败：内核未就绪")
+            return false
+        }
+        val projName = state.project?.projectId?.ifBlank { "UIForge" } ?: "UIForge"
+        scope.launch(Dispatchers.Main) {
+            state = state.copy(
+                embeddedPreviewUrl = previewUrl,
+                embeddedPreviewReloadSeq = state.embeddedPreviewReloadSeq + 1,
+                embeddedPreviewPresentation = EmbeddedPreviewPresentation.WINDOW,
+                embeddedPreviewTitle = "$projName - 内置预览",
+                isEmbeddedPreviewTabActive = false
+            )
+        }
+        return true
+    }
 
     /** 关闭内置浏览器预览宿主 */
     fun dismissEmbeddedPreview() {
@@ -1381,19 +1407,18 @@ class GameExportDelegate(
             val configManager = ConfigManager()
             val browserModeRaw = configManager.loadKey(AppSettingsViewModel.KEY_PREVIEW_BROWSER_MODE)
             val browserMode = PreviewBrowserMode.entries.firstOrNull { it.name == browserModeRaw }
-                ?: PreviewBrowserMode.EXTERNAL
-            val presentationRaw = configManager.loadKey(AppSettingsViewModel.KEY_EMBEDDED_PREVIEW_PRESENTATION)
-            val presentation = EmbeddedPreviewPresentation.entries.firstOrNull { it.name == presentationRaw }
-                ?: EmbeddedPreviewPresentation.WINDOW
+                ?: PreviewBrowserMode.EMBEDDED
+            val presentation = EmbeddedPreviewPresentation.WINDOW
 
             if (browserMode == PreviewBrowserMode.EMBEDDED) {
                 if (embeddedPreviewBridge.isKernelReady()) {
                     val projName = state.project?.projectId?.ifBlank { "UIForge" } ?: "UIForge"
                     state = state.copy(
                         embeddedPreviewUrl = previewUrl,
+                        embeddedPreviewReloadSeq = state.embeddedPreviewReloadSeq + 1,
                         embeddedPreviewPresentation = presentation,
                         embeddedPreviewTitle = "$projName - 内置预览",
-                        isEmbeddedPreviewTabActive = (presentation == EmbeddedPreviewPresentation.PAGE),
+                        isEmbeddedPreviewTabActive = false,
                     )
                     BackgroundTaskManager.appendLog(taskId, "已在内置浏览器中打开 (${presentation.name})", updateDetail = false)
                     Toast.show(

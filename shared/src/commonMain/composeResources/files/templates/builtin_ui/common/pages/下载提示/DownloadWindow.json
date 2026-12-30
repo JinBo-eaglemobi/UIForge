@@ -67,7 +67,22 @@
         "leading": 0,
         "autoSize": "both",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n3",
@@ -96,7 +111,22 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n4",
@@ -115,7 +145,22 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "common/按钮/普通变暗"
+      "targetPageId": "common/按钮/普通变暗",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n5",
@@ -134,7 +179,22 @@
         "text": "",
         "mode": "Common"
       },
-      "targetPageId": "common/按钮/普通变暗"
+      "targetPageId": "common/按钮/普通变暗",
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ]
 }

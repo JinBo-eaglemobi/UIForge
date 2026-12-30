@@ -10,14 +10,18 @@ import com.uiforge.ProjectConfig
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.manager.ConfigManager
 import com.uiforge.manager.PromptManager
+import com.uiforge.model.export.PreviewBrowserMode
 import com.uiforge.model.ui.BaseBlock
 import com.uiforge.model.ui.UIBlockType
 import com.uiforge.model.ui.UIStudioBlock
+import com.uiforge.service.game.createEmbeddedBrowserControlBridge
+import com.uiforge.service.game.createEmbeddedPreviewBridge
 import com.uiforge.service.mcp.McpInteractionBridge
 import com.uiforge.service.mcp.McpUiActionPipeline
 import com.uiforge.service.mcp.PreviewRuntimeRegistry
 import com.uiforge.service.mcp.UiRoadmapRegistry
 import com.uiforge.utils.LocalFileStorage
+import com.uiforge.viewmodel.AppSettingsViewModel
 
 /**
  * 获取应用运行环境状态工具
@@ -194,6 +198,45 @@ class GetRuntimeStatusTool(
                     })
                 })
             }
+
+            val browserBridge = createEmbeddedBrowserControlBridge()
+            val previewBridge = createEmbeddedPreviewBridge()
+            val browserSupported = browserBridge.isPlatformSupported()
+            val kernelReady = previewBridge.isKernelReady()
+
+            val rawBrowserMode = configManager.loadKey(AppSettingsViewModel.KEY_PREVIEW_BROWSER_MODE)
+            val previewBrowserMode = PreviewBrowserMode.entries.firstOrNull { it.name == rawBrowserMode }
+                ?: PreviewBrowserMode.EMBEDDED
+
+            var hasActiveBrowser = false
+            var cdpPort = 0
+            if (browserSupported && kernelReady) {
+                try {
+                    val statusObj = Json.parseToJsonElement(browserBridge.getStatus()).jsonObject
+                    hasActiveBrowser = statusObj["hasActiveBrowser"]?.jsonPrimitive?.booleanOrNull ?: false
+                    cdpPort = statusObj["cdpPort"]?.jsonPrimitive?.intOrNull ?: 0
+                } catch (_: Exception) {}
+            }
+
+            val guidance = when {
+                !browserSupported ->
+                    "Embedded browser is not supported on this platform, so browser_* tools are disabled. Reuse previewUrl from previewServer (do NOT start a standalone http.server)."
+                !kernelReady ->
+                    "Embedded browser kernel is not installed, so browser_* tools are disabled. Reuse previewUrl from previewServer (do NOT start a standalone http.server)."
+                !hasActiveBrowser ->
+                    "Embedded browser kernel is ready but no browser window is active (user preference: ${previewBrowserMode.name}). Reuse previewUrl from previewServer and call browser_tab_control(action='open_preview', url=<previewUrl>) or browser_navigate(action='goto', url=<previewUrl>) to open an isolated embedded preview window without changing user settings. Do NOT start a standalone http.server."
+                else ->
+                    "Embedded browser is active. Use browser_* tools directly to inspect and debug the page."
+            }
+
+            put("embeddedBrowser", buildJsonObject {
+                put("supported", browserSupported)
+                put("kernelReady", kernelReady)
+                put("hasActiveBrowser", hasActiveBrowser)
+                put("previewBrowserMode", previewBrowserMode.name)
+                put("cdpPort", cdpPort)
+                put("guidance", guidance)
+            })
         }
 
         return ToolResult.success(resultJson.toString())

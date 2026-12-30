@@ -1,7 +1,12 @@
 package com.uiforge.service.game
 
+import com.uiforge.manager.ConfigManager
+import com.uiforge.model.export.PreviewBrowserMode
 import com.uiforge.service.CefEnvironment
+import com.uiforge.service.mcp.PreviewRuntimeRegistry
 import com.uiforge.utils.AppLogger
+import com.uiforge.viewmodel.AppSettingsViewModel
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
 import org.cef.browser.CefBrowser
 import java.io.File
@@ -59,6 +64,11 @@ object JvmEmbeddedBrowserRegistry {
 
     fun hasActiveBrowser(): Boolean = activeBrowser != null
 
+    @Volatile
+    var previewWindowLauncher: ((url: String) -> Boolean)? = null
+
+    fun launchPreviewWindow(url: String): Boolean = previewWindowLauncher?.invoke(url) ?: false
+
     fun resolveCdpPort(): Int {
         if (cdpPort > 0) return cdpPort
         val envPort = try {
@@ -83,6 +93,43 @@ class JvmEmbeddedBrowserControlBridge(
 
     override fun isPlatformSupported(): Boolean = true
 
+    override fun registerPreviewWindowLauncher(launcher: ((url: String) -> Boolean)?) {
+        JvmEmbeddedBrowserRegistry.previewWindowLauncher = launcher
+    }
+
+    private suspend fun getPreviewBrowserMode(): String {
+        return try {
+            val raw = ConfigManager().loadKey(AppSettingsViewModel.KEY_PREVIEW_BROWSER_MODE)
+            PreviewBrowserMode.entries.firstOrNull { it.name == raw }?.name ?: PreviewBrowserMode.EMBEDDED.name
+        } catch (_: Throwable) {
+            PreviewBrowserMode.EMBEDDED.name
+        }
+    }
+
+    private fun isKernelReady(): Boolean {
+        return try {
+            CefEnvironment.isExtracted()
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private suspend fun launchPreviewAndWait(targetUrl: String): Boolean {
+        if (!isKernelReady()) return false
+        val launched = JvmEmbeddedBrowserRegistry.launchPreviewWindow(targetUrl)
+        if (!launched) return false
+
+        val maxAttempts = 40 // 40 * 250ms = 10s
+        for (i in 0 until maxAttempts) {
+            delay(250)
+            if (JvmEmbeddedBrowserRegistry.hasActiveBrowser()) {
+                ensureCdpReady()
+                return true
+            }
+        }
+        return false
+    }
+
     private suspend fun ensureCdpReady(): Boolean {
         val port = JvmEmbeddedBrowserRegistry.resolveCdpPort()
         val url = JvmEmbeddedBrowserRegistry.currentUrl
@@ -96,15 +143,25 @@ class JvmEmbeddedBrowserControlBridge(
         val connected = cdpClient.isConnected()
         val consoleCount = cdpClient.getConsoleCount()
         val networkCount = cdpClient.getNetworkCount()
+        val kernelReady = isKernelReady()
+        val browserMode = getPreviewBrowserMode()
+        val guidance = when {
+            !kernelReady -> "Embedded browser kernel is not installed. Please download CEF kernel first or reuse the LocalPreviewServer previewUrl (do NOT start a standalone http.server)."
+            !hasBrowser -> "Embedded browser is not active (current preview mode: $browserMode). Do NOT start a standalone http.server. You can call open_preview or goto to launch the preview window on demand."
+            else -> "Embedded browser is active and ready for inspection."
+        }
 
         return buildJsonObject {
             put("supported", true)
             put("hasActiveBrowser", hasBrowser)
+            put("kernelReady", kernelReady)
+            put("previewBrowserMode", browserMode)
             put("currentUrl", url)
             put("cdpPort", port)
             put("cdpConnected", connected)
             put("consoleBufferCount", consoleCount)
             put("networkBufferCount", networkCount)
+            put("guidance", guidance)
         }.toString()
     }
 
@@ -116,6 +173,32 @@ class JvmEmbeddedBrowserControlBridge(
             "goto" -> {
                 if (url.isNullOrBlank()) {
                     return """{"success":false,"error":"Missing required parameter: url"}"""
+                }
+                if (!JvmEmbeddedBrowserRegistry.hasActiveBrowser()) {
+                    if (!isKernelReady()) {
+                        return buildJsonObject {
+                            put("success", false)
+                            put("errorType", "KERNEL_NOT_READY")
+                            put("previewUrl", url)
+                            put("guidance", "Embedded browser kernel is not installed. Reuse the LocalPreviewServer previewUrl (do NOT start a standalone http.server).")
+                        }.toString()
+                    }
+                    val launched = launchPreviewAndWait(url)
+                    if (launched) {
+                        return buildJsonObject {
+                            put("success", true)
+                            put("action", "goto")
+                            put("url", url)
+                            put("launchedPreviewWindow", true)
+                        }.toString()
+                    } else {
+                        return buildJsonObject {
+                            put("success", false)
+                            put("errorType", "NO_ACTIVE_BROWSER")
+                            put("url", url)
+                            put("guidance", "No active embedded browser found and failed to launch preview window on demand. Ensure UI host is active.")
+                        }.toString()
+                    }
                 }
                 JvmEmbeddedBrowserRegistry.updateUrl(url)
                 try {
@@ -637,9 +720,50 @@ class JvmEmbeddedBrowserControlBridge(
     }
 
     override suspend fun tabControl(action: String, url: String?): String {
+        val actionLower = action.lowercase()
+        if (actionLower == "open_preview" || (actionLower == "new" && !JvmEmbeddedBrowserRegistry.hasActiveBrowser())) {
+            val targetUrl = url?.takeIf { it.isNotBlank() }
+                ?: PreviewRuntimeRegistry.current().activePreviewUrl
+                ?: JvmEmbeddedBrowserRegistry.currentUrl
+                ?: ""
+            if (!isKernelReady()) {
+                return buildJsonObject {
+                    put("success", false)
+                    put("errorType", "KERNEL_NOT_READY")
+                    put("previewUrl", targetUrl)
+                    put("guidance", "Embedded browser kernel is not installed. Reuse the LocalPreviewServer previewUrl (do NOT start a standalone http.server).")
+                }.toString()
+            }
+            if (targetUrl.isBlank()) {
+                return """{"success":false,"error":"Missing required parameter: url (no active previewUrl found in PreviewRuntimeRegistry)"}"""
+            }
+            if (JvmEmbeddedBrowserRegistry.hasActiveBrowser() && JvmEmbeddedBrowserRegistry.currentUrl == targetUrl) {
+                return buildJsonObject {
+                    put("success", true)
+                    put("action", "open_preview")
+                    put("url", targetUrl)
+                    put("alreadyActive", true)
+                }.toString()
+            }
+            val launched = launchPreviewAndWait(targetUrl)
+            val port = JvmEmbeddedBrowserRegistry.resolveCdpPort()
+            val hasActive = JvmEmbeddedBrowserRegistry.hasActiveBrowser()
+            return buildJsonObject {
+                put("success", launched)
+                put("action", "open_preview")
+                put("url", targetUrl)
+                put("cdpPort", port)
+                put("hasActiveBrowser", hasActive)
+                if (!launched) {
+                    put("errorType", "LAUNCH_FAILED")
+                    put("guidance", "Failed to launch embedded preview window or wait timed out.")
+                }
+            }.toString()
+        }
+
         ensureCdpReady()
         return try {
-            when (action.lowercase()) {
+            when (actionLower) {
                 "list", "status" -> {
                     val port = JvmEmbeddedBrowserRegistry.resolveCdpPort()
                     val listReq = java.net.http.HttpRequest.newBuilder()

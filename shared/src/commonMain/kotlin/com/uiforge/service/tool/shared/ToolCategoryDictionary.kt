@@ -44,7 +44,10 @@ object ToolCategoryDictionary {
             in setOf("view", "views", "layout", "layouts", "排版", "界面", "图元", "canvas", "block", "blocks", "画布") -> CATEGORY_VIEW
             in setOf("template", "templates", "project", "projects", "工程", "项目", "模板", "游戏", "game", "导出", "export") -> CATEGORY_TEMPLATE
             in setOf("discovery", "search", "元工具", "探索", "发现", "skill", "skills", "技能", "file", "spec", "tool", "tools") -> CATEGORY_DISCOVERY
-            in setOf("runtime", "system", "系统", "状态", "运行态", "视口", "截图", "status", "性能", "掉帧", "卡顿", "fps", "perf", "performance", "metrics", "build", "compile", "编译", "构建", "日志", "log", "logs") -> CATEGORY_RUNTIME
+            in setOf(
+                "runtime", "system", "系统", "状态", "运行态", "视口", "截图", "status", "性能", "掉帧", "卡顿", "fps", "perf", "performance", "metrics", "build", "compile", "编译", "构建", "日志", "log", "logs",
+                "browser", "cdp", "浏览器", "内置浏览器"
+            ) -> CATEGORY_RUNTIME
             in setOf("interaction", "问询", "交互", "通知", "dialog", "choice", "confirm") -> CATEGORY_INTERACTION
             else -> lower
         }
@@ -82,7 +85,11 @@ object ToolCategoryDictionary {
                 "invoke_ai_text", "compose_page_screenshot", "capture_ui_snapshot",
                 "get_ui_roadmap", "get_semantic_tree",
                 "set_project_generating_status",
-                "build_game_project", "get_game_runtime_logs"
+                "build_game_project", "get_game_runtime_logs",
+                "browser_status", "browser_navigate", "browser_eval_js", "browser_send_cdp",
+                "browser_snapshot", "browser_interact", "browser_screenshot", "browser_get_console",
+                "browser_get_network", "browser_storage", "browser_performance", "browser_laya_inspect",
+                "browser_tab_control"
             ) -> CATEGORY_RUNTIME
             in setOf(
                 "ask_user_confirmation", "ask_user_choice", "ask_user_question",

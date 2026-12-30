@@ -29,16 +29,13 @@ import uiforge.composeapp.generated.resources.*
  * 2. 参数设置区：
  *    - 行 1（最大尺寸）：标签「最大尺寸」 + Chip 按钮组 (256px/512px/1024px/2048px/4096px/8192px) + Checkbox「超出后自动分页」
  *    - 行 2（尺寸选项）：标签「尺寸选项」 + Chip 切换组（不限制 / POT）
- *    - 行 3（其它选项）：标签「其它选项」 + Checkbox「裁剪图片边缘空白」/「正方形」/「允许旋转」
- *    - 行 4（切片间距）：标签「切片间距」 + Chip 按钮组 (0px/2px/4px)
+ *    - 行 3（其它选项）：标签「其它选项」 + Checkbox「裁剪图片边缘空白」/「正方形」/「允许旋转」/「Alpha 预乘」/「分离 Alpha 通道」
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AtlasExportConfigSection(
     atlasMaxSize: Int,
     onAtlasMaxSizeChange: (Int) -> Unit,
-    atlasPadding: Int,
-    onAtlasPaddingChange: (Int) -> Unit,
     atlasPowerOfTwo: Boolean,
     onAtlasPowerOfTwoChange: (Boolean) -> Unit,
     atlasAutoPage: Boolean,
@@ -49,6 +46,10 @@ fun AtlasExportConfigSection(
     onAtlasAllowRotationChange: (Boolean) -> Unit,
     atlasTrimTransparent: Boolean,
     onAtlasTrimTransparentChange: (Boolean) -> Unit,
+    atlasPremultipliedAlpha: Boolean,
+    onAtlasPremultipliedAlphaChange: (Boolean) -> Unit,
+    atlasExtractAlpha: Boolean,
+    onAtlasExtractAlphaChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
@@ -203,7 +204,7 @@ fun AtlasExportConfigSection(
             }
         }
 
-        // 行 3（其它选项）：标签「其它选项」 + Checkbox「裁剪图片边缘空白」/「正方形」/「允许旋转」
+        // 行 3（其它选项）：标签「其它选项」 + Checkbox「裁剪图片边缘空白」/「正方形」/「允许旋转」/「Alpha 预乘」/「分离 Alpha 通道」
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -270,49 +271,39 @@ fun AtlasExportConfigSection(
                         color = theme.onSurface
                     )
                 }
-            }
-        }
-
-        // 行 4（切片间距）：标签「切片间距」 + Chip 按钮组 (0px/2px/4px)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.medium)
-        ) {
-            Text(
-                text = stringResource(Res.string.export_atlas_padding_label),
-                style = typography.labelMedium,
-                color = theme.onSurfaceVariant,
-                modifier = Modifier.width(spacing.inspectorLabelWidth)
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(spacing.inspectorControlGap),
-                verticalArrangement = Arrangement.spacedBy(spacing.inspectorControlGap)
-            ) {
-                listOf(0, 2, 4).forEach { padOption ->
-                    val selected = atlasPadding == padOption
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = spacing.inspectorChipHeight)
-                            .clip(chipShape)
-                            .background(if (selected) theme.selectedBackground else theme.surfaceVariant.copy(alpha = 0.4f))
-                            .border(
-                                width = 1.dp,
-                                color = if (selected) theme.selectedBorder else theme.outlineVariant.copy(alpha = 0.3f),
-                                shape = chipShape
-                            )
-                            .clickable { onAtlasPaddingChange(padOption) }
-                            .padding(horizontal = spacing.small, vertical = spacing.extraSmall),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "${padOption}px",
-                            style = typography.labelSmall.copy(
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                            ),
-                            color = if (selected) theme.onSurface else theme.onSurfaceVariant
-                        )
-                    }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+                    modifier = Modifier
+                        .clickable { onAtlasPremultipliedAlphaChange(!atlasPremultipliedAlpha) }
+                        .padding(vertical = spacing.extraSmall)
+                ) {
+                    Checkbox(
+                        checked = atlasPremultipliedAlpha,
+                        onCheckedChange = { onAtlasPremultipliedAlphaChange(it) }
+                    )
+                    Text(
+                        text = stringResource(Res.string.export_atlas_premul_alpha_label),
+                        style = typography.bodySmall,
+                        color = theme.onSurface
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+                    modifier = Modifier
+                        .clickable { onAtlasExtractAlphaChange(!atlasExtractAlpha) }
+                        .padding(vertical = spacing.extraSmall)
+                ) {
+                    Checkbox(
+                        checked = atlasExtractAlpha,
+                        onCheckedChange = { onAtlasExtractAlphaChange(it) }
+                    )
+                    Text(
+                        text = stringResource(Res.string.export_atlas_extract_alpha_label),
+                        style = typography.bodySmall,
+                        color = theme.onSurface
+                    )
                 }
             }
         }

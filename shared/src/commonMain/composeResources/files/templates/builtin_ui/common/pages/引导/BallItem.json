@@ -28,7 +28,22 @@
           "1": "ui://gbpkjnxnkof88u"
         },
         "default": "ui://gbpkjnxnkof88t"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "controllers": [

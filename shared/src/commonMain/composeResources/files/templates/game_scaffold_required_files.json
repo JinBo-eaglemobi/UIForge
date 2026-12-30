@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "requiredFiles": [
+    { "template": "package.json.tpl", "effect": "INSTALL_DEPS" },
+    { "template": "pnpm-workspace.yaml.tpl", "effect": "INSTALL_DEPS" },
+    { "template": "tsconfig.json.tpl", "effect": "COMPILE_SOURCE" },
+    { "template": "copyFiles.js.tpl", "effect": "COPY_FILES" },
+    { "template": "game/build.js.tpl", "effect": "COMPILE_SOURCE" },
+    { "template": "game/src/main/tsconfig.json.tpl", "effect": "COMPILE_SOURCE" },
+    { "template": "game/src/game_entry/tsconfig.json.tpl", "effect": "COMPILE_SOURCE" },
+    { "template": "game/libs/common.d.ts", "effect": "COMPILE_SOURCE" },
+    { "template": "game/libs/windowGameConfig.d.ts", "effect": "COMPILE_SOURCE" },
+    { "template": "build/index.html.tpl", "effect": "NONE" },
+    { "template": "build/index.js.tpl", "effect": "NONE" },
+    { "template": "build/loadingPage.js.tpl", "effect": "NONE" },
+    { "template": "build/config.js.tpl", "effect": "NONE" },
+    { "template": "build/common.min.js", "effect": "NONE" },
+    { "template": "build/assets/configs/dataConfig_ke.js.tpl", "effect": "NONE" },
+    { "template": "build/assets/configs/gameConfig.js.tpl", "effect": "NONE" },
+    { "template": "build/assets/configs/gameRes.js.tpl", "effect": "NONE" },
+    { "template": "build/assets/configs/serverState.json.tpl", "effect": "NONE" }
+  ]
+}

@@ -150,7 +150,7 @@
   - **统一图集打包导出与单图纹理集策略 (`AtlasPackerService` & `AssetAtlasExportMode`)**：
     - **默认统一按图集导出**：彻底删除全局 `packAtlas` 开关，图集打包作为系统默认唯一标准流水线自动执行；
     - 基于 `commonMain` 纯 Kotlin 零依赖 `MaxRectsBinPacker` 算法与项目内置 `org.jetbrains.skia` 离屏合成引擎（`AtlasPackerService`），将切片素材自动合成为透明 PNG 图集并内嵌图集坐标；**图集分页命名统一为 1-based**：纹理集 `0` 分页依次输出为 `atlas_0_1.png`、`atlas_0_2.png`、`atlas_0_3.png`、`atlas_0_4.png`；单图单独导出模式输出为 `atlas_<8位crc>.<ext>`；
-    - **尺寸与边界选项**：在「项目配置」弹窗的纹理集设置区块（`AtlasExportConfigSection`）中支持微调：最大尺寸 Chip 按钮组支持 `256 / 512 / 1024 / 2048 / 4096 / 8192 px`（默认 `2048 px`），尺寸选项为紧凑 2 项 Chip 切换「不限制 (NPOT)」/「2 的幂次方 (POT)」，保留「超出后自动分页」「正方形」「允许旋转」「裁剪图片边缘空白」与切片间距（`0 / 2 / 4 px`）；
+    - **尺寸与边界选项**：在「项目配置」弹窗的纹理集设置区块（`AtlasExportConfigSection`）中支持微调：最大尺寸 Chip 按钮组支持 `256 / 512 / 1024 / 2048 / 4096 / 8192 px`（默认 `2048 px`），尺寸选项为紧凑 2 项 Chip 切换「不限制 (NPOT)」/「2 的幂次方 (POT)」，保留「超出后自动分页」「正方形」「允许旋转」「裁剪图片边缘空白」；移除「切片间距」UI 配置，底层默认统一启用 `1px` 边缘像素复制外扩（对齐 FairyGUI `Extend.COPY`，支持旋转与非旋转分支，彻底消除线性采样黑边/黑线）；新增可选「Alpha 预乘」（默认关闭，Straight Alpha）与「分离 Alpha 通道 (`!a.png`)」（默认关闭，输出主图 RGB 不透明 + `!a.png` 灰度透明通道图）；
     - **坐标描述输出契约**：不再单独导出 `atlas.json` / `atlas.atlas` 或每页独立描述文件；对齐 `UIFactory_AI_UI_Creation_Guide.md` §8.1 唯一格式，以 `Record<string, Record<string, IAtlasFrame>>` 直接内嵌至导出合包根节点的 `atlas` 字段（再按 `PLAIN_JSON` / `BINARY` 输出 `.json` / `.bin`）。未裁切帧省略 `spriteSourceSize` 与 `sourceSize`，未旋转帧省略 `rotated`；导出后自动清理散图残留并同步写入 `res.js` 及 `UIExportManifest.atlasFiles`；
     - **单图高级纹理集策略配置与管理**：对于素材库中的单张图片，可在图像高级编辑器（`UIStudioImageEditorDialog`）的「纹理集」下拉中精准配置导出策略：
       - `默认`：默认策略，打入工程默认图集；
@@ -215,7 +215,7 @@
 2. **【单一终端编译校验红线】**：凡涉及命令行编译验证，一律且仅指定单一终端模块编译任务（如 `:desktopApp:compileKotlin`），严禁并列上游 `:shared` 任务；
 3. **【空路径阻断拦截】**：未指定 `rootDir` 或 `outputDir` 时，系统在弹窗层严格阻断并弹出 Toast 警示，杜绝将文件写到非法未定义路径；
 4. **【游戏工程私有缓存隔离红线】**：游戏项目的源码、依赖库与运行编译产物必须保存在用户显式指定的外部独立物理目录中，**绝对严禁**存放在程序自身私有缓存目录（如 `~/.uiforge/templates/...`）下；
-5. **【专属配置文件单一事实源红线 (forge-game.json)】**：未包含有效专属识别配置文件 `forge-game.json` 的目录，系统坚决不认定为有效游戏工程；运行预览时若项目已激活，自动判定界面资源时效性（无未保存变动且导出产物新于项目最后修改时间时跳过导出）与源码库变更状态（有变更则编译运行 JS 库后打开，无变更直接打开）；未激活则强制弹出向导弹窗完成环境就绪、脚手架写入与完整构建流水线校验；
+5. **【专属配置文件单一事实源红线 (forge-game.json) 与外部必须文件配置表】**：未包含有效专属识别配置文件 `forge-game.json` 的目录，系统坚决不认定为有效游戏工程；运行预览时若项目已激活，自动判定界面资源时效性（无未保存变动且导出产物新于项目最后修改时间时跳过导出）与源码库变更状态（有变更则编译运行 JS 库后打开，无变更直接打开）；未激活则强制弹出向导弹窗完成环境就绪、脚手架写入与完整构建流水线校验。同时，项目运行必须文件清单外部化配置于 `shared/src/commonMain/composeResources/files/templates/game_scaffold_required_files.json`（与 `game_scaffold/` 同级以避免被误拷贝，零硬编码），每次执行导出（`GameUiExportService.exportPageToGameProject`）、编译或预览（`GameScaffoldService.compileGameSourceIfNeeded`）时自动调用 `GameScaffoldService.ensureRequiredProjectFiles` 实时读取配置表并检查文件是否齐全：仅对缺失项从内部模板复制/渲染补齐（严禁覆写已有用户文件），并按 `effect`（`INSTALL_DEPS` / `COPY_FILES` / `COMPILE_SOURCE` / `NONE`）联动执行 `pnpm install`、`node copyFiles.js` 与源码编译；
 6. **【纯代码组件按 Type 严格分发与按钮点击变暗特效红线】**：导出配置时**必须 100% 严格依据图元强类型 `block.type`（`UIBlockType`）决定导出组件类型，禁止依据图元名称猜测**；凡 `UIBlockType.BUTTON` 导出为 `type: "button"` 时默认注入点击变暗特效（`downEffect: 1, downEffectValue: 0.8`）；
 7. **【真实鼠标自动化安全红线】**：凡在测试游戏工作台手势、Web 视口交互时涉及到真实接管物理鼠标设备（如 OS 真实光标移动、Win32 消息级点击）的操作，**必须先弹起置顶弹窗并触发 3 秒安全倒计时**，结束后方可执行；并在测试完毕后即时告知且在 3 秒后平滑自动关闭弹窗，坚决杜绝静默夺取物理鼠标控制权破坏用户工作流。
 8. **【统一布局校验器、AI 零容忍拦截与通知栏公告】**：

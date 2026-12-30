@@ -112,7 +112,22 @@
       "targetPageId": "gameCommon/奖金池/BounsBtn",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ButtonProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
   "extensionType": "LABEL"

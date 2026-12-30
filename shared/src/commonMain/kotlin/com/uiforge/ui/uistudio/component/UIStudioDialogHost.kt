@@ -312,6 +312,7 @@ fun UIStudioDialogHost(
             url = embeddedPreviewUrl,
             presentation = EmbeddedPreviewPresentation.WINDOW,
             title = state.embeddedPreviewTitle.ifBlank { "UIForge" },
+            reloadSeq = state.embeddedPreviewReloadSeq,
             onDismiss = { viewModel.gameExport.dismissEmbeddedPreview() },
             onOpenExternal = { com.uiforge.getPlatform().openInBrowser(embeddedPreviewUrl) }
         )

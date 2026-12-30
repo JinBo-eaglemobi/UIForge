@@ -26,7 +26,22 @@
           "bottom": 31
         },
         "scaleMode": "NINE_PATCH"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "title",
@@ -62,7 +77,31 @@
         "pages": [
           "1"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "n8",
+          "rules": [
+            {
+              "type": "RIGHT_EXT_LEFT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n8",
@@ -81,7 +120,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "RIGHT_RIGHT",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n9",
@@ -117,7 +171,22 @@
         "pages": [
           "0"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n10",
@@ -153,8 +222,42 @@
         "pages": [
           "0"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "BUTTON"
+  "extensionType": "BUTTON",
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "1,up",
+        "2,down",
+        "3,disabled"
+      ],
+      "selectedIndex": 0
+    },
+    {
+      "name": "c1",
+      "pages": [
+        "0,没有使用优惠券",
+        "1,使用优惠券"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

@@ -806,6 +806,8 @@
     <string name="export_atlas_other_options_label">其它选项</string>
     <string name="export_atlas_trim_blank_label">裁剪图片边缘空白</string>
     <string name="export_atlas_padding_label">切片间距</string>
+    <string name="export_atlas_premul_alpha_label">Alpha 预乘</string>
+    <string name="export_atlas_extract_alpha_label">分离 Alpha 通道 (!a.png)</string>
     <string name="export_atlas_npot_label">启用 NPOT</string>
     <string name="export_atlas_npot_desc">开启后使用非 2 的幂次方紧凑尺寸以节省显存；关闭则向上对齐至 2 的幂次方 (POT)</string>
     <string name="export_atlas_meta_format_label">描述格式</string>
@@ -1905,11 +1907,7 @@
     <string name="preview_browser_mode_external_desc">使用系统默认浏览器打开预览</string>
     <string name="preview_browser_mode_embedded">内置浏览器</string>
     <string name="preview_browser_mode_embedded_desc">使用程序内置 Chromium 渲染预览</string>
-    <string name="preview_browser_presentation_label">内置打开形态</string>
-    <string name="preview_browser_presentation_window">独立窗口</string>
-    <string name="preview_browser_presentation_window_desc">打开独立桌面子窗口，不遮挡画布</string>
-    <string name="preview_browser_presentation_page">内置标签页</string>
-    <string name="preview_browser_presentation_page_desc">在工作台中间标签页中作为页面展示</string>
+    <string name="preview_browser_presentation_window_desc">内置浏览器统一在独立桌面窗口中打开，不遮挡画布</string>
     <string name="preview_browser_kernel_ready">内置浏览器内核已就绪，可直接内置打开</string>
     <string name="preview_browser_kernel_missing">内核尚未下载；选择内置浏览器后首次预览将自动后台下载，当次暂用外部浏览器打开</string>
     <string name="settings_category_browser">内置浏览器</string>

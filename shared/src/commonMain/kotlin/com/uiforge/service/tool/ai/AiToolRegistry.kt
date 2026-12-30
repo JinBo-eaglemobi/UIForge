@@ -2,11 +2,14 @@ package com.uiforge.service.tool.ai
 
 import kotlinx.serialization.json.*
 import com.uiforge.service.ai.GeminiToolConfig
+import com.uiforge.service.game.createEmbeddedBrowserControlBridge
+import com.uiforge.service.game.createEmbeddedPreviewBridge
 import com.uiforge.service.tool.ToolDefinition
 import com.uiforge.service.tool.ToolExposurePolicy
 import com.uiforge.service.tool.ToolGatePolicyEvaluator
 import com.uiforge.service.tool.ToolHub
 import com.uiforge.service.tool.ai.exclusive.*
+import com.uiforge.service.tool.browser.buildBrowserMcpTools
 import com.uiforge.service.tool.shared.*
 
 /**
@@ -107,9 +110,21 @@ object AiToolRegistry {
             DiagnoseViewDataTool()
         ).filter { it.name !in ToolExposurePolicy.EXCLUDED_AI_TOOL_NAMES }
 
+        // 当内置浏览器环境未下载安装（isKernelReady() == false）时，不向内置 AI 注册和提供任何 browser_* 工具
+        val browserTools = if (
+            createEmbeddedBrowserControlBridge().isPlatformSupported() &&
+            createEmbeddedPreviewBridge().isKernelReady()
+        ) {
+            buildBrowserMcpTools().filter { it.name !in ToolExposurePolicy.EXCLUDED_AI_TOOL_NAMES }
+        } else {
+            emptyList()
+        }
+
         val builtinNames = builtinAiTools.map { it.name }.toSet()
         val uniqueSharedTools = sharedTools.filter { it.name !in builtinNames }
-        return builtinAiTools + uniqueSharedTools
+        val existingNames = builtinNames + uniqueSharedTools.map { it.name }.toSet()
+        val uniqueBrowserTools = browserTools.filter { it.name !in existingNames }
+        return builtinAiTools + uniqueSharedTools + uniqueBrowserTools
     }
 
     /**

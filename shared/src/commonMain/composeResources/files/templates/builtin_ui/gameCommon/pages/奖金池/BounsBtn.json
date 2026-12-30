@@ -20,7 +20,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "title",
@@ -50,8 +65,33 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "BUTTON"
+  "extensionType": "BUTTON",
+  "controllers": [
+    {
+      "name": "button",
+      "pages": [
+        "0,up",
+        "1,down"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

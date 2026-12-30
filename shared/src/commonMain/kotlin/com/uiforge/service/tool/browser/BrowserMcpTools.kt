@@ -463,19 +463,20 @@ class BrowserLayaInspectTool(private val bridge: EmbeddedBrowserControlBridge) :
 class BrowserTabControlTool(private val bridge: EmbeddedBrowserControlBridge) : ToolDefinition {
     override val name: String = "browser_tab_control"
     override val description: String =
-        "Manage tabs and targets in the embedded browser (list, status, new, close, activate)."
+        "Manage tabs and targets in the embedded browser (list, status, new, close, activate, open_preview)."
     override val inputSchema: JsonObject = buildJsonObject {
         put("type", "object")
         put("properties", buildJsonObject {
             put("action", buildJsonObject {
                 put("type", "string")
-                put("description", "Tab action: list, status, new, close, activate")
+                put("description", "Tab action: list, status, new, close, activate, open_preview (open standalone embedded preview window on demand without changing user EXTERNAL/EMBEDDED preference)")
                 put("enum", buildJsonArray {
                     add(JsonPrimitive("list"))
                     add(JsonPrimitive("status"))
                     add(JsonPrimitive("new"))
                     add(JsonPrimitive("close"))
                     add(JsonPrimitive("activate"))
+                    add(JsonPrimitive("open_preview"))
                 })
             })
             put("url", buildJsonObject {

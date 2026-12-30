@@ -14,10 +14,6 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
-import org.jetbrains.skia.Paint
-import org.jetbrains.skia.Rect
-import org.jetbrains.skia.SamplingMode
-import org.jetbrains.skia.Surface
 import org.jetbrains.skia.impl.use
 
 /**
@@ -45,6 +41,9 @@ object AtlasPackerService {
      * @param metadataFormat 图集描述文件格式（JSON 或 libGDX/Spine `.atlas`）
      * @param singleMetadata 是否所有图集图片共用单个坐标配置文件（默认 true）
      * @param baseName 输出图集文件名前缀（默认 `"atlas"`）
+     * @param extrude 边缘像素复制宽度（默认 1，对齐 FairyGUI Extend.COPY 防止线性过滤黑边）
+     * @param premultipliedAlpha 是否执行 Alpha 预乘处理（默认 false，使用 Straight / 非预乘 Alpha）
+     * @param extractAlpha 是否分离 Alpha 通道并导出独立的 !a.png 灰度图（默认 false）
      * @return 完整打包结果（含图集图片页及可选共用坐标配置文件）
      */
     fun packBundle(
@@ -58,13 +57,18 @@ object AtlasPackerService {
         trimTransparent: Boolean = true,
         metadataFormat: AtlasMetadataFormat = AtlasMetadataFormat.JSON,
         singleMetadata: Boolean = true,
-        baseName: String = "atlas"
+        baseName: String = "atlas",
+        extrude: Int = 1,
+        premultipliedAlpha: Boolean = false,
+        extractAlpha: Boolean = false
     ): AtlasPackResult {
         if (inputs.isEmpty()) {
             AppLogger.d(TAG, "[图集打包] 输入切片为空，返回空结果")
             return AtlasPackResult(emptyList())
         }
-        AppLogger.i(TAG, "[图集打包] 开始图集打包: inputCount=${inputs.size}, maxSize=$maxSize, padding=$padding, singleMetadata=$singleMetadata, format=${metadataFormat.name}")
+        val safeExtrude = extrude.coerceAtLeast(0)
+        val alphaType = if (premultipliedAlpha) ColorAlphaType.PREMUL else ColorAlphaType.UNPREMUL
+        AppLogger.i(TAG, "[图集打包] 开始图集打包: inputCount=${inputs.size}, maxSize=$maxSize, padding=$padding, extrude=$safeExtrude, premul=$premultipliedAlpha, extractAlpha=$extractAlpha, singleMetadata=$singleMetadata, format=${metadataFormat.name}")
 
         // 1. 使用 Skia 解码所有有效切片并记录尺寸（可选透明裁剪）
         val decodedMap = LinkedHashMap<String, Image>(inputs.size)
@@ -115,9 +119,21 @@ object AtlasPackerService {
                 return AtlasPackResult(emptyList())
             }
 
-            // 2. 执行 MaxRects 多页矩形装箱
-            val pageLayouts = MaxRectsBinPacker.pack(
-                items = sizeItems,
+            // 2. 构建外扩装箱尺寸并执行 MaxRects 多页矩形装箱
+            val sizeItemsMap = sizeItems.associateBy { it.name }
+            val packedSizeItems = if (safeExtrude > 0) {
+                sizeItems.map { item ->
+                    item.copy(
+                        width = item.width + safeExtrude * 2,
+                        height = item.height + safeExtrude * 2
+                    )
+                }
+            } else {
+                sizeItems
+            }
+
+            val rawPageLayouts = MaxRectsBinPacker.pack(
+                items = packedSizeItems,
                 maxWidth = maxSize,
                 maxHeight = maxSize,
                 padding = padding,
@@ -127,26 +143,54 @@ object AtlasPackerService {
                 allowRotation = allowRotation
             )
 
+            // 装箱后还原内部切片坐标（偏移 +safeExtrude，尺寸恢复原始 trimmed 宽高）
+            val pageLayouts = rawPageLayouts.map { rawLayout ->
+                val remappedFrames = rawLayout.frames.map { frame ->
+                    val origItem = sizeItemsMap[frame.name]
+                        ?: error("切片未找到对应尺寸条目: ${frame.name}")
+                    frame.copy(
+                        x = frame.x + safeExtrude,
+                        y = frame.y + safeExtrude,
+                        width = origItem.width,
+                        height = origItem.height,
+                        rotated = frame.rotated,
+                        trimmed = origItem.trimmed,
+                        offsetX = origItem.offsetX,
+                        offsetY = origItem.offsetY,
+                        origWidth = origItem.origWidth,
+                        origHeight = origItem.origHeight
+                    )
+                }
+                AtlasPageLayout(
+                    width = rawLayout.width,
+                    height = rawLayout.height,
+                    frames = remappedFrames
+                )
+            }
+
             val metaExt = when (metadataFormat) {
                 AtlasMetadataFormat.JSON -> "json"
                 AtlasMetadataFormat.LIBGDX_ATLAS -> "atlas"
             }
 
-            // 3. 逐页使用 Skia Surface 离屏合成并编码为 PNG
+            // 3. 逐页离屏合成并编码为 PNG（像素级搬运 + 边缘复制 + 可选 Alpha 分离）
             val packResult = if (singleMetadata) {
                 val sharedMetaFileName = "$baseName.$metaExt"
                 val pages = pageLayouts.mapIndexed { index, layout ->
                     val imageFileName = "${baseName}_${index + 1}.png"
-                    val pngBytes = renderAtlasPng(layout, decodedMap)
+                    val rendered = renderAtlasImages(layout, decodedMap, safeExtrude, alphaType, extractAlpha)
+                    val alphaImageFileName = if (extractAlpha) "${baseName}_${index + 1}!a.png" else null
                     AtlasPageResult(
                         pageIndex = index,
                         imageFileName = imageFileName,
                         metaFileName = sharedMetaFileName,
                         width = layout.width,
                         height = layout.height,
-                        pngBytes = pngBytes,
+                        pngBytes = rendered.mainPng,
                         metaContent = "",
-                        frames = layout.frames
+                        frames = layout.frames,
+                        alphaImageFileName = alphaImageFileName,
+                        alphaPngBytes = rendered.alphaPng
                     )
                 }
                 val sharedMetaContent = when (metadataFormat) {
@@ -164,7 +208,8 @@ object AtlasPackerService {
                 val pages = pageLayouts.mapIndexed { index, layout ->
                     val imageFileName = "${baseName}_${index + 1}.png"
                     val metaFileName = "${baseName}_${index + 1}.$metaExt"
-                    val pngBytes = renderAtlasPng(layout, decodedMap)
+                    val rendered = renderAtlasImages(layout, decodedMap, safeExtrude, alphaType, extractAlpha)
+                    val alphaImageFileName = if (extractAlpha) "${baseName}_${index + 1}!a.png" else null
                     val metaContent = when (metadataFormat) {
                         AtlasMetadataFormat.JSON -> buildTexturePackerJson(imageFileName, layout)
                         AtlasMetadataFormat.LIBGDX_ATLAS -> buildLibGdxAtlasText(imageFileName, layout)
@@ -175,9 +220,11 @@ object AtlasPackerService {
                         metaFileName = metaFileName,
                         width = layout.width,
                         height = layout.height,
-                        pngBytes = pngBytes,
+                        pngBytes = rendered.mainPng,
                         metaContent = metaContent,
-                        frames = layout.frames
+                        frames = layout.frames,
+                        alphaImageFileName = alphaImageFileName,
+                        alphaPngBytes = rendered.alphaPng
                     )
                 }
                 AtlasPackResult(pages = pages)
@@ -203,7 +250,10 @@ object AtlasPackerService {
         allowRotation: Boolean = false,
         trimTransparent: Boolean = true,
         metadataFormat: AtlasMetadataFormat = AtlasMetadataFormat.JSON,
-        baseName: String = "atlas"
+        baseName: String = "atlas",
+        extrude: Int = 1,
+        premultipliedAlpha: Boolean = false,
+        extractAlpha: Boolean = false
     ): List<AtlasPageResult> {
         AppLogger.d(TAG, "[单页图集打包] 触发单页图集打包: inputCount=${inputs.size}, maxSize=$maxSize")
         val result = packBundle(
@@ -217,7 +267,10 @@ object AtlasPackerService {
             trimTransparent = trimTransparent,
             metadataFormat = metadataFormat,
             singleMetadata = false,
-            baseName = baseName
+            baseName = baseName,
+            extrude = extrude,
+            premultipliedAlpha = premultipliedAlpha,
+            extractAlpha = extractAlpha
         ).pages
         AppLogger.d(TAG, "[单页图集打包] 单页图集打包完成: pageCount=${result.size}")
         return result
@@ -293,57 +346,173 @@ object AtlasPackerService {
         }
     }
 
+    private data class RenderedAtlasImages(
+        val mainPng: ByteArray,
+        val alphaPng: ByteArray?
+    )
+
+    private fun readImagePixels(image: Image, alphaType: ColorAlphaType): ByteArray? {
+        val w = image.width
+        val h = image.height
+        if (w <= 0 || h <= 0) return null
+        val info = ImageInfo(w, h, ColorType.RGBA_8888, alphaType)
+        val bitmap = Bitmap().apply { allocPixels(info) }
+        return try {
+            val success = image.readPixels(bitmap, 0, 0)
+            if (success) {
+                bitmap.readPixels(info, w * 4, 0, 0)
+            } else {
+                null
+            }
+        } finally {
+            bitmap.close()
+        }
+    }
+
+    private fun encodePng(bytes: ByteArray, width: Int, height: Int, alphaType: ColorAlphaType): ByteArray {
+        val info = ImageInfo(width, height, ColorType.RGBA_8888, alphaType)
+        return Image.makeRaster(info, bytes, width * 4).use { img ->
+            val data = img.encodeToData(EncodedImageFormat.PNG)
+                ?: error("Skia 编码图集 PNG 失败")
+            data.use { it.bytes }
+        }
+    }
+
     /**
-     * 使用 Skia 光栅化离屏画布将所有已分配坐标的切片合成为透明底 PNG 字节流。
+     * 使用像素级合成方式将切片绘制到 RGBA_8888 缓冲区，支持 1px 边缘复制与 Alpha 通道分离。
      */
-    private fun renderAtlasPng(layout: AtlasPageLayout, images: Map<String, Image>): ByteArray {
-        val surface = Surface.makeRasterN32Premul(layout.width, layout.height)
-        try {
-            val canvas = surface.canvas
-            canvas.clear(0) // 完全透明底色
-            Paint().use { paint ->
-                paint.isAntiAlias = false
-                for (frame in layout.frames) {
-                    val srcImage = images[frame.name] ?: continue
-                    val srcRect = Rect.makeXYWH(
-                        frame.offsetX.toFloat(),
-                        frame.offsetY.toFloat(),
-                        frame.width.toFloat(),
-                        frame.height.toFloat()
-                    )
-                    if (!frame.rotated) {
-                        val dstRect = Rect.makeXYWH(
-                            frame.x.toFloat(),
-                            frame.y.toFloat(),
-                            frame.width.toFloat(),
-                            frame.height.toFloat()
-                        )
-                        canvas.drawImageRect(srcImage, srcRect, dstRect, SamplingMode.DEFAULT, paint, true)
-                    } else {
-                        canvas.save()
-                        canvas.translate((frame.x + frame.height).toFloat(), frame.y.toFloat())
-                        canvas.rotate(90f)
-                        canvas.drawImageRect(
-                            srcImage,
-                            srcRect,
-                            Rect.makeWH(frame.width.toFloat(), frame.height.toFloat()),
-                            SamplingMode.DEFAULT,
-                            paint,
-                            true
-                        )
-                        canvas.restore()
+    private fun renderAtlasImages(
+        layout: AtlasPageLayout,
+        images: Map<String, Image>,
+        safeExtrude: Int,
+        alphaType: ColorAlphaType,
+        extractAlpha: Boolean
+    ): RenderedAtlasImages {
+        val totalPixels = layout.width * layout.height
+        val dstBytes = ByteArray(totalPixels * 4)
+
+        for (frame in layout.frames) {
+            val srcImage = images[frame.name] ?: continue
+            val srcPixels = readImagePixels(srcImage, alphaType) ?: continue
+            val srcW = srcImage.width
+            val srcH = srcImage.height
+
+            val dstW: Int
+            val dstH: Int
+
+            if (!frame.rotated) {
+                dstW = frame.width
+                dstH = frame.height
+                for (sy in 0 until frame.height) {
+                    val srcY = frame.offsetY + sy
+                    if (srcY !in 0 until srcH) continue
+                    val dstY = frame.y + sy
+                    if (dstY !in 0 until layout.height) continue
+
+                    val srcRowOffset = srcY * srcW * 4
+                    val dstRowOffset = dstY * layout.width * 4
+
+                    for (sx in 0 until frame.width) {
+                        val srcX = frame.offsetX + sx
+                        if (srcX !in 0 until srcW) continue
+                        val dstX = frame.x + sx
+                        if (dstX !in 0 until layout.width) continue
+
+                        val sIdx = srcRowOffset + srcX * 4
+                        val dIdx = dstRowOffset + dstX * 4
+                        dstBytes[dIdx] = srcPixels[sIdx]
+                        dstBytes[dIdx + 1] = srcPixels[sIdx + 1]
+                        dstBytes[dIdx + 2] = srcPixels[sIdx + 2]
+                        dstBytes[dIdx + 3] = srcPixels[sIdx + 3]
+                    }
+                }
+            } else {
+                // Rotated 90° clockwise: dstX = frame.x + (frame.height - 1 - sy), dstY = frame.y + sx
+                dstW = frame.height
+                dstH = frame.width
+                for (sy in 0 until frame.height) {
+                    val srcY = frame.offsetY + sy
+                    if (srcY !in 0 until srcH) continue
+                    val dstX = frame.x + (frame.height - 1 - sy)
+                    if (dstX !in 0 until layout.width) continue
+
+                    val srcRowOffset = srcY * srcW * 4
+
+                    for (sx in 0 until frame.width) {
+                        val srcX = frame.offsetX + sx
+                        if (srcX !in 0 until srcW) continue
+                        val dstY = frame.y + sx
+                        if (dstY !in 0 until layout.height) continue
+
+                        val sIdx = srcRowOffset + srcX * 4
+                        val dIdx = (dstY * layout.width + dstX) * 4
+                        dstBytes[dIdx] = srcPixels[sIdx]
+                        dstBytes[dIdx + 1] = srcPixels[sIdx + 1]
+                        dstBytes[dIdx + 2] = srcPixels[sIdx + 2]
+                        dstBytes[dIdx + 3] = srcPixels[sIdx + 3]
                     }
                 }
             }
-            surface.makeImageSnapshot().use { snapshot ->
-                val data = snapshot.encodeToData(EncodedImageFormat.PNG)
-                    ?: error("Skia 编码图集 PNG 失败")
-                data.use { encoded ->
-                    return encoded.bytes
+
+            // FairyGUI 对齐的 Extend.COPY 边缘外扩
+            if (safeExtrude > 0 && dstW > 0 && dstH > 0) {
+                fun copyPixel(sX: Int, sY: Int, dX: Int, dY: Int) {
+                    if (sX !in 0 until layout.width || sY !in 0 until layout.height) return
+                    if (dX !in 0 until layout.width || dY !in 0 until layout.height) return
+                    val sIdx = (sY * layout.width + sX) * 4
+                    val dIdx = (dY * layout.width + dX) * 4
+                    dstBytes[dIdx] = dstBytes[sIdx]
+                    dstBytes[dIdx + 1] = dstBytes[sIdx + 1]
+                    dstBytes[dIdx + 2] = dstBytes[sIdx + 2]
+                    dstBytes[dIdx + 3] = dstBytes[sIdx + 3]
+                }
+
+                // 上下外扩边缘
+                for (step in 1..safeExtrude) {
+                    for (x in frame.x until frame.x + dstW) {
+                        copyPixel(x, frame.y, x, frame.y - step)
+                        copyPixel(x, frame.y + dstH - 1, x, frame.y + dstH - 1 + step)
+                    }
+                }
+
+                // 左右外扩边缘
+                for (step in 1..safeExtrude) {
+                    for (y in frame.y until frame.y + dstH) {
+                        copyPixel(frame.x, y, frame.x - step, y)
+                        copyPixel(frame.x + dstW - 1, y, frame.x + dstW - 1 + step, y)
+                    }
+                }
+
+                // 四个外扩角（safeExtrude × safeExtrude）
+                for (dx in 1..safeExtrude) {
+                    for (dy in 1..safeExtrude) {
+                        copyPixel(frame.x, frame.y, frame.x - dx, frame.y - dy)
+                        copyPixel(frame.x + dstW - 1, frame.y, frame.x + dstW - 1 + dx, frame.y - dy)
+                        copyPixel(frame.x, frame.y + dstH - 1, frame.x - dx, frame.y + dstH - 1 + dy)
+                        copyPixel(frame.x + dstW - 1, frame.y + dstH - 1, frame.x + dstW - 1 + dx, frame.y + dstH - 1 + dy)
+                    }
                 }
             }
-        } finally {
-            surface.close()
+        }
+
+        return if (extractAlpha) {
+            val alphaBytes = ByteArray(totalPixels * 4)
+            val mainBytes = dstBytes.copyOf()
+            for (i in 0 until totalPixels) {
+                val idx = i * 4
+                val a = dstBytes[idx + 3]
+                alphaBytes[idx] = a
+                alphaBytes[idx + 1] = a
+                alphaBytes[idx + 2] = a
+                alphaBytes[idx + 3] = 0xFF.toByte()
+                mainBytes[idx + 3] = 0xFF.toByte()
+            }
+            val mainPng = encodePng(mainBytes, layout.width, layout.height, alphaType)
+            val alphaPng = encodePng(alphaBytes, layout.width, layout.height, ColorAlphaType.UNPREMUL)
+            RenderedAtlasImages(mainPng = mainPng, alphaPng = alphaPng)
+        } else {
+            val mainPng = encodePng(dstBytes, layout.width, layout.height, alphaType)
+            RenderedAtlasImages(mainPng = mainPng, alphaPng = null)
         }
     }
 

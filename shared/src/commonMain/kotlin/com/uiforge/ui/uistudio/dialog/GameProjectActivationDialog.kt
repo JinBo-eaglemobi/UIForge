@@ -104,7 +104,8 @@ fun GameProjectActivationDialog(
     val existingExportConfig = currentProject?.exportConfig ?: UIExportConfig()
     var selectedFormat by remember { mutableStateOf(existingExportConfig.format) }
     var atlasMaxSize by remember { mutableStateOf(existingExportConfig.atlasMaxSize.takeIf { it > 0 } ?: 2048) }
-    var atlasPadding by remember { mutableStateOf(existingExportConfig.atlasPadding) }
+    var atlasPremultipliedAlpha by remember { mutableStateOf(existingExportConfig.atlasPremultipliedAlpha) }
+    var atlasExtractAlpha by remember { mutableStateOf(existingExportConfig.atlasExtractAlpha) }
     var atlasPowerOfTwo by remember { mutableStateOf(existingExportConfig.atlasPowerOfTwo) }
     var atlasAutoPage by remember { mutableStateOf(existingExportConfig.atlasAutoPage) }
     var atlasForceSquare by remember { mutableStateOf(existingExportConfig.atlasForceSquare) }
@@ -380,8 +381,6 @@ fun GameProjectActivationDialog(
                     AtlasExportConfigSection(
                         atlasMaxSize = atlasMaxSize,
                         onAtlasMaxSizeChange = { atlasMaxSize = it },
-                        atlasPadding = atlasPadding,
-                        onAtlasPaddingChange = { atlasPadding = it },
                         atlasPowerOfTwo = atlasPowerOfTwo,
                         onAtlasPowerOfTwoChange = { atlasPowerOfTwo = it },
                         atlasAutoPage = atlasAutoPage,
@@ -391,7 +390,11 @@ fun GameProjectActivationDialog(
                         atlasAllowRotation = atlasAllowRotation,
                         onAtlasAllowRotationChange = { atlasAllowRotation = it },
                         atlasTrimTransparent = atlasTrimTransparent,
-                        onAtlasTrimTransparentChange = { atlasTrimTransparent = it }
+                        onAtlasTrimTransparentChange = { atlasTrimTransparent = it },
+                        atlasPremultipliedAlpha = atlasPremultipliedAlpha,
+                        onAtlasPremultipliedAlphaChange = { atlasPremultipliedAlpha = it },
+                        atlasExtractAlpha = atlasExtractAlpha,
+                        onAtlasExtractAlphaChange = { atlasExtractAlpha = it }
                     )
                 }
 
@@ -421,12 +424,13 @@ fun GameProjectActivationDialog(
             val updatedExportConfig = existingExportConfig.copy(
                 format = selectedFormat,
                 atlasMaxSize = atlasMaxSize,
-                atlasPadding = atlasPadding,
                 atlasPowerOfTwo = atlasPowerOfTwo,
                 atlasAutoPage = atlasAutoPage,
                 atlasForceSquare = atlasForceSquare,
                 atlasAllowRotation = atlasAllowRotation,
                 atlasTrimTransparent = atlasTrimTransparent,
+                atlasPremultipliedAlpha = atlasPremultipliedAlpha,
+                atlasExtractAlpha = atlasExtractAlpha,
                 atlasMetadataFormat = atlasMetadataFormat,
                 atlasSingleMetadata = atlasSingleMetadata,
                 mainPageId = mainPageId,

@@ -52,6 +52,7 @@ import com.uiforge.ui.theme.badgeBackground
  * @param onRecompress 可选的重新提炼回调
  * @param modifier 修饰符
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CompressedHistoryCard(
     compressedCount: Int,
@@ -127,18 +128,16 @@ fun CompressedHistoryCard(
         Column(
             modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small)
         ) {
-            // 顶栏操作与状态行 (通过 DisableSelection 阻断外层划选光标侵入)
+            // 顶栏操作与状态区（双行响应式：首行标题+操作，次行状态胶囊自动换行，杜绝窄面板挤压竖排）
             DisableSelection {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // 左侧摘要标题与状态胶囊
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(spacing.small),
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         if (isRunning) {
                             CircularProgressIndicator(
@@ -161,91 +160,112 @@ fun CompressedHistoryCard(
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
 
-                        if (isRunning) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                            ) {
-                                Text(
-                                    text = "压缩中",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = spacing.small, vertical = 2.dp)
+                        // 右侧操作区：重新提炼与展开/折叠
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
+                        ) {
+                            if (onRecompress != null && !isRunning) {
+                                AppIconButton(
+                                    onClick = onRecompress,
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "重新提炼",
+                                    tooltip = "重新提炼并更新设计记忆",
+                                    tier = AppIconButtonTier.COMPACT,
+                                    variant = AppIconButtonVariant.GHOST,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        } else if (modeLabel != null) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.badgeBackground
-                            ) {
-                                Text(
-                                    text = modeLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = spacing.small, vertical = 2.dp)
-                                )
-                            }
-                        }
 
-                        if (!isRunning && effectiveTokensSaved > 0L) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.badgeBackground
-                            ) {
-                                Text(
-                                    text = "节省 ~${effectiveTokensSaved} Tokens",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = spacing.small, vertical = 2.dp)
-                                )
-                            }
-                        }
-
-                        if (!isRunning && record?.clearedInteractionAnchor == true) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.badgeBackground
-                            ) {
-                                Text(
-                                    text = "已换锚",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = spacing.small, vertical = 2.dp)
-                                )
-                            }
+                            AppButton(
+                                onClick = { isExpanded = !isExpanded },
+                                text = if (isExpanded) "收起详情" else "展开详情",
+                                trailingIcon = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                tier = AppButtonTier.COMPACT,
+                                variant = AppButtonVariant.GHOST
+                            )
                         }
                     }
 
-                    // 右侧操作区：重新提炼与展开/折叠
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
-                    ) {
-                        if (onRecompress != null && !isRunning) {
-                            AppIconButton(
-                                onClick = onRecompress,
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "重新提炼",
-                                tooltip = "重新提炼并更新设计记忆",
-                                tier = AppIconButtonTier.COMPACT,
-                                variant = AppIconButtonVariant.GHOST,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                    val hasStatusChips = isRunning ||
+                        modeLabel != null ||
+                        (!isRunning && effectiveTokensSaved > 0L) ||
+                        (!isRunning && record?.clearedInteractionAnchor == true)
+                    if (hasStatusChips) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+                            verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+                            modifier = Modifier.padding(start = spacing.iconCompactSize + spacing.small)
+                        ) {
+                            if (isRunning) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                ) {
+                                    Text(
+                                        text = "压缩中",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = spacing.small, vertical = 2.dp)
+                                    )
+                                }
+                            } else if (modeLabel != null) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.badgeBackground
+                                ) {
+                                    Text(
+                                        text = modeLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = spacing.small, vertical = 2.dp)
+                                    )
+                                }
+                            }
 
-                        AppButton(
-                            onClick = { isExpanded = !isExpanded },
-                            text = if (isExpanded) "收起详情" else "展开详情",
-                            trailingIcon = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            tier = AppButtonTier.COMPACT,
-                            variant = AppButtonVariant.GHOST
-                        )
+                            if (!isRunning && effectiveTokensSaved > 0L) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.badgeBackground
+                                ) {
+                                    Text(
+                                        text = "节省 ~${effectiveTokensSaved} Tokens",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = spacing.small, vertical = 2.dp)
+                                    )
+                                }
+                            }
+
+                            if (!isRunning && record?.clearedInteractionAnchor == true) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.badgeBackground
+                                ) {
+                                    Text(
+                                        text = "已换锚",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = spacing.small, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -197,6 +197,11 @@ object GameUiExportService {
         if (!gameRootDir.exists() || !gameRootDir.isDirectory) {
             error("游戏项目根目录不存在: ${gameRootDir.absolutePath}")
         }
+        GameScaffoldService.ensureRequiredProjectFiles(
+            gameRootDir = gameRootDir,
+            projectName = projectName.takeIf { it.isNotBlank() },
+            onLog = onLog
+        )
         val effectiveMainPage = if (exportConfig.followActivePage) {
             page
         } else {
@@ -452,7 +457,10 @@ object GameUiExportService {
                 inputs = spriteInputs,
                 baseName = groupBaseName,
                 maxSize = exportConfig.atlasMaxSize.takeIf { it > 0 } ?: 2048,
-                padding = exportConfig.atlasPadding,
+                padding = 0,
+                extrude = 1,
+                premultipliedAlpha = exportConfig.atlasPremultipliedAlpha,
+                extractAlpha = exportConfig.atlasExtractAlpha,
                 powerOfTwo = exportConfig.atlasPowerOfTwo,
                 autoPage = exportConfig.atlasAutoPage,
                 forceSquare = exportConfig.atlasForceSquare,
@@ -465,6 +473,14 @@ object GameUiExportService {
                 val imgFile = File(outputAssetDir, atlasPage.imageFileName)
                 imgFile.writeBytes(atlasPage.pngBytes)
                 exportedAtlasFiles.add("${dirs.assetDirRelToBuild}/${atlasPage.imageFileName}")
+                val alphaFileName = atlasPage.alphaImageFileName
+                val alphaBytes = atlasPage.alphaPngBytes
+                if (!alphaFileName.isNullOrBlank() && alphaBytes != null) {
+                    val alphaFile = File(outputAssetDir, alphaFileName)
+                    alphaFile.writeBytes(alphaBytes)
+                    exportedAtlasFiles.add("${dirs.assetDirRelToBuild}/$alphaFileName")
+                    onLog("🧩 生成图集 Alpha 通道图 [$groupKey]: $alphaFileName")
+                }
                 allGroupPages.add(atlasPage)
                 onLog("🧩 生成图集图片 [$groupKey]: ${atlasPage.imageFileName} (${atlasPage.width}x${atlasPage.height}, 含 ${atlasPage.frames.size} 张切片)")
             }

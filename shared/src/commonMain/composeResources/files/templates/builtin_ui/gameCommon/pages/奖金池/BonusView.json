@@ -37,7 +37,22 @@
         "pages": [
           "0"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n1",
@@ -64,8 +79,33 @@
         "pages": [
           "1"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "PANEL"
+  "extensionType": "PANEL",
+  "controllers": [
+    {
+      "name": "c1",
+      "pages": [
+        "0,没礼包",
+        "1,有礼包"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

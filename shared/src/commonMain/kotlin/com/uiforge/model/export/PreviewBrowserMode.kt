@@ -7,9 +7,9 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 enum class PreviewBrowserMode {
-    /** 使用系统默认外置浏览器（默认） */
+    /** 使用系统默认外置浏览器 */
     EXTERNAL,
 
-    /** 使用应用内置 Chromium (JCEF) 浏览器；内核未就绪时自动后台下载并暂用外置浏览器打开 */
+    /** 使用应用内置 Chromium (JCEF) 浏览器（默认）；内核未就绪时自动后台下载并暂用外置浏览器打开 */
     EMBEDDED
 }

@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.uiforge.extend.contextMenuClickableAt
-import com.uiforge.model.export.EmbeddedPreviewPresentation
 import com.uiforge.ui.component.AppDropdownMenu
 import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
@@ -96,9 +95,8 @@ fun UIStudioPageTabBar(
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
 
-    val hasEmbeddedPreviewTab = state.embeddedPreviewUrl != null &&
-        state.embeddedPreviewPresentation == EmbeddedPreviewPresentation.PAGE
-    val isPreviewTabActive = hasEmbeddedPreviewTab && state.isEmbeddedPreviewTabActive
+    val hasEmbeddedPreviewTab = false
+    val isPreviewTabActive = false
 
     var viewportWidthPx by remember { mutableStateOf(0f) }
     val tabBoundsMap = remember { mutableStateMapOf<String, Pair<Float, Float>>() }

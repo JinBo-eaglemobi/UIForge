@@ -33,7 +33,22 @@
           "0": "644,720,1,1"
         },
         "default": "644,809,1,1"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n15",
@@ -52,7 +67,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n16",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n1",
@@ -77,7 +107,18 @@
           "1": "552,-62",
           "0": "647,54"
         }
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n3",
@@ -104,7 +145,36 @@
         "pages": [
           "1"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n0",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "n16",
+          "rules": [
+            {
+              "type": "BOTTOM_EXT_TOP",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "n11",
+          "rules": [
+            {
+              "type": "TOP_EXT_BOTTOM",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n16",
@@ -123,7 +193,22 @@
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ImageProperties",
         "scaleMode": "NONE"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n0",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "BOTTOM_BOTTOM",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n4",
@@ -148,7 +233,22 @@
           "0": "ui://t12j4xzjpmdmaz",
           "1": "ui://t12j4xzjpmdmay"
         }
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n16",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n6",
@@ -184,7 +284,22 @@
         "pages": [
           "0"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n0",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n11",
@@ -202,7 +317,27 @@
       "targetPageId": "gameCommon/优惠卷/HelpGiftBtn",
       "properties": {
         "type": "com.uiforge.model.ui.BlockProperties.ViewProperties"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n0",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            }
+          ]
+        },
+        {
+          "targetId": "n12",
+          "rules": [
+            {
+              "type": "TOP_BOTTOM",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n12",
@@ -232,7 +367,22 @@
         "leading": 0,
         "autoSize": "height",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n0",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n13",
@@ -257,7 +407,22 @@
         "pages": [
           "0"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n0",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n9",
@@ -287,7 +452,18 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": false
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n10",
+          "rules": [
+            {
+              "type": "RIGHT_LEFT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n10",
@@ -317,7 +493,18 @@
         "leading": 0,
         "autoSize": "none",
         "singleLine": true
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n14",
@@ -347,8 +534,41 @@
         "pages": [
           "1"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "n16",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": false
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "PANEL"
+  "extensionType": "PANEL",
+  "controllers": [
+    {
+      "name": "c1",
+      "pages": [
+        "0,没有优惠卷",
+        "1,有优惠卷"
+      ],
+      "selectedIndex": 1
+    },
+    {
+      "name": "c2",
+      "pages": [
+        "1",
+        "0"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

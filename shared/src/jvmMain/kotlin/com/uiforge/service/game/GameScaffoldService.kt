@@ -3,6 +3,9 @@ package com.uiforge.service.game
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import com.uiforge.model.gameproject.ForgeGameProjectConfig
 import com.uiforge.model.gameproject.GameProjectInspection
 import com.uiforge.model.gameproject.GameProjectKind
@@ -25,7 +28,18 @@ object GameScaffoldService {
     private const val TAG = "GameScaffoldService"
     const val FORGE_GAME_CONFIG_FILE = "forge-game.json"
     private const val PACKAGE_HASH_MARKER_FILE = ".uiforge-package.sha256"
+    private const val REQUIRED_FILES_CONFIG_NAME = "game_scaffold_required_files.json"
     private val PLACEHOLDER_REGEX = Regex("\\{\\{([A-Z0-9_]+)\\}\\}")
+
+    /**
+     * 外部运行必须文件配置表检查与补齐结果。
+     */
+    internal data class RequiredFilesCheckResult(
+        val restoredFiles: List<String> = emptyList(),
+        val needsInstallDeps: Boolean = false,
+        val needsCopyFiles: Boolean = false,
+        val needsCompileSource: Boolean = false
+    )
 
     /**
      * 校验游戏保存目录是否合法。
@@ -408,9 +422,16 @@ object GameScaffoldService {
             return@withContext Result.failure(IllegalStateException(msg))
         }
 
+        val requiredCheck = ensureRequiredProjectFiles(
+            gameRootDir = gameRootDir,
+            onLog = onLog
+        )
+
         val (needsInstall, packageHash, installReason) = shouldInstallDependencies(gameRootDir)
         val hasPackageJson = File(gameRootDir, "package.json").isFile
-        val effectiveNeedsInstall = needsInstall || (force && hasPackageJson)
+        val effectiveNeedsInstall = needsInstall || requiredCheck.needsInstallDeps || (force && hasPackageJson)
+        val needsCopyFiles = effectiveNeedsInstall || requiredCheck.needsCopyFiles
+        val forceCompile = force || requiredCheck.needsCompileSource
         if (!effectiveNeedsInstall) {
             recordPackageHash(gameRootDir, packageHash)
         }
@@ -467,15 +488,16 @@ object GameScaffoldService {
             }
         }
 
-        // 若主包与全部子游戏运行 JS 库均已存在且时间不早于最新源码修改时间，且无需安装依赖与强制编译，则无需编译
-        if (!force && !needsInstall && allGameBundlesUpToDate && mainBundleFile.exists() && mainBundleFile.isFile && mainBundleFile.length() > 0L && latestSourceTime <= mainBundleFile.lastModified()) {
+        // 若主包与全部子游戏运行 JS 库均已存在且时间不早于最新源码修改时间，且无需安装依赖、同步运行库与强制编译，则无需编译
+        if (!forceCompile && !effectiveNeedsInstall && !needsCopyFiles && allGameBundlesUpToDate && mainBundleFile.exists() && mainBundleFile.isFile && mainBundleFile.length() > 0L && latestSourceTime <= mainBundleFile.lastModified()) {
             onLog("ℹ️ 源码库无更新变化，跳过编译，直接打开预览")
             return@withContext Result.success(false)
         }
 
         when {
             force -> onLog("🔨 收到强制编译指令，开始重新构建运行 JS 库...")
-            needsInstall -> onLog("🔨 ${installReason ?: "检测到依赖需更新"}，将先执行 pnpm install 并重新编译运行 JS 库...")
+            requiredCheck.restoredFiles.isNotEmpty() -> onLog("🔨 已补齐缺失的运行必须文件，开始执行依赖同步与源码编译...")
+            effectiveNeedsInstall -> onLog("🔨 ${installReason ?: "检测到依赖需更新"}，将先执行 pnpm install 并重新编译运行 JS 库...")
             else -> onLog("🔨 检测到源码库有更新或运行产物缺失，开始编译运行 JS 库...")
         }
 
@@ -512,27 +534,27 @@ object GameScaffoldService {
             }
             recordPackageHash(gameRootDir, packageHash)
             onLog("✅ 依赖安装/更新完成")
+        }
 
-            // 依赖更新后重新分发 game-lib/dist 静态库（如 tsCore.min.js / gameLib.min.js）至 build/
-            if (File(gameRootDir, "copyFiles.js").isFile) {
-                onLog("📋 正在执行 node copyFiles.js 同步最新运行库至 build/...")
-                val copyCmd = if (hostOs.isWindows) {
-                    listOf("cmd", "/c", "node", "copyFiles.js")
-                } else {
-                    listOf("node", "copyFiles.js")
-                }
-                val (copyOk, copyMsg) = GameEnvironmentManager.runProcess(
-                    workDir = gameRootDir,
-                    command = copyCmd,
-                    timeoutMinutes = 2,
-                    onLog = onLog
-                )
-                if (!copyOk) {
-                    AppLogger.e(TAG, "node copyFiles.js 执行失败 (gameRoot=${gameRootDir.absolutePath}): $copyMsg")
-                    return@withContext Result.failure(IllegalStateException("node copyFiles.js 执行失败: $copyMsg"))
-                }
-                onLog("✅ copyFiles.js 静态库同步完成")
+        // 依赖更新或 copyFiles.js 补齐后，重新分发 game-lib/dist 静态库（如 tsCore.min.js / gameLib.min.js）至 build/
+        if (needsCopyFiles && File(gameRootDir, "copyFiles.js").isFile) {
+            onLog("📋 正在执行 node copyFiles.js 同步最新运行库至 build/...")
+            val copyCmd = if (hostOs.isWindows) {
+                listOf("cmd", "/c", "node", "copyFiles.js")
+            } else {
+                listOf("node", "copyFiles.js")
             }
+            val (copyOk, copyMsg) = GameEnvironmentManager.runProcess(
+                workDir = gameRootDir,
+                command = copyCmd,
+                timeoutMinutes = 2,
+                onLog = onLog
+            )
+            if (!copyOk) {
+                AppLogger.e(TAG, "node copyFiles.js 执行失败 (gameRoot=${gameRootDir.absolutePath}): $copyMsg")
+                return@withContext Result.failure(IllegalStateException("node copyFiles.js 执行失败: $copyMsg"))
+            }
+            onLog("✅ copyFiles.js 静态库同步完成")
         }
 
         val compileCmd = if (buildScriptFile.isFile) {
@@ -757,6 +779,186 @@ object GameScaffoldService {
     }
 
     /**
+     * 实时打开外部「项目运行必须文件配置表」输入流（零缓存，位于 templates/ 下、game_scaffold/ 同级以避免被误拷贝）：
+     * 1. 优先直接从开发期工程物理磁盘读取；
+     * 2. 打包运行环境下回退到 Classpath 并显式禁用 URLConnection 缓存。
+     */
+    private fun openRequiredFilesConfigStream(): InputStream? {
+        val diskCandidates = listOf(
+            File("shared/src/commonMain/composeResources/files/templates/$REQUIRED_FILES_CONFIG_NAME"),
+            File("../shared/src/commonMain/composeResources/files/templates/$REQUIRED_FILES_CONFIG_NAME")
+        )
+        for (candidate in diskCandidates) {
+            if (candidate.isFile && candidate.canRead()) {
+                return FileInputStream(candidate)
+            }
+        }
+
+        val resourcePath = "/composeResources/uiforge.composeapp.generated.resources/files/templates/$REQUIRED_FILES_CONFIG_NAME"
+        val url = GameScaffoldService::class.java.getResource(resourcePath) ?: return null
+        val conn = url.openConnection()
+        conn.useCaches = false
+        return conn.getInputStream()
+    }
+
+    /**
+     * 实时解析外部配置表 game_scaffold_required_files.json，返回 List(模板相对路径, 联动 effect)。
+     */
+    private fun loadRequiredProjectFilesConfig(): List<Pair<String, String>> {
+        val stream = openRequiredFilesConfigStream() ?: return emptyList()
+        return runCatching {
+            val rawText = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val rootObj = looseJson.parseToJsonElement(rawText).jsonObject
+            val arr = rootObj["requiredFiles"]?.jsonArray ?: return@runCatching emptyList()
+            arr.mapNotNull { elem ->
+                val obj = elem.jsonObject
+                val template = obj["template"]?.jsonPrimitive?.content?.trim().orEmpty()
+                if (template.isEmpty()) return@mapNotNull null
+                val effect = obj["effect"]?.jsonPrimitive?.content?.trim()?.uppercase().orEmpty().ifEmpty { "NONE" }
+                template to effect
+            }
+        }.getOrElse { err ->
+            AppLogger.w(TAG, "解析外部必须文件配置表 $REQUIRED_FILES_CONFIG_NAME 失败: ${err.message}")
+            emptyList()
+        }
+    }
+
+    /**
+     * 依据外部配置表检查目标游戏工程的运行必须文件是否齐全。
+     * 铁律：仅对缺失文件从内部模板复制/渲染补齐，严禁覆写已存在的任何用户文件！
+     */
+    internal fun ensureRequiredProjectFiles(
+        gameRootDir: File,
+        projectName: String? = null,
+        canvasWidth: Int? = null,
+        canvasHeight: Int? = null,
+        resBasePath: String? = null,
+        onLog: (String) -> Unit = {}
+    ): RequiredFilesCheckResult {
+        if (!gameRootDir.exists() || !gameRootDir.isDirectory) return RequiredFilesCheckResult()
+        val entries = loadRequiredProjectFilesConfig()
+        if (entries.isEmpty()) {
+            val msg = "⚠️ 未找到外部必须文件配置表 $REQUIRED_FILES_CONFIG_NAME 或配置为空，跳过缺失自动补齐"
+            AppLogger.w(TAG, msg)
+            onLog(msg)
+            return RequiredFilesCheckResult()
+        }
+
+        val existingCfg = readForgeGameConfig(gameRootDir)
+        val effectiveName = projectName?.takeIf { it.isNotBlank() }
+            ?: existingCfg?.gameProjectName?.takeIf { it.isNotBlank() }
+            ?: gameRootDir.name
+        val effectiveWidth = canvasWidth ?: existingCfg?.canvasWidth ?: 1080
+        val effectiveHeight = canvasHeight ?: existingCfg?.canvasHeight ?: 1920
+        val gameDirName = toCamelCaseIdentifier(effectiveName, lowerFirst = true)
+        val gameClassPrefix = toCamelCaseIdentifier(effectiveName, lowerFirst = false)
+        val effectiveResBasePath = resBasePath?.takeIf { it.isNotBlank() } ?: "assets/$gameDirName/"
+        val placeholders = buildScaffoldPlaceholders(
+            projectName = effectiveName,
+            gameDirName = gameDirName,
+            gameClassPrefix = gameClassPrefix,
+            canvasWidth = effectiveWidth,
+            canvasHeight = effectiveHeight,
+            resBasePath = effectiveResBasePath
+        )
+
+        val restored = mutableListOf<String>()
+        var needsInstallDeps = false
+        var needsCopyFiles = false
+        var needsCompileSource = false
+
+        for ((templateRelPath, effect) in entries) {
+            val targetRelPath = resolveScaffoldTargetRelativePath(templateRelPath, gameDirName, gameClassPrefix)
+            val targetFile = File(gameRootDir, targetRelPath)
+            if (targetFile.exists() && targetFile.isFile) continue // 严禁覆写已有文件
+
+            runCatching {
+                writeTemplateEntryToFile(templateRelPath, targetFile, placeholders)
+            }.onSuccess {
+                restored.add(targetRelPath)
+                when (effect) {
+                    "INSTALL_DEPS" -> {
+                        needsInstallDeps = true
+                        needsCopyFiles = true
+                        needsCompileSource = true
+                    }
+                    "COPY_FILES" -> {
+                        needsCopyFiles = true
+                        needsCompileSource = true
+                    }
+                    "COMPILE_SOURCE" -> {
+                        needsCompileSource = true
+                    }
+                }
+            }.onFailure { err ->
+                AppLogger.w(TAG, "补齐缺失必须文件失败 ($targetRelPath <- $templateRelPath): ${err.message}")
+                onLog("⚠️ 补齐缺失必须文件失败 ($targetRelPath): ${err.message}")
+            }
+        }
+
+        if (restored.isNotEmpty()) {
+            onLog("🧩 检测到缺少运行必须文件，已从内部模板补齐: ${restored.joinToString(", ")}")
+            AppLogger.i(TAG, "已从内部模板补齐缺失运行必须文件 (gameRoot=${gameRootDir.absolutePath}): ${restored.joinToString(", ")}")
+        }
+
+        return RequiredFilesCheckResult(
+            restoredFiles = restored,
+            needsInstallDeps = needsInstallDeps,
+            needsCopyFiles = needsCopyFiles,
+            needsCompileSource = needsCompileSource
+        )
+    }
+
+    /**
+     * 构建脚手架模板占位符映射表。
+     */
+    private fun buildScaffoldPlaceholders(
+        projectName: String,
+        gameDirName: String,
+        gameClassPrefix: String,
+        canvasWidth: Int,
+        canvasHeight: Int,
+        resBasePath: String
+    ): Map<String, String> {
+        val screenOrientation = if (canvasWidth >= canvasHeight) "landscape" else "portrait"
+        val normalizedResBasePath = resBasePath.trim().trimEnd('/').let { if (it.isEmpty()) "res/gameui/" else "$it/" }
+        val resBasePathLiteral = looseJson.encodeToString(normalizedResBasePath)
+        val defaultGameId = "1001"
+        val npmPackageName = toNpmPackageName(projectName)
+
+        return mapOf(
+            "PROJECT_NAME" to projectName,
+            "NPM_PACKAGE_NAME" to npmPackageName,
+            "GAME_DIR" to gameDirName,
+            "GAME_PASCAL" to gameClassPrefix,
+            "GAME_DISPLAY_NAME" to gameClassPrefix,
+            "CANVAS_WIDTH" to canvasWidth.toString(),
+            "CANVAS_HEIGHT" to canvasHeight.toString(),
+            "DEFAULT_GAME_ID" to defaultGameId,
+            "SCREEN_ORIENTATION" to screenOrientation,
+            "RES_BASE_PATH" to resBasePathLiteral,
+            "RES_ARRAY" to "[]"
+        )
+    }
+
+    /**
+     * 将单个模板条目渲染/复制写入目标文件。
+     */
+    private fun writeTemplateEntryToFile(
+        templateRelPath: String,
+        targetFile: File,
+        placeholders: Map<String, String>
+    ) {
+        targetFile.parentFile?.mkdirs()
+        if (templateRelPath.endsWith(".tpl")) {
+            val rendered = applyPlaceholders(loadTemplate(templateRelPath), placeholders)
+            targetFile.writeText(rendered, Charsets.UTF_8)
+        } else {
+            copyTemplateBinary(templateRelPath, targetFile)
+        }
+    }
+
+    /**
      * 写入全套脚手架文件与嵌入式模板（自动扫描模板目录并统一替换占位符，新增模板无需改动代码）。
      * 铁律：对目标目录下已存在的任何文件执行绝对保护，严禁覆写用户既有代码与配置！
      */
@@ -770,38 +972,20 @@ object GameScaffoldService {
     ) {
         val gameDirName = toCamelCaseIdentifier(projectName, lowerFirst = true)
         val gameClassPrefix = toCamelCaseIdentifier(projectName, lowerFirst = false)
-        val screenOrientation = if (canvasWidth >= canvasHeight) "landscape" else "portrait"
-        val normalizedResBasePath = resBasePath.trim().trimEnd('/').let { if (it.isEmpty()) "res/gameui/" else "$it/" }
-        val resBasePathLiteral = looseJson.encodeToString(normalizedResBasePath)
-        val defaultGameId = "1001"
-        val npmPackageName = toNpmPackageName(projectName)
-
-        val placeholders = mapOf(
-            "PROJECT_NAME" to projectName,
-            "NPM_PACKAGE_NAME" to npmPackageName,
-            "GAME_DIR" to gameDirName,
-            "GAME_PASCAL" to gameClassPrefix,
-            "GAME_DISPLAY_NAME" to gameClassPrefix,
-            "CANVAS_WIDTH" to canvasWidth.toString(),
-            "CANVAS_HEIGHT" to canvasHeight.toString(),
-            "DEFAULT_GAME_ID" to defaultGameId,
-            "SCREEN_ORIENTATION" to screenOrientation,
-            "RES_BASE_PATH" to resBasePathLiteral,
-            "RES_ARRAY" to "[]"
+        val placeholders = buildScaffoldPlaceholders(
+            projectName = projectName,
+            gameDirName = gameDirName,
+            gameClassPrefix = gameClassPrefix,
+            canvasWidth = canvasWidth,
+            canvasHeight = canvasHeight,
+            resBasePath = resBasePath
         )
 
         for (templateRelPath in listScaffoldTemplateEntries()) {
             val targetRelPath = resolveScaffoldTargetRelativePath(templateRelPath, gameDirName, gameClassPrefix)
             val targetFile = File(gameRootDir, targetRelPath)
             if (targetFile.exists()) continue // 严禁覆写用户既有文件
-
-            targetFile.parentFile?.mkdirs()
-            if (templateRelPath.endsWith(".tpl")) {
-                val rendered = applyPlaceholders(loadTemplate(templateRelPath), placeholders)
-                targetFile.writeText(rendered, Charsets.UTF_8)
-            } else {
-                copyTemplateBinary(templateRelPath, targetFile)
-            }
+            writeTemplateEntryToFile(templateRelPath, targetFile, placeholders)
         }
     }
 

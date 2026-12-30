@@ -22,7 +22,6 @@ import com.uiforge.getPlatform
 import com.uiforge.manager.ConfigManager
 import com.uiforge.model.app.AppScreen
 import com.uiforge.model.app.ShortcutAction
-import com.uiforge.model.export.EmbeddedPreviewPresentation
 import com.uiforge.ui.component.AppTopBar
 import com.uiforge.ui.component.HorizontalSplitter
 import com.uiforge.ui.component.LocalAppFocusCoordinator
@@ -636,48 +635,17 @@ fun UIStudioScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
 
-                            val embeddedPreviewUrl = state.embeddedPreviewUrl
-                            val isEmbeddedPreviewPageOpen = embeddedPreviewUrl != null &&
-                                state.embeddedPreviewPresentation == EmbeddedPreviewPresentation.PAGE
-
-                            // 标签页保活：默认(!destroyBrowserOnTabSwitch)保持RenderPreviewHost始终挂载，非激活时通过size(0.dp)+isVisible=false隐藏；
-                            // 开启切Tab销毁(destroyBrowserOnTabSwitch)时切离即卸载释放资源
-                            val mountEmbeddedPreview = isEmbeddedPreviewPageOpen && (
-                                if (destroyBrowserOnTabSwitch) state.isEmbeddedPreviewTabActive else true
+                            // 内置浏览器统一以独立窗口打开（由 UIStudioDialogHost 承载），工作区始终展示标准画布
+                            val controllers = state.currentView?.controllers.orEmpty()
+                            UIStudioControllerBar(
+                                controllers = controllers,
+                                onSelectPage = viewModel.motionController::selectControllerPage,
+                                onAddController = viewModel.motionController::addController,
+                                onDeleteController = viewModel.motionController::deleteController,
+                                onEditController = viewModel.motionController::openControllerEditor
                             )
 
-                            if (mountEmbeddedPreview) {
-                                val isTabActive = state.isEmbeddedPreviewTabActive
-                                Box(
-                                    modifier = if (isTabActive) {
-                                        Modifier.fillMaxWidth().weight(1f)
-                                    } else {
-                                        Modifier.size(0.dp)
-                                    }
-                                ) {
-                                    viewModel.gameExport.embeddedPreviewBridge.RenderPreviewHost(
-                                        url = embeddedPreviewUrl!!,
-                                        presentation = EmbeddedPreviewPresentation.PAGE,
-                                        title = state.embeddedPreviewTitle.ifBlank { "UIForge" },
-                                        isVisible = isTabActive,
-                                        onDismiss = { viewModel.gameExport.dismissEmbeddedPreview() },
-                                        onOpenExternal = { getPlatform().openInBrowser(embeddedPreviewUrl) }
-                                    )
-                                }
-                            }
-
-                            val showStandardWorkspace = !isEmbeddedPreviewPageOpen || !state.isEmbeddedPreviewTabActive
-                            if (showStandardWorkspace) {
-                                val controllers = state.currentView?.controllers.orEmpty()
-                                UIStudioControllerBar(
-                                    controllers = controllers,
-                                    onSelectPage = viewModel.motionController::selectControllerPage,
-                                    onAddController = viewModel.motionController::addController,
-                                    onDeleteController = viewModel.motionController::deleteController,
-                                    onEditController = viewModel.motionController::openControllerEditor
-                                )
-
-                                UIStudioCanvasArea(
+                            UIStudioCanvasArea(
                                     viewModel = viewModel,
                                     templateRepo = templateRepository,
                                     bringSelectedBlockToFront = appGlobalState.bringSelectedBlockToFrontInCanvas,
@@ -736,7 +704,6 @@ fun UIStudioScreen(
                                         )
                                     }
                                 }
-                            }
                         }
                     }
 

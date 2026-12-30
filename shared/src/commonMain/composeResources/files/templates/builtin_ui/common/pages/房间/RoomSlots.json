@@ -63,7 +63,18 @@
         "text": "Bet = Ksh 10",
         "mode": "Common"
       },
-      "targetPageId": "common/房间/SlotsItem"
+      "targetPageId": "common/房间/SlotsItem",
+      "relations": [
+        {
+          "targetId": "n10",
+          "rules": [
+            {
+              "type": "TOP_BOTTOM",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     }
   ]
 }

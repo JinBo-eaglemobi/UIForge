@@ -14,7 +14,7 @@ interface EmbeddedBrowserControlBridge {
     fun isPlatformSupported(): Boolean
 
     /**
-     * 获取内置浏览器运行状态（JSON 结构：是否支持、是否有活跃浏览器、当前 URL、CDP 端口、缓冲条数）。
+     * 获取内置浏览器运行状态（JSON 结构：是否支持、是否有活跃浏览器、当前 URL、CDP 端口、缓冲条数，包含 kernelReady、previewBrowserMode 与 guidance 字段）。
      */
     suspend fun getStatus(): String
 
@@ -84,7 +84,12 @@ interface EmbeddedBrowserControlBridge {
     suspend fun layaInspect(action: String, nodeId: String? = null, propName: String? = null, propValue: String? = null): String
 
     /**
-     * 标签页与 Target 控制（status, list, new, close, activate）。
+     * 注册按需唤起独立内置预览窗口的回调（供 AI/MCP 在无活跃浏览器且内核已就绪时拉起预览窗口，不修改用户预览模式偏好）。
+     */
+    fun registerPreviewWindowLauncher(launcher: ((url: String) -> Boolean)?) {}
+
+    /**
+     * 标签页与 Target 控制（status, list, new, close, activate；支持 open_preview 按需拉起独立内置预览窗口）。
      */
     suspend fun tabControl(action: String, url: String? = null): String
 }

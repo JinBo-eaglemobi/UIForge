@@ -23,7 +23,22 @@
         "clip": false,
         "align": "center",
         "verticalAlign": "middle"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n1",
@@ -54,8 +69,33 @@
         "pages": [
           "0"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     }
   ],
-  "extensionType": "LABEL"
+  "extensionType": "LABEL",
+  "controllers": [
+    {
+      "name": "c1",
+      "pages": [
+        "0,加载中",
+        "1,加载完成"
+      ],
+      "selectedIndex": 0
+    }
+  ]
 }

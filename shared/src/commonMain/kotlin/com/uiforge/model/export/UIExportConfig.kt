@@ -19,6 +19,8 @@ import kotlinx.serialization.Serializable
  * @property atlasTrimTransparent 是否裁切切片周边的纯透明像素空白（默认 true）
  * @property atlasMetadataFormat 图集描述文件格式（默认 JSON）
  * @property atlasSingleMetadata 是否所有图集图片共用单个坐标配置文件（默认 true：1 个配置文件 + 多张图集图片；false：每张图集图片对应 1 个配置文件）
+ * @property atlasPremultipliedAlpha 是否对图集图像执行预乘 Alpha 处理（默认 false，使用 Straight / 非预乘 Alpha）
+ * @property atlasExtractAlpha 是否分离 Alpha 通道并导出独立的 !a.png 灰度图（默认 false）
  * @property mainPageId 游戏启动时加载的主入口界面 ID（对应根节点 type == "panel" 的界面，默认 ""）
  * @property followActivePage 为 true 表示主入口选择「无」，每次导出/预览使用当前正在编辑的页面并同步游戏画布尺寸
  * @property previewParams 运行预览时附加到 URL 的自定义查询参数列表（默认包含 gameId=1001 与 demo=1）
@@ -43,6 +45,8 @@ data class UIExportConfig(
     val atlasTrimTransparent: Boolean = true,
     val atlasMetadataFormat: AtlasMetadataFormat = AtlasMetadataFormat.JSON,
     val atlasSingleMetadata: Boolean = true,
+    val atlasPremultipliedAlpha: Boolean = false,
+    val atlasExtractAlpha: Boolean = false,
     val mainPageId: String = "",
     /** 为 true 表示主入口选择「无」，每次导出/预览使用当前正在编辑的页面并同步游戏画布尺寸 */
     val followActivePage: Boolean = false,

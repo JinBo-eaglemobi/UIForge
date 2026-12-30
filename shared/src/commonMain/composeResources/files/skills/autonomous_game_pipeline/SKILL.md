@@ -89,8 +89,11 @@ triggers:
 - **严格限制最多重试 3 轮**；超过 3 轮立即停止改码，汇总根因分析与 2–3 个备选方案交由用户裁决。
 
 ### P8 — `PREVIEW_AND_RELEASE`（本地预览验证与上线门禁报告）
-- 调用 `get_game_preview_url` 获取宿主内置 `LocalPreviewServer` 可运行预览地址；
-- 调用 `get_game_runtime_logs(level = "ERROR", source = "PREVIEW")` 确认无阻塞级运行时异常；
+- 调用 `get_runtime_status` 获取宿主内置 `LocalPreviewServer` 的 `previewUrl` 及 `embeddedBrowser` 状态对象；
+- 遵循三态运行规则：
+  1. 若 `embeddedBrowser.kernelReady == false`，系统不会提供 `browser_*` 工具；此时严禁另起临时 `http.server`，如需自动化验证可直接访问该 `previewUrl`；
+  2. 若 `browser_*` 工具可用且 `hasActiveBrowser == false`（即使当前用户预览模式为 `EXTERNAL`），先调用 `browser_status`，再调用 `browser_tab_control(action = "open_preview", url = <previewUrl>)` 或 `browser_navigate(action = "goto", url = <previewUrl>)` 按需拉起独立内置预览窗口（不改动用户偏好）；
+  3. 随后通过 `browser_get_console` / `browser_get_network` / `browser_screenshot` 及 `get_game_runtime_logs` 核验无阻塞级运行时异常；
 - 按 `game_build_and_release` 核验上线门禁清单，输出结构化交付报告：
   1. 已建/已改 UI 视图清单与视觉自审结论；
   2. 目标游戏工程目录、新增/修改源码文件清单；

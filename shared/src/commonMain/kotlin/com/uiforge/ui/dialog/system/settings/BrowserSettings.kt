@@ -23,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.uiforge.extend.rememberClipboardAction
-import com.uiforge.model.export.EmbeddedPreviewPresentation
 import com.uiforge.model.export.PreviewBrowserMode
 import com.uiforge.service.game.createEmbeddedPreviewBridge
 import com.uiforge.ui.common.VerticalScrollbarAdapter
@@ -58,8 +57,7 @@ fun BrowserSettings(
     val embeddedPreviewBridge = remember { createEmbeddedPreviewBridge() }
     val copyAction = rememberClipboardAction()
 
-    var previewBrowserMode by remember { mutableStateOf(PreviewBrowserMode.EXTERNAL) }
-    var embeddedPreviewPresentation by remember { mutableStateOf(EmbeddedPreviewPresentation.WINDOW) }
+    var previewBrowserMode by remember { mutableStateOf(PreviewBrowserMode.EMBEDDED) }
     val isEmbeddedKernelReady = remember(previewBrowserMode) { embeddedPreviewBridge.isKernelReady() }
 
     var destroyOnTabSwitch by remember { mutableStateOf(false) }
@@ -73,7 +71,6 @@ fun BrowserSettings(
 
     LaunchedEffect(Unit) {
         previewBrowserMode = settingsViewModel.loadPreviewBrowserMode()
-        embeddedPreviewPresentation = settingsViewModel.loadEmbeddedPreviewPresentation()
         destroyOnTabSwitch = settingsViewModel.loadBrowserDestroyOnTabSwitch()
         cdpEnabled = settingsViewModel.loadBrowserCdpEnabled()
         cdpPortText = settingsViewModel.loadBrowserCdpPort().toString()
@@ -90,17 +87,12 @@ fun BrowserSettings(
                 .padding(end = if (hasBoundedHeight) spacing.small else 0.dp),
             verticalArrangement = Arrangement.spacedBy(spacing.medium)
         ) {
-            // 1. 运行预览浏览器偏好（外置系统浏览器 / 内置 Chromium + 独立窗口 / 页面浮层）
+            // 1. 运行预览浏览器偏好（外置系统浏览器 / 内置 Chromium 独立窗口）
             PreviewBrowserConfigSection(
                 browserMode = previewBrowserMode,
                 onBrowserModeChange = { mode ->
                     previewBrowserMode = mode
                     settingsViewModel.savePreviewBrowserMode(mode)
-                },
-                presentation = embeddedPreviewPresentation,
-                onPresentationChange = { presentation ->
-                    embeddedPreviewPresentation = presentation
-                    settingsViewModel.saveEmbeddedPreviewPresentation(presentation)
                 },
                 isKernelReady = isEmbeddedKernelReady
             )

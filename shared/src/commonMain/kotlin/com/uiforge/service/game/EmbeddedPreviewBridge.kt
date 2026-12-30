@@ -22,8 +22,8 @@ interface EmbeddedPreviewBridge {
     fun startKernelDownloadInBackground(): Boolean
 
     /**
-     * 渲染内置浏览器预览宿主（支持 [EmbeddedPreviewPresentation.WINDOW] 独立桌面窗口
-     * 与 [EmbeddedPreviewPresentation.PAGE] 应用内页面浮层两种形态）。
+     * 渲染内置浏览器预览宿主（仅支持 [EmbeddedPreviewPresentation.WINDOW] 独立桌面窗口形态）。
+     * @param reloadSeq 重载序列号；用于窗口已打开时触发置前聚焦及同 URL 自动刷新。
      */
     @Composable
     fun RenderPreviewHost(
@@ -31,6 +31,7 @@ interface EmbeddedPreviewBridge {
         presentation: EmbeddedPreviewPresentation,
         title: String,
         isVisible: Boolean = true,
+        reloadSeq: Int = 0,
         onDismiss: () -> Unit,
         onOpenExternal: () -> Unit
     )

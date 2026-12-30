@@ -12,22 +12,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,8 +37,6 @@ import com.uiforge.manager.BackgroundTaskManager
 import com.uiforge.model.app.BackgroundTaskCategory
 import com.uiforge.model.export.EmbeddedPreviewPresentation
 import com.uiforge.service.CefEnvironment
-import com.uiforge.ui.component.AppIconButton
-import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.component.dialog.AppDialogHeader
 import com.uiforge.ui.feature.gameproject.preview.GameHtmlPreview
@@ -157,6 +155,7 @@ private object JvmEmbeddedPreviewBridge : EmbeddedPreviewBridge {
         presentation: EmbeddedPreviewPresentation,
         title: String,
         isVisible: Boolean,
+        reloadSeq: Int,
         onDismiss: () -> Unit,
         onOpenExternal: () -> Unit
     ) {
@@ -168,28 +167,30 @@ private object JvmEmbeddedPreviewBridge : EmbeddedPreviewBridge {
                     title = title,
                     state = windowState
                 ) {
+                    var lastHandledReloadSeq by remember { mutableIntStateOf(reloadSeq) }
+                    LaunchedEffect(reloadSeq) {
+                        if (reloadSeq != lastHandledReloadSeq) {
+                            lastHandledReloadSeq = reloadSeq
+                            val awtWindow = this@Window.window
+                            if ((awtWindow.extendedState and java.awt.Frame.ICONIFIED) != 0) {
+                                awtWindow.extendedState = awtWindow.extendedState and java.awt.Frame.ICONIFIED.inv()
+                            }
+                            awtWindow.toFront()
+                            awtWindow.requestFocus()
+                        }
+                    }
+
                     EmbeddedPreviewContent(
                         url = url,
                         title = title,
                         showDialogHeader = false,
                         dialogState = null,
                         isVisible = isVisible,
+                        externalReloadSeq = reloadSeq,
                         onDismiss = onDismiss,
                         onOpenExternal = onOpenExternal
                     )
                 }
-            }
-
-            EmbeddedPreviewPresentation.PAGE -> {
-                EmbeddedPreviewContent(
-                    url = url,
-                    title = title,
-                    showDialogHeader = false,
-                    dialogState = null,
-                    isVisible = isVisible,
-                    onDismiss = onDismiss,
-                    onOpenExternal = onOpenExternal
-                )
             }
         }
     }
@@ -202,12 +203,27 @@ private fun EmbeddedPreviewContent(
     showDialogHeader: Boolean,
     dialogState: com.uiforge.ui.component.dialog.DraggableDialogState?,
     isVisible: Boolean = true,
+    externalReloadSeq: Int = 0,
     onDismiss: () -> Unit,
     onOpenExternal: () -> Unit
 ) {
     val spacing = LocalAppSpacing.current
     var reloadTrigger by remember { mutableIntStateOf(0) }
     var devToolsTrigger by remember { mutableIntStateOf(0) }
+    var lastExternalReloadSeq by remember { mutableIntStateOf(externalReloadSeq) }
+    var lastExternalUrl by remember { mutableStateOf(url) }
+    LaunchedEffect(externalReloadSeq, url) {
+        if (externalReloadSeq != lastExternalReloadSeq) {
+            lastExternalReloadSeq = externalReloadSeq
+            if (url == lastExternalUrl) {
+                reloadTrigger++
+            } else {
+                lastExternalUrl = url
+            }
+        } else {
+            lastExternalUrl = url
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -231,12 +247,15 @@ private fun EmbeddedPreviewContent(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         }
 
-        // 精简地址与操作工具条
+        // 精简地址与操作工具条（使用不透明合成底色，与右侧 SwingPanel 严格对齐）
+        val toolbarBg = MaterialTheme.colorScheme.surfaceVariant
+            .copy(alpha = 0.35f)
+            .compositeOver(MaterialTheme.colorScheme.background)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(38.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                .background(toolbarBg)
                 .padding(horizontal = spacing.small),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall)
@@ -257,23 +276,13 @@ private fun EmbeddedPreviewContent(
                 )
             }
 
-            AppIconButton(
-                imageVector = Icons.Default.Refresh,
-                onClick = { reloadTrigger++ },
-                tier = AppIconButtonTier.COMPACT,
-                tooltip = stringResource(Res.string.embedded_preview_refresh_tip)
-            )
-            AppIconButton(
-                imageVector = Icons.Default.BugReport,
-                onClick = { devToolsTrigger++ },
-                tier = AppIconButtonTier.COMPACT,
-                tooltip = stringResource(Res.string.embedded_preview_devtools_tip)
-            )
-            AppIconButton(
-                imageVector = Icons.Default.OpenInBrowser,
-                onClick = onOpenExternal,
-                tier = AppIconButtonTier.COMPACT,
-                tooltip = stringResource(Res.string.embedded_preview_open_external_tip)
+            EmbeddedPreviewToolbarActions(
+                refreshTooltip = stringResource(Res.string.embedded_preview_refresh_tip),
+                devToolsTooltip = stringResource(Res.string.embedded_preview_devtools_tip),
+                openExternalTooltip = stringResource(Res.string.embedded_preview_open_external_tip),
+                onRefresh = { reloadTrigger++ },
+                onOpenDevTools = { devToolsTrigger++ },
+                onOpenExternal = onOpenExternal
             )
         }
 

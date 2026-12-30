@@ -11,6 +11,8 @@ package com.uiforge.service.atlas
  * @property pngBytes 编码后的 PNG 字节数组
  * @property metaContent 生成的引擎描述文件文本内容
  * @property frames 本页包含的所有切片帧坐标列表
+ * @property alphaImageFileName 分离 Alpha 通道灰度图文件名（若启用 atlasExtractAlpha，如 `atlas_1!a.png`；未启用为 null）
+ * @property alphaPngBytes 分离 Alpha 通道编码后的 PNG 字节数组（若启用 atlasExtractAlpha；未启用为 null）
  */
 data class AtlasPageResult(
     val pageIndex: Int,
@@ -20,7 +22,9 @@ data class AtlasPageResult(
     val height: Int,
     val pngBytes: ByteArray,
     val metaContent: String,
-    val frames: List<AtlasPackedFrame>
+    val frames: List<AtlasPackedFrame>,
+    val alphaImageFileName: String? = null,
+    val alphaPngBytes: ByteArray? = null
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -32,7 +36,10 @@ data class AtlasPageResult(
             height == other.height &&
             pngBytes.contentEquals(other.pngBytes) &&
             metaContent == other.metaContent &&
-            frames == other.frames
+            frames == other.frames &&
+            alphaImageFileName == other.alphaImageFileName &&
+            ((alphaPngBytes == null && other.alphaPngBytes == null) ||
+                (alphaPngBytes != null && other.alphaPngBytes != null && alphaPngBytes.contentEquals(other.alphaPngBytes)))
     }
 
     override fun hashCode(): Int {
@@ -44,6 +51,8 @@ data class AtlasPageResult(
         result = 31 * result + pngBytes.contentHashCode()
         result = 31 * result + metaContent.hashCode()
         result = 31 * result + frames.hashCode()
+        result = 31 * result + (alphaImageFileName?.hashCode() ?: 0)
+        result = 31 * result + (alphaPngBytes?.contentHashCode() ?: 0)
         return result
     }
 }

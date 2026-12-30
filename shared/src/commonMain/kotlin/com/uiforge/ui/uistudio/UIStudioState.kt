@@ -212,6 +212,7 @@ data class UIStudioState(
     val isGameActivating: Boolean = false,
     val isRunningPreview: Boolean = false,
     val embeddedPreviewUrl: String? = null,
+    val embeddedPreviewReloadSeq: Int = 0,
     val embeddedPreviewPresentation: com.uiforge.model.export.EmbeddedPreviewPresentation =
         com.uiforge.model.export.EmbeddedPreviewPresentation.WINDOW,
     val embeddedPreviewTitle: String = "",

@@ -14,6 +14,7 @@ private object NoOpEmbeddedPreviewBridge : EmbeddedPreviewBridge {
         presentation: EmbeddedPreviewPresentation,
         title: String,
         isVisible: Boolean,
+        reloadSeq: Int,
         onDismiss: () -> Unit,
         onOpenExternal: () -> Unit
     ) = Unit

@@ -806,6 +806,8 @@
     <string name="export_atlas_other_options_label">Other Options</string>
     <string name="export_atlas_trim_blank_label">Trim transparent edges</string>
     <string name="export_atlas_padding_label">Padding</string>
+    <string name="export_atlas_premul_alpha_label">Premultiplied Alpha</string>
+    <string name="export_atlas_extract_alpha_label">Extract Alpha Channel (!a.png)</string>
     <string name="export_atlas_npot_label">Enable NPOT</string>
     <string name="export_atlas_npot_desc">Use compact non-power-of-two atlas dimensions; disable to align to power-of-two (POT)</string>
     <string name="export_atlas_meta_format_label">Metadata</string>
@@ -1905,11 +1907,7 @@
     <string name="preview_browser_mode_external_desc">Open preview in the system default browser</string>
     <string name="preview_browser_mode_embedded">Embedded Browser</string>
     <string name="preview_browser_mode_embedded_desc">Render preview inside the embedded Chromium browser</string>
-    <string name="preview_browser_presentation_label">Embedded Presentation</string>
-    <string name="preview_browser_presentation_window">Standalone Window</string>
-    <string name="preview_browser_presentation_window_desc">Open in a separate desktop window without blocking the canvas</string>
-    <string name="preview_browser_presentation_page">In-App Tab Page</string>
-    <string name="preview_browser_presentation_page_desc">Open as a tab page inside the workbench</string>
+    <string name="preview_browser_presentation_window_desc">Embedded preview always opens in a separate desktop window without blocking the canvas</string>
     <string name="preview_browser_kernel_ready">Embedded browser kernel is ready</string>
     <string name="preview_browser_kernel_missing">Kernel not downloaded yet; first embedded preview will download it in the background and open externally as fallback</string>
     <string name="settings_category_browser">Embedded Browser</string>

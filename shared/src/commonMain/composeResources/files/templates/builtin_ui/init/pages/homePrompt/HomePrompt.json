@@ -21,7 +21,22 @@
         "lineSize": 0,
         "lineColor": "",
         "cornerRadius": 0
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": false
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n4",
@@ -48,7 +63,31 @@
           "0",
           "4"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": true
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": true
+            }
+          ]
+        },
+        {
+          "targetId": "message",
+          "rules": [
+            {
+              "type": "TOP_BOTTOM",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n21",
@@ -74,7 +113,31 @@
         "pages": [
           "4"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "HEIGHT",
+              "usePercent": true
+            },
+            {
+              "type": "WIDTH",
+              "usePercent": true
+            }
+          ]
+        },
+        {
+          "targetId": "n4",
+          "rules": [
+            {
+              "type": "TOP_BOTTOM",
+              "usePercent": false
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "message",
@@ -110,7 +173,31 @@
           "0",
           "4"
         ]
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": true
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": true
+            }
+          ]
+        },
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n15",
@@ -143,7 +230,35 @@
           "4": "Resend"
         },
         "default": "OK"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": true
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": true
+            }
+          ]
+        },
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "n16",
@@ -172,7 +287,35 @@
       "gearText": {
         "controller": "c1",
         "default": "Cancel"
-      }
+      },
+      "relations": [
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "WIDTH",
+              "usePercent": true
+            },
+            {
+              "type": "HEIGHT",
+              "usePercent": true
+            }
+          ]
+        },
+        {
+          "targetId": "",
+          "rules": [
+            {
+              "type": "CENTER_H",
+              "usePercent": true
+            },
+            {
+              "type": "CENTER_V",
+              "usePercent": true
+            }
+          ]
+        }
+      ]
     }
   ],
   "controllers": [

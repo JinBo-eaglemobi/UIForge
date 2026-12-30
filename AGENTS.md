@@ -45,6 +45,11 @@
   - **结果处置**：`success == true` ➔ 推进实机审查；`errorType == "TOOL_UNAVAILABLE"` ➔ 断连熔断弹窗移交用户决策；`errorType == "DAEMON_BUSY_BLOCKED"` ➔ 礼貌退让等待在途编译/热更新完成后重试，严禁强杀对方进程；`errorType == "RELOAD_FAILED"` / `"UI_RUNTIME_ERROR"` ➔ 修复源码后重跑脚本。
 - **Kotlin 守护进程健康保障与跨项目物理隔离**：`gradle.properties` 已锁定 `kotlin.compiler.execution.strategy=daemon` 并附加 `-Dorg.uiforge.project=UIForge` 专属隔离标记。`hot-reload-pipeline.ps1` 在启动前内置非阻塞互斥锁并调用全局脚本 `C:\Users\10371\.config\opencode\scripts\daemon_guard.ps1`（`-Mode Check` / `-Mode Heal`）拦截分裂并清理死锁孤儿 `.run`；若仍处于活跃编译或未达 `CLEAN`，立即返回 `DAEMON_BUSY_BLOCKED`。
 - **Compose Resources (`Res.string.*`) 暂态豁免**：新增 `strings.xml` 词条在访问器生成前，`Res.string.*` 未解析报错在规范校验阶段自动豁免（重点核验双语 `values`/`values-zh` 键值一致、占位符匹配与显式 `import uiforge.composeapp.generated.resources.*`）；访问器交由后续 `hot-reload-pipeline.ps1`（在线）或轻量 `:shared:generateResourceAccessorsForCommonMain` / `idea_build_project`（离线）增量生成与校验。
+- **改动文件警告检查与零新增闭环**：无论 `compose-hot-reload` 是否在线，进入交付前均针对本次修改/新增的 `.kt` 文件执行静态警告核查（单批建议 `<= 10` 个文件并按需分批避免超时）：
+  - **在线/通用通道**：调用 `idea` MCP 的 `lint_files(files = [...], min_severity = "strong_warning", projectPath = "D:/WorkSpace/Idea/Kotlin/UIForge")` 检查 `ERROR` 与 `WARNING`（需查看可用自动修复时辅以 `get_inspections` / `apply_quick_fix`）；
+  - **离线构建补充**：执行 `idea_build_project(filesToRebuild = [...])` 时，一并核查返回 `problems` 中的警告条目；
+  - **分级处置**：`ERROR` 与本次改动引入或位于修改区间的 `WARNING`（如 `SuppressedCancellationException`、`KotlinUnusedImport`、未使用属性/参数、`ArrayInDataClass`、Compose `Modifier` 参数顺序等）同步修复清零；`WEAK WARNING` 择优顺手处理；确属存量且暂缓处理的警告在交付说明中显式登记文件、行号与原因。
+  - **能力边界备注**：`idea` MCP 当前未提供直接读取 IDE「项目错误（Project Errors）」聚合列表的全局工具，跨全仓检查以显式文件清单或分批 `lint_files` 推进。
 
 ### 2.3 `xdebug` 运行态断点取证闭环
 需核验运行态内存真实数据且同时满足 **IDEA MCP 在线** 与 **目标应用处于 Debug 模式**（`tools.idea.xdebug_get_debugger_status` 存在活跃 `sessionId`；Run 模式下先提示切换或经许可 `xdebug_start_debugger_session` 拉起）时：
