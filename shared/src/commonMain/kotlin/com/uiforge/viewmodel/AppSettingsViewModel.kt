@@ -31,6 +31,11 @@ class AppSettingsViewModel(
         const val KEY_PREVIEW_SERVER_HTTP_PORT = "preview_server_http_port"
         const val KEY_PREVIEW_SERVER_HTTPS_PORT = "preview_server_https_port"
         const val KEY_PREVIEW_SERVER_AUTO_START = "preview_server_auto_start"
+        const val KEY_PREVIEW_BROWSER_MODE = "preview_browser_mode"
+        const val KEY_EMBEDDED_PREVIEW_PRESENTATION = "embedded_preview_presentation"
+        const val KEY_BROWSER_DESTROY_ON_TAB_SWITCH = "BROWSER_DESTROY_ON_TAB_SWITCH"
+        const val KEY_BROWSER_CDP_ENABLED = "BROWSER_CDP_ENABLED"
+        const val KEY_BROWSER_CDP_PORT = "BROWSER_CDP_PORT"
         const val KEY_DISABLED_DIAGNOSTIC_TYPES = "DISABLED_DIAGNOSTIC_TYPES"
     }
 
@@ -178,7 +183,7 @@ class AppSettingsViewModel(
      * 获取 AI Agent 工具调用最大轮询次数（默认 50）
      */
     suspend fun getAiAgentMaxToolRounds(): Int {
-        return AppConfigStore.loadEffectiveKey("AI_AGENT_MAX_TOOL_ROUNDS", configManager = configManager)?.toIntOrNull()?.coerceIn(5, 500) ?: 50
+        return AppConfigStore.loadEffectiveKey("AI_AGENT_MAX_TOOL_ROUNDS", configManager = configManager)?.toIntOrNull()?.coerceIn(5, 500) ?: 200
     }
 
     /**
@@ -410,6 +415,101 @@ class AppSettingsViewModel(
             configManager.saveKey(KEY_PREVIEW_SERVER_HTTP_PORT, safeHttpPort.toString())
             configManager.saveKey(KEY_PREVIEW_SERVER_HTTPS_PORT, safeHttpsPort.toString())
             configManager.saveKey(KEY_PREVIEW_SERVER_AUTO_START, autoStart.toString())
+            AppConfigStore.notifyConfigChanged()
+        }
+    }
+
+    /**
+     * 加载全局运行预览浏览器模式（默认外置浏览器）。
+     */
+    suspend fun loadPreviewBrowserMode(): com.uiforge.model.export.PreviewBrowserMode {
+        val raw = configManager.loadKey(KEY_PREVIEW_BROWSER_MODE)
+        return com.uiforge.model.export.PreviewBrowserMode.entries.firstOrNull { it.name == raw }
+            ?: com.uiforge.model.export.PreviewBrowserMode.EXTERNAL
+    }
+
+    /**
+     * 保存全局运行预览浏览器模式并持久化。
+     */
+    fun savePreviewBrowserMode(mode: com.uiforge.model.export.PreviewBrowserMode) {
+        AppLogger.d("AppSettingsViewModel", "[保存预览浏览器模式] mode=$mode")
+        viewModelScope.launch {
+            configManager.saveKey(KEY_PREVIEW_BROWSER_MODE, mode.name)
+            AppConfigStore.notifyConfigChanged()
+        }
+    }
+
+    /**
+     * 加载全局内置浏览器预览打开形态（默认独立窗口）。
+     */
+    suspend fun loadEmbeddedPreviewPresentation(): com.uiforge.model.export.EmbeddedPreviewPresentation {
+        val raw = configManager.loadKey(KEY_EMBEDDED_PREVIEW_PRESENTATION)
+        return com.uiforge.model.export.EmbeddedPreviewPresentation.entries.firstOrNull { it.name == raw }
+            ?: com.uiforge.model.export.EmbeddedPreviewPresentation.WINDOW
+    }
+
+    /**
+     * 保存全局内置浏览器预览打开形态并持久化。
+     */
+    fun saveEmbeddedPreviewPresentation(presentation: com.uiforge.model.export.EmbeddedPreviewPresentation) {
+        AppLogger.d("AppSettingsViewModel", "[保存内置预览形态] presentation=$presentation")
+        viewModelScope.launch {
+            configManager.saveKey(KEY_EMBEDDED_PREVIEW_PRESENTATION, presentation.name)
+            AppConfigStore.notifyConfigChanged()
+        }
+    }
+
+    /**
+     * 加载切换标签页时是否销毁内置浏览器（默认 false，保留网页状态与内存）。
+     */
+    suspend fun loadBrowserDestroyOnTabSwitch(): Boolean {
+        return configManager.loadKey(KEY_BROWSER_DESTROY_ON_TAB_SWITCH)?.toBooleanStrictOrNull() ?: false
+    }
+
+    /**
+     * 保存切换标签页时销毁内置浏览器配置并持久化。
+     */
+    fun saveBrowserDestroyOnTabSwitch(destroy: Boolean) {
+        AppLogger.d("AppSettingsViewModel", "[保存切换标签页销毁浏览器] destroy=$destroy")
+        viewModelScope.launch {
+            configManager.saveKey(KEY_BROWSER_DESTROY_ON_TAB_SWITCH, destroy.toString())
+            AppConfigStore.notifyConfigChanged()
+        }
+    }
+
+    /**
+     * 加载内置浏览器是否启用 CDP 远程调试与全权 AI 控制（默认 true）。
+     */
+    suspend fun loadBrowserCdpEnabled(): Boolean {
+        return configManager.loadKey(KEY_BROWSER_CDP_ENABLED)?.toBooleanStrictOrNull() ?: true
+    }
+
+    /**
+     * 保存内置浏览器 CDP 远程调试开关并持久化。
+     */
+    fun saveBrowserCdpEnabled(enabled: Boolean) {
+        AppLogger.d("AppSettingsViewModel", "[保存CDP调试开关] enabled=$enabled")
+        viewModelScope.launch {
+            configManager.saveKey(KEY_BROWSER_CDP_ENABLED, enabled.toString())
+            AppConfigStore.notifyConfigChanged()
+        }
+    }
+
+    /**
+     * 加载内置浏览器 CDP 远程调试端口（默认 19222）。
+     */
+    suspend fun loadBrowserCdpPort(): Int {
+        return configManager.loadKey(KEY_BROWSER_CDP_PORT)?.toIntOrNull()?.coerceIn(1, 65535) ?: 19222
+    }
+
+    /**
+     * 保存内置浏览器 CDP 远程调试端口并持久化。
+     */
+    fun saveBrowserCdpPort(port: Int) {
+        val clamped = port.coerceIn(1, 65535)
+        AppLogger.d("AppSettingsViewModel", "[保存CDP调试端口] port=$clamped")
+        viewModelScope.launch {
+            configManager.saveKey(KEY_BROWSER_CDP_PORT, clamped.toString())
             AppConfigStore.notifyConfigChanged()
         }
     }

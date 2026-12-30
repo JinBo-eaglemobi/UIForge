@@ -57,7 +57,7 @@ triggers:
 4. **Phase 4 — 异常兜底与边界复位**：
    - 处理超时、取消、余额/资源不足、窗口关闭与切后台恢复，确保 `resetUI()` 能将界面完全恢复至干净的 `IDLE` 态。
 5. **Phase 5 — 增量写回与校验交接**：
-   - 优先使用 `write_game_project_file(mode = "edit")` 做局部精确改动，保留工程既有代码风格；
+   - 优先使用 `write_game_project_file(mode = "edit")` 做局部精确改动，保留工程既有代码风格，并配合 `typescript_code_spec` 保持 TS 源码规范；
    - 完成后交由 `game_build_and_release` 执行编译验证与日志核查。
 
 ---

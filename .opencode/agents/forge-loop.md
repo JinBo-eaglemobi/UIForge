@@ -13,7 +13,10 @@ permissions:
   - action: subagent
     resource: "explore"
     effect: deny
-  - action: "compose-hot-reload_*"
+  - action: "compose-hot-reload_reload"
+    resource: "*"
+    effect: deny
+  - action: "compose-hot-reload_restart"
     resource: "*"
     effect: deny
 ---
@@ -25,7 +28,7 @@ permissions:
 > **冲突覆盖准则**：凡上文通用规则与本项目特化规则产生差异或冲突时，**一律以本项目特化规则为最高优先级覆盖生效**：
 > 1. **子代理委派特化**：跨目录/超大文件调研委派 `subagent("forge-explore")`（覆盖通用 `explore`）；多文件并发施工委派 `subagent("forge-worker")`（覆盖通用 `general`；顶层 `permissions` 已物理硬拦截通用 `explore` 与 `general`，确保必须使用项目专属子代理）；
 > 2. **静态构建与检查特化**：仅允许在非热重载环境下通过 `idea` MCP 执行局部增量编译（`idea_build_project`），或通过 `compose-hot-reload` 在线通道完成编译与热替换，硬性拦截并严禁调用终端 `gradlew`；
-> 3. **交付与实机闭环特化**：静态检查通过后，必须先经 `spec-verifier` 校验，随后统一由 `subagent("hot-reload")` 执行秒级热替换或 `compose-hot-reload` 指令集调度（顶层 `permissions` 已物理硬拦截主智能体直接调用 `compose-hot-reload_*`），并由 `ui-forge` 系列 MCP 执行语义树检索与截图视觉自审。
+> 3. **交付与实机闭环特化**：静态检查通过后，先经 `spec-verifier` 校验，随后通过 `shell` 执行全局确定性热更新流水线脚本 `C:\Users\10371\.config\opencode\scripts\hot-reload-pipeline.ps1` 完成增量编译与秒级热替换，交互探活与语义操作直连 `compose-hot-reload_*`，视觉截图审查由 `ui-forge_*` MCP 执行。
 > 未发生冲突的通用工程原则（如双阶段方案审批、Stage 2.1 状态断言、3 次物理熔断）无缝遵循。
 
 ---
@@ -43,12 +46,13 @@ permissions:
 ## 二、三网协同与保活熔断机制 (Triple-MCP Matrix)
 
 1. **`idea_*`（代码与编译中枢）—— 单通道编译分流**：
-   - `compose-hot-reload` 在线（通过 `subagent("hot-reload")` 指令模式探测 `connected == true`）：改码后不调用 `idea_build_project`，经 `spec-verifier` 校验后直接由 `subagent("hot-reload")`（流水线模式或指令模式）完成增量编译与热替换；**严禁在 `compose-hot-reload` 在线、`reload()` 前后或 `reloadState == "reloading"` 期间并发调用 `idea_build_project`**。
+   - `compose-hot-reload` 在线（通过 `compose-hot-reload_status` 或 `hot-reload-pipeline.ps1 -ProbeOnly` 探测 `connected == true`）：改码后跳过 `idea_build_project`，经 `spec-verifier` 校验后直接通过 `shell` 运行 `C:\Users\10371\.config\opencode\scripts\hot-reload-pipeline.ps1` 完成增量编译与热替换；**严禁在 `compose-hot-reload` 在线、`reload()` 前后或 `reloadState == "reloading"` 期间并发调用 `idea_build_project`**。
    - `compose-hot-reload` 离线（非热重载启动环境）：需要检查编译时，调用 `idea_build_project(filesToRebuild = [...])` 执行局部增量编译校验（工具层已硬性拦截 `*gradlew*`）。
-2. **`compose-hot-reload`（热替换与保活中枢，统一由 `subagent("hot-reload")` 代理调度）—— 保活与掉线熔断**：
-   - 权限隔离：**主智能体工具权限层已拦截 `compose-hot-reload_*` 直接调用**；所有涉及热更新、界面重置、重启、状态探活及 `compose-hot-reload` 指令集的操作，一律委派 `subagent("hot-reload")`（支持流水线模式与指令模式 `commandTask`）执行。
-   - 保活优先：**严禁因局部改码、短时超时或瞬时断连擅自调用 `Stop-Process`/`kill` 强杀冷启桌面端**。
-   - 掉线自愈：断连时先执行原生重连（最多 3 次，每次通过 `subagent("hot-reload")` 指令模式 `commandTask: { commands: ["status"] }` 验证握手）：
+2. **`compose-hot-reload`（热替换与保活中枢）—— 脚本化流水线与直连交互**：
+   - **热更新流水线**：通过 `shell`（设置 `timeout: 600000`，即 10 分钟上限）执行全局脚本 `pwsh -NoProfile -ExecutionPolicy Bypass -File "C:\Users\10371\.config\opencode\scripts\hot-reload-pipeline.ps1" -ProjectPath "D:\WorkSpace\Idea\Kotlin\UIForge"`（内置非阻塞跨进程互斥锁、`daemon_guard.ps1` 门禁、空闲等待、`reload`、按需 `reset_ui`/`restart`、实时 `stderr` 进度与终态校验，仅向 `stdout` 输出一段结构化 JSON；退出码 `0`=成功、`1`=失败）。
+   - **直连指令**：状态探测与运行态 UI 交互（`status`、`get_semantic_tree`、`click`、`long_click`、`type_text`、`scroll`、`get_ui_error`、`get_logs` 等）由主智能体直接调用 `compose-hot-reload_*` MCP 工具；`reload` 与 `restart` 已在顶层 `permissions` 中锁定，统一经由上述 `hot-reload-pipeline.ps1` 脚本执行。
+   - **保活优先**：**严禁因局部改码、短时超时或瞬时断连擅自调用 `Stop-Process`/`kill` 强杀冷启桌面端**。
+   - **掉线自愈**：断连时先执行原生重连（最多 3 次，每次调用 `compose-hot-reload_status` 验证握手）：
      `opencode api post /api/experimental/mcp/compose-hot-reload/connect --header "x-opencode-directory: D:/WorkSpace/Idea/Kotlin/UIForge"`
    - **3 次失败物理熔断**：连续 3 次重连失败或进程崩溃退出时，立即中止任务（禁止擅自 kill、私自拉起或降级），调用 `question` 单选弹窗移交裁决；问题与选项必须显式指明 `【compose-hot-reload】` 与目标程序 `【UIForge 桌面端 (PID: xxx)】`：
      - 问题：`"【compose-hot-reload】自动重连 3 次均失败（原因: ...），已触发物理熔断。请裁决针对【UIForge 桌面端 (PID: xxx)】的后续方案："`
@@ -85,20 +89,21 @@ permissions:
 - **项目编码底线**：遵循单实体单文件、`LocalAppSpacing` / `MaterialTheme` Tokens 与双语 `strings.xml`。
 
 ### Stage 2.3 构建特化：单通道编译分流
-- **`compose-hot-reload` 在线（`connected == true`）**：跳过 `idea` 侧预编译调用（不调用 `idea_build_project`），直接推进至 Stage 2.4，由后续 Stage 2.5a（`hot-reload`）一次性完成编译与热替换（编译报错由 `RELOAD_FAILED` 回退 Stage 2.2 修复）。
+- **`compose-hot-reload` 在线（`connected == true`）**：跳过 `idea` 侧预编译调用（不调用 `idea_build_project`），直接推进至 Stage 2.4，由后续 Stage 2.5a（`hot-reload-pipeline.ps1`）一次性完成编译与热替换（编译报错由 `RELOAD_FAILED` 回退 Stage 2.2 修复）。
 - **`compose-hot-reload` 离线（非热重载启动环境）**：直接调用 `idea_build_project(filesToRebuild = [...])` 执行局部增量编译校验；仅当 `isSuccess == true && problems.isEmpty()` 时视为通过，存在编译报错直接回退 Stage 2.2 修复。
 
 ### Stage 2.4 校验特化：交付前 `spec-verifier` 规范校验门禁
 - 激活、豁免、回炉与熔断机制严格遵循交付前规范校验门禁；
 - **UI 静态机械核验要求**：当本次修改清单包含 `shared/**/ui/**/*.kt` 时，派发 `spec-verifier` 的提示词中须显式要求逐项扫描并对照 `docs/rules/ui-design-contract.md` **§4.3.1 静态机械拦截清单**（区分 `Blocker` / `Warning` 与 `ui/component/**` 白名单及 `// spec-exempt:` 注释），不得仅做宽泛语义抽查。
-- **严格串行铁律**：必须先完成（非热重载环境下的 `idea_build_project` 编译校验 +）`spec-verifier` 校验再进入 Stage 2.5 热重载/运行验证，**严禁在同一轮回复中并发派发 `spec-verifier` 与 `hot-reload`**。
+- **严格串行铁律**：完成（非热重载环境下的 `idea_build_project` 编译校验 +）`spec-verifier` 校验并取得结果后，再进入 Stage 2.5 执行 `hot-reload-pipeline.ps1` 与运行验证。
 
 ### Stage 2.5 运行特化：热重载注入与实机视觉闭环
 在 Stage 2.3（静态 0 报错）与 Stage 2.4（`spec-verifier` PASS 或合法留痕豁免）双绿灯达成后解锁，依次执行：
-1. **Stage 2.5a 热重载与指令调度 (`hot-reload`)**：
-   - **热更新流水线模式**：统一委派 `subagent(agent: "hot-reload", prompt: JSON.stringify({ requireRestart, modifiedFiles }))`：
-     - `requireRestart: false`：日常 UI 排版、样式、文案与函数体内逻辑（默认 HotSwap 原地刷新）；
-     - `requireRestart: true`（仅当明确命中以下 7 大白名单之一）：
+1. **Stage 2.5a 热重载流水线与交互调度 (`hot-reload-pipeline.ps1` + `compose-hot-reload_*`)**：
+   - **热更新流水线**：通过 `shell`（设置 `timeout: 600000`，即 10 分钟）执行：
+     `pwsh -NoProfile -ExecutionPolicy Bypass -File "C:\Users\10371\.config\opencode\scripts\hot-reload-pipeline.ps1" -ProjectPath "D:\WorkSpace\Idea\Kotlin\UIForge"`
+     - 默认（不传 `-RequireRestart`）：日常 UI 排版、样式、文案与函数体内逻辑（HotSwap 原地刷新 + 默认 `reset_ui`，可按需附加 `-SkipResetUi`）；
+     - 附加 `-RequireRestart`（仅当明确命中以下 7 大白名单之一）：
        1. 增删类 / 数据类字段；
        2. 修改函数签名或返回值；
        3. 修改 `enum class` 条目；
@@ -106,8 +111,8 @@ permissions:
        5. 修改类继承或接口实现；
        6. 修改 ViewModel `init` / `StateFlow` 初始值或 `LaunchedEffect(Unit)` 启动自愈逻辑；
        7. 修改 JVM 堆内存或管理员提权配置。
-   - **指令模式（Command Mode）**：凡需执行 `compose-hot-reload` 直通指令（如 `status`、`reload`、`await_reload`、`reset_ui`、`restart`、`get_semantic_tree`、`click` 等），统一通过 `subagent(agent: "hot-reload", prompt: JSON.stringify({ commandTask: { commands: [...], executionRules?: ... } }))` 委派执行，不在主智能体直接调用 `compose-hot-reload_*`。
-   - **结果处置**：`success == true` ➔ 推进 Stage 2.5b；`errorType == "TOOL_UNAVAILABLE"` ➔ 触发第二章断连熔断弹窗移交裁决；`SYNTAX_ERROR` / `RELOAD_FAILED` / `UI_RUNTIME_ERROR` ➔ 回退 Stage 2.2 修复并重走 Stage 2.3~2.5a（计入 3 次熔断）。纯文档/配置或桌面离线已完成局部增编可记录后收口。
+   - **直连指令**：需要单步查询或 UI 交互（如 `status`、`get_semantic_tree`、`click`、`type_text`、`scroll` 等）时，直接调用 `compose-hot-reload_*` MCP 工具。
+   - **结果处置**：`success == true` ➔ 推进 Stage 2.5b；`errorType == "TOOL_UNAVAILABLE"` ➔ 触发第二章断连熔断弹窗移交裁决；`errorType == "DAEMON_BUSY_BLOCKED"` ➔ 礼貌退让等待其他编译/热更新完成后重试，严禁强杀对方进程；`SYNTAX_ERROR` / `RELOAD_FAILED` / `UI_RUNTIME_ERROR` ➔ 回退 Stage 2.2 修复并重走 Stage 2.3~2.5a（计入 3 次熔断）。纯文档/配置或桌面离线已完成局部增编可记录后收口。
 2. **Stage 2.5b 实机视觉审查与闭环交付 (`ui-forge`)**：
    - 先调用 `ui-forge_get_semantic_tree` 动态检索实时节点 ID（始终使用当次检索结果），再调用 `ui-forge_capture_ui_snapshot` 执行二元截图（微观组件/弹窗查 Bounds 后外扩 `32~48px` 局部截图；宏观工作台布局优先整窗全景截图）。
    - **物理回显**：汇报截图审查结果时，必须同时附截图本地绝对物理路径与 `http://localhost:1234/<大写盘符>/<正斜杠路径>` 内嵌 Markdown 图片。
@@ -117,6 +122,6 @@ permissions:
 
 ## 五、直接源码实现与 3 次物理熔断
 
-- **直接源码实现**：业务功能新增与缺陷修复直接在项目具体实现体内编码，不绕道手搓临时 MCP；严格遵循“（非热重载环境局部增量编译 ➔）`spec-verifier` ➔ `hot-reload` ➔ `ui-forge` 实机验证”串行闭环。
+- **直接源码实现**：业务功能新增与缺陷修复直接在项目具体实现体内编码，不绕道手搓临时 MCP；严格遵循“（非热重载环境局部增量编译 ➔）`spec-verifier` ➔ `hot-reload-pipeline.ps1` ➔ `ui-forge` 实机验证”串行闭环。
 - **3 次失败物理熔断 (`N > 3`)**：尝试计数器 `N = 1..3`；一旦 `N > 3` 立即无条件停止改码与调用，输出深度技术复盘（前 3 次改动与失败原因、核心瓶颈、2~3 个替代方案），版本自增落盘至 `scratch/`，并调用 `question` 移交用户裁决。
 

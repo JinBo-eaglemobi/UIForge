@@ -243,7 +243,7 @@
 | `init_or_bind_game_project` | `template` | 智能探测目标外部目录（复用/无损绑定/脚手架初始化）并自动回写 `gameProjectPath`（禁止 `~/.uiforge/`） |
 | `list_game_project_files` | `template` | 扫描绑定的外部游戏工程目录树（自动排除 `.git` / `node_modules` / `.idea` / `.gradle`） |
 | `read_game_project_file` | `template` | 按 `offset/limit` 行号切片安全读取源码或配置（限制 `1MB`、禁止路径穿越） |
-| `write_game_project_file` | `template` | 支持 `edit`（局部精确替换，推荐）与 `write`（新建/覆写），拦截二进制扩展名与受保护目录 |
+| `write_game_project_file` | `template` | 支持 `edit`（局部精确替换，推荐）与 `write`（新建/覆写），拦截二进制扩展名、受保护目录（.git / node_modules）、编译产物（build/、dist/、out/、*.min.js、*.min.css、*.js.map、*.css.map）及依赖库/清单（libs/、vendor/、bower_components/、*.d.ts、package.json 与锁文件），只读访问保持放行 |
 | `export_ui_to_game_project` | `template` | 编排调用既有 `GameUiExportService.exportPageToGameProject` 执行纯静态 UI 导出 |
 | `build_game_project` | `runtime` | 编排调用既有 `GameScaffoldService.compileGameSourceIfNeeded`（支持 `force`）并采集日志 |
 | `get_game_preview_url` | `runtime` | 获取宿主内置 `LocalPreviewServer` 的可运行本地预览 URL（HTTP/HTTPS） |

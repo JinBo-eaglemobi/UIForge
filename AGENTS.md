@@ -36,21 +36,21 @@
 
 | 运行状态 | 唯一构建 / 编译校验 / 热替换通道 |
 | :--- | :--- |
-| **`compose-hot-reload` 在线 (`connected == true`)** | 不调用 `idea_build_project`；经规范校验后直接委派 `hot-reload` 子代理（`compose-hot-reload.reload()`）完成增量编译与热替换 |
+| **`compose-hot-reload` 在线 (`connected == true`)** | 跳过 `idea_build_project`；经规范校验后直接运行全局脚本 `C:\Users\10371\.config\opencode\scripts\hot-reload-pipeline.ps1` 完成增量编译与热替换 |
 | **`compose-hot-reload` 离线或未启动（非热重载环境）** | 需要检查编译时直接调用 `idea_build_project(filesToRebuild = [...])` 执行局部增量编译校验（仅验证桌面端 JVM） |
 
-- **热重载专职子代理委派 (`hot-reloader`)**：
-  - **日常热更 (`requireRestart: false`)**：UI 排版、样式、文案及函数体内逻辑修改：`subagent(agent: "hot-reloader", prompt: JSON.stringify({ requireRestart: false, modifiedFiles: [...] }))`。
-  - **强制重启 (`requireRestart: true`) 7 大白名单**：① 增删类/数据类字段；② 修改函数签名或返回值；③ 修改 `enum class` 条目；④ 修改 `@Serializable` 数据类；⑤ 修改类继承或接口实现；⑥ 修改 ViewModel `init` 构造块、`StateFlow` 初始值或 `LaunchedEffect(Unit)` 启动自愈逻辑；⑦ 修改 JVM 堆内存或管理员提权配置。
-  - **结果处置**：`success == true` ➔ 推进实机审查；`errorType == "TOOL_UNAVAILABLE"` ➔ 断连熔断弹窗移交用户决策；`errorType == "DAEMON_BUSY_BLOCKED"` / `"DAEMON_CONGESTION"` / `"RELOAD_TIMEOUT"` ➔ 立即停止重试，严禁并发催促分裂，引导排查或执行 `daemon_guard.ps1 -Mode Heal`；`errorType == "SYNTAX_ERROR"` ➔ 按行号修复后重新委派。
-- **Kotlin 守护进程健康保障与跨项目物理隔离**：`gradle.properties` 已锁定 `kotlin.compiler.execution.strategy=daemon` 并附加 `-Dorg.uiforge.project=UIForge` 专属隔离标记。`hot-reloader` 在执行前通过全局脚本 `C:\Users\10371\.config\opencode\scripts\daemon_guard.ps1`（`-Mode Check` / `-Mode Heal`）拦截分裂并清理死锁孤儿 `.run`；若清理后仍不满足单实例运行条件，同样直接返回 `DAEMON_BUSY_BLOCKED`。
-- **Compose Resources (`Res.string.*`) 暂态豁免**：新增 `strings.xml` 词条在访问器生成前，`Res.string.*` 未解析报错在规范校验阶段自动豁免（重点核验双语 `values`/`values-zh` 键值一致、占位符匹配与显式 `import uiforge.composeapp.generated.resources.*`）；访问器交由后续 `hot-reload`（在线）或轻量 `:shared:generateResourceAccessorsForCommonMain` / `idea_build_project`（离线）增量生成与校验。
+- **确定性热重载流水线脚本 (`hot-reload-pipeline.ps1`)**：
+  - **日常热更**：`shell`（`timeout: 600000`）执行 `pwsh -NoProfile -ExecutionPolicy Bypass -File "C:\Users\10371\.config\opencode\scripts\hot-reload-pipeline.ps1" -ProjectPath "D:\WorkSpace\Idea\Kotlin\UIForge"`（可按需附加 `-SkipResetUi` 或 `-ProbeOnly`）。
+  - **强制重启 (`-RequireRestart`) 7 大白名单**：① 增删类/数据类字段；② 修改函数签名或返回值；③ 修改 `enum class` 条目；④ 修改 `@Serializable` 数据类；⑤ 修改类继承或接口实现；⑥ 修改 ViewModel `init` 构造块、`StateFlow` 初始值或 `LaunchedEffect(Unit)` 启动自愈逻辑；⑦ 修改 JVM 堆内存或管理员提权配置。
+  - **结果处置**：`success == true` ➔ 推进实机审查；`errorType == "TOOL_UNAVAILABLE"` ➔ 断连熔断弹窗移交用户决策；`errorType == "DAEMON_BUSY_BLOCKED"` ➔ 礼貌退让等待在途编译/热更新完成后重试，严禁强杀对方进程；`errorType == "RELOAD_FAILED"` / `"UI_RUNTIME_ERROR"` ➔ 修复源码后重跑脚本。
+- **Kotlin 守护进程健康保障与跨项目物理隔离**：`gradle.properties` 已锁定 `kotlin.compiler.execution.strategy=daemon` 并附加 `-Dorg.uiforge.project=UIForge` 专属隔离标记。`hot-reload-pipeline.ps1` 在启动前内置非阻塞互斥锁并调用全局脚本 `C:\Users\10371\.config\opencode\scripts\daemon_guard.ps1`（`-Mode Check` / `-Mode Heal`）拦截分裂并清理死锁孤儿 `.run`；若仍处于活跃编译或未达 `CLEAN`，立即返回 `DAEMON_BUSY_BLOCKED`。
+- **Compose Resources (`Res.string.*`) 暂态豁免**：新增 `strings.xml` 词条在访问器生成前，`Res.string.*` 未解析报错在规范校验阶段自动豁免（重点核验双语 `values`/`values-zh` 键值一致、占位符匹配与显式 `import uiforge.composeapp.generated.resources.*`）；访问器交由后续 `hot-reload-pipeline.ps1`（在线）或轻量 `:shared:generateResourceAccessorsForCommonMain` / `idea_build_project`（离线）增量生成与校验。
 
 ### 2.3 `xdebug` 运行态断点取证闭环
 需核验运行态内存真实数据且同时满足 **IDEA MCP 在线** 与 **目标应用处于 Debug 模式**（`tools.idea.xdebug_get_debugger_status` 存在活跃 `sessionId`；Run 模式下先提示切换或经许可 `xdebug_start_debugger_session` 拉起）时：
 1. **取证**：优先非挂起日志断点（`logExpression` + `suspendPolicy = "NONE"`）配合 `xdebug_control_session(action = "DRAIN_EVENTS")` 无干扰回捞轨迹；需钻取对象或表达式求值时设行断点（推荐附 `condition`）并调用 `xdebug_get_frame_values` / `xdebug_evaluate_expression`。
 2. **清理恢复**：立即调用 `tools.idea.xdebug_remove_breakpoint(owner = "agent")` 清除全部断点并执行 `xdebug_control_session(action = "RESUME")`。
-3. **修复生效**：修改源码后通过局部增量编译或 `hot-reloader` 生效。
+3. **修复生效**：修改源码后通过局部增量编译或 `hot-reload-pipeline.ps1` 生效。
 
 ### 2.4 实机交互与局部精准截图审查
 - **真实用户流程优先**：校验与复现走完整人工交互链路（选中图层、点击属性面板控件、图层树拖拽等），真实暴露事件分发、弹窗时序与状态联动。

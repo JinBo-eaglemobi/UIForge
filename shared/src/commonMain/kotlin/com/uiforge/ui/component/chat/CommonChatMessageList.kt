@@ -115,18 +115,29 @@ fun CommonChatMessageList(
         previousScrollOffset = lazyListState.firstVisibleItemScrollOffset
     }
 
-    val compressedCount = messages.count { it.isCompressed }
+    val compressedCount = messages.count { it.isCompressed && it.compressionRecord == null }
+    val hasInlineCompressionMarkers = remember(messages) {
+        messages.any { it.compressionRecord != null }
+    }
     val effectiveMessages = remember(messages) {
-        if (messages.any { it.isCompressed }) messages.filter { !it.isCompressed } else messages
+        if (messages.any { it.isCompressed && it.compressionRecord == null }) {
+            messages.filter { it.compressionRecord != null || !it.isCompressed }
+        } else {
+            messages
+        }
     }
 
     // 将 effectiveMessages 展平为虚拟化显示单元列表 (msgIndex, unitType, stepIndex)
-    // unitType: 0 - 时间分割线, 1 - 用户气泡或无 steps 模型气泡, 2 - 模型气泡单 step, 3 - 模型气泡 body
+    // unitType: 0 - 时间分割线, 1 - 用户气泡或无 steps 模型气泡, 2 - 模型气泡单 step, 3 - 模型气泡 body, 4 - 常驻压缩标记卡片
     val allUnits = remember(effectiveMessages) {
         val list = mutableListOf<Triple<Int, Int, Int>>()
         effectiveMessages.forEachIndexed { msgIdx, msg ->
+            if (msg.compressionRecord != null) {
+                list.add(Triple(msgIdx, 4, -1))
+                return@forEachIndexed
+            }
             val prevMsg = if (msgIdx > 0) effectiveMessages[msgIdx - 1] else null
-            val showTimeDivider = prevMsg == null || (msg.timestamp - prevMsg.timestamp > 300_000L)
+            val showTimeDivider = prevMsg == null || prevMsg.compressionRecord != null || (msg.timestamp - prevMsg.timestamp > 300_000L)
             if (showTimeDivider && msg.timestamp > 0L) {
                 list.add(Triple(msgIdx, 0, -1))
             }
@@ -395,8 +406,8 @@ fun CommonChatMessageList(
                                         }
                                     }
                                 }
-                            } else if (compressedCount > 0 || !designMemoryContext.isNullOrBlank()) {
-                                val estimatedTokensSaved = messages.filter { it.isCompressed }.sumOf {
+                            } else if (!hasInlineCompressionMarkers && (compressedCount > 0 || !designMemoryContext.isNullOrBlank())) {
+                                val estimatedTokensSaved = messages.filter { it.isCompressed && it.compressionRecord == null }.sumOf {
                                     it.prompt.length + it.textZh.length + it.textEn.length
                                 } / 2
                                 item(key = "compressed_history_card") {
@@ -419,6 +430,22 @@ fun CommonChatMessageList(
                                             // 时间分割线
                                             item(key = "time_divider_${msg.id}_${msg.timestamp}") {
                                                 ChatTimeDivider(timestamp = msg.timestamp)
+                                            }
+                                        }
+                                        4 -> {
+                                            // 常驻上下文压缩标记卡片（对齐 OpenCode 时间线风格）
+                                            val record = msg.compressionRecord
+                                            if (record != null) {
+                                                item(key = msg.id) {
+                                                    CompressedHistoryCard(
+                                                        compressedCount = record.compressedCount,
+                                                        summaryMarkdown = record.summaryMarkdown,
+                                                        estimatedTokensSaved = record.estimatedTokensSaved.toInt(),
+                                                        record = record,
+                                                        timestamp = msg.timestamp,
+                                                        onRecompress = onRecompressRequested
+                                                    )
+                                                }
                                             }
                                         }
                                         1 -> {

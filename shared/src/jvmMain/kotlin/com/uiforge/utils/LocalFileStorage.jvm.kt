@@ -238,7 +238,10 @@ actual class LocalFileStorage {
             AppLogger.i("LocalFileStorage", "📦 目录已原子移动: ${src.absolutePath} -> ${dst.absolutePath}")
             true
         } catch (e: Exception) {
-            AppLogger.w("LocalFileStorage", "⚠️ 目录移动失败: ${src.absolutePath} -> ${dst.absolutePath}: ${e.message}")
+            AppLogger.w(
+                "LocalFileStorage",
+                "⚠️ 目录移动失败: ${src.absolutePath} -> ${dst.absolutePath}: ${e::class.simpleName}: ${e.message}"
+            )
             false
         }
     }

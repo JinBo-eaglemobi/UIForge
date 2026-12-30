@@ -61,7 +61,8 @@ fun SelectAllOutlinedTextField(
     contentPadding: PaddingValues? = null,
     streamlined: Boolean = (label == null),
     onEnterConfirm: (() -> Unit)? = null,
-    onBlurConfirm: (() -> Unit)? = null
+    onBlurConfirm: (() -> Unit)? = null,
+    onFocusChanged: ((Boolean) -> Unit)? = null
 ) {
     val spacing = LocalAppSpacing.current
     var textFieldValue by remember { mutableStateOf(TextFieldValue(text = value)) }
@@ -82,10 +83,11 @@ fun SelectAllOutlinedTextField(
     } else {
         MaterialTheme.typography.bodyMedium
     }
+    val textColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     val effectiveStyle = (textStyle ?: baseTypography).merge(
-        TextStyle(color = MaterialTheme.colorScheme.onSurface)
+        TextStyle(color = textColor)
     )
-    val cursorColor = MaterialTheme.colorScheme.onSurface
+    val cursorColor = textColor
 
     val heightModifier = if (streamlined && label == null) {
         if (singleLine) Modifier.height(spacing.inspectorFieldHeight)
@@ -122,8 +124,10 @@ fun SelectAllOutlinedTextField(
                             selection = TextRange(0, textFieldValue.text.length)
                         )
                     }
+                    onFocusChanged?.invoke(true)
                 } else if (!focusState.isFocused && isFocused) {
                     onBlurConfirm?.invoke()
+                    onFocusChanged?.invoke(false)
                 }
                 isFocused = focusState.isFocused
             }

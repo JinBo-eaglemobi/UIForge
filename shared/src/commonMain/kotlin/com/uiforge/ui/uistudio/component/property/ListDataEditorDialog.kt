@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uiforge.model.ui.BlockProperties
+import com.uiforge.ui.uistudio.model.UIAssetItem
 import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.component.AppIconButtonVariant
@@ -89,6 +90,7 @@ fun ListDataEditorDialog(
     defaultItem: String,
     availablePages: List<String>,
     availableAssetPaths: List<String>,
+    assetItems: List<UIAssetItem> = emptyList(),
     draggedPageId: String? = null,
     draggedAssetHash: String? = null,
     dragCursorPosition: Offset? = null,
@@ -103,6 +105,69 @@ fun ListDataEditorDialog(
     val draggableState = rememberDraggableDialogState()
 
     val horizontalScrollState = rememberScrollState()
+
+    val hashToPath = remember(assetItems) {
+        assetItems.filter { it.hash.isNotBlank() && it.relativePath.isNotBlank() }
+            .associate { it.hash to it.relativePath }
+    }
+    val pathToHash = remember(assetItems) {
+        buildMap<String, String> {
+            assetItems.forEach { asset ->
+                if (asset.hash.isNotBlank() && asset.relativePath.isNotBlank()) {
+                    val normalized = normalizeAssetPath(asset.relativePath)
+                    put(normalized, asset.hash)
+                    val assetsMarker = "/assets/"
+                    val idx = normalized.indexOf(assetsMarker)
+                    if (idx >= 0) {
+                        put(normalized.substring(idx + 1), asset.hash)
+                    }
+                }
+            }
+        }
+    }
+    val effectiveAssetPaths = remember(assetItems, availableAssetPaths) {
+        if (assetItems.isNotEmpty()) {
+            assetItems.mapNotNull { it.relativePath.takeIf { p -> p.isNotBlank() } }
+        } else {
+            availableAssetPaths
+        }
+    }
+
+    fun resolveAssetRef(rawInput: String): Triple<String, String, Boolean> {
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) return Triple("", "", false)
+
+        val pathByHash = hashToPath[trimmed]
+        if (pathByHash != null) {
+            return Triple(trimmed, extractFileName(pathByHash), false)
+        }
+
+        val normalized = normalizeAssetPath(trimmed)
+        val hashByPath = pathToHash[normalized]
+        if (hashByPath != null) {
+            val canonicalPath = hashToPath[hashByPath] ?: trimmed
+            return Triple(hashByPath, extractFileName(canonicalPath), false)
+        }
+
+        return Triple(trimmed, trimmed, true)
+    }
+
+    fun resolveFullPath(rawInput: String): String? {
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) return null
+        hashToPath[trimmed]?.let { return it }
+        val normalized = normalizeAssetPath(trimmed)
+        val hashByPath = pathToHash[normalized] ?: return null
+        return hashToPath[hashByPath]
+    }
+
+    fun normalizeItemsForSave(): List<BlockProperties.ListItemData> {
+        return items.map { row ->
+            val iconResolved = if (row.icon.isBlank()) "" else resolveAssetRef(row.icon).first
+            val selectedIconResolved = if (row.selectedIcon.isBlank()) "" else resolveAssetRef(row.selectedIcon).first
+            row.copy(icon = iconResolved, selectedIcon = selectedIconResolved)
+        }
+    }
 
     // 自动修正选中行边界
     LaunchedEffect(items.size) {
@@ -121,7 +186,8 @@ fun ListDataEditorDialog(
 
         AppDraggableDialog(
             onDismissRequest = onDismiss,
-            state = draggableState
+            state = draggableState,
+            showScrim = false
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -354,7 +420,19 @@ fun ListDataEditorDialog(
                                             )
 
                                             // 资源 (url) - 可键盘输入 + 可下拉选择 + 可从视图面板拖入页面
-                                            Box(modifier = Modifier.weight(1.8f).padding(horizontal = 2.dp)) {
+                                            val isUrlInvalid = item.url.isNotBlank() && item.url.trim() !in availablePages
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1.8f)
+                                                    .padding(horizontal = 2.dp)
+                                                    .then(
+                                                        if (isUrlInvalid) {
+                                                            Modifier.tip("未找到对应视图页面：${item.url}")
+                                                        } else {
+                                                            Modifier
+                                                        }
+                                                    )
+                                            ) {
                                                 DropdownInputField(
                                                     value = item.url,
                                                     onValueChange = { newUrl ->
@@ -367,6 +445,7 @@ fun ListDataEditorDialog(
                                                     itemLabel = { it },
                                                     isSelected = { it == item.url },
                                                     compactCell = true,
+                                                    isError = isUrlInvalid,
                                                     draggedValue = draggedPageId,
                                                     dragCursorPosition = dragCursorPosition,
                                                     onDropValue = { droppedUrl ->
@@ -416,50 +495,34 @@ fun ListDataEditorDialog(
                                                 )
                                             }
 
-                                            // 图标 (icon) - 可键盘输入 + 可下拉选择 + 可从素材库拖入切片
+                                            // 图标 (icon) - 支持直接输入 hash 或路径，失焦仅显示文件名并存 hash，不存在标红
                                             Box(modifier = Modifier.weight(1.6f).padding(horizontal = 2.dp)) {
-                                                DropdownInputField(
-                                                    value = item.icon,
-                                                    onValueChange = { newIcon ->
-                                                        items[index] = item.copy(icon = newIcon)
-                                                    },
-                                                    items = availableAssetPaths,
-                                                    onItemSelected = { selectedAsset ->
-                                                        items[index] = item.copy(icon = selectedAsset)
-                                                    },
-                                                    itemLabel = { it },
-                                                    isSelected = { it == item.icon },
-                                                    compactCell = true,
-                                                    draggedValue = draggedAssetHash,
+                                                AssetRefDropdownCell(
+                                                    storedValue = item.icon,
+                                                    availableAssetPaths = effectiveAssetPaths,
+                                                    resolveAssetRef = ::resolveAssetRef,
+                                                    resolveFullPath = ::resolveFullPath,
+                                                    draggedAssetHash = draggedAssetHash,
                                                     dragCursorPosition = dragCursorPosition,
-                                                    onDropValue = { droppedAsset ->
-                                                        items[index] = item.copy(icon = droppedAsset)
+                                                    onValueChange = { nextStored ->
+                                                        items[index] = items[index].copy(icon = nextStored)
                                                     },
-                                                    showClearButton = false,
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
                                             }
 
-                                            // 选中时图标 (selectedIcon) - 可键盘输入 + 可下拉选择 + 可从素材库拖入切片
+                                            // 选中时图标 (selectedIcon) - 支持直接输入 hash 或路径，失焦仅显示文件名并存 hash，不存在标红
                                             Box(modifier = Modifier.weight(1.6f).padding(horizontal = 2.dp)) {
-                                                DropdownInputField(
-                                                    value = item.selectedIcon,
-                                                    onValueChange = { newSelectedIcon ->
-                                                        items[index] = item.copy(selectedIcon = newSelectedIcon)
-                                                    },
-                                                    items = availableAssetPaths,
-                                                    onItemSelected = { selectedAsset ->
-                                                        items[index] = item.copy(selectedIcon = selectedAsset)
-                                                    },
-                                                    itemLabel = { it },
-                                                    isSelected = { it == item.selectedIcon },
-                                                    compactCell = true,
-                                                    draggedValue = draggedAssetHash,
+                                                AssetRefDropdownCell(
+                                                    storedValue = item.selectedIcon,
+                                                    availableAssetPaths = effectiveAssetPaths,
+                                                    resolveAssetRef = ::resolveAssetRef,
+                                                    resolveFullPath = ::resolveFullPath,
+                                                    draggedAssetHash = draggedAssetHash,
                                                     dragCursorPosition = dragCursorPosition,
-                                                    onDropValue = { droppedAsset ->
-                                                        items[index] = item.copy(selectedIcon = droppedAsset)
+                                                    onValueChange = { nextStored ->
+                                                        items[index] = items[index].copy(selectedIcon = nextStored)
                                                     },
-                                                    showClearButton = false,
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
                                             }
@@ -503,14 +566,20 @@ fun ListDataEditorDialog(
                             }
                             Spacer(Modifier.width(spacing.small))
                             Button(
-                                onClick = { onConfirm(items.toList(), clearDataOnExport) }
+                                onClick = {
+                                    val normalized = normalizeItemsForSave()
+                                    items.clear()
+                                    items.addAll(normalized)
+                                    onConfirm(normalized, clearDataOnExport)
+                                }
                             ) {
                                 Text("应用")
                             }
                             Spacer(Modifier.width(spacing.small))
                             Button(
                                 onClick = {
-                                    onConfirm(items.toList(), clearDataOnExport)
+                                    val normalized = normalizeItemsForSave()
+                                    onConfirm(normalized, clearDataOnExport)
                                     onDismiss()
                                 }
                             ) {
@@ -521,5 +590,106 @@ fun ListDataEditorDialog(
                 }
             }
         }
+    }
+}
+
+private fun normalizeAssetPath(path: String): String {
+    return path.trim().replace('\\', '/').trimStart('/')
+}
+
+private fun extractFileName(path: String): String {
+    val normalized = path.trim().replace('\\', '/').trimEnd('/')
+    return normalized.substringAfterLast('/').ifBlank { normalized }
+}
+
+@Composable
+private fun AssetRefDropdownCell(
+    storedValue: String,
+    availableAssetPaths: List<String>,
+    resolveAssetRef: (String) -> Triple<String, String, Boolean>,
+    resolveFullPath: (String) -> String?,
+    draggedAssetHash: String?,
+    dragCursorPosition: Offset?,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val initialResolved = remember { resolveAssetRef(storedValue) }
+    var displayText by remember { mutableStateOf(initialResolved.second) }
+    var isInvalid by remember { mutableStateOf(initialResolved.third) }
+    var isFocused by remember { mutableStateOf(false) }
+    var lastEmittedValue by remember { mutableStateOf(storedValue) }
+
+    // 外部变更（初始化、上移/下移、删除、应用规范化、资产库更新）时同步刷新显示状态
+    LaunchedEffect(storedValue, availableAssetPaths) {
+        if (storedValue != lastEmittedValue) {
+            val resolved = resolveAssetRef(storedValue)
+            displayText = if (isFocused) storedValue else resolved.second
+            isInvalid = resolved.third
+            lastEmittedValue = storedValue
+        } else if (!isFocused) {
+            val resolved = resolveAssetRef(storedValue)
+            displayText = resolved.second
+            if (isInvalid != resolved.third) {
+                isInvalid = resolved.third
+            }
+        }
+    }
+
+    fun commitText(rawText: String) {
+        val (normalizedStored, resolvedDisplay, hasError) = resolveAssetRef(rawText)
+        displayText = resolvedDisplay
+        isInvalid = hasError
+        lastEmittedValue = normalizedStored
+        onValueChange(normalizedStored)
+    }
+
+    val fullPath = resolveFullPath(storedValue)
+    val tooltipText = when {
+        isInvalid && displayText.isNotBlank() -> "未找到对应素材：$displayText"
+        !fullPath.isNullOrBlank() -> fullPath
+        else -> null
+    }
+
+    Box(
+        modifier = modifier.then(
+            if (tooltipText != null) Modifier.tip(tooltipText) else Modifier
+        )
+    ) {
+        DropdownInputField(
+            value = displayText,
+            onValueChange = { newText ->
+                displayText = newText
+                val trimmed = newText.trim()
+                if (trimmed.isEmpty()) {
+                    isInvalid = false
+                }
+                lastEmittedValue = newText
+                onValueChange(newText)
+            },
+            items = availableAssetPaths,
+            onItemSelected = { selectedPath ->
+                commitText(selectedPath)
+            },
+            itemLabel = { extractFileName(it) },
+            isSelected = { it == fullPath },
+            compactCell = true,
+            isError = isInvalid && !isFocused,
+            onFocusChanged = { focused ->
+                isFocused = focused
+                if (focused) {
+                    // 获得焦点时显示真实存储的数据（如 hash），便于直接查看、复制或编辑
+                    displayText = lastEmittedValue
+                }
+            },
+            onBlurConfirm = { commitText(displayText) },
+            onEnterConfirm = { commitText(displayText) },
+            draggedValue = draggedAssetHash,
+            dragCursorPosition = dragCursorPosition,
+            onDropValue = { droppedAsset ->
+                commitText(droppedAsset)
+            },
+            showClearButton = false,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

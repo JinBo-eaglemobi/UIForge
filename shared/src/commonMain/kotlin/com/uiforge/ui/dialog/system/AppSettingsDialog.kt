@@ -5,6 +5,7 @@ import com.uiforge.ui.component.AppIconButtonTier
 import com.uiforge.ui.component.AppIconButtonVariant
 import com.uiforge.ui.dialog.system.settings.*
 import com.uiforge.ui.dialog.system.settings.ServerAndCertSettings
+import com.uiforge.service.game.createEmbeddedPreviewBridge
 import com.uiforge.extension.AppExtensionSlots
 import com.uiforge.extension.LocalAppExtensionRegistry
 import com.uiforge.extension.SettingsCategoryExtension
@@ -108,7 +109,13 @@ fun AppSettingsDialog(
                 id = category.name,
                 title = { stringResource(category.labelRes) },
                 icon = category.icon,
-                isVisible = { isPc || category != SettingCategory.SHORTCUTS },
+                isVisible = {
+                    when (category) {
+                        SettingCategory.SHORTCUTS -> isPc
+                        SettingCategory.BROWSER -> createEmbeddedPreviewBridge().isPlatformSupported()
+                        else -> true
+                    }
+                },
                 content = { ctx ->
                     when (category) {
                         SettingCategory.GENERAL -> GeneralSettings(
@@ -132,6 +139,9 @@ fun AppSettingsDialog(
                         )
                         SettingCategory.SERVER -> ServerAndCertSettings(
                             globalState = ctx.globalState,
+                            settingsViewModel = ctx.settingsViewModel
+                        )
+                        SettingCategory.BROWSER -> BrowserSettings(
                             settingsViewModel = ctx.settingsViewModel
                         )
                         SettingCategory.SHORTCUTS -> ShortcutSettings(

@@ -57,7 +57,7 @@
   - 热更通道掉线时，优先执行非侵入式自动重连，允许连续重试最多 3 次；连续 3 次失败触发物理熔断，强制弹出决策卡片交由用户裁决，绝不私自杀进程。
 - **跨项目 Daemon 物理隔离与防分裂门禁 (`daemon_guard.ps1`)**：
   - `gradle.properties` 在 `org.gradle.jvmargs` 与 `kotlin.daemon.jvmargs` 中注入 `-Dorg.uiforge.project=UIForge` 专属标记，避免不同项目因共享或争抢 Daemon 发生堆内存不匹配或排队分裂；
-  - `hot-reloader` 在热更前自动调用全局脚本 `C:\Users\10371\.config\opencode\scripts\daemon_guard.ps1`（`-Mode Check` / `-Mode Heal`）：发现多 Daemon 堆积或孤儿 `.run` 时执行定向自愈，若清理后仍为活跃忙碌或未达 `CLEAN`，立即返回 `DAEMON_BUSY_BLOCKED` 阻断；
+  - `hot-reload-pipeline.ps1` 在热更前内置非阻塞互斥锁并自动调用全局脚本 `C:\Users\10371\.config\opencode\scripts\daemon_guard.ps1`（`-Mode Check` / `-Mode Heal`）：发现多 Daemon 堆积或孤儿 `.run` 时执行定向自愈，若清理后仍为活跃忙碌或未达 `CLEAN`，立即返回 `DAEMON_BUSY_BLOCKED` 阻断；
   - 热更等待循环内置 **90 秒硬熔断**，超时后自动诊断并返回 `DAEMON_CONGESTION` 或 `RELOAD_TIMEOUT`。
 - **Kotlin `2.4.10` KMP 增量编译 `KT-62686` 规避**：
   - `gradle.properties` 已开启 `kotlin.internal.incremental.enableUnsafeOptimizationsForMultiplatform=true`，避免修改 `commonMain` 源码时触发 Kotlin `2.4.10` 的保守全量回退（`REBUILD_REASON: Incremental compilation might be incorrect (KT-62686)`，单次全量重编耗时 173~297s）；

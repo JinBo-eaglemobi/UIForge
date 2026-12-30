@@ -164,6 +164,7 @@ class PageManagerDelegate(
         viewport.cacheCurrentViewport()
         selectView(viewId)
         state = state.copy(
+            isEmbeddedPreviewTabActive = false,
             activeContainerId = null,
             selectedViewIds = setOf(viewId),
             lastSelectedViewId = viewId,

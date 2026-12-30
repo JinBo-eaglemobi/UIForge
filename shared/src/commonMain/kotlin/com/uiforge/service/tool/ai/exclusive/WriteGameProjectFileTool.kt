@@ -22,7 +22,7 @@ class WriteGameProjectFileTool : ToolDefinition {
     override val name: String = "write_game_project_file"
 
     override val description: String =
-        "安全写入（mode='write'）或局部精确替换编辑（mode='edit'）目标游戏工程内的文本文件。优先使用 edit 做增量修改，禁止路径穿越、二进制覆盖及修改 .git/node_modules。"
+        "安全写入（mode='write'）或局部精确替换编辑（mode='edit'）目标游戏工程内的文本文件。优先使用 edit 做增量修改；禁止路径穿越、二进制覆盖，禁止修改 .git/node_modules、编译产物（build/、dist/、out/、*.min.js、*.min.css、*.js.map、*.css.map）及依赖库/清单（libs/、vendor/、bower_components/、*.d.ts、package.json 与锁文件）。如需更新编译产物请修改源码后调用 export_ui_to_game_project 或 build_game_project。"
 
     override val annotations: ToolAnnotations = ToolAnnotations(
         readOnlyHint = false,

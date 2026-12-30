@@ -254,7 +254,11 @@ fun UIStudioSidePanelContainer(
                         tool = topTool,
                         onCollapse = { viewModel.viewport.collapseToolWindowSlot(side, ToolWindowSlot.TOP) },
                         onOpenFullDialog = { viewModel.pageManager.openAiChatDialog() },
-                        isAiChatDialogVisible = isAiChatDialogVisible
+                        isAiChatDialogVisible = isAiChatDialogVisible,
+                        onAddTransition = {
+                            val nextIndex = (viewModel.state.currentView?.transitions?.size ?: 0) + 1
+                            viewModel.motionController.addTransition("t$nextIndex")
+                        }
                     )
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         renderToolBody(topTool)
@@ -268,7 +272,11 @@ fun UIStudioSidePanelContainer(
                         tool = bottomTool,
                         onCollapse = { viewModel.viewport.collapseToolWindowSlot(side, ToolWindowSlot.BOTTOM) },
                         onOpenFullDialog = { viewModel.pageManager.openAiChatDialog() },
-                        isAiChatDialogVisible = isAiChatDialogVisible
+                        isAiChatDialogVisible = isAiChatDialogVisible,
+                        onAddTransition = {
+                            val nextIndex = (viewModel.state.currentView?.transitions?.size ?: 0) + 1
+                            viewModel.motionController.addTransition("t$nextIndex")
+                        }
                     )
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         renderToolBody(bottomTool)
@@ -292,7 +300,11 @@ fun UIStudioSidePanelContainer(
                         tool = topTool,
                         onCollapse = { viewModel.viewport.collapseToolWindowSlot(side, ToolWindowSlot.TOP) },
                         onOpenFullDialog = { viewModel.pageManager.openAiChatDialog() },
-                        isAiChatDialogVisible = isAiChatDialogVisible
+                        isAiChatDialogVisible = isAiChatDialogVisible,
+                        onAddTransition = {
+                            val nextIndex = (viewModel.state.currentView?.transitions?.size ?: 0) + 1
+                            viewModel.motionController.addTransition("t$nextIndex")
+                        }
                     )
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         renderToolBody(topTool)
@@ -327,7 +339,11 @@ fun UIStudioSidePanelContainer(
                         tool = bottomTool,
                         onCollapse = { viewModel.viewport.collapseToolWindowSlot(side, ToolWindowSlot.BOTTOM) },
                         onOpenFullDialog = { viewModel.pageManager.openAiChatDialog() },
-                        isAiChatDialogVisible = isAiChatDialogVisible
+                        isAiChatDialogVisible = isAiChatDialogVisible,
+                        onAddTransition = {
+                            val nextIndex = (viewModel.state.currentView?.transitions?.size ?: 0) + 1
+                            viewModel.motionController.addTransition("t$nextIndex")
+                        }
                     )
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         renderToolBody(bottomTool)

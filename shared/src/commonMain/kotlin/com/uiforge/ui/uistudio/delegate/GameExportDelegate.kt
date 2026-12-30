@@ -8,13 +8,18 @@ import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.getCurrentTimeMillis
 import com.uiforge.getPlatform
 import com.uiforge.manager.BackgroundTaskManager
+import com.uiforge.manager.ConfigManager
 import com.uiforge.manager.NotificationManager
 import com.uiforge.model.app.BackgroundTaskCategory
+import com.uiforge.model.export.EmbeddedPreviewPresentation
+import com.uiforge.model.export.PreviewBrowserMode
 import com.uiforge.model.export.UIExportConfig
+import com.uiforge.viewmodel.AppSettingsViewModel
 import com.uiforge.model.ui.UIStudioPage
 import com.uiforge.service.game.GameScaffoldBridge
 import com.uiforge.service.game.GameUiLayoutSerializer
 import com.uiforge.service.game.GameUiLayoutValidator
+import com.uiforge.service.game.createEmbeddedPreviewBridge
 import com.uiforge.service.mcp.PreviewRuntimeRegistry
 import com.uiforge.state.ui.ProjectState
 import com.uiforge.ui.component.ToastType
@@ -42,6 +47,20 @@ class GameExportDelegate(
     private var state: UIStudioState
         get() = getState()
         set(value) = setState(value)
+
+    /** 内置 Chromium 浏览器与后台内核下载跨平台桥接 */
+    val embeddedPreviewBridge = createEmbeddedPreviewBridge()
+
+    /** 关闭内置浏览器预览宿主 */
+    fun dismissEmbeddedPreview() {
+        state = state.copy(embeddedPreviewUrl = null, isEmbeddedPreviewTabActive = false)
+    }
+
+    /** 切换工作台内置浏览器预览标签页的激活状态 */
+    fun activateEmbeddedPreviewTab(active: Boolean) {
+        if (active && state.embeddedPreviewUrl == null) return
+        state = state.copy(isEmbeddedPreviewTabActive = active)
+    }
 
     /**
      * 显式弹出游戏项目初始化与激活向导弹窗。
@@ -1348,7 +1367,7 @@ class GameExportDelegate(
         successDetail: String
     ) {
         BackgroundTaskManager.appendLog(taskId, "预览地址: $previewUrl", updateDetail = false)
-        val openFromAction: () -> Unit = {
+        val openExternal: () -> Unit = {
             if (!getPlatform().openInBrowser(previewUrl)) {
                 Toast.show(
                     "未能自动唤起浏览器，请复制地址打开：$previewUrl",
@@ -1357,33 +1376,94 @@ class GameExportDelegate(
                 )
             }
         }
-        val opened = getPlatform().openInBrowser(previewUrl)
-        if (opened) {
-            Toast.show(
-                message = "$successToast：$previewUrl",
-                type = ToastType.SUCCESS,
-                durationMillis = 5000L,
-                actionLabel = "打开预览",
-                onAction = openFromAction
-            )
-            BackgroundTaskManager.completeTask(taskId, "$successDetail $previewUrl")
-        } else {
-            BackgroundTaskManager.appendLog(
-                taskId,
-                "⚠️ 未能自动唤起系统默认浏览器，请点击上方预览地址手动打开",
-                updateDetail = false
-            )
-            Toast.show(
-                message = "预览服务已就绪，未能自动唤起浏览器：$previewUrl",
-                type = ToastType.WARNING,
-                durationMillis = 6000L,
-                actionLabel = "重试打开",
-                onAction = openFromAction
-            )
-            BackgroundTaskManager.completeTask(
-                taskId,
-                "预览已就绪（浏览器未自动唤起） $previewUrl"
-            )
+
+        scope.launch {
+            val configManager = ConfigManager()
+            val browserModeRaw = configManager.loadKey(AppSettingsViewModel.KEY_PREVIEW_BROWSER_MODE)
+            val browserMode = PreviewBrowserMode.entries.firstOrNull { it.name == browserModeRaw }
+                ?: PreviewBrowserMode.EXTERNAL
+            val presentationRaw = configManager.loadKey(AppSettingsViewModel.KEY_EMBEDDED_PREVIEW_PRESENTATION)
+            val presentation = EmbeddedPreviewPresentation.entries.firstOrNull { it.name == presentationRaw }
+                ?: EmbeddedPreviewPresentation.WINDOW
+
+            if (browserMode == PreviewBrowserMode.EMBEDDED) {
+                if (embeddedPreviewBridge.isKernelReady()) {
+                    val projName = state.project?.projectId?.ifBlank { "UIForge" } ?: "UIForge"
+                    state = state.copy(
+                        embeddedPreviewUrl = previewUrl,
+                        embeddedPreviewPresentation = presentation,
+                        embeddedPreviewTitle = "$projName - 内置预览",
+                        isEmbeddedPreviewTabActive = (presentation == EmbeddedPreviewPresentation.PAGE),
+                    )
+                    BackgroundTaskManager.appendLog(taskId, "已在内置浏览器中打开 (${presentation.name})", updateDetail = false)
+                    Toast.show(
+                        message = "$successToast（内置浏览器）",
+                        type = ToastType.SUCCESS,
+                        durationMillis = 4000L,
+                        actionLabel = "外部打开",
+                        onAction = openExternal
+                    )
+                    BackgroundTaskManager.completeTask(taskId, "$successDetail（内置浏览器） $previewUrl")
+                    return@launch
+                }
+
+                // 内置内核尚未就绪：后台触发下载 + 本次立即用外部浏览器兜底打开
+                val started = embeddedPreviewBridge.startKernelDownloadInBackground()
+                BackgroundTaskManager.appendLog(
+                    taskId,
+                    if (started) "内置浏览器内核未就绪，已启动后台下载；本次使用外部浏览器打开"
+                    else "内置浏览器内核正在下载中；本次使用外部浏览器打开",
+                    updateDetail = false
+                )
+                val fallbackOpened = getPlatform().openInBrowser(previewUrl)
+                val notice = if (started) {
+                    "内置浏览器内核未就绪，已开始后台下载，本次暂用外部浏览器打开"
+                } else {
+                    "内置浏览器内核正在下载中，本次暂用外部浏览器打开"
+                }
+                Toast.show(
+                    message = notice,
+                    type = ToastType.INFO,
+                    durationMillis = 6000L,
+                    actionLabel = if (fallbackOpened) "再次打开" else "重试打开",
+                    onAction = openExternal
+                )
+                BackgroundTaskManager.completeTask(
+                    taskId,
+                    if (fallbackOpened) "$successDetail（内核下载中，已用外部浏览器） $previewUrl"
+                    else "预览已就绪（内核下载中，外部浏览器未自动唤起） $previewUrl"
+                )
+                return@launch
+            }
+
+            val opened = getPlatform().openInBrowser(previewUrl)
+            if (opened) {
+                Toast.show(
+                    message = "$successToast：$previewUrl",
+                    type = ToastType.SUCCESS,
+                    durationMillis = 5000L,
+                    actionLabel = "打开预览",
+                    onAction = openExternal
+                )
+                BackgroundTaskManager.completeTask(taskId, "$successDetail $previewUrl")
+            } else {
+                BackgroundTaskManager.appendLog(
+                    taskId,
+                    "⚠️ 未能自动唤起系统默认浏览器，请点击上方预览地址手动打开",
+                    updateDetail = false
+                )
+                Toast.show(
+                    message = "预览服务已就绪，未能自动唤起浏览器：$previewUrl",
+                    type = ToastType.WARNING,
+                    durationMillis = 6000L,
+                    actionLabel = "重试打开",
+                    onAction = openExternal
+                )
+                BackgroundTaskManager.completeTask(
+                    taskId,
+                    "预览已就绪（浏览器未自动唤起） $previewUrl"
+                )
+            }
         }
     }
 

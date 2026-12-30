@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
  * @param debugMode 调试模式开关：开启后注入 laya.debugtool.js 并建立调试桥
  * @param inspectTarget 当前要查询属性的调试节点 ID（值变化时触发一次属性查询）
  * @param onDebugMessage 调试桥消息回调（JSON 原文，common 层解析为 DebugBridgeMessage）
+ * @param directUrl 直接加载的完整预览 URL（非空时跳过 local htmlPath 与 gameConfig 参数重组，直接交由内置浏览器加载）
  * @param modifier 布局修饰符
  */
 @Composable
@@ -26,5 +27,7 @@ expect fun GameHtmlPreview(
     isDebugSelected: Boolean = true,
     selectedGame: String = "",
     onUrlComputed: (String) -> Unit = {},
+    directUrl: String? = null,
+    isVisible: Boolean = true,
     modifier: Modifier = Modifier
 )

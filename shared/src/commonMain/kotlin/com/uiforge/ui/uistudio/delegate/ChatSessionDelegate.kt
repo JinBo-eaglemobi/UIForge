@@ -13,10 +13,16 @@ import com.uiforge.getCurrentTimeMillis
 import com.uiforge.data.TemplateFile
 import com.uiforge.manager.ConfigManager
 import com.uiforge.manager.SessionTrafficStore
+import com.uiforge.model.ai.AiModelRole
+import com.uiforge.model.app.ApiFlavor
 import com.uiforge.model.chat.TrafficDirection
 import com.uiforge.model.chat.VisualChatSession
+import com.uiforge.service.ai.AiModelRegistry
 import com.uiforge.service.ai.ChatCompressionManager
 import com.uiforge.service.ai.GeminiChatEngine
+import com.uiforge.service.ai.InteractionsInputSanitizer
+import com.uiforge.service.chat.ChatErrorClassifier
+import com.uiforge.service.chat.ChatErrorType
 import com.uiforge.ui.component.ToastType
 import com.uiforge.ui.uistudio.UIStudioState
 import com.uiforge.utils.AppLogger
@@ -48,6 +54,10 @@ class ChatSessionDelegate(
     private val onSessionsLoaded: (() -> Unit)? = null,
 ) {
     private val saveSessionMutex = Mutex()
+    /** 已执行过打开时自动修复的 Token 超限消息 ID（内存防重入） */
+    private val autoRepairedOverflowMessageIds = mutableSetOf<String>()
+    /** 当前正在执行压缩/修复的会话 ID（防止并发重复写入标记） */
+    private val activeCompressionSessionIds = mutableSetOf<String>()
 
     /** 状态桥接属性：使方法体内 state 读写与原宿主实现零改动平移 */
     private var state: UIStudioState
@@ -140,6 +150,7 @@ class ChatSessionDelegate(
                         currentChatSessionId = activeId
                     )
                     onSessionsLoaded?.invoke()
+                    checkAndAutoRepairOverflowSession(activeId)
                     return@launch
                 }
 
@@ -275,6 +286,7 @@ class ChatSessionDelegate(
     fun selectChatSession(sessionId: String) {
         AppLogger.d("ChatSession", "[切换会话] 选中对话会话: sessionId=$sessionId")
         state = state.copy(currentChatSessionId = sessionId)
+        checkAndAutoRepairOverflowSession(sessionId)
     }
 
     fun deleteChatSession(sessionId: String) {
@@ -363,42 +375,191 @@ class ChatSessionDelegate(
     // ====== 长对话上下文压缩 ======
 
     /**
+     * 打开 AI 界面或切换会话时，自动检测目标会话最新一轮是否因 INPUT_TOKEN_EXCEEDED 中止。
+     * 若命中且尚未修复过，自动执行「压缩 + 清空 latestInteractionId 换锚」并写入常驻修复卡片（不自动重发用户提问）。
+     */
+    fun checkAndAutoRepairOverflowSession(sessionId: String) {
+        if (state.isAiChatSending) return
+        if (sessionId in activeCompressionSessionIds) return
+        val session = state.chatSessions.find { it.id == sessionId } ?: return
+        val lastContentIndex = session.messages.indexOfLast { it.compressionRecord == null }
+        if (lastContentIndex < 0) return
+        val lastContentMsg = session.messages[lastContentIndex]
+        if (lastContentMsg.role != "model" || !lastContentMsg.isError) return
+        if (ChatErrorClassifier.classify(lastContentMsg.errorMessage).type != ChatErrorType.INPUT_TOKEN_EXCEEDED) return
+
+        // 持久化守卫：若该报错消息之后已存在压缩修复卡片，不再重复修复
+        val alreadyRepairedAfterError = session.messages.drop(lastContentIndex + 1).any { it.compressionRecord != null }
+        if (alreadyRepairedAfterError) return
+
+        // 内存守卫：同一次运行周期内对同一条报错消息仅自动修复一次
+        if (!autoRepairedOverflowMessageIds.add(lastContentMsg.id)) return
+
+        val detail = lastContentMsg.errorMessage?.take(140)?.trim().orEmpty()
+            .ifBlank { "检测到上次会话因 INPUT_TOKEN_EXCEEDED 中止，打开时自动压缩换锚修复" }
+        AppLogger.i("ChatSession", "[打开自动修复] 命中 Token 超限会话: sessionId=$sessionId, msgId=${lastContentMsg.id}")
+        runCompressionWithMarker(
+            targetSession = session,
+            triggerSource = "open_auto_repair",
+            triggerDetail = detail,
+            requireApiKey = false,
+            startToast = "检测到上次会话因 Token 超限中止，正在自动压缩换锚修复...",
+            successToast = "已自动修复 Token 超限会话，可直接点击继续或发送新消息"
+        )
+    }
+
+    /**
      * 手动触发长对话上下文压缩与设计记忆结晶
      */
     fun compressCurrentSession() {
         AppLogger.d("ChatSession", "[压缩会话] 压缩当前对话上下文: sessionId=${state.currentChatSession?.id}, messageCount=${state.currentChatSession?.messages?.size}")
         val currentSession = state.currentChatSession ?: return
-        if (currentSession.messages.size <= ChatCompressionManager.PRESERVE_RECENT_ROUNDS) {
+        if (!ChatCompressionManager.canCompressManually(currentSession)) {
             Toast.show("当前会话消息较少，无需压缩", ToastType.INFO)
             return
         }
+        runCompressionWithMarker(
+            targetSession = currentSession,
+            triggerSource = "manual",
+            triggerDetail = "用户手动触发上下文压缩",
+            requireApiKey = true,
+            startToast = "正在提炼设计记忆并压缩上下文...",
+            successToast = null
+        )
+    }
+
+    /**
+     * 统一执行带常驻时间线卡片的上下文压缩与换锚（供手动压缩与打开时自动修复复用）。
+     */
+    private fun runCompressionWithMarker(
+        targetSession: VisualChatSession,
+        triggerSource: String,
+        triggerDetail: String,
+        requireApiKey: Boolean,
+        startToast: String,
+        successToast: String?
+    ) {
+        if (!activeCompressionSessionIds.add(targetSession.id)) return
 
         scope.launch(Dispatchers.Default) {
-            val effectiveApiKey = configManager.loadKey("GEMINI_API_KEY") ?: configManager.loadGlobalGeminiKey() ?: ""
-            if (effectiveApiKey.isBlank()) {
-                Toast.show("请先在设置中配置有效 API Key", ToastType.ERROR)
-                return@launch
-            }
-            Toast.show("正在提炼设计记忆并压缩上下文...", ToastType.INFO)
             try {
-                val updatedSession = ChatCompressionManager.compressSession(
-                    session = currentSession,
-                    apiFlavor = state.projectAgentConfig.apiFlavor,
-                    chatEngine = chatEngine,
-                    apiKey = effectiveApiKey,
-                    customSystemPrompt = state.projectAgentConfig.systemPrompt
+                val effectiveApiKey = configManager.loadKey("GEMINI_API_KEY") ?: configManager.loadGlobalGeminiKey() ?: ""
+                if (requireApiKey && effectiveApiKey.isBlank()) {
+                    Toast.show("请先在设置中配置有效 API Key", ToastType.ERROR)
+                    return@launch
+                }
+
+                val selectedModelId = state.projectAgentConfig.modelName.ifBlank {
+                    AiModelRegistry.getDefaultModelId(AiModelRole.CHAT)
+                }
+                val currentModel = AiModelRegistry.resolveOrFallback(
+                    selectedModelId,
+                    fallbackRole = AiModelRole.CHAT
                 )
+                val windowLimit = InteractionsInputSanitizer.resolveModelWindowTokens(currentModel)
+                val lastModelForTokens = targetSession.messages.lastOrNull {
+                    it.role == "model" && !it.isCompressed && it.compressionRecord == null
+                }
+                val tokensBefore = (lastModelForTokens?.totalTokens ?: lastModelForTokens?.promptTokens)?.toLong() ?: 0L
+                val apiFlavor = state.projectAgentConfig.apiFlavor
+
+                // 立即在消息时间线写入「压缩中」常驻标记卡片
+                val (sessionWithMarker, markerId) = ChatCompressionManager.appendRunningMarker(
+                    session = targetSession,
+                    triggerSource = triggerSource,
+                    tokensBefore = tokensBefore,
+                    windowLimit = windowLimit,
+                    triggerDetail = triggerDetail
+                )
+                state = state.copy(
+                    chatSessions = state.chatSessions.map {
+                        if (it.id == sessionWithMarker.id) sessionWithMarker else it
+                    }
+                )
+                saveSession(sessionWithMarker)
+                Toast.show(startToast, ToastType.INFO)
+
+                val updatedSession = if (effectiveApiKey.isBlank()) {
+                    // 无 API Key 时（如打开时自动修复）：直接执行零网络纯本地兜底记忆换锚
+                    val fallbackMemory = ChatCompressionManager.buildLocalFallbackMemory(sessionWithMarker)
+                    val fallbackSession = sessionWithMarker.copy(
+                        designMemoryContext = fallbackMemory,
+                        latestInteractionId = null
+                    )
+                    ChatCompressionManager.finalizeMarker(
+                        session = fallbackSession,
+                        markerId = markerId,
+                        triggerSource = triggerSource,
+                        mode = "local_fallback",
+                        tokensBefore = tokensBefore,
+                        windowLimit = windowLimit,
+                        clearedInteractionAnchor = true,
+                        triggerDetail = "$triggerDetail（未配置 API Key，已执行本地兜底换锚）",
+                        summaryMarkdown = fallbackMemory
+                    )
+                } else {
+                    try {
+                        val compressedSession = ChatCompressionManager.compressSession(
+                            session = sessionWithMarker,
+                            apiFlavor = apiFlavor,
+                            chatEngine = chatEngine,
+                            apiKey = effectiveApiKey,
+                            customSystemPrompt = state.projectAgentConfig.systemPrompt,
+                            forcePivot = true
+                        )
+                        ChatCompressionManager.finalizeMarker(
+                            session = compressedSession,
+                            markerId = markerId,
+                            triggerSource = triggerSource,
+                            mode = "llm_summary",
+                            tokensBefore = tokensBefore,
+                            windowLimit = windowLimit,
+                            clearedInteractionAnchor = apiFlavor == ApiFlavor.INTERACTIONS,
+                            triggerDetail = triggerDetail
+                        )
+                    } catch (e: Exception) {
+                        AppLogger.e("UIStudioViewModel", "长对话远程摘要失败，自动降级为纯本地换锚", e)
+                        val fallbackMemory = ChatCompressionManager.buildLocalFallbackMemory(sessionWithMarker)
+                        val fallbackSession = sessionWithMarker.copy(
+                            designMemoryContext = fallbackMemory,
+                            latestInteractionId = null
+                        )
+                        ChatCompressionManager.finalizeMarker(
+                            session = fallbackSession,
+                            markerId = markerId,
+                            triggerSource = triggerSource,
+                            mode = "local_fallback",
+                            tokensBefore = tokensBefore,
+                            windowLimit = windowLimit,
+                            clearedInteractionAnchor = true,
+                            triggerDetail = "远程摘要失败，降级为本地换锚：${e.message?.take(120) ?: "未知异常"}",
+                            summaryMarkdown = fallbackMemory
+                        )
+                    }
+                }
+
                 state = state.copy(
                     chatSessions = state.chatSessions.map {
                         if (it.id == updatedSession.id) updatedSession else it
                     }
                 )
                 saveSession(updatedSession)
-                val stats = ChatCompressionManager.calculateStats(updatedSession)
-                Toast.show("长对话压缩成功！已提炼设计记忆，预估节省约 ${stats.estimatedTokensSaved} Tokens", ToastType.SUCCESS)
-            } catch (e: Exception) {
-                AppLogger.e("UIStudioViewModel", "长对话压缩失败", e)
-                Toast.show("长对话压缩失败: ${e.message}", ToastType.ERROR)
+
+                val finalMode = updatedSession.messages.lastOrNull { it.id == markerId }?.compressionRecord?.mode
+                if (finalMode == "local_fallback") {
+                    Toast.show(
+                        successToast ?: "远程摘要失败，已自动执行本地换锚压缩，可直接继续对话",
+                        if (successToast != null) ToastType.SUCCESS else ToastType.WARNING
+                    )
+                } else {
+                    val stats = ChatCompressionManager.calculateStats(updatedSession)
+                    Toast.show(
+                        successToast ?: "长对话压缩成功！已提炼设计记忆，预估节省约 ${stats.estimatedTokensSaved} Tokens",
+                        ToastType.SUCCESS
+                    )
+                }
+            } finally {
+                activeCompressionSessionIds.remove(targetSession.id)
             }
         }
     }

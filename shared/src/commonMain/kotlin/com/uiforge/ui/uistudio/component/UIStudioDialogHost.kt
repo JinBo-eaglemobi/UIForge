@@ -11,6 +11,7 @@ import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.model.app.AppScreen
 import com.uiforge.model.app.SettingCategory
 import com.uiforge.model.assetsheet.NormalizedAssetItem
+import com.uiforge.model.export.EmbeddedPreviewPresentation
 import com.uiforge.model.ui.BlockProperties
 import com.uiforge.model.ui.ImageScaleMode
 import com.uiforge.model.ui.NinePatchConfig
@@ -304,6 +305,18 @@ fun UIStudioDialogHost(
         )
     }
 
+    // 内置 Chromium (JCEF) 预览宿主（仅独立桌面窗口形态）
+    val embeddedPreviewUrl = state.embeddedPreviewUrl
+    if (embeddedPreviewUrl != null && state.embeddedPreviewPresentation == EmbeddedPreviewPresentation.WINDOW) {
+        viewModel.gameExport.embeddedPreviewBridge.RenderPreviewHost(
+            url = embeddedPreviewUrl,
+            presentation = EmbeddedPreviewPresentation.WINDOW,
+            title = state.embeddedPreviewTitle.ifBlank { "UIForge" },
+            onDismiss = { viewModel.gameExport.dismissEmbeddedPreview() },
+            onOpenExternal = { com.uiforge.getPlatform().openInBrowser(embeddedPreviewUrl) }
+        )
+    }
+
     // 未保存页面修改拦截提示：导出/初始化/运行预览前确认自动保存
     if (state.pendingExportAction != null) {
         val dirtyNames = state.dirtyPageIds.toList()
@@ -494,6 +507,7 @@ fun UIStudioDialogHost(
                     defaultItem = listProps.defaultItem,
                     availablePages = state.project?.studioPages?.map { it.id } ?: emptyList(),
                     availableAssetPaths = availableAssetPaths,
+                    assetItems = state.assetLibrary.items,
                     draggedPageId = state.draggedPageId,
                     draggedAssetHash = state.draggedAssetHash,
                     dragCursorPosition = state.dragCursorPosition,

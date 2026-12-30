@@ -18,8 +18,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import com.uiforge.data.repository.TemplateRepository
+import com.uiforge.getPlatform
+import com.uiforge.manager.ConfigManager
 import com.uiforge.model.app.AppScreen
 import com.uiforge.model.app.ShortcutAction
+import com.uiforge.model.export.EmbeddedPreviewPresentation
 import com.uiforge.ui.component.AppTopBar
 import com.uiforge.ui.component.HorizontalSplitter
 import com.uiforge.ui.component.LocalAppFocusCoordinator
@@ -71,6 +74,18 @@ fun UIStudioScreen(
         UIStudioViewModel()
     }
     val state = viewModel.state
+
+    var destroyBrowserOnTabSwitch by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        try {
+            val config = ConfigManager()
+            val saved = config.loadKey("BROWSER_DESTROY_ON_TAB_SWITCH")
+            destroyBrowserOnTabSwitch = saved?.toBooleanStrictOrNull() ?: false
+        } catch (e: Exception) {
+            AppLogger.w("UIStudioScreen", "读取 BROWSER_DESTROY_ON_TAB_SWITCH 失败: ${e.message}")
+            destroyBrowserOnTabSwitch = false
+        }
+    }
     var containerCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var rootOffsetInWindow by remember { mutableStateOf(Offset.Zero) }
     var toolDragState by remember { mutableStateOf<ToolWindowDragState?>(null) }
@@ -621,72 +636,105 @@ fun UIStudioScreen(
                                 modifier = Modifier.fillMaxWidth()
                             )
 
-                            val controllers = state.currentView?.controllers.orEmpty()
-                            UIStudioControllerBar(
-                                controllers = controllers,
-                                onSelectPage = viewModel.motionController::selectControllerPage,
-                                onAddController = viewModel.motionController::addController,
-                                onDeleteController = viewModel.motionController::deleteController,
-                                onEditController = viewModel.motionController::openControllerEditor
+                            val embeddedPreviewUrl = state.embeddedPreviewUrl
+                            val isEmbeddedPreviewPageOpen = embeddedPreviewUrl != null &&
+                                state.embeddedPreviewPresentation == EmbeddedPreviewPresentation.PAGE
+
+                            // 标签页保活：默认(!destroyBrowserOnTabSwitch)保持RenderPreviewHost始终挂载，非激活时通过size(0.dp)+isVisible=false隐藏；
+                            // 开启切Tab销毁(destroyBrowserOnTabSwitch)时切离即卸载释放资源
+                            val mountEmbeddedPreview = isEmbeddedPreviewPageOpen && (
+                                if (destroyBrowserOnTabSwitch) state.isEmbeddedPreviewTabActive else true
                             )
 
-                            UIStudioCanvasArea(
-                                viewModel = viewModel,
-                                templateRepo = templateRepository,
-                                bringSelectedBlockToFront = appGlobalState.bringSelectedBlockToFrontInCanvas,
-                                disabledDiagnosticTypes = appGlobalState.disabledDiagnosticTypes,
-                                isSpacePressed = isSpacePressed,
-                                isHandToolActive = isHandToolActive,
-                                onToggleHandTool = {
-                                    isHandToolActive = !isHandToolActive
-                                    AppLogger.d("SpacePan", "[UIStudioScreen] 工具栏切换抓手模式: isHandToolActive=$isHandToolActive")
-                                },
-                                onSpacePressedChange = { pressed ->
-                                    isSpacePressed = pressed && !isRenamingOrModal
-                                },
-                                assetPathResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.relativePath },
-                                assetUpdatedAtResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.updatedAt },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                            )
-
-                            if (state.editingTransitionName != null) {
-                                val editingTransition = remember(state.currentView?.transitions, state.editingTransitionName) {
-                                    state.currentView?.transitions?.find {
-                                        it["name"]?.jsonPrimitive?.contentOrNull == state.editingTransitionName
+                            if (mountEmbeddedPreview) {
+                                val isTabActive = state.isEmbeddedPreviewTabActive
+                                Box(
+                                    modifier = if (isTabActive) {
+                                        Modifier.fillMaxWidth().weight(1f)
+                                    } else {
+                                        Modifier.size(0.dp)
                                     }
+                                ) {
+                                    viewModel.gameExport.embeddedPreviewBridge.RenderPreviewHost(
+                                        url = embeddedPreviewUrl!!,
+                                        presentation = EmbeddedPreviewPresentation.PAGE,
+                                        title = state.embeddedPreviewTitle.ifBlank { "UIForge" },
+                                        isVisible = isTabActive,
+                                        onDismiss = { viewModel.gameExport.dismissEmbeddedPreview() },
+                                        onOpenExternal = { getPlatform().openInBrowser(embeddedPreviewUrl) }
+                                    )
                                 }
-                                if (editingTransition != null) {
-                                    val timelineHeight = totalCenterHeight * timelineRatio
+                            }
 
-                                    HorizontalSplitter(
-                                        onDrag = { deltaPx ->
-                                            if (totalCenterHeightPx > 0f) {
-                                                val deltaRatio = -deltaPx / totalCenterHeightPx
-                                                val newRatio = (timelineRatio + deltaRatio).coerceIn(0.16f, 0.50f)
-                                                timelineRatio = newRatio
-                                                viewModel.motionController.updateTimelineHeightRatio(newRatio)
-                                            }
-                                        },
-                                        onDragEnd = {
-                                            viewModel.viewport.saveWorkspaceLayout()
+                            val showStandardWorkspace = !isEmbeddedPreviewPageOpen || !state.isEmbeddedPreviewTabActive
+                            if (showStandardWorkspace) {
+                                val controllers = state.currentView?.controllers.orEmpty()
+                                UIStudioControllerBar(
+                                    controllers = controllers,
+                                    onSelectPage = viewModel.motionController::selectControllerPage,
+                                    onAddController = viewModel.motionController::addController,
+                                    onDeleteController = viewModel.motionController::deleteController,
+                                    onEditController = viewModel.motionController::openControllerEditor
+                                )
+
+                                UIStudioCanvasArea(
+                                    viewModel = viewModel,
+                                    templateRepo = templateRepository,
+                                    bringSelectedBlockToFront = appGlobalState.bringSelectedBlockToFrontInCanvas,
+                                    disabledDiagnosticTypes = appGlobalState.disabledDiagnosticTypes,
+                                    isSpacePressed = isSpacePressed,
+                                    isHandToolActive = isHandToolActive,
+                                    onToggleHandTool = {
+                                        isHandToolActive = !isHandToolActive
+                                        AppLogger.d("SpacePan", "[UIStudioScreen] 工具栏切换抓手模式: isHandToolActive=$isHandToolActive")
+                                    },
+                                    onSpacePressedChange = { pressed ->
+                                        isSpacePressed = pressed && !isRenamingOrModal
+                                    },
+                                    assetPathResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.relativePath },
+                                    assetUpdatedAtResolver = { hash -> viewModel.assetLibrary.findAssetByHash(hash)?.updatedAt },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                )
+
+                                if (state.editingTransitionName != null) {
+                                    val editingTransition = remember(state.currentView?.transitions, state.editingTransitionName) {
+                                        state.currentView?.transitions?.find {
+                                            it["name"]?.jsonPrimitive?.contentOrNull == state.editingTransitionName
                                         }
-                                    )
+                                    }
+                                    if (editingTransition != null) {
+                                        val timelineHeight = totalCenterHeight * timelineRatio
 
-                                    UIStudioTimelinePanel(
-                                        transition = editingTransition,
-                                        playheadSec = state.timelinePlayheadSec,
-                                        scale = state.timelineScale,
-                                        isPlaying = state.isTimelinePlaying,
-                                        onPlayheadChange = viewModel.motionController::setTimelinePlayhead,
-                                        onScaleChange = viewModel.motionController::setTimelineScale,
-                                        onTogglePlay = viewModel.motionController::toggleTimelinePlaying,
-                                        onClose = viewModel.motionController::closeTimeline,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(timelineHeight)
-                                    )
+                                        HorizontalSplitter(
+                                            onDrag = { deltaPx ->
+                                                if (totalCenterHeightPx > 0f) {
+                                                    val deltaRatio = -deltaPx / totalCenterHeightPx
+                                                    val newRatio = (timelineRatio + deltaRatio).coerceIn(0.16f, 0.50f)
+                                                    timelineRatio = newRatio
+                                                    viewModel.motionController.updateTimelineHeightRatio(newRatio)
+                                                }
+                                            },
+                                            onDragEnd = {
+                                                viewModel.viewport.saveWorkspaceLayout()
+                                            }
+                                        )
+
+                                        UIStudioTimelinePanel(
+                                            transition = editingTransition,
+                                            playheadSec = state.timelinePlayheadSec,
+                                            scale = state.timelineScale,
+                                            isPlaying = state.isTimelinePlaying,
+                                            onPlayheadChange = viewModel.motionController::setTimelinePlayhead,
+                                            onScaleChange = viewModel.motionController::setTimelineScale,
+                                            onTogglePlay = viewModel.motionController::toggleTimelinePlaying,
+                                            onClose = viewModel.motionController::closeTimeline,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(timelineHeight)
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -69,6 +69,7 @@ import com.uiforge.utils.DownloadResult
 import com.uiforge.utils.FileDownloader
 import com.uiforge.utils.Toast
 import com.uiforge.utils.AppLogger
+import com.uiforge.service.game.JvmEmbeddedBrowserRegistry
 import com.uiforge.service.game.LocalPreviewServer
 import org.jetbrains.compose.resources.stringResource
 import java.awt.BorderLayout
@@ -253,6 +254,8 @@ actual fun GameHtmlPreview(
     isDebugSelected: Boolean,
     selectedGame: String,
     onUrlComputed: (String) -> Unit,
+    directUrl: String?,
+    isVisible: Boolean,
     modifier: Modifier
 ) {
     var state by remember { mutableStateOf(CefPanelState.CHECKING) }
@@ -271,8 +274,14 @@ actual fun GameHtmlPreview(
     var basePreviewUrl by remember { mutableStateOf<String?>(null) }
     var serverUrl by remember { mutableStateOf<String?>(null) }
 
-    // 通过全局 LocalPreviewServer 挂载目标运行目录并获取基础预览 URL
-    LaunchedEffect(htmlPath) {
+    // 通过全局 LocalPreviewServer 挂载目标运行目录并获取基础预览 URL（若提供 directUrl 则跳过）
+    LaunchedEffect(htmlPath, directUrl) {
+        if (!directUrl.isNullOrBlank()) {
+            basePreviewUrl = null
+            serverUrl = directUrl
+            onUrlComputed(directUrl)
+            return@LaunchedEffect
+        }
         val path = htmlPath
         if (path == null) {
             basePreviewUrl = null
@@ -302,7 +311,12 @@ actual fun GameHtmlPreview(
     }
 
     // 反应式拼接并热交换 URL（参数 gameId/demo/debug 变化时毫秒级重算，不重启服务器）
-    LaunchedEffect(htmlPath, basePreviewUrl, isDemoSelected, isDebugSelected) {
+    LaunchedEffect(htmlPath, directUrl, basePreviewUrl, isDemoSelected, isDebugSelected) {
+        if (!directUrl.isNullOrBlank()) {
+            serverUrl = directUrl
+            onUrlComputed(directUrl)
+            return@LaunchedEffect
+        }
         val path = htmlPath ?: return@LaunchedEffect
         val baseUrl = basePreviewUrl ?: return@LaunchedEffect
         val htmlFile = File(path)
@@ -478,6 +492,9 @@ actual fun GameHtmlPreview(
     // 面板销毁时释放浏览器资源（共享的 LocalPreviewServer 由全局 JVM ShutdownHook 托管）
     DisposableEffect(Unit) {
         onDispose {
+            browserRef?.let { browser ->
+                JvmEmbeddedBrowserRegistry.unbindBrowser(browser)
+            }
             runCatching { browserRef?.close(true) }
             runCatching { clientRef?.dispose() }
         }
@@ -485,7 +502,7 @@ actual fun GameHtmlPreview(
 
     when {
         // 环境就绪但未选择页面
-        state == CefPanelState.READY && htmlPath == null -> {
+        state == CefPanelState.READY && htmlPath == null && directUrl.isNullOrBlank() -> {
             EmptyHint(text = stringResource(Res.string.gp_preview_none), modifier = modifier)
         }
 
@@ -497,6 +514,8 @@ actual fun GameHtmlPreview(
                     factory = {
                         val client = CefEnvironment.obtainApp().createClient()
                         val browser = client.createBrowser("about:blank", false, false)
+                        val targetUrl = serverUrl ?: directUrl ?: "about:blank"
+                        JvmEmbeddedBrowserRegistry.bindBrowser(browser, targetUrl)
                         // 注册 cefQuery 消息路由：JS -> Kotlin 调试桥
                         val router = CefMessageRouter.create()
                         router.addHandler(object : CefMessageRouterHandlerAdapter() {
@@ -525,14 +544,17 @@ actual fun GameHtmlPreview(
                                 source: String,
                                 line: Int
                             ): Boolean {
-                                val tag = when (level) {
-                                    org.cef.CefSettings.LogSeverity.LOGSEVERITY_VERBOSE -> "[VERBOSE]"
-                                    org.cef.CefSettings.LogSeverity.LOGSEVERITY_INFO -> "[INFO]"
-                                    org.cef.CefSettings.LogSeverity.LOGSEVERITY_WARNING -> "[WARN]"
-                                    org.cef.CefSettings.LogSeverity.LOGSEVERITY_ERROR -> "[ERROR]"
-                                    org.cef.CefSettings.LogSeverity.LOGSEVERITY_FATAL -> "[FATAL]"
-                                    else -> "[INFO]"
+                                val levelStr = when (level) {
+                                    org.cef.CefSettings.LogSeverity.LOGSEVERITY_VERBOSE -> "VERBOSE"
+                                    org.cef.CefSettings.LogSeverity.LOGSEVERITY_INFO -> "INFO"
+                                    org.cef.CefSettings.LogSeverity.LOGSEVERITY_WARNING -> "WARN"
+                                    org.cef.CefSettings.LogSeverity.LOGSEVERITY_ERROR -> "ERROR"
+                                    org.cef.CefSettings.LogSeverity.LOGSEVERITY_FATAL -> "FATAL"
+                                    else -> "INFO"
                                 }
+                                JvmEmbeddedBrowserRegistry.recordConsole(levelStr, message, source, line)
+
+                                val tag = "[$levelStr]"
                                 val escapedMsg = message.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ")
                                 val escapedSrc = source.substringAfterLast('/').replace("\\", "\\\\").replace("\"", "\\\"")
                                 val formatted = "$tag ($escapedSrc:$line) $escapedMsg"
@@ -573,11 +595,15 @@ actual fun GameHtmlPreview(
                         wrapper.add(browser.uiComponent, BorderLayout.CENTER)
                         wrapper
                     },
-                    update = {
+                    update = { panel ->
+                        panel.isVisible = isVisible
                         val url = serverUrl
                         if (url != null && url != lastLoadedUrl) {
                             lastLoadedUrl = url
-                            browserRef?.loadURL(url)
+                            browserRef?.let { b ->
+                                b.loadURL(url)
+                                JvmEmbeddedBrowserRegistry.updateUrl(url)
+                            }
                         }
                     },
                     modifier = modifier.fillMaxSize()

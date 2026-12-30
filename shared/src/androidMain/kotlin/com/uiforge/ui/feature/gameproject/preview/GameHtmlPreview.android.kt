@@ -26,6 +26,8 @@ actual fun GameHtmlPreview(
     isDebugSelected: Boolean,
     selectedGame: String,
     onUrlComputed: (String) -> Unit,
+    directUrl: String?,
+    isVisible: Boolean,
     modifier: Modifier
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

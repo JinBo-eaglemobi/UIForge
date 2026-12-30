@@ -199,4 +199,34 @@ object AiAgentToolFeedback {
         sb.append("</resume_context>")
         return sb.toString()
     }
+
+    /**
+     * 构建上下文压缩与换锚提示词：集成设计记忆块、最近工具执行/错误恢复块及换锚提示
+     */
+    fun buildPivotContinuationPrompt(
+        designMemory: String?,
+        toolRecords: List<ChatToolCallRecord>,
+        errorMessage: String?
+    ): String {
+        val sb = StringBuilder()
+
+        if (!designMemory.isNullOrBlank()) {
+            val trimmedMemory = designMemory.trim()
+            if (trimmedMemory.contains("<design_memory>")) {
+                sb.append(trimmedMemory)
+            } else {
+                sb.append("<design_memory>\n").append(trimmedMemory).append("\n</design_memory>")
+            }
+            sb.append("\n\n")
+        }
+
+        if (toolRecords.isNotEmpty() || !errorMessage.isNullOrBlank()) {
+            val resumeBlock = buildResumeContextBlock(toolRecords.takeLast(12), errorMessage)
+            sb.append(resumeBlock).append("\n\n")
+        }
+
+        sb.append("（系统提示：当前会话已自动完成上下文压缩与换锚，历史图片载荷已释放以防止超出 Token 上限。如需重新审视某张图片，请按需调用只读查询或截图工具。）")
+
+        return sb.toString().trim()
+    }
 }

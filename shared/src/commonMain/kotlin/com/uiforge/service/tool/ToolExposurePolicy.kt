@@ -16,35 +16,24 @@ object ToolExposurePolicy {
     val CORE_TOOL_NAMES: Set<String> = setOf(
         // 1. 唯一全量被动发现元工具
         "discover_tools",
-        // 2. 运行态感知与实机自审
+        // 2. 运行态感知与实机截图
         "get_runtime_status",
-        "get_performance_metrics",
         "capture_ui_snapshot",
         "compose_page_screenshot",
-        // 3. 项目模板全貌查询与素材资产发现提取
+        // 3. 项目模板读写与持久化
         "list_templates",
         "get_template",
-        "list_assets",
-        "get_assets",
-        "save_image_to_asset_library",
-        "import_asset_sheet_pipeline",
-        "process_image_skia",
-        "execute_script",
+        "edit_view_layout",
+        "save_project",
         // 4. 人机协同问询与通知
         "ask_user_question",
         "notify_user",
         // 5. 图像生成与异步查询
         "generate_image",
         "query_image_job",
-        // 6. 视图排版与局部微调核心工具
-        "edit_view_layout",
-        // 7. 视图数据异常诊断与文件/技能查阅
-        "diagnose_view_data",
-        "read_project_file",
-        "search_skills",
-        "read_skill_spec",
-        // 8. 工程原子持久化落盘
-        "save_project"
+        // 6. 嵌入式浏览器高频入口（其余 11 项 browser_* 经 discover_tools 按需发现）
+        "browser_status",
+        "browser_send_cdp"
     )
 
     /**

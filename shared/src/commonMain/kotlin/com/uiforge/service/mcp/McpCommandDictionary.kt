@@ -1,5 +1,6 @@
 package com.uiforge.service.mcp
 
+import com.uiforge.service.tool.ToolExposurePolicy
 import com.uiforge.service.tool.mcp.McpToolRegistry
 
 /**
@@ -8,6 +9,7 @@ import com.uiforge.service.tool.mcp.McpToolRegistry
 enum class McpCommandCategory(val displayName: String) {
     ALL("全部"),
     PROTOCOL("协议核心"),
+    BROWSER("内置浏览器"),
     TEMPLATE("模板与架构"),
     ASSET("资产与生成"),
     INTERACTION("人机交互"),
@@ -23,7 +25,8 @@ data class McpCommandEntry(
     val name: String,
     val category: McpCommandCategory,
     val description: String,
-    val isTool: Boolean = true
+    val isTool: Boolean = true,
+    val isCoreExposed: Boolean = false
 )
 
 /**
@@ -68,7 +71,41 @@ object McpCommandDictionary {
         "save_prompt" to "【提示词保存】持久化保存用户微调或全新编写的高级提示词模板",
         "reset_prompt" to "【提示词重置】将指定的提示词恢复为出厂官方初始版本",
         "list_matting_presets" to "【抠图预设】列出高质量透明抠图与材质风格预设清单",
-        "get_runtime_status" to "【系统感知】感知当前桌面端运行状态（内存、活跃模板、MCP 节点、窗口尺寸）"
+        "get_runtime_status" to "【系统感知】感知当前桌面端运行状态（内存、活跃模板、MCP 节点、窗口尺寸）",
+        "get_performance_metrics" to "【性能感知】读取应用帧率、内存与渲染性能指标",
+        "get_job_status" to "【任务监控】查询后台异步任务执行进度与状态",
+        "cancel_job" to "【任务控制】取消正在执行中的后台异步任务",
+        "save_project" to "【工程持久化】保存当前项目模板工程状态到磁盘",
+        "add_block" to "【图元新增】在指定父节点下新增 UI 图元块",
+        "import_asset_sheet_pipeline" to "【图集导入】自动切片导入图集并完成资产入库",
+        "manage_asset_library" to "【素材库管理】查询、移动、重命名或删除素材库资产",
+        "manage_bitmap_font" to "【位图字体】管理位图字体文件与字符映射配置",
+        "get_assets" to "【资产读取】获取项目关联的素材资源列表与元数据",
+        "edit_view_layout" to "【排版编辑】批量调整视图内图元布局属性与约束",
+        "diagnose_view_data" to "【数据诊断】检查视图数据绑定、资源引用与潜在异常",
+        "generate_image" to "【AI 生图】调用多模态模型生成游戏 UI 图像资产",
+        "query_image_job" to "【生图任务】查询异步 AI 生图任务状态与输出路径",
+        "process_image_skia" to "【图像处理】基于 Skia 离线执行裁剪、缩放、滤镜等图像变换",
+        "execute_script" to "【脚本执行】执行受控自动化处理脚本",
+        "ask_user_question" to "【自由提问】向桌面操作者弹出带自由输入的交互问题卡片",
+        "get_ui_roadmap" to "【UI 路由图】获取应用当前可交互页面与界面导航拓扑",
+        "click_ui_node" to "【UI 驱动】按节点 ID 触发界面真实点击交互",
+        "set_ui_input_text" to "【UI 驱动】向指定输入节点写入文本内容",
+        "get_semantic_tree" to "【语义树】获取当前界面完整的可访问语义节点树与坐标",
+        "set_project_generating_status" to "【状态标记】设置工程大厅中项目的生成中状态标记",
+        "browser_status" to "【内置浏览器】查询活跃浏览器状态、URL、CDP 端口与缓冲统计",
+        "browser_navigate" to "【内置浏览器】执行 URL 跳转、刷新、忽略缓存重载、前进/后退",
+        "browser_eval_js" to "【内置浏览器】在页面上下文中无限制执行任意 JavaScript（支持 Promise）",
+        "browser_send_cdp" to "【内置浏览器】零限制直通任意 Chromium 146 原生 CDP 协议指令",
+        "browser_snapshot" to "【内置浏览器】采集页面 DOM 与可交互节点精简快照（含选择器与坐标）",
+        "browser_interact" to "【内置浏览器】执行点击、双击、悬停、输入、按键、滚动与拖拽",
+        "browser_screenshot" to "【内置浏览器】截取整页、可视区或指定选择器元素图像（落盘或 Base64）",
+        "browser_get_console" to "【内置浏览器】读取全量环形缓冲的 Console 日志（支持过滤与清空）",
+        "browser_get_network" to "【内置浏览器】读取全量环形缓冲的网络请求/响应列表与单条详情",
+        "browser_storage" to "【内置浏览器】无限制读写 localStorage / sessionStorage / Cookies",
+        "browser_performance" to "【内置浏览器】采集实时 FPS、JS Heap 内存、DOM 节点数与 CDP 性能指标",
+        "browser_laya_inspect" to "【内置浏览器】检查 Laya 游戏引擎节点树或运行时读写节点属性",
+        "browser_tab_control" to "【内置浏览器】控制内置预览标签页的查询、刷新与关闭释放"
     )
 
     /**
@@ -105,12 +142,30 @@ object McpCommandDictionary {
     fun categorizeCommand(name: String): McpCommandCategory {
         return when {
             protocolCommands.containsKey(name) -> McpCommandCategory.PROTOCOL
-            name in setOf("create_template", "get_template", "list_templates", "update_block", "move_block", "delete_block") -> McpCommandCategory.TEMPLATE
-            name in setOf("remove_background", "bake_nine_patch", "compose_page_screenshot", "compare_with_reference", "capture_ui_snapshot", "list_matting_presets") -> McpCommandCategory.ASSET
-            name in setOf("ask_user_confirmation", "ask_user_choice", "notify_user") -> McpCommandCategory.INTERACTION
+            name.startsWith("browser_") -> McpCommandCategory.BROWSER
+            name in setOf(
+                "create_template", "get_template", "list_templates", "save_project",
+                "add_block", "update_block", "move_block", "delete_block",
+                "edit_view_layout", "diagnose_view_data"
+            ) -> McpCommandCategory.TEMPLATE
+            name in setOf(
+                "remove_background", "bake_nine_patch", "compose_page_screenshot",
+                "compare_with_reference", "capture_ui_snapshot", "list_matting_presets",
+                "import_asset_sheet_pipeline", "manage_asset_library", "manage_bitmap_font",
+                "get_assets", "generate_image", "query_image_job", "process_image_skia"
+            ) -> McpCommandCategory.ASSET
+            name in setOf("ask_user_confirmation", "ask_user_choice", "ask_user_question", "notify_user") -> McpCommandCategory.INTERACTION
             name in setOf("invoke_ai_text", "list_prompts", "get_prompt", "save_prompt", "reset_prompt") -> McpCommandCategory.AI_PROMPT
-            name in setOf("check_env", "list_chat_sessions", "get_traffic_record", "get_runtime_status", "discover_tools") -> McpCommandCategory.RUNTIME
-            else -> McpCommandCategory.ALL
+            name in setOf(
+                "get_ui_roadmap", "click_ui_node", "set_ui_input_text",
+                "get_semantic_tree", "set_project_generating_status"
+            ) -> McpCommandCategory.UI_ACTION
+            name in setOf(
+                "check_env", "list_chat_sessions", "get_traffic_record",
+                "get_runtime_status", "get_performance_metrics", "get_job_status",
+                "cancel_job", "execute_script", "discover_tools"
+            ) -> McpCommandCategory.RUNTIME
+            else -> McpCommandCategory.RUNTIME
         }
     }
 
@@ -127,7 +182,8 @@ object McpCommandDictionary {
                     name = cmd,
                     category = McpCommandCategory.PROTOCOL,
                     description = desc,
-                    isTool = false
+                    isTool = false,
+                    isCoreExposed = false
                 )
             )
         }
@@ -148,21 +204,23 @@ object McpCommandDictionary {
                     name = tool.name,
                     category = categorizeCommand(tool.name),
                     description = desc,
-                    isTool = true
+                    isTool = true,
+                    isCoreExposed = ToolExposurePolicy.isCoreExposed(tool.name)
                 )
             )
             handledToolNames.add(tool.name)
         }
 
-        // 3. 容错补齐：若有本地静态释义表中有记录但尚未在注册中心初始化的工具
+        // 3. 容错补齐：仅补齐非平台专属（或未注册但有历史文档说明）的工具；浏览器工具仅以实际注册为准，严格遵守平台门禁
         for ((toolName, desc) in toolShortNotes) {
-            if (toolName !in handledToolNames) {
+            if (toolName !in handledToolNames && !toolName.startsWith("browser_")) {
                 result.add(
                     McpCommandEntry(
                         name = toolName,
                         category = categorizeCommand(toolName),
                         description = desc,
-                        isTool = true
+                        isTool = true,
+                        isCoreExposed = ToolExposurePolicy.isCoreExposed(toolName)
                     )
                 )
             }

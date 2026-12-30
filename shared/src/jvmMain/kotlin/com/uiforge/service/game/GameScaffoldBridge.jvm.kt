@@ -320,11 +320,7 @@ class JvmGameScaffoldBridge : GameScaffoldBridge {
         }
 
         val targetFile = resolveSafeGameFile(canonicalRoot, relativePath, allowRoot = false)
-        val normalizedExt = targetFile.extension.lowercase()
-        val blockedBinaryExts = setOf("png", "jpg", "jpeg", "webp", "gif", "bmp", "ico", "mp3", "wav", "ogg", "ttf", "otf", "woff", "woff2", "zip", "jar", "exe", "dll", "bin")
-        require(normalizedExt !in blockedBinaryExts) {
-            "拒绝使用文本工具写入二进制文件: $relativePath"
-        }
+        validateWritableGameFile(canonicalRoot, targetFile, relativePath)
 
         val normalizedMode = mode.trim().lowercase()
         when (normalizedMode) {
@@ -375,6 +371,50 @@ class JvmGameScaffoldBridge : GameScaffoldBridge {
             }
 
             else -> throw IllegalArgumentException("不支持的写入模式: $mode（仅支持 'write' 或 'edit'）")
+        }
+    }
+
+    /**
+     * 校验待写入/编辑的目标文件是否满足安全可写策略。
+     * 拦截编译产物、依赖库/依赖清单、压缩/映射产物、类型声明文件及二进制文件。
+     */
+    private fun validateWritableGameFile(canonicalRoot: File, targetFile: File, relativePath: String) {
+        val relativeNormalized = canonicalRoot.toPath().relativize(targetFile.toPath())
+            .toString()
+            .replace('\\', '/')
+            .lowercase()
+        val relSegments = relativeNormalized.split('/').filter { it.isNotEmpty() }
+        val dirSegments = relSegments.dropLast(1)
+
+        val blockedBuildDirs = setOf("build", "dist", "out")
+        require(dirSegments.none { it in blockedBuildDirs }) {
+            "拒绝直接修改编译产物 ($relativePath)：请修改源码后调用 export_ui_to_game_project 或 build_game_project 重新生成。"
+        }
+
+        val blockedDepDirs = setOf("libs", "vendor", "bower_components")
+        require(dirSegments.none { it in blockedDepDirs }) {
+            "拒绝直接修改依赖库或依赖清单 ($relativePath)：该目录/文件为只读保护区域。"
+        }
+
+        val blockedBuildExts = listOf(".min.js", ".min.css", ".js.map", ".css.map")
+        require(blockedBuildExts.none { relativeNormalized.endsWith(it) }) {
+            "拒绝直接修改编译产物 ($relativePath)：请修改源码后调用 export_ui_to_game_project 或 build_game_project 重新生成。"
+        }
+
+        require(!relativeNormalized.endsWith(".d.ts")) {
+            "拒绝直接修改依赖库或依赖清单 ($relativePath)：该目录/文件为只读保护区域。"
+        }
+
+        val blockedDepFiles = setOf("package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock")
+        val fileNameLower = targetFile.name.lowercase()
+        require(fileNameLower !in blockedDepFiles) {
+            "拒绝直接修改依赖库或依赖清单 ($relativePath)：该目录/文件为只读保护区域。"
+        }
+
+        val normalizedExt = targetFile.extension.lowercase()
+        val blockedBinaryExts = setOf("png", "jpg", "jpeg", "webp", "gif", "bmp", "ico", "mp3", "wav", "ogg", "ttf", "otf", "woff", "woff2", "zip", "jar", "exe", "dll", "bin")
+        require(normalizedExt !in blockedBinaryExts) {
+            "拒绝使用文本工具写入二进制文件: $relativePath"
         }
     }
 

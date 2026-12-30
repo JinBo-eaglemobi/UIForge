@@ -57,25 +57,40 @@ fun CommandDictionaryDialog(
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(McpCommandCategory.ALL) }
+    // 暴露范围筛选：0 = 全部，1 = 默认暴露（Core），2 = 按需发现（Discoverable）
+    var exposureFilter by remember { mutableStateOf(0) }
     val listState = rememberLazyListState()
     val categoryListState = rememberLazyListState()
 
-    // 动态派生所有条目
+    // 动态派生所有条目（平台未注册的工具如非桌面端 browser_* 不会出现）
     val allEntries = remember(toolsState) {
         McpCommandDictionary.getAllDynamicEntries()
     }
+    val coreExposedCount = remember(allEntries) {
+        allEntries.count { it.isTool && it.isCoreExposed }
+    }
+    val visibleCategories = remember(allEntries) {
+        McpCommandCategory.entries.filter { category ->
+            category == McpCommandCategory.ALL || allEntries.any { it.category == category }
+        }
+    }
 
-    // 根据分类和搜索过滤
-    val filteredEntries = remember(allEntries, selectedCategory, searchQuery) {
+    // 根据分类、暴露范围和搜索过滤
+    val filteredEntries = remember(allEntries, selectedCategory, exposureFilter, searchQuery) {
         allEntries.filter { entry ->
             val matchCategory = selectedCategory == McpCommandCategory.ALL || entry.category == selectedCategory
+            val matchExposure = when (exposureFilter) {
+                1 -> entry.isTool && entry.isCoreExposed
+                2 -> entry.isTool && !entry.isCoreExposed
+                else -> true
+            }
             val matchSearch = if (searchQuery.isBlank()) {
                 true
             } else {
                 entry.name.contains(searchQuery.trim(), ignoreCase = true) ||
                         entry.description.contains(searchQuery.trim(), ignoreCase = true)
             }
-            matchCategory && matchSearch
+            matchCategory && matchExposure && matchSearch
         }
     }
 
@@ -139,7 +154,7 @@ fun CommandDictionaryDialog(
                             modifier = Modifier.padding(horizontal = 4.dp)
                         ) {
                             Text(
-                                text = "共 ${allEntries.size} 项 / 筛选中 ${filteredEntries.size} 项",
+                                text = "共 ${allEntries.size} 项 / 默认暴露 $coreExposedCount 项 / 筛选中 ${filteredEntries.size} 项",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -167,6 +182,43 @@ fun CommandDictionaryDialog(
 
                 Spacer(Modifier.height(spacing.extraSmall))
 
+                // 2.5 暴露范围快速筛选栏（全部 / 默认暴露 / 按需发现）
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = spacing.extraSmall),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.small),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val discoverableCount = allEntries.count { it.isTool && !it.isCoreExposed }
+                    listOf(
+                        Triple(0, "全部范围", allEntries.size),
+                        Triple(1, "默认暴露", coreExposedCount),
+                        Triple(2, "按需发现", discoverableCount)
+                    ).forEach { (filterId, label, count) ->
+                        val isSelected = exposureFilter == filterId
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { exposureFilter = filterId }
+                        ) {
+                            Text(
+                                text = "$label ($count)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
                 // 3. 分类切换胶囊栏（外层包裹 Box 并接入统一规范横向滚动条）
                 Box(
                     modifier = Modifier
@@ -180,7 +232,7 @@ fun CommandDictionaryDialog(
                             .padding(bottom = 10.dp), // 预留横向滚动条呼吸位
                         horizontalArrangement = Arrangement.spacedBy(spacing.small)
                     ) {
-                        items(McpCommandCategory.entries) { category ->
+                        items(visibleCategories) { category ->
                             val count = remember(allEntries, category) {
                                 if (category == McpCommandCategory.ALL) allEntries.size
                                 else allEntries.count { it.category == category }
@@ -308,6 +360,30 @@ fun CommandDictionaryDialog(
                                                         color = if (entry.isTool) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                     )
+                                                }
+
+                                                if (entry.isTool) {
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Surface(
+                                                        shape = RoundedCornerShape(4.dp),
+                                                        color = if (entry.isCoreExposed) {
+                                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f)
+                                                        } else {
+                                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                                        }
+                                                    ) {
+                                                        Text(
+                                                            text = if (entry.isCoreExposed) "默认暴露" else "按需发现",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = if (entry.isCoreExposed) {
+                                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
+                                                            fontWeight = if (entry.isCoreExposed) FontWeight.SemiBold else FontWeight.Normal,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
 

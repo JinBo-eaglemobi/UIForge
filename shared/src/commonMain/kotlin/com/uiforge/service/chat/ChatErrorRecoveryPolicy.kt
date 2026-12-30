@@ -25,8 +25,8 @@ object ChatErrorRecoveryPolicy {
             ChatErrorType.INPUT_TOKEN_EXCEEDED -> ChatErrorRecoveryDecision(
                 canAutoRecover = configuredMaxRetries > 0,
                 shouldCompressBeforeAutoRetry = true,
-                canContinueExecution = false,
-                recoveryHint = "请精简提示词、减少单次附件数量，或新建会话拆分子任务。"
+                canContinueExecution = true,
+                recoveryHint = "已支持自动压缩换锚并保留关键工具进度，可点击「继续执行」从断点续跑，或先点击顶部压缩按钮提炼设计记忆。"
             )
 
             ChatErrorType.INVALID_REQUEST -> ChatErrorRecoveryDecision(

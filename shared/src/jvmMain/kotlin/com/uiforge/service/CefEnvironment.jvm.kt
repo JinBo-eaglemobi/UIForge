@@ -2,8 +2,10 @@ package com.uiforge.service
 
 import me.friwi.jcefmaven.CefAppBuilder
 import org.cef.CefApp
+import com.uiforge.manager.ConfigManager
 import com.uiforge.utils.AppLogger
 import com.uiforge.utils.CommandLogger
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -46,6 +48,10 @@ object CefEnvironment {
     /** 已构建的单例 CefApp（构建过程线程安全，可重复调用） */
     @Volatile
     private var cachedApp: CefApp? = null
+
+    /** 当前激活的内置浏览器 CDP 远程调试端口（若未启用则为 null） */
+    @Volatile
+    var activeCdpPort: Int? = null
 
     /** 安装目录绝对路径（供 UI 展示与打开目录） */
     val installDirPath: String get() = installDirFile.absolutePath
@@ -195,6 +201,31 @@ object CefEnvironment {
         // 允许跨域加载本地 file:/// 资源 (解决 XMLHttpRequest CORS block)
         builder.jcefArgs.add("--allow-file-access-from-files")
         builder.jcefArgs.add("--disable-web-security")
+
+        // 配置 CDP (Chrome DevTools Protocol) 远程调试端口
+        val (cdpEnabled, cdpPort) = try {
+            val config = ConfigManager()
+            runBlocking {
+                val enabledStr = config.loadKey("BROWSER_CDP_ENABLED")
+                val portStr = config.loadKey("BROWSER_CDP_PORT")
+                val enabled = enabledStr?.toBooleanStrictOrNull() ?: true
+                val port = portStr?.toIntOrNull() ?: 19222
+                enabled to port
+            }
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "读取 CDP 配置异常，回退默认设置 (enabled=true, port=19222): ${e.message}")
+            true to 19222
+        }
+
+        if (cdpEnabled && cdpPort in 1..65535) {
+            builder.cefSettings.remote_debugging_port = cdpPort
+            builder.jcefArgs.add("--remote-allow-origins=*")
+            activeCdpPort = cdpPort
+            AppLogger.i(TAG, "已启用内置浏览器 CDP 远程调试端口: $cdpPort")
+        } else {
+            activeCdpPort = null
+        }
+
         // 指定安装目录：已预置 natives 时不会重复下载
         builder.setInstallDir(installDirFile)
         // 使用屏幕内渲染模式（配合 Swing 嵌入，避免 OSR 模式的 JOGL 依赖与 JVM 参数）

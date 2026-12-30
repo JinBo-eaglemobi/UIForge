@@ -69,4 +69,5 @@ triggers:
 ## 4. 架构物理红线 (Physical Invariants)
 
 - 严禁修改 `~/.uiforge/` 私有内部目录、`node_modules/` 或 `.git/` 内容。
+- 禁止通过 `write_game_project_file` 直接修改编译产物（`build/`、`dist/`、`out/`、`*.min.js`、`*.min.css`、`*.js.map`、`*.css.map`）及依赖库/依赖清单（`libs/`、`vendor/`、`bower_components/`、`*.d.ts`、`package.json`、`package-lock.json`、`pnpm-lock.yaml`、`yarn.lock`）；仅允许只读查询，编译产物须修改源码后调用 `export_ui_to_game_project` 或 `build_game_project` 重新生成。
 - 涉及覆盖用户已有未提交源码、切换正式服生产配置或执行发布上传前，必须获得用户显式确认。

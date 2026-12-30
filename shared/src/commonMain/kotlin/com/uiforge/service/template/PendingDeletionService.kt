@@ -25,6 +25,7 @@ import kotlinx.serialization.encodeToString
 object PendingDeletionService {
     private const val TAG = "PendingDeletionService"
     const val PENDING_DELETES_DIR = ".pending_deletes"
+    private const val EXTERNAL_PENDING_DELETES_DIR = ".uiforge_pending_deletes"
     private const val QUEUE_FILE = "$PENDING_DELETES_DIR/queue.json"
 
     private val mutex = Mutex()
@@ -53,12 +54,35 @@ object PendingDeletionService {
 
         val now = getCurrentTimeMillis()
         val entryId = "del_${now}_${++idCounter}_$sanitized"
-        val trashRelativePath = "$PENDING_DELETES_DIR/${sanitized}_${now}_${idCounter}"
+        val defaultTrashRelativePath = "$PENDING_DELETES_DIR/${sanitized}_${now}_${idCounter}"
 
-        val moved = storage.moveDirectory(sourceRelativePath, trashRelativePath)
-        if (!moved) {
-            AppLogger.e(TAG, "原子移入待删除暂存区失败: $sourceRelativePath -> $trashRelativePath")
-            return false
+        val sourceRealPath = storage.getFilePath(sourceRelativePath)
+        val dataDirPath = storage.getDataDir()
+        val sameDrive = isSameDrive(sourceRealPath, dataDirPath)
+        val trashTargetPath = if (sameDrive) {
+            defaultTrashRelativePath
+        } else {
+            val parentDir = parentDirOf(sourceRealPath)
+            if (parentDir != null) {
+                val sep = if (sourceRealPath.contains('\\')) '\\' else '/'
+                val cleanParent = parentDir.trimEnd('/', '\\')
+                "$cleanParent$sep$EXTERNAL_PENDING_DELETES_DIR$sep${sanitized}_${now}_${idCounter}"
+            } else {
+                defaultTrashRelativePath
+            }
+        }
+
+        val moved = storage.moveDirectory(sourceRealPath, trashTargetPath)
+        val queuedPath = if (moved) {
+            trashTargetPath
+        } else {
+            // 同盘原子移动失败（例如目录内仍有句柄占用或同级无写权限）时，直接记录源目录真实绝对路径，
+            // 交给后台 worker 并发直删并在重启后自动续删，避免阻塞 UI 或误报删除失败。
+            AppLogger.w(
+                TAG,
+                "原子移入待删除暂存区失败，回退为后台直删源目录: $sourceRealPath (目标: $trashTargetPath)"
+            )
+            sourceRealPath
         }
 
         mutex.withLock {
@@ -67,14 +91,18 @@ object PendingDeletionService {
                 PendingDeletionEntry(
                     id = entryId,
                     templateName = sanitized,
-                    relativeTrashPath = trashRelativePath,
+                    relativeTrashPath = queuedPath,
                     requestedAt = now
                 )
             )
             saveQueueLocked(queue)
         }
 
-        AppLogger.i(TAG, "📦 模板已原子移入待删除队列，即将后台清理: $templateName -> $trashRelativePath")
+        if (moved) {
+            AppLogger.i(TAG, "📦 模板已原子移入待删除队列，即将后台清理: $templateName -> $queuedPath")
+        } else {
+            AppLogger.i(TAG, "🗑️ 模板已加入后台直删队列，即将并发清理: $templateName -> $queuedPath")
+        }
         triggerWorker()
         return true
     }
@@ -161,6 +189,7 @@ object PendingDeletionService {
                         if (deleted || !storage.exists(nextEntry.relativeTrashPath)) {
                             queue.removeAll { it.id == nextEntry.id }
                             saveQueueLocked(queue)
+                            cleanupEmptyExternalTrashParent(nextEntry.relativeTrashPath)
                             AppLogger.i(TAG, "🗑️ 后台清理完成: ${nextEntry.templateName} (${nextEntry.relativeTrashPath})")
                         } else {
                             val idx = queue.indexOfFirst { it.id == nextEntry.id }
@@ -207,5 +236,50 @@ object PendingDeletionService {
         } catch (e: Exception) {
             AppLogger.e(TAG, "写入待删除队列失败: $QUEUE_FILE", e)
         }
+    }
+
+    private suspend fun cleanupEmptyExternalTrashParent(trashPath: String) {
+        val parent = parentDirOf(trashPath) ?: return
+        val parentName = parent.substringAfterLast('/').substringAfterLast('\\')
+        if (parentName != EXTERNAL_PENDING_DELETES_DIR) return
+        try {
+            if (storage.exists(parent) &&
+                storage.listFiles(parent).isEmpty() &&
+                storage.listDirectories(parent).isEmpty()
+            ) {
+                storage.deleteDirectoryFast(parent)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun isSameDrive(pathA: String, pathB: String): Boolean {
+        val driveA = extractDrivePrefix(pathA)
+        val driveB = extractDrivePrefix(pathB)
+        return when {
+            driveA == null && driveB == null -> true
+            driveA != null && driveB != null -> driveA == driveB
+            else -> false
+        }
+    }
+
+    private fun extractDrivePrefix(path: String): String? {
+        val trimmed = path.trim()
+        return if (trimmed.length >= 2 && trimmed[1] == ':' && trimmed[0].isLetter()) {
+            "${trimmed[0].lowercaseChar()}:"
+        } else {
+            null
+        }
+    }
+
+    private fun parentDirOf(path: String): String? {
+        val normalized = path.trimEnd('/', '\\')
+        if (normalized.isEmpty()) return null
+        val lastSlash = maxOf(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'))
+        if (lastSlash <= 0) return null
+        // 保留 Windows 盘符根目录如 "D:\"
+        if (lastSlash == 2 && normalized.length >= 3 && normalized[1] == ':' && normalized[0].isLetter()) {
+            return normalized.substring(0, 3)
+        }
+        return normalized.substring(0, lastSlash)
     }
 }

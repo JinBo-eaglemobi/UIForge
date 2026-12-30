@@ -77,6 +77,10 @@ fun <T> DropdownInputField(
     itemBadge: ((T) -> String?)? = null,
     onDeleteItem: ((T) -> Unit)? = null,
     canDeleteItem: (T) -> Boolean = { true },
+    isError: Boolean = false,
+    onEnterConfirm: (() -> Unit)? = null,
+    onBlurConfirm: (() -> Unit)? = null,
+    onFocusChanged: ((Boolean) -> Unit)? = null,
     trailingExtraContent: (@Composable RowScope.() -> Unit)? = null
 ) {
     val spacing = LocalAppSpacing.current
@@ -278,6 +282,10 @@ fun <T> DropdownInputField(
                 singleLine = maxLines == 1,
                 maxLines = maxLines,
                 visualTransformation = visualTransformation,
+                isError = isError,
+                onEnterConfirm = onEnterConfirm,
+                onBlurConfirm = onBlurConfirm,
+                onFocusChanged = onFocusChanged,
                 streamlined = streamlined,
                 shape = effectiveShape,
                 textStyle = textStyle,

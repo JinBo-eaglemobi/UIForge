@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,7 +42,8 @@ fun UIStudioToolPanelHeader(
     onCollapse: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenFullDialog: (() -> Unit)? = null,
-    isAiChatDialogVisible: Boolean = false
+    isAiChatDialogVisible: Boolean = false,
+    onAddTransition: (() -> Unit)? = null
 ) {
     val spacing = LocalAppSpacing.current
 
@@ -89,6 +91,16 @@ fun UIStudioToolPanelHeader(
                         enabled = !isAiChatDialogVisible,
                         contentDescription = stringResource(Res.string.ui_studio_tab_open_dialog_tip),
                         tooltip = stringResource(Res.string.ui_studio_tab_open_dialog_tip)
+                    )
+                }
+
+                if (tool == UIStudioToolWindow.TRANSITIONS && onAddTransition != null) {
+                    AppIconButton(
+                        imageVector = Icons.Default.Add,
+                        onClick = onAddTransition,
+                        tier = AppIconButtonTier.COMPACT,
+                        contentDescription = stringResource(Res.string.uistudio_transition_add),
+                        tooltip = stringResource(Res.string.uistudio_transition_add)
                     )
                 }
 

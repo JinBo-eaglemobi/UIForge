@@ -7,6 +7,8 @@ import com.uiforge.service.tool.ToolDefinition
 import com.uiforge.service.tool.ToolHub
 import com.uiforge.service.tool.mcp.exclusive.*
 import com.uiforge.service.tool.shared.*
+import com.uiforge.service.game.createEmbeddedBrowserControlBridge
+import com.uiforge.service.tool.browser.buildBrowserMcpTools
 
 /**
  * MCP 专属工具注册中心
@@ -98,7 +100,15 @@ object McpToolRegistry {
             GetSemanticTreeTool(),
             SetProjectGeneratingStatusTool()
         )
-        _tools.value = builtin
+
+        // 仅在桌面端 (JVM) 平台且内核支持时注册 13 个浏览器运行态受控 MCP 工具（严格平台门禁）
+        val browserTools = if (createEmbeddedBrowserControlBridge().isPlatformSupported()) {
+            buildBrowserMcpTools()
+        } else {
+            emptyList()
+        }
+
+        _tools.value = builtin + browserTools
     }
 
     fun registerTool(tool: ToolDefinition) {

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,8 +28,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.uiforge.model.skill.UiStudioSkill
+import com.uiforge.ui.component.tip
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.appSwitchColors
+import com.uiforge.ui.theme.badgeBackground
+import com.uiforge.ui.theme.badgeContent
 import com.uiforge.ui.theme.selectedBackground
 import com.uiforge.ui.theme.selectedBorder
 
@@ -45,6 +49,11 @@ fun SkillItemCard(
 ) {
     val spacing = LocalAppSpacing.current
     val colorScheme = MaterialTheme.colorScheme
+
+    val triggers = skill.effectiveTriggers
+    val maxInlineTriggers = 3
+    val visibleTriggers = triggers.take(maxInlineTriggers)
+    val overflowCount = (triggers.size - visibleTriggers.size).coerceAtLeast(0)
 
     val cardBg = if (isEnabled) {
         colorScheme.surfaceVariant.copy(alpha = 0.5f)
@@ -97,6 +106,7 @@ fun SkillItemCard(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -107,8 +117,49 @@ fun SkillItemCard(
                     ),
                     color = colorScheme.onSurface,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
+
+                if (triggers.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .tip("激活词：${triggers.joinToString(" / ")}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        visibleTriggers.forEach { trigger ->
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = colorScheme.badgeBackground.copy(alpha = 0.7f)
+                            ) {
+                                Text(
+                                    text = trigger,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colorScheme.badgeContent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                        if (overflowCount > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = colorScheme.surfaceVariant
+                            ) {
+                                Text(
+                                    text = "+$overflowCount",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             Text(

@@ -1,5 +1,6 @@
 package com.uiforge.service.ai
 
+import com.uiforge.model.ai.AiModelInfo
 import com.uiforge.model.app.ApiFlavor
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -51,10 +52,21 @@ object InteractionsInputSanitizer {
         return tokens
     }
 
+    fun estimateRoundDeltaTokens(request: GeminiChatRequest): Long {
+        var tokens = 0L
+        tokens += estimateTextTokens(request.effectivePrompt)
+        tokens += request.attachments.size * IMAGE_TOKENS
+        request.functionResults.forEach { tokens += estimateFunctionResultTokens(it) }
+        return tokens
+    }
+
     fun resolveInputTokenLimit(request: GeminiChatRequest): Long {
         val declared = request.model.inputTokenLimit
         return if (declared > 0L) (declared * LIMIT_SAFETY_FACTOR).toLong() else FALLBACK_INPUT_TOKEN_LIMIT
     }
+
+    fun resolveModelWindowTokens(model: AiModelInfo): Long =
+        if (model.inputTokenLimit > 0L) model.inputTokenLimit else FALLBACK_INPUT_TOKEN_LIMIT
 
     fun isOverLimit(request: GeminiChatRequest): Boolean =
         estimateInputTokens(request) > resolveInputTokenLimit(request)
@@ -86,15 +98,20 @@ object InteractionsInputSanitizer {
     fun stripEmbeddedImages(json: JsonObject): JsonObject =
         JsonObject(json.mapValues { (_, value) -> sanitizeElement(value) })
 
-    fun sanitizeRequest(request: GeminiChatRequest): GeminiChatRequest {
+    fun sanitizeRequest(
+        request: GeminiChatRequest,
+        stripAttachments: Boolean = false
+    ): GeminiChatRequest {
         val history = request.history.map { item ->
             item.copy(
                 text = truncateText(item.text),
                 functionResults = item.functionResults.map { sanitizeFunctionResponse(it) }
             )
         }
+        val attachments = if (stripAttachments) emptyList() else request.attachments
         return request.copy(
             history = history,
+            attachments = attachments,
             functionResults = request.functionResults.map { sanitizeFunctionResponse(it) }
         )
     }

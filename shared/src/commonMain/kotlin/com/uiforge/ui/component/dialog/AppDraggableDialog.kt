@@ -12,10 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -115,15 +119,23 @@ fun AppDraggableDialog(
                 }
             }
 
+            val focusRequester = remember { FocusRequester() }
+            LaunchedEffect(Unit) {
+                runCatching { focusRequester.requestFocus() }
+            }
+
             DraggableDialogBody(
-                modifier = modifier.onPreviewKeyEvent { event ->
-                    if (properties.dismissOnBackPress && event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                        onDismissRequest()
-                        true
-                    } else {
-                        false
-                    }
-                },
+                modifier = modifier
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .onPreviewKeyEvent { event ->
+                        if (properties.dismissOnBackPress && event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                            onDismissRequest()
+                            true
+                        } else {
+                            false
+                        }
+                    },
                 state = state,
                 density = density,
                 vpW = vpW,

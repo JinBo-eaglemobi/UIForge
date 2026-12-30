@@ -20,7 +20,9 @@
           "-ExecutionPolicy",
           "Bypass",
           "-File",
-          "scripts/hot-mcp-launcher.ps1"
+          "C:\\Users\\10371\\.config\\opencode\\scripts\\hot-mcp-launcher.ps1",
+          "-ProjectPath",
+          "D:\\WorkSpace\\Idea\\Kotlin\\UIForge"
         ]
       }
     }

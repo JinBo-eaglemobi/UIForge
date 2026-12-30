@@ -92,7 +92,9 @@ data class VisualChatMessage(
     /** 本轮 AI 执行的工具调用清单与结果记录 */
     val toolCalls: List<ChatToolCallRecord> = emptyList(),
     /** 按实际产出顺序记录的思考链、工具调用与正文时间线步骤 */
-    val timelineSteps: List<ChatTimelineStep> = emptyList()
+    val timelineSteps: List<ChatTimelineStep> = emptyList(),
+    /** 若本条消息为常驻上下文压缩标记节点，携带结构化压缩元数据（渲染为可展开常驻卡片，不发给大模型） */
+    val compressionRecord: ChatCompressionRecord? = null
 ) {
     /** 自愈清洗后的有效非空变体列表 (自动剔除无意义空版本，防止翻页出现空白重复) */
     val effectiveVariants: List<String>

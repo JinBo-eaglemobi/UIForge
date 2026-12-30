@@ -1,6 +1,7 @@
 package com.uiforge.ui.uistudio.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.uiforge.extend.contextMenuClickableAt
+import com.uiforge.model.export.EmbeddedPreviewPresentation
 import com.uiforge.ui.component.AppDropdownMenu
 import com.uiforge.ui.component.AppIconButton
 import com.uiforge.ui.component.AppIconButtonTier
@@ -92,6 +95,10 @@ fun UIStudioPageTabBar(
     val currentActiveId = state.currentViewId
     val scrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
+
+    val hasEmbeddedPreviewTab = state.embeddedPreviewUrl != null &&
+        state.embeddedPreviewPresentation == EmbeddedPreviewPresentation.PAGE
+    val isPreviewTabActive = hasEmbeddedPreviewTab && state.isEmbeddedPreviewTabActive
 
     var viewportWidthPx by remember { mutableStateOf(0f) }
     val tabBoundsMap = remember { mutableStateMapOf<String, Pair<Float, Float>>() }
@@ -216,7 +223,7 @@ fun UIStudioPageTabBar(
                         key(viewId) {
                             val page = allPages.find { it.id == viewId }
                             val isDeleted = page == null
-                            val isActive = viewId == currentActiveId
+                            val isActive = viewId == currentActiveId && !isPreviewTabActive
                             val isDirty = state.dirtyPageIds.contains(viewId) && !isDeleted
                             var showTabMenu by remember(viewId) { mutableStateOf(false) }
                             var menuAnchorOffset by remember(viewId) { mutableStateOf(Offset.Zero) }
@@ -350,6 +357,60 @@ fun UIStudioPageTabBar(
 
                             Spacer(modifier = Modifier.width(spacing.extraSmall))
                         }
+                    }
+
+                    if (hasEmbeddedPreviewTab) {
+                        val previewTabBgColor = if (isPreviewTabActive) {
+                            MaterialTheme.colorScheme.surface
+                        } else {
+                            Color.Transparent
+                        }
+                        val previewContentColor = if (isPreviewTabActive) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+
+                        Box {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .padding(top = spacing.extraSmall / 2)
+                                    .clip(RoundedCornerShape(topStart = spacing.small, topEnd = spacing.small))
+                                    .background(previewTabBgColor)
+                                    .clickable { viewModel.gameExport.activateEmbeddedPreviewTab(true) }
+                                    .padding(horizontal = spacing.medium)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Language,
+                                    contentDescription = null,
+                                    tint = previewContentColor,
+                                    modifier = Modifier.size(spacing.inspectorInlineIconSize)
+                                )
+                                Text(
+                                    text = state.embeddedPreviewTitle.ifBlank { "内置预览" },
+                                    style = dynamicTabStyle.copy(
+                                        fontWeight = if (isPreviewTabActive) FontWeight.SemiBold else FontWeight.Normal
+                                    ),
+                                    color = previewContentColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.width(spacing.extraSmall))
+                                AppIconButton(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = stringResource(Res.string.uistudio_tab_close),
+                                    onClick = { viewModel.gameExport.dismissEmbeddedPreview() },
+                                    tier = AppIconButtonTier.MICRO,
+                                    tooltip = stringResource(Res.string.uistudio_tab_close),
+                                    tint = MaterialTheme.colorScheme.outline
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(spacing.extraSmall))
                     }
                 }
 

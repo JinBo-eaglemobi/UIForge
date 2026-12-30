@@ -49,6 +49,7 @@ import com.uiforge.service.tool.ai.AiToolExecutionDispatcher
 import com.uiforge.service.ai.AiModelRegistry
 import com.uiforge.service.ai.ChatCompressionManager
 import com.uiforge.service.ai.ChatPayloadAssembler
+import com.uiforge.service.ai.InteractionsInputSanitizer
 import com.uiforge.service.chat.ChatErrorClassifier
 import com.uiforge.service.chat.ChatErrorType
 import com.uiforge.service.ai.GeminiChatAttachment
@@ -938,22 +939,73 @@ class AiAgentDelegate(
                     "  <current_view name=\"${currentView.id}\" resolution=\"${currentView.width}x${currentView.height}\" block_count=\"${currentView.blocks.size}\" total_assets=\"${state.assetLibrary.items.size}\"/>"
                 } else ""
 
-                // 长对话智能上下文自愈与自动压缩：达到阈值时自动提炼设计记忆并压缩历史
+                // 长对话智能上下文自愈与自动压缩：基于服务端真实 Token 水位（85% / buffer 15% min 16k）或上次 INPUT_TOKEN_EXCEEDED 报错自动换锚修复
                 var sessionToUse = (state.chatSessions.find { it.id == updatedSession.id } ?: updatedSession)
-                if (ChatCompressionManager.shouldCompress(sessionToUse)) {
-                    AppLogger.i("AiAgentDelegate", "达到长对话阈值，正在自动提炼设计记忆...")
+                val preflightModel = AiModelRegistry.resolveOrFallback(selectedModel, fallbackRole = AiModelRole.CHAT)
+                val preflightWindowTokens = InteractionsInputSanitizer.resolveModelWindowTokens(preflightModel)
+                val lastModelForTokens = sessionToUse.messages.lastOrNull { it.role == "model" && !it.isCompressed }
+                val lastUsageTokens = (lastModelForTokens?.totalTokens ?: lastModelForTokens?.promptTokens)?.toLong() ?: 0L
+                val isLastTurnTokenExceeded = lastModelForTokens?.isError == true &&
+                    ChatErrorClassifier.classify(lastModelForTokens.errorMessage).type == ChatErrorType.INPUT_TOKEN_EXCEEDED
+                if (isLastTurnTokenExceeded || ChatCompressionManager.shouldCompress(lastUsageTokens, preflightWindowTokens)) {
+                    val triggerSource = if (isLastTurnTokenExceeded) "preflight_repair" else "preflight_auto"
+                    val triggerReason = if (isLastTurnTokenExceeded) "存量INPUT_TOKEN_EXCEEDED报错修复" else "真实Token水位达到阈值($lastUsageTokens/$preflightWindowTokens)"
+                    AppLogger.i("AiAgentDelegate", "触发自动上下文压缩换锚 [$triggerReason]...")
+                    val (sessionWithMarker, markerId) = ChatCompressionManager.appendRunningMarker(
+                        session = sessionToUse,
+                        triggerSource = triggerSource,
+                        tokensBefore = lastUsageTokens,
+                        windowLimit = preflightWindowTokens,
+                        triggerDetail = triggerReason
+                    )
+                    sessionToUse = sessionWithMarker
+                    state = state.copy(
+                        chatSessions = state.chatSessions.map { if (it.id == sessionToUse.id) sessionToUse else it }
+                    )
+                    chatSession.saveSession(sessionToUse)
                     try {
-                        sessionToUse = ChatCompressionManager.compressSession(
+                        val compressed = ChatCompressionManager.compressSession(
                             session = sessionToUse,
                             apiFlavor = apiFlavor,
                             chatEngine = chatEngine,
                             apiKey = effectiveApiKey,
-                            customSystemPrompt = effectiveSystemPrompt
+                            customSystemPrompt = effectiveSystemPrompt,
+                            forcePivot = true
+                        )
+                        sessionToUse = ChatCompressionManager.finalizeMarker(
+                            session = compressed,
+                            markerId = markerId,
+                            triggerSource = triggerSource,
+                            mode = "llm_summary",
+                            tokensBefore = lastUsageTokens,
+                            windowLimit = preflightWindowTokens,
+                            clearedInteractionAnchor = apiFlavor == ApiFlavor.INTERACTIONS,
+                            triggerDetail = triggerReason
                         )
                         chatSession.saveSession(sessionToUse)
                     } catch (e: Exception) {
-                        AppLogger.w("AiAgentDelegate", "自动压缩失败，继续使用未压缩上下文", e)
+                        AppLogger.w("AiAgentDelegate", "远程摘要压缩失败，降级为纯本地换锚记忆", e)
+                        val fallbackMemory = ChatCompressionManager.buildLocalFallbackMemory(sessionToUse)
+                        val fallbackSession = sessionToUse.copy(
+                            designMemoryContext = fallbackMemory,
+                            latestInteractionId = if (apiFlavor == ApiFlavor.INTERACTIONS) null else sessionToUse.latestInteractionId
+                        )
+                        sessionToUse = ChatCompressionManager.finalizeMarker(
+                            session = fallbackSession,
+                            markerId = markerId,
+                            triggerSource = triggerSource,
+                            mode = "local_fallback",
+                            tokensBefore = lastUsageTokens,
+                            windowLimit = preflightWindowTokens,
+                            clearedInteractionAnchor = apiFlavor == ApiFlavor.INTERACTIONS,
+                            triggerDetail = "$triggerReason（远程摘要失败，降级本地兜底：${e.message?.take(100) ?: "未知异常"}）",
+                            summaryMarkdown = fallbackMemory
+                        )
+                        chatSession.saveSession(sessionToUse)
                     }
+                    state = state.copy(
+                        chatSessions = state.chatSessions.map { if (it.id == sessionToUse.id) sessionToUse else it }
+                    )
                 }
 
                 val snapshotAttachment = attachmentsList.find { it.name.contains("画布") }
@@ -971,8 +1023,8 @@ class AiAgentDelegate(
                     canvasSnapshotMeta = canvasSnapshotMeta
                 )
 
-                // 注入历史消息（过滤已被压缩的消息，基于工具轨迹自愈投影）
-                val historyItems = sessionToUse.messages.filter { !it.isCompressed && it.id != userMsg.id }.map { msg ->
+                // 注入历史消息（过滤已被压缩的消息及纯 UI 留痕的压缩标记节点，基于工具轨迹自愈投影）
+                val historyItems = sessionToUse.messages.filter { !it.isCompressed && it.compressionRecord == null && it.id != userMsg.id }.map { msg ->
                     GeminiChatHistoryItem(
                         role = msg.role,
                         text = AiAgentToolFeedback.buildHistoryItemText(msg)
@@ -1054,7 +1106,7 @@ class AiAgentDelegate(
                 )
                 chatSession.saveSession(currentLiveSession)
 
-                val toolRoundStep = configManager.loadKey("AI_AGENT_MAX_TOOL_ROUNDS")?.toIntOrNull()?.coerceIn(5, 500) ?: 50
+                val toolRoundStep = configManager.loadKey("AI_AGENT_MAX_TOOL_ROUNDS")?.toIntOrNull()?.coerceIn(5, 500) ?: 200
                 runToolLoopAndFinalize(
                     projectId = state.project?.projectId,
                     activeSession = activeSession,
@@ -1277,7 +1329,7 @@ class AiAgentDelegate(
                 )
 
                 currentTurnImageGenAuthorized = snapshot.currentTurnImageGenAuthorized
-                val toolRoundStep = configManager.loadKey("AI_AGENT_MAX_TOOL_ROUNDS")?.toIntOrNull()?.coerceIn(5, 500) ?: 50
+                val toolRoundStep = configManager.loadKey("AI_AGENT_MAX_TOOL_ROUNDS")?.toIntOrNull()?.coerceIn(5, 500) ?: 200
 
                 // 重建工具配置与系统指令
                 val sessionContextText = buildString {
@@ -1300,7 +1352,7 @@ class AiAgentDelegate(
                     AppLogger.w("AiAgentDelegate", "远端 Interaction (${snapshot.interactionId}) 已过期或不存在，降级为本地历史恢复模式续跑")
                     Toast.show("上次中断的 AI 任务服务端缓存已过期，已降级为基于本地历史从断点继续执行", ToastType.INFO)
 
-                    val historyItems = targetSession.messages.filter { !it.isCompressed && it.id != liveMsgId }.map { msg ->
+                    val historyItems = targetSession.messages.filter { !it.isCompressed && it.compressionRecord == null && it.id != liveMsgId }.map { msg ->
                         GeminiChatHistoryItem(
                             role = msg.role,
                             text = AiAgentToolFeedback.buildHistoryItemText(msg)
@@ -1611,8 +1663,8 @@ class AiAgentDelegate(
         initialChatRequest: GeminiChatRequest,
         historyItems: List<GeminiChatHistoryItem>,
         initialRound: Int = 0,
-        initialMaxToolRounds: Int = 50,
-        toolRoundStep: Int = 50,
+        initialMaxToolRounds: Int = 200,
+        toolRoundStep: Int = 200,
         initialAllExecutedToolRecords: List<ChatToolCallRecord> = emptyList(),
         initialPreviousRoundsThoughts: List<String> = emptyList(),
         initialPendingFunctionCalls: List<GeminiFunctionCallRecord> = emptyList(),
@@ -1781,10 +1833,94 @@ class AiAgentDelegate(
         }
 
         var autoCompressedRetries = 0
+        val maxAutoCompressRetries = minOf(chatEngine.resolveEffectiveMaxRetryCount(), 3).coerceAtLeast(0)
+        val loopModelWindowTokens = InteractionsInputSanitizer.resolveModelWindowTokens(currentChatRequest.model)
+        val loopCompressThreshold = ChatCompressionManager.resolveCompressThreshold(loopModelWindowTokens)
+        var knownContextTokens = currentLiveSession.messages
+            .lastOrNull { it.role == "model" && !it.isCompressed }
+            ?.let { it.totalTokens ?: it.promptTokens }
+            ?.toLong()
+            ?.takeIf { it > 0L && currentChatRequest.previousInteractionId != null }
+            ?: InteractionsInputSanitizer.estimateInputTokens(currentChatRequest)
+
         while (!isImageGenTurn && shouldEnterLoop && round < maxToolRounds) {
             round++
             val currentRound = round
             var currentStreamingThoughtThisRound = ""
+
+            // 【工具循环内事前主动换锚】：Interactions 协议下结合服务端真实 Token 校准 + 本轮增量预估，达到窗口 85%（buffer 15% / min 16k）提前换锚
+            if (apiFlavor == ApiFlavor.INTERACTIONS && currentRound > 1 && currentChatRequest.previousInteractionId != null) {
+                val projectedTokens = knownContextTokens + InteractionsInputSanitizer.estimateRoundDeltaTokens(currentChatRequest)
+                if (projectedTokens >= loopCompressThreshold) {
+                    val triggerDetail = "工具循环第 $currentRound 轮预计 Token ($projectedTokens) 达到主动换锚阈值 ($loopCompressThreshold/$loopModelWindowTokens)"
+                    AppLogger.i("AiAgentDelegate", "$triggerDetail，执行预防性压缩换锚...")
+                    val (sessionWithMarker, markerId) = ChatCompressionManager.appendRunningMarker(
+                        session = currentLiveSession,
+                        triggerSource = "loop_pivot",
+                        tokensBefore = projectedTokens,
+                        windowLimit = loopModelWindowTokens,
+                        triggerDetail = triggerDetail
+                    )
+                    currentLiveSession = sessionWithMarker
+                    state = state.copy(
+                        chatSessions = state.chatSessions.map { if (it.id == sessionWithMarker.id) sessionWithMarker else it }
+                    )
+                    chatSession.saveSession(sessionWithMarker)
+                    val pivotSession = try {
+                        val compressed = ChatCompressionManager.compressSession(
+                            session = currentLiveSession,
+                            apiFlavor = apiFlavor,
+                            chatEngine = chatEngine,
+                            apiKey = currentChatRequest.apiKey,
+                            customSystemPrompt = currentChatRequest.systemInstruction ?: "",
+                            forcePivot = true,
+                            fallbackToolRecords = allExecutedToolRecords
+                        )
+                        ChatCompressionManager.finalizeMarker(
+                            session = compressed,
+                            markerId = markerId,
+                            triggerSource = "loop_pivot",
+                            mode = "llm_summary",
+                            tokensBefore = projectedTokens,
+                            windowLimit = loopModelWindowTokens,
+                            clearedInteractionAnchor = true,
+                            triggerDetail = triggerDetail
+                        )
+                    } catch (e: Exception) {
+                        AppLogger.w("AiAgentDelegate", "主动换锚远程摘要失败，降级为纯本地换锚", e)
+                        val fallbackMemory = ChatCompressionManager.buildLocalFallbackMemory(currentLiveSession, allExecutedToolRecords)
+                        val fallbackSession = currentLiveSession.copy(
+                            designMemoryContext = fallbackMemory,
+                            latestInteractionId = null
+                        )
+                        ChatCompressionManager.finalizeMarker(
+                            session = fallbackSession,
+                            markerId = markerId,
+                            triggerSource = "loop_pivot",
+                            mode = "local_fallback",
+                            tokensBefore = projectedTokens,
+                            windowLimit = loopModelWindowTokens,
+                            clearedInteractionAnchor = true,
+                            triggerDetail = "$triggerDetail（远程摘要失败，降级本地兜底：${e.message?.take(100) ?: "未知异常"}）",
+                            summaryMarkdown = fallbackMemory
+                        )
+                    }
+                    currentLiveSession = pivotSession
+                    chatSession.saveSession(pivotSession)
+                    state = state.copy(
+                        chatSessions = state.chatSessions.map { if (it.id == pivotSession.id) pivotSession else it }
+                    )
+                    currentChatRequest = buildPivotRequest(
+                        base = currentChatRequest,
+                        designMemory = pivotSession.designMemoryContext,
+                        toolRecords = allExecutedToolRecords,
+                        errorMessage = null,
+                        keepRecentHistoryCount = 0,
+                        stripFunctionResults = false
+                    )
+                    knownContextTokens = InteractionsInputSanitizer.estimateInputTokens(currentChatRequest)
+                }
+            }
 
             if (currentChatRequest.previousInteractionId != null) {
                 persistSnapshot(
@@ -1976,38 +2112,124 @@ class AiAgentDelegate(
                 }
             }
 
-            // 【Token 超限自动压缩自愈】：当 actualResult 失败且属于输入 token 超限时，根据配置的最大重试次数自动触发会话压缩与历史精简
+            // 【Token 超限分级自愈】：受设置面板 maxRetries 管控且物理封顶 3 次；严格切断旧云端链路并注入设计记忆与工具轨迹，严禁切换 API 协议
             if (!actualResult.isSuccess && ChatErrorClassifier.classify(actualResult.errorMessage).type == ChatErrorType.INPUT_TOKEN_EXCEEDED) {
-                val configuredMaxRetries = chatEngine.resolveEffectiveMaxRetryCount()
-                if (configuredMaxRetries > 0 && autoCompressedRetries < 1) {
+                if (maxAutoCompressRetries > 0 && autoCompressedRetries < maxAutoCompressRetries) {
                     autoCompressedRetries++
-                    AppLogger.w("AiAgentDelegate", "检测到输入 Token 超限，触发自动压缩会话与上下文精简自愈重试 (已配置最大重试次数: $configuredMaxRetries)...")
-                    try {
-                        val compressed = ChatCompressionManager.compressSession(
-                            session = currentLiveSession,
-                            apiFlavor = apiFlavor,
-                            chatEngine = chatEngine,
-                            apiKey = currentChatRequest.apiKey,
-                            customSystemPrompt = currentChatRequest.systemInstruction ?: ""
-                        )
-                        currentLiveSession = compressed
-                        chatSession.saveSession(compressed)
-                        state = state.copy(
-                            chatSessions = state.chatSessions.map { if (it.id == compressed.id) compressed else it }
-                        )
-                    } catch (e: Exception) {
-                        AppLogger.w("AiAgentDelegate", "Token超限后自动压缩会话异常", e)
-                    }
-                    currentChatRequest = currentChatRequest.copy(
-                        history = currentChatRequest.history.takeLast(4),
-                        attachments = emptyList()
+                    val isFirstTier = autoCompressedRetries == 1
+                    val triggerDetail = actualResult.errorMessage?.take(160)?.trim().orEmpty().ifBlank { "服务端返回 INPUT_TOKEN_EXCEEDED" }
+                    AppLogger.w(
+                        "AiAgentDelegate",
+                        "检测到输入 Token 超限，执行第 $autoCompressedRetries/$maxAutoCompressRetries 级换锚自愈重试 (LLM摘要=$isFirstTier)..."
                     )
+                    val (sessionWithMarker, markerId) = ChatCompressionManager.appendRunningMarker(
+                        session = currentLiveSession,
+                        triggerSource = "overflow_heal",
+                        tokensBefore = knownContextTokens,
+                        windowLimit = loopModelWindowTokens,
+                        healAttempt = autoCompressedRetries,
+                        healMaxAttempts = maxAutoCompressRetries,
+                        triggerDetail = triggerDetail
+                    )
+                    currentLiveSession = sessionWithMarker
+                    state = state.copy(
+                        chatSessions = state.chatSessions.map { if (it.id == sessionWithMarker.id) sessionWithMarker else it }
+                    )
+                    chatSession.saveSession(sessionWithMarker)
+                    val healedSession = if (isFirstTier) {
+                        try {
+                            val compressed = ChatCompressionManager.compressSession(
+                                session = currentLiveSession,
+                                apiFlavor = apiFlavor,
+                                chatEngine = chatEngine,
+                                apiKey = currentChatRequest.apiKey,
+                                customSystemPrompt = currentChatRequest.systemInstruction ?: "",
+                                forcePivot = true,
+                                fallbackToolRecords = allExecutedToolRecords
+                            )
+                            ChatCompressionManager.finalizeMarker(
+                                session = compressed,
+                                markerId = markerId,
+                                triggerSource = "overflow_heal",
+                                mode = "llm_summary",
+                                tokensBefore = knownContextTokens,
+                                windowLimit = loopModelWindowTokens,
+                                clearedInteractionAnchor = true,
+                                healAttempt = autoCompressedRetries,
+                                healMaxAttempts = maxAutoCompressRetries,
+                                triggerDetail = triggerDetail
+                            )
+                        } catch (e: Exception) {
+                            AppLogger.w("AiAgentDelegate", "Token超限后远程摘要异常，降级为纯本地换锚记忆", e)
+                            val fallbackMemory = ChatCompressionManager.buildLocalFallbackMemory(currentLiveSession, allExecutedToolRecords)
+                            val fallbackSession = currentLiveSession.copy(
+                                designMemoryContext = fallbackMemory,
+                                latestInteractionId = if (apiFlavor == ApiFlavor.INTERACTIONS) null else currentLiveSession.latestInteractionId
+                            )
+                            ChatCompressionManager.finalizeMarker(
+                                session = fallbackSession,
+                                markerId = markerId,
+                                triggerSource = "overflow_heal",
+                                mode = "local_fallback",
+                                tokensBefore = knownContextTokens,
+                                windowLimit = loopModelWindowTokens,
+                                clearedInteractionAnchor = apiFlavor == ApiFlavor.INTERACTIONS,
+                                healAttempt = autoCompressedRetries,
+                                healMaxAttempts = maxAutoCompressRetries,
+                                triggerDetail = "$triggerDetail（远程摘要异常，降级本地兜底：${e.message?.take(100) ?: "未知异常"}）",
+                                summaryMarkdown = fallbackMemory
+                            )
+                        }
+                    } else {
+                        val fallbackMemory = ChatCompressionManager.buildLocalFallbackMemory(currentLiveSession, allExecutedToolRecords)
+                        val fallbackSession = currentLiveSession.copy(
+                            designMemoryContext = fallbackMemory,
+                            latestInteractionId = if (apiFlavor == ApiFlavor.INTERACTIONS) null else currentLiveSession.latestInteractionId
+                        )
+                        ChatCompressionManager.finalizeMarker(
+                            session = fallbackSession,
+                            markerId = markerId,
+                            triggerSource = "overflow_heal",
+                            mode = "local_fallback",
+                            tokensBefore = knownContextTokens,
+                            windowLimit = loopModelWindowTokens,
+                            clearedInteractionAnchor = apiFlavor == ApiFlavor.INTERACTIONS,
+                            healAttempt = autoCompressedRetries,
+                            healMaxAttempts = maxAutoCompressRetries,
+                            triggerDetail = "$triggerDetail（第 $autoCompressedRetries 级直接剥离旧图片并本地换锚）",
+                            summaryMarkdown = fallbackMemory
+                        )
+                    }
+                    currentLiveSession = healedSession
+                    chatSession.saveSession(healedSession)
+                    state = state.copy(
+                        chatSessions = state.chatSessions.map { if (it.id == healedSession.id) healedSession else it }
+                    )
+                    currentChatRequest = buildPivotRequest(
+                        base = currentChatRequest,
+                        designMemory = healedSession.designMemoryContext,
+                        toolRecords = if (isFirstTier) allExecutedToolRecords else allExecutedToolRecords.takeLast(6),
+                        errorMessage = actualResult.errorMessage,
+                        keepRecentHistoryCount = if (isFirstTier && apiFlavor != ApiFlavor.INTERACTIONS) 2 else 0,
+                        stripFunctionResults = !isFirstTier
+                    )
+                    knownContextTokens = InteractionsInputSanitizer.estimateInputTokens(currentChatRequest)
                     continue
                 }
             }
 
             val result = actualResult
             lastResult = result
+
+            // 用服务端真实返回的 Token 用量校准上下文水位；网关未返回 usage 时平滑回退至本地增量估算
+            if (result.isSuccess) {
+                val serverTokens = (result.totalTokens ?: result.promptTokens)?.toLong()
+                knownContextTokens = if (serverTokens != null && serverTokens > 0L) {
+                    serverTokens
+                } else {
+                    knownContextTokens + InteractionsInputSanitizer.estimateRoundDeltaTokens(currentChatRequest)
+                }
+            }
 
             // 沉淀本轮思考过程，保证多轮交互后完整呈现
             val resolvedThoughtText = result.thoughtText?.ifBlank { null } ?: currentStreamingThoughtThisRound.ifBlank { null }
@@ -2425,7 +2647,7 @@ class AiAgentDelegate(
                     )
                 )
 
-                val toolRoundStep = configManager.loadKey("AI_AGENT_MAX_TOOL_ROUNDS")?.toIntOrNull()?.coerceIn(5, 500) ?: 50
+                val toolRoundStep = configManager.loadKey("AI_AGENT_MAX_TOOL_ROUNDS")?.toIntOrNull()?.coerceIn(5, 500) ?: 200
                 var maxToolRounds = toolRoundStep
                 var round = 0
                 var currentChatRequest = chatRequest
@@ -2789,6 +3011,47 @@ class AiAgentDelegate(
                 state = state.copy(streamingAiText = "", streamingAiThought = "")
             }
         }
+    }
+
+    /**
+     * 统一构建上下文压缩换锚后的续接请求：切断旧云端节点 ID、清空图片载荷并注入设计记忆与工具进度
+     */
+    private fun buildPivotRequest(
+        base: GeminiChatRequest,
+        designMemory: String?,
+        toolRecords: List<ChatToolCallRecord>,
+        errorMessage: String?,
+        keepRecentHistoryCount: Int = 0,
+        stripFunctionResults: Boolean = false
+    ): GeminiChatRequest {
+        val pivotPrompt = AiAgentToolFeedback.buildPivotContinuationPrompt(
+            designMemory = designMemory,
+            toolRecords = toolRecords,
+            errorMessage = errorMessage
+        )
+        val trimmedHistory = if (keepRecentHistoryCount <= 0) {
+            emptyList()
+        } else {
+            base.history.takeLast(keepRecentHistoryCount).map { item ->
+                item.copy(
+                    attachments = emptyList(),
+                    functionResults = item.functionResults.map { it.copy(images = emptyList()) }
+                )
+            }
+        }
+        val cleanedFunctionResults = if (stripFunctionResults) {
+            emptyList()
+        } else {
+            base.functionResults.map { it.copy(images = emptyList()) }
+        }
+        return base.copy(
+            previousInteractionId = null,
+            history = trimmedHistory,
+            prompt = pivotPrompt,
+            userPrompt = pivotPrompt,
+            attachments = emptyList(),
+            functionResults = cleanedFunctionResults
+        )
     }
 
     /**

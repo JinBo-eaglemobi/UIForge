@@ -16,7 +16,7 @@ data class PendingAiTurnSnapshot(
     val modelId: String,
     val systemInstruction: String = "",
     val currentRound: Int = 0,
-    val maxToolRounds: Int = 50,
+    val maxToolRounds: Int = 200,
     val currentTurnImageGenAuthorized: Boolean = false,
     val pendingFunctionCalls: List<PendingFunctionCallItem> = emptyList(),
     val currentRoundExecutedRecords: List<ChatToolCallRecord> = emptyList(),

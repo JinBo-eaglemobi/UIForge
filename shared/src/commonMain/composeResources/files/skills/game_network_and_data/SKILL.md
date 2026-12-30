@@ -34,7 +34,7 @@ triggers:
    - 统一封装 HTTP/HTTPS 与 WebSocket 发送接口，内置请求超时、请求取消与心跳保活；
    - 禁止在 UI 视图类内直接散落 `fetch` / `XMLHttpRequest` / 裸 `WebSocket` 调用。
 2. **Codec（编解码与校验层）**：
-   - 所有请求与响应均定义强类型接口/DTO（TypeScript `interface` / `type`），在边界处完成字段缺失校验与数值兜底；
+   - 遵循 `typescript_code_spec` 强类型与零 `any` 逃逸规范，所有请求与响应均定义强类型接口/DTO（TypeScript `interface` / `type`），在边界处完成字段缺失校验与数值兜底；
    - 显式区分协议版本号与服务端时间戳，避免客户端本地时间漂移导致倒计时错误。
 3. **Endpoint（端点与环境配置层）**：
    - 接口地址、协议前缀与开关集中配置于单一环境配置模块（区分 `dev` / `staging` / `prod`）；

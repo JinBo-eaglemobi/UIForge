@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material3.*
@@ -18,15 +19,30 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import com.uiforge.getCurrentTimeMillis
+import com.uiforge.getPlatform
+import com.uiforge.service.ai.GoogleWebTranslateService
+import com.uiforge.ui.component.AppButton
+import com.uiforge.ui.component.AppButtonTier
+import com.uiforge.ui.component.AppButtonVariant
 import com.uiforge.ui.component.markdown.AppMarkdown
-import com.uiforge.ui.component.tip
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.selectedBackground
 import com.uiforge.ui.theme.selectedBorder
+import org.jetbrains.compose.resources.stringResource
+import uiforge.composeapp.generated.resources.Res
+import uiforge.composeapp.generated.resources.thinking_translate_failed_prefix
+import uiforge.composeapp.generated.resources.thinking_translate_loading
+import uiforge.composeapp.generated.resources.thinking_translate_open_browser
+import uiforge.composeapp.generated.resources.thinking_translate_original_tip
+import uiforge.composeapp.generated.resources.thinking_translate_show_original
+import uiforge.composeapp.generated.resources.thinking_translate_tip
+import uiforge.composeapp.generated.resources.thinking_translate_to_current
 import kotlin.math.roundToInt
 
 /**
@@ -47,9 +63,63 @@ fun ThinkingProcessCard(
     modifier: Modifier = Modifier
 ) {
     val spacing = LocalAppSpacing.current
+    val coroutineScope = rememberCoroutineScope()
     var isExpanded by remember(cardKey) { mutableStateOf(false) }
 
     val hasThoughtContent = thought.isNotBlank()
+    val currentLangCode = Locale.current.language
+    val shouldShowTranslate = remember(thought, isThinking, currentLangCode) {
+        !isThinking && hasThoughtContent && GoogleWebTranslateService.shouldShowTranslateButton(
+            text = thought,
+            targetLangCode = currentLangCode
+        )
+    }
+
+    var translatedText by remember(cardKey, thought, currentLangCode) {
+        mutableStateOf(
+            if (shouldShowTranslate) GoogleWebTranslateService.getCachedTranslation(thought, currentLangCode) else null
+        )
+    }
+    var isShowingTranslation by remember(cardKey, thought, currentLangCode) { mutableStateOf(false) }
+    var isTranslating by remember(cardKey, thought, currentLangCode) { mutableStateOf(false) }
+    var translateError by remember(cardKey, thought, currentLangCode) { mutableStateOf<String?>(null) }
+
+    val translateLabel = stringResource(Res.string.thinking_translate_to_current)
+    val showOriginalLabel = stringResource(Res.string.thinking_translate_show_original)
+    val translatingLabel = stringResource(Res.string.thinking_translate_loading)
+    val translateTip = stringResource(Res.string.thinking_translate_tip)
+    val originalTip = stringResource(Res.string.thinking_translate_original_tip)
+    val translateFailedPrefix = stringResource(Res.string.thinking_translate_failed_prefix)
+    val openBrowserLabel = stringResource(Res.string.thinking_translate_open_browser)
+
+    fun onToggleTranslate() {
+        if (isTranslating) return
+        if (isShowingTranslation) {
+            isShowingTranslation = false
+            return
+        }
+        isExpanded = true
+        val existing = translatedText ?: GoogleWebTranslateService.getCachedTranslation(thought, currentLangCode)
+        if (existing != null) {
+            translatedText = existing
+            translateError = null
+            isShowingTranslation = true
+            return
+        }
+        isTranslating = true
+        translateError = null
+        coroutineScope.launch {
+            val result = GoogleWebTranslateService.translate(thought, currentLangCode)
+            isTranslating = false
+            result.onSuccess { translated ->
+                translatedText = translated
+                translateError = null
+                isShowingTranslation = true
+            }.onFailure { err ->
+                translateError = err.message ?: err::class.simpleName ?: "Unknown error"
+            }
+        }
+    }
 
     // 顶栏标题统一为短标题
     val headerTitle = "思考"
@@ -156,6 +226,23 @@ fun ThinkingProcessCard(
 
                     Spacer(Modifier.weight(1f))
 
+                    if (shouldShowTranslate) {
+                        AppButton(
+                            onClick = ::onToggleTranslate,
+                            text = when {
+                                isTranslating -> translatingLabel
+                                isShowingTranslation -> showOriginalLabel
+                                else -> translateLabel
+                            },
+                            tier = AppButtonTier.COMPACT,
+                            variant = AppButtonVariant.GHOST,
+                            icon = Icons.Default.Language,
+                            tooltip = if (isShowingTranslation) originalTip else translateTip,
+                            isLoading = isTranslating
+                        )
+                        Spacer(Modifier.width(spacing.extraSmall))
+                    }
+
                     if (hasThoughtContent) {
                         Icon(
                             if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
@@ -167,17 +254,47 @@ fun ThinkingProcessCard(
                 }
             }
 
-            // 展开后的思维链详情区：仅真实呈现大模型输出的真实明文思维链
+            // 展开后的思维链详情区：仅真实呈现大模型输出的真实明文思维链（或按需切换的译文）
             AnimatedVisibility(visible = isExpanded && hasThoughtContent) {
                 Column(modifier = Modifier.padding(top = spacing.small)) {
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
                         thickness = 1.dp
                     )
+                    if (translateError != null && !isShowingTranslation) {
+                        Spacer(Modifier.height(spacing.extraSmall))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.small)
+                        ) {
+                            Text(
+                                text = "$translateFailedPrefix$translateError",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f)
+                            )
+                            AppButton(
+                                onClick = {
+                                    getPlatform().openInBrowser(
+                                        GoogleWebTranslateService.buildWebTranslateUrl(thought, currentLangCode)
+                                    )
+                                },
+                                text = openBrowserLabel,
+                                tier = AppButtonTier.COMPACT,
+                                variant = AppButtonVariant.OUTLINED
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(spacing.extraSmall))
 
+                    val displayContent = if (isShowingTranslation && translatedText != null) {
+                        translatedText!!
+                    } else {
+                        thought
+                    }
                     AppMarkdown(
-                        content = thought,
+                        content = displayContent,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

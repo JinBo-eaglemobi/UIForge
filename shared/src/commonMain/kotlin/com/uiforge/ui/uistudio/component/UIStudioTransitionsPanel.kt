@@ -84,57 +84,7 @@ fun UIStudioTransitionsPanel(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
-        // 顶部工具栏
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(spacing.toolPanelHeaderHeight)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = spacing.small)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Animation,
-                    contentDescription = null,
-                    modifier = Modifier.size(spacing.inspectorInlineIconSize),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-
-                Spacer(modifier = Modifier.width(spacing.extraSmall))
-
-                Text(
-                    text = stringResource(Res.string.uistudio_tool_transitions),
-                    style = if (spacing.isCompact) {
-                        MaterialTheme.typography.labelMedium
-                    } else {
-                        MaterialTheme.typography.labelLarge
-                    },
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-
-                AppIconButton(
-                    imageVector = Icons.Default.Add,
-                    onClick = { onAddTransition("t${transitions.size + 1}") },
-                    tier = AppIconButtonTier.COMPACT,
-                    contentDescription = stringResource(Res.string.uistudio_transition_add),
-                    tooltip = stringResource(Res.string.uistudio_transition_add)
-                )
-            }
-        }
-
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-            thickness = 1.dp
-        )
-
-        // 主体内容区（空态或长列表）
+        // 主体内容区（空态或长列表）— 顶部标题与新建按钮统一收归宿主 UIStudioToolPanelHeader
         if (transitions.isEmpty()) {
             Box(
                 modifier = Modifier
