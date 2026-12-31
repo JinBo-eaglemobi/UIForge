@@ -28,6 +28,8 @@ actual fun GameHtmlPreview(
     onUrlComputed: (String) -> Unit,
     directUrl: String?,
     isVisible: Boolean,
+    audioVolume: Float,
+    audioMuted: Boolean,
     modifier: Modifier
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

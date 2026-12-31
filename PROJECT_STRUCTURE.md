@@ -115,7 +115,7 @@ UIForge/
   - `service/{GitService, NodeEnvService, PnpmDependencyService, ResourceTreeService, ScriptExecutionService}.{jvm,android,js}.kt`（`ScriptExecutionService` 含 `iosMain` 实现）
   - `iosMain` 入口：`MainViewController.kt`
 - **`jvmMain` 专属核心服务与工具（无其他端对应）**：
-  - **游戏导出与脚手架**：`commonMain/.../service/game/GameUiLayoutSerializer.kt`（转译为 `tsCore.UIFactory` JSON）、`commonMain/.../service/game/GameUiLayoutValidator.kt`（导出、舞台诊断与 AI `edit_view_layout` 统一校验器）、`GameUiExportService.kt`（布局/切片/图集与清单导出）、`GameScaffoldService.kt`、`GameEnvironmentManager.kt`、`EffectiveExportDirs.kt`、`LocalPreviewServer.kt`（内置 HTTP / HTTPS 双模预览服务，绑定 `127.0.0.1` 随机空闲端口）、`service/cert/LocalSslCertManager.kt`（本地 Root CA / 叶子证书签发与多环境信任库发布引擎）、`service/cert/LocalSslCertEnvInstaller.kt`（增强 `openssl` 探测与跨平台自动安装自愈）
+  - **游戏导出与脚手架**：`commonMain/.../service/game/GameUiLayoutSerializer.kt`（转译为 `tsCore.UIFactory` JSON）、`commonMain/.../service/game/GameUiLayoutValidator.kt`（导出、舞台诊断与 AI `edit_view_layout` 统一校验器）、`GameUiExportService.kt`（布局/切片/图集与清单导出）、`GameScaffoldService.kt`、`GameEnvironmentManager.kt`、`EffectiveExportDirs.kt`、`LocalPreviewServer.kt`（内置 HTTP / HTTPS 双模预览服务，绑定 `127.0.0.1` 随机空闲端口）、`EmbeddedPreviewBridge.jvm.kt` / `EmbeddedPreviewToolbarActions.jvm.kt` / `NativeToolbarVolumeSlider.jvm.kt` / `EmbeddedBrowserAudioController.jvm.kt` / `EmbeddedPreviewAudioPreferences.jvm.kt`（独立预览窗口工具栏音频控制、JCEF 全源音量/静音拦截与 `~/.uiforge/config.conf` 本地缓存持久化）、`service/cert/LocalSslCertManager.kt`（本地 Root CA / 叶子证书签发与多环境信任库发布引擎）、`service/cert/LocalSslCertEnvInstaller.kt`（增强 `openssl` 探测与跨平台自动安装自愈）
   - **内置 MCP 服务**：`service/mcp/McpServerManager.kt`（Ktor CIO + MCP Kotlin SDK Streamable HTTP 服务端）
   - **JCEF 与运行环境**：`service/CefEnvironment.jvm.kt`、`utils/SystemElevationHelper.kt`、`PythonEnvResolver.kt`、`DownloadSourceSpeedTester.kt`
   - **SLF4J 与命令审计日志**：`utils/{AppLoggerWrapper, AppLoggerSlf4jProvider, AppLoggerFactory, CommandLogger}.kt` + `resources/META-INF/services/org.slf4j.spi.SLF4JServiceProvider`
@@ -148,14 +148,14 @@ UIForge/
   - `AppViewModel.kt`、`AppSettingsViewModel.kt`、`AppUpdateViewModel.kt`、`AppEnvViewModel.kt`、`GameProjectViewModel.kt`
   - *(注：`UIStudioViewModel` 位于 `ui/uistudio/UIStudioViewModel.kt`)*
 
-### 5.3 `model/`（领域数据模型，117 个文件）
+### 5.3 `model/`（领域数据模型，144 个文件）
 | 子包 | 核心模型 |
 | :--- | :--- |
 | **`model/` 根 & `model/ai/`** | `SystemMetrics.kt`、`FrameDropEvent.kt`、`FrameDropSeverity.kt`、`FrameDropThresholdConfig.kt`、`CapturedUiStack.kt`、`LivePerformanceSummary.kt`；`model/ai/`：`AiModelInfo.kt`、`ImageModelCapabilities.kt`、`AiModelCatalog.kt`、`AiModelRole.kt`、`AiModelDefaultsConfig.kt`、`AiModelDefaults.kt`、`AiModelGroup.kt`、`AiModelMeta.kt`、`AiModelResolver.kt`、`ToolGateRule.kt`、`ToolGateCatalog.kt` |
 | **`model/archive/`（8 个）** | `ProjectArchiveManifest.kt`、`ProjectArchiveScanResult.kt`、`ProjectArchiveInspectResult.kt`、`ProjectArchiveProgress.kt`、`ProjectImportConflictStrategy.kt`、`ProjectArchiveResult.kt`、`ProjectArchiveFileCategory.kt`、`ProjectArchiveFileEntry.kt` |
 | **`model/font/`（4 个）** | `BitmapFontMode.kt`、`BitmapFontGlyph.kt`、`BitmapFontDefinition.kt`、`BitmapFontIndexItem.kt` |
 | **`model/ui/`** | `BaseBlock.kt`、`UIStudioBlock.kt`、`UIStudioPage.kt`、`UIPageExtensionType.kt`、`UIStudioPageIndexItem.kt`、`UIStudioProjectConfig.kt`、`UIProjectRegistry.kt`、`UIViewFolder.kt`、`UIStudioNestingContract.kt`、`BlockProperties.kt`（`TextStyled`/`ImageResizeMode`/`NinePatchConfig`/`BlockProperties`）、`UIBlockType.kt`、`UIBlockTypeSerializer.kt`、`SerialRect.kt`、`SerialRectSerializer.kt`、`DropPosition.kt` |
-| **`model/export/`** | `PreviewUrlParam.kt`、`UIExportConfig.kt`、`UIExportFormat.kt`、`AtlasMetadataFormat.kt`、`UIExportManifest.kt`、`UIFactoryLayoutBundle.kt`、`UIFactoryPanelConfig.kt` |
+| **`model/export/`** | `PreviewUrlParam.kt`、`EmbeddedPreviewAudioState.kt`、`UIExportConfig.kt`、`UIExportFormat.kt`、`AtlasMetadataFormat.kt`、`UIExportManifest.kt`、`UIFactoryLayoutBundle.kt`、`UIFactoryPanelConfig.kt` |
 | **`model/sandbox/`** | `SandboxDocumentTab.kt`、`SandboxContentType.kt`、`SandboxLayoutPage.kt`、`SandboxLayoutNode.kt`、`SandboxLayoutFormat.kt`、`SandboxJsonNode.kt`、`SandboxJsonKind.kt`、`SandboxTransitionDef.kt`、`SandboxRelationItem.kt`、`SandboxRelationCategory.kt`、`SandboxAssetResolution.kt`、`SandboxUifbMetadata.kt`、`UifbDecodeOutcome.kt`、`MarkdownHeadingItem.kt` |
 | **`model/controller/`** | 统一控制器领域模型（UI Studio 与外部沙盒共用）：`ControllerPageDef.kt`、`ControllerDef.kt`、`ControllerBindingRole.kt`、`ControllerBinding.kt`、`ResolvedControllerState.kt` |
 | **`model/gameproject/`** | `GameProjectInfo.kt`、`GameProjectRegistry.kt`、`GameProjectSession.kt`、`GameProjectKind.kt`、`GameProjectInspection.kt`、`GameLanguage.kt`、`ForgeGameProjectConfig.kt`、`CloneStep.kt`、`CloneProgress.kt`、`GitCredentialInfo.kt`、`NodeEnvStatus.kt`、`PnpmDependencyStatus.kt`、`PackageManagerMode.kt`、`ResourceTreeNode.kt`、`DebugBridgeModels.kt` |
@@ -249,7 +249,7 @@ UIForge/
     - `HELP.md`：应用内帮助文档
     - `prompts/`（9 个）：`ui_studio_agent_prompt.md`、`matting_presets.json`、`gemini_image_gen.txt`、`ai_optimize_prompt.txt`、`optimize_instruction_{zh,en}.txt`、`normalize_asset_sheet.txt`、`normalize_asset_sheet_user.txt`、`detect_asset_sheet_coords.txt`
     - `scripts/remove_bg.py`：RemBG 本地智能去背脚本
-    - `skills/`：`builtin_skills.json`（统一 `{ id, files }` 对象数组清单，共 10 项；旧格式/损坏自动覆盖更新）、`{autonomous_game_pipeline, game_framework_spec(+references/), slot_game_ui_spec(+references/), transparent_image_generation, pure_code_ui_creation, reference_ui_reconstruction, game_interaction_binding, game_network_and_data, game_build_and_release, typescript_code_spec}/SKILL.md`（支持渐进式披露与外部自定义目录免清单自动发现）
+    - `skills/`：`builtin_skills.json`（统一 `{ id, files }` 对象数组清单，共 6 项；旧格式/损坏自动覆盖更新）、`{autonomous_game_pipeline, game_framework_spec(+6 references/), slot_game_ui_spec(+3 references/), transparent_image_generation, reference_ui_reconstruction, typescript_code_spec}/SKILL.md`（支持渐进式披露与外部自定义目录免清单自动发现；UIFactory 与基础装饰器规范以依赖库 `game-lib/docs/UIFactory_AI_UI_Creation_Guide.md` 为唯一权威源）
 - **`shared/src/commonMain/resources/`**：
   - `templates/builtin_ui/`：内置 UI 模板（`init/pages/` 4 个、`common/pages/` 48 个、`common/assets/` 66 张图片）
   - `templates/game_scaffold/`：TypeScript 游戏脚手架模板（根配置 4 个、`build/` 13 个、`game/` 19 个模板与定义文件）

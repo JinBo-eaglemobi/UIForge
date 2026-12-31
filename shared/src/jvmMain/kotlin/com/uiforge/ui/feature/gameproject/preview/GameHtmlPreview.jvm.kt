@@ -69,6 +69,7 @@ import com.uiforge.utils.DownloadResult
 import com.uiforge.utils.FileDownloader
 import com.uiforge.utils.Toast
 import com.uiforge.utils.AppLogger
+import com.uiforge.service.game.EmbeddedBrowserAudioController
 import com.uiforge.service.game.JvmEmbeddedBrowserRegistry
 import com.uiforge.service.game.LocalPreviewServer
 import org.jetbrains.compose.resources.stringResource
@@ -82,6 +83,7 @@ import org.cef.browser.CefMessageRouter
 import org.cef.callback.CefQueryCallback
 import org.cef.handler.CefLoadHandlerAdapter
 import org.cef.handler.CefMessageRouterHandlerAdapter
+import org.cef.network.CefRequest
 import com.uiforge.extend.toClipEntry
 
 /**
@@ -256,6 +258,8 @@ actual fun GameHtmlPreview(
     onUrlComputed: (String) -> Unit,
     directUrl: String?,
     isVisible: Boolean,
+    audioVolume: Float,
+    audioMuted: Boolean,
     modifier: Modifier
 ) {
     var state by remember { mutableStateOf(CefPanelState.CHECKING) }
@@ -382,10 +386,21 @@ actual fun GameHtmlPreview(
             browserRef?.openDevTools(null)
         }
     }
-    // 供 LoadHandler 闭包读取的最新调试开关（handler 在 factory 中创建一次）
+
+    // 供 LoadHandler 与 LifeSpanHandler 闭包读取的最新调试与音频状态（handler 在 factory 中创建一次）
     val currentDebugMode = remember { mutableStateOf(debugMode) }
     currentDebugMode.value = debugMode
+    val audioController = remember { EmbeddedBrowserAudioController() }
+    val currentAudioVolume = remember { mutableStateOf(audioVolume) }
+    currentAudioVolume.value = audioVolume
+    val currentAudioMuted = remember { mutableStateOf(audioMuted) }
+    currentAudioMuted.value = audioMuted
     val scope = rememberCoroutineScope()
+
+    // 监听音频音量与静音状态变化并实时同步
+    LaunchedEffect(audioVolume, audioMuted, browserRef) {
+        audioController.updateState(browserRef, audioVolume, audioMuted)
+    }
 
     /**
      * 构建 CEF 应用。调用前本地 natives 应已就绪且安装标记已补写
@@ -492,6 +507,7 @@ actual fun GameHtmlPreview(
     // 面板销毁时释放浏览器资源（共享的 LocalPreviewServer 由全局 JVM ShutdownHook 托管）
     DisposableEffect(Unit) {
         onDispose {
+            audioController.detach()
             browserRef?.let { browser ->
                 JvmEmbeddedBrowserRegistry.unbindBrowser(browser)
             }
@@ -565,11 +581,20 @@ actual fun GameHtmlPreview(
 
                         // 页面主文档加载结束时按需注入调试桥
                         client.addLoadHandler(object : CefLoadHandlerAdapter() {
+                            override fun onLoadStart(
+                                browser: CefBrowser,
+                                frame: CefFrame,
+                                transitionType: CefRequest.TransitionType
+                            ) {
+                                audioController.onFrameLifecycle(browser, frame)
+                            }
+
                             override fun onLoadEnd(
                                 browser: CefBrowser,
                                 frame: CefFrame,
                                 httpStatusCode: Int
                             ) {
+                                audioController.onFrameLifecycle(browser, frame)
                                 if (frame.isMain) {
                                     lastLoadedUrl = browser.url
                                     val path = htmlPath
@@ -582,6 +607,10 @@ actual fun GameHtmlPreview(
 
                         // 注册 LifeSpanHandler 拦截关闭事件，防止 JS window.close() 关闭整个桌面应用程序
                         client.addLifeSpanHandler(object : org.cef.handler.CefLifeSpanHandlerAdapter() {
+                            override fun onAfterCreated(browser: CefBrowser) {
+                                audioController.attach(browser, currentAudioVolume.value, currentAudioMuted.value)
+                            }
+
                             override fun doClose(browser: CefBrowser): Boolean {
                                 AppLogger.i("GameHtmlPreview", "🛑 拦截到网页 JS window.close() 调用，已安全阻止并通知 UI 清理页面")
                                 onDebugMessage("{\"type\":\"close\"}")

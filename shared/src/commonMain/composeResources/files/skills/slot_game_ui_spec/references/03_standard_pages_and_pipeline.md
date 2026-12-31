@@ -39,7 +39,7 @@ Slot 游戏全套 UI 制作清单
      └── HelpWindow (规则与赔率说明窗口: 关闭按键 + 赔率表 Paytable 与连线图 Lines)
 ```
 
-> **提示**：若工程已引入 `common` / `gameCommon` / `init` 默认模板，请先核查 `game_framework_spec` 的 `references/04_builtin_ui_reuse_list.md`，已存在页面直接复用，不要重复创建。
+> **提示**：若工程已引入 `common` / `gameCommon` / `init` 默认模板，请先核查 `game_framework_spec` 的 `references/05_builtin_ui_reuse_list.md`，已存在页面直接复用，不要重复创建。
 
 ---
 

@@ -108,6 +108,10 @@
   - `刷新 (↻)`：强制重新加载页面，拉取最新编译的 JS 代码与 UI 布局；
   - `全屏 (⛶)`：将 Web 游戏视口最大化铺满工作区；
   - `地址栏展示`：直观展示当前视口所加载的本地服务地址（如 `http://127.0.0.1:60227/bin/index.html`）。
+- **独立预览窗口工具栏声音控制与本地缓存 (`EmbeddedPreviewBridge.jvm.kt` / `EmbeddedPreviewToolbarActions.jvm.kt`)**：
+  - **一键静音开关 + 音量滑块 + 百分比显示**：独立预览弹窗 `38.dp` 工具栏内嵌原生 Swing（避免 JCEF HWND Airspace 遮挡）的一键静音按钮（4 态矢量扬声器图标 + 静音错误色语义胶囊，保留上次非零音量记忆）、连续拖拽/点击/滚轮（`±5%`）音量滑块（`NativeToolbarVolumeSlider`）与等宽音量百分比读数；
+  - **JCEF 全源音频统一控制 (`EmbeddedBrowserAudioController`)**：基于进程内 `CefDevToolsClient`（`Page.enable` + `Page.addScriptToEvaluateOnNewDocument`）及跨 Frame 运行时同步，统一拦截控制页面内 Web Audio API（`AudioContext` 主增益总线 + 15ms 防爆音平滑 + `createMediaElementSource` 防双重衰减）与 `HTMLMediaElement`（`<audio>`/`<video>`/`new Audio()`），同时保持游戏侧逻辑 `volume`/`muted` 读数不受干扰；
+  - **本地持久化缓存 (`EmbeddedPreviewAudioPreferences`)**：通过 `ConfigManager` 将 `embedded_preview_volume`（`1..100`）与 `embedded_preview_muted`（`true`/`false`）串行原子持久化至 `~/.uiforge/config.conf`（滑块/滚轮 `180ms` 防抖写盘、一键静音与窗口关闭立即落盘），冷启动与重开窗口首次渲染前同步预热，零首帧漏音。
 
 #### ④ 底部嵌入式实时控制台 (Console Panel)
 - **多级别日志分流过滤**：
@@ -229,16 +233,14 @@
 
 ## 五、 跨品类游戏开发技能与 AI 工具链闭环
 
-在不耦合、不修改既有 `GameScaffoldService`（脚手架初始化/激活/编译）与 `GameUiExportService`（纯静态 UI 导出）底层实现的前提下，UIForge 新增了 **3 个正交独立的跨品类内置技能** 与 **6 个游戏工程 AI 专属工具**，打通“静态 UI → 交互绑定 → 通信与 Mock 数据 → 导出编译 → 运行日志自愈 → 发布上线”的完整链路：
+在不耦合、不修改既有 `GameScaffoldService`（脚手架初始化/激活/编译）与 `GameUiExportService`（纯静态 UI 导出）底层实现的前提下，UIForge 收口整合为 **6 个正交内置技能** 与 **8 个游戏工程 AI 专属工具**，打通“静态 UI → 权威依赖文档读取 → 交互/通信编码 → 导出编译 → 浏览器实机验收 → 发布上线”的完整链路：
 
-### 1. 内置技能清单（`builtin_skills.json`，纯内存直读与渐进式披露）
+### 1. 内置技能清单（`builtin_skills.json`，共 6 项，纯内存直读与渐进式披露）
 `builtin_skills.json` 统一采用 `[{ "id": "...", "files": [...] }]` 结构。`UiStudioSkillManager` 采用**双层合并加载**：内置技能直接从 `composeResources` 内存读取（零落盘、升级即生效）；用户目录 `~/.uiforge/skills/<id>/` 仅承载新增自定义技能或同名覆盖（免清单自动发现 `references/`、`docs/`、`scripts/`、`assets/`）。技能停用状态统一由 `ConfigManager`（键名 `DISABLED_SKILLS`）持久化，不再在 `skills/` 目录生成独立 `disabled_skills.json`。首次升级启动时通过 `SKILLS_LEGACY_CACHE_CLEANED` 一次性标记自动迁移旧版 `disabled_skills.json` 并清理旧版释放的 `builtin_skills.json` 及同名内置技能副本目录（保留非内置的用户自定义目录）。配合 `ReadSkillSpecTool`（可选 `resourcePath` 参数）实现标准 Folder-per-Skill 多目录技能的**渐进式按需读取**。
 - **`autonomous_game_pipeline`**（全自动一条龙游戏交付管线 / Autopilot 顶层编排器）：遵循“一次启动后全程零干预”模式，串联 `P1 输入分流 → P2 资产加工入库 → P3 UI 拼装与视觉自审 → P4 游戏工程初始化/绑定 → P5 静态 UI 导出 → P6 交互与通信编码 → P7 编译自愈（≤3 轮） → P8 本地预览与发布门禁报告`。
-- **`game_framework_spec`**（宿主游戏框架架构与复用规范，**精简入口 + 4 篇 `references/`**）：覆盖双代架构、四大品类继承矩阵、`gameLib`/`tsCore`/`common` 高频复用与 `ActionLib` 事件总线、`TopView` 收金币单一通道、`FxAni`、游客试玩/优惠券契约、`builtin_ui` 默认模板防重复清单，以及「禁直改框架、允许继承/`override`/`Object.defineProperty` 扩展」红线。
+- **`game_framework_spec`**（宿主游戏框架开发、交互与构建主规范，**精简入口 + 6 篇 `references/`**）：已合并原 `game_interaction_binding`、`game_network_and_data`、`game_build_and_release` 与 `pure_code_ui_creation` 的差异化增量；顶部显式要求写代码前一级读取依赖库文档 `node_modules/@boge-mvp/game-lib/docs/UIFactory_AI_UI_Creation_Guide.md` 与 `uifactory-layout.schema.json`（零重复声明）。6 篇按需参考：`01_architecture_and_bootstrap.md`（含 `@Component({ autoInit: false })` 致命红线）、`02_framework_api_reuse.md`、`03_slot_and_gameplay_contracts.md`、`04_network_and_data.md`、`05_builtin_ui_reuse_list.md`、`06_build_and_verify.md`（含浏览器 `?gameId=<id>&debug=1&demo=1` 实机验收门禁）。
 - **`slot_game_ui_spec`**（Slot 游戏 UI 规范，**精简入口 + 3 篇 `references/`**）：按需加载 20 类组件属性表、契约组件与两层嵌套、14 个标准页面与自底向上装配流水线。
-- **`game_interaction_binding`**（游戏交互绑定与状态机规范）：将静态导出 UI 契约节点接入事件监听、状态机、防连点锁、表现队列与异常复位；可与 `slot_game_ui_spec`、`game_framework_spec` 自然叠加。
-- **`game_network_and_data`**（游戏通信协议与 Mock 数据层规范）：建立 `Transport / Codec / Endpoint / SessionState / MockAdapter` 五件套通用抽象、错误码与断线重连规范。
-- **`game_build_and_release`**（游戏导出、编译自愈与发布上线规范）：编排工程激活核验、UI 静态导出、增量编译打包、分级日志回捞自愈（3 次熔断）与上线前门禁清单。
+- **`transparent_image_generation`**、**`reference_ui_reconstruction`**、**`typescript_code_spec`**：美术生图抠图、参考图复刻与通用 TS 代码精简规范。
 
 ### 2. 游戏工程 AI 专属工具（`service/tool/ai/exclusive/`，经 `discover_tools` 按需发现）
 | 工具名 | 分类 | 核心职责与安全边界 |

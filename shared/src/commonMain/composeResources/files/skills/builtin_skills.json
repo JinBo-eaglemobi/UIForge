@@ -9,7 +9,9 @@
       "references/01_architecture_and_bootstrap.md",
       "references/02_framework_api_reuse.md",
       "references/03_slot_and_gameplay_contracts.md",
-      "references/04_builtin_ui_reuse_list.md"
+      "references/04_network_and_data.md",
+      "references/05_builtin_ui_reuse_list.md",
+      "references/06_build_and_verify.md"
     ]
   },
   {
@@ -25,23 +27,7 @@
     "files": []
   },
   {
-    "id": "pure_code_ui_creation",
-    "files": []
-  },
-  {
     "id": "reference_ui_reconstruction",
-    "files": []
-  },
-  {
-    "id": "game_interaction_binding",
-    "files": []
-  },
-  {
-    "id": "game_network_and_data",
-    "files": []
-  },
-  {
-    "id": "game_build_and_release",
     "files": []
   },
   {

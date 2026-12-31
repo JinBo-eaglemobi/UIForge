@@ -19,7 +19,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,8 +54,12 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.embedded_preview_devtools_tip
+import uiforge.composeapp.generated.resources.embedded_preview_mute_tip
 import uiforge.composeapp.generated.resources.embedded_preview_open_external_tip
 import uiforge.composeapp.generated.resources.embedded_preview_refresh_tip
+import uiforge.composeapp.generated.resources.embedded_preview_unmute_tip
+import uiforge.composeapp.generated.resources.embedded_preview_volume_muted_tip
+import uiforge.composeapp.generated.resources.embedded_preview_volume_tip
 import java.util.concurrent.atomic.AtomicBoolean
 
 private object JvmEmbeddedPreviewBridge : EmbeddedPreviewBridge {
@@ -180,6 +186,19 @@ private object JvmEmbeddedPreviewBridge : EmbeddedPreviewBridge {
                         }
                     }
 
+                    val windowBgColor = MaterialTheme.colorScheme.surfaceVariant
+                        .copy(alpha = 0.35f)
+                        .compositeOver(MaterialTheme.colorScheme.background)
+                    LaunchedEffect(windowBgColor) {
+                        val awtBg = java.awt.Color(
+                            (windowBgColor.red * 255f).toInt().coerceIn(0, 255),
+                            (windowBgColor.green * 255f).toInt().coerceIn(0, 255),
+                            (windowBgColor.blue * 255f).toInt().coerceIn(0, 255)
+                        )
+                        window.background = awtBg
+                        window.contentPane?.background = awtBg
+                    }
+
                     EmbeddedPreviewContent(
                         url = url,
                         title = title,
@@ -208,10 +227,16 @@ private fun EmbeddedPreviewContent(
     onOpenExternal: () -> Unit
 ) {
     val spacing = LocalAppSpacing.current
+    val audioState by EmbeddedPreviewAudioPreferences.state.collectAsState()
     var reloadTrigger by remember { mutableIntStateOf(0) }
     var devToolsTrigger by remember { mutableIntStateOf(0) }
     var lastExternalReloadSeq by remember { mutableIntStateOf(externalReloadSeq) }
     var lastExternalUrl by remember { mutableStateOf(url) }
+    DisposableEffect(Unit) {
+        onDispose {
+            EmbeddedPreviewAudioPreferences.flushPendingPersist()
+        }
+    }
     LaunchedEffect(externalReloadSeq, url) {
         if (externalReloadSeq != lastExternalReloadSeq) {
             lastExternalReloadSeq = externalReloadSeq
@@ -276,10 +301,34 @@ private fun EmbeddedPreviewContent(
                 )
             }
 
+            val muteTooltip = if (audioState.isMuted) {
+                stringResource(Res.string.embedded_preview_unmute_tip, audioState.volumePercent)
+            } else {
+                stringResource(Res.string.embedded_preview_mute_tip)
+            }
+            val volumeTooltip = if (audioState.isMuted) {
+                stringResource(Res.string.embedded_preview_volume_muted_tip)
+            } else {
+                stringResource(Res.string.embedded_preview_volume_tip, audioState.displayVolumePercent)
+            }
+
             EmbeddedPreviewToolbarActions(
+                audioState = audioState,
+                muteTooltip = muteTooltip,
+                volumeTooltip = volumeTooltip,
                 refreshTooltip = stringResource(Res.string.embedded_preview_refresh_tip),
                 devToolsTooltip = stringResource(Res.string.embedded_preview_devtools_tip),
                 openExternalTooltip = stringResource(Res.string.embedded_preview_open_external_tip),
+                onToggleMute = { EmbeddedPreviewAudioPreferences.toggleMute() },
+                onVolumeChange = { percent ->
+                    EmbeddedPreviewAudioPreferences.setVolumePercent(percent, immediatePersist = false)
+                },
+                onVolumeChangeFinished = { percent ->
+                    EmbeddedPreviewAudioPreferences.setVolumePercent(percent, immediatePersist = true)
+                },
+                onVolumeStep = { delta ->
+                    EmbeddedPreviewAudioPreferences.adjustVolumeBy(delta)
+                },
                 onRefresh = { reloadTrigger++ },
                 onOpenDevTools = { devToolsTrigger++ },
                 onOpenExternal = onOpenExternal
@@ -294,6 +343,8 @@ private fun EmbeddedPreviewContent(
             reloadTrigger = reloadTrigger,
             devToolsTrigger = devToolsTrigger,
             isVisible = isVisible,
+            audioVolume = audioState.effectiveVolume,
+            audioMuted = audioState.isMuted,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)

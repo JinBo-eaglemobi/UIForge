@@ -44,6 +44,6 @@ triggers:
 2. **合法组件类型与 `properties` 装配**：调用 `edit_view_layout` 时，`type` 仅允许从 20 个合法基础组件类型中选取，并同步挂载对应 `properties`。
 3. **转轴两层嵌套红线**：严禁绕过 `SlotListItem` 在 `SlotGameView.list` 中直铺 15 个符号；必须保持 `SlotGameView.list`（`SingleRow`, `columnCount: 5`, `defaultItem: "SlotListItem"`）➔ `SlotListItem.list`（`SingleColumn`, `lineCount: 3`, `defaultItem: "SlotItem"`）。
 4. **Spine 可选与隐藏红线**：无 Spine 动画文件时 `SlotItem.spine` 可不创建；若为契约预留而创建，必须设 `visible: false`（画布需隐藏占位框时可配合 `isVisible: false`）。
-5. **默认模板防重复创建**：若工程已引入 `common` / `gameCommon` / `init` 默认模板（核查 `game_framework_spec` 的 `references/04_builtin_ui_reuse_list.md`），直接复用已存在的 `TopView`、`BottomView`、`StakeView`、`HelpWindow`、`CouponWindow`、`JackpotView` 等页面，禁止重复创建同名或同职责页面。
+5. **默认模板防重复创建**：若工程已引入 `common` / `gameCommon` / `init` 默认模板（核查 `game_framework_spec` 的 `references/05_builtin_ui_reuse_list.md`），直接复用已存在的 `TopView`、`BottomView`、`StakeView`、`HelpWindow`、`CouponWindow`、`JackpotView` 等页面，禁止重复创建同名或同职责页面。
 6. **破坏性操作保护**：任何删除既有工程页面、清空资产库或未授权覆盖既有自定义布局的操作，必须先经用户显式确认。
 7. **外部参考缺省推断**：参考图或示例缺失时，直接依据本规范分册自主完成结构化设计并推进闭环。

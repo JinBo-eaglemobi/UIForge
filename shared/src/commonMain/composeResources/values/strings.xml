@@ -1901,6 +1901,10 @@
     <string name="embedded_preview_refresh_tip">Refresh Page</string>
     <string name="embedded_preview_devtools_tip">Open DevTools</string>
     <string name="embedded_preview_open_external_tip">Open in External Browser</string>
+    <string name="embedded_preview_mute_tip">Mute Audio</string>
+    <string name="embedded_preview_unmute_tip">Unmute Audio (Restore to %1$d%%)</string>
+    <string name="embedded_preview_volume_tip">Preview Volume: %1$d%% (Drag or scroll to adjust)</string>
+    <string name="embedded_preview_volume_muted_tip">Preview Muted (Drag slider or click speaker to restore)</string>
     <string name="preview_browser_section_title">Preview Browser</string>
     <string name="preview_browser_section_desc">Choose whether running preview opens in the external system browser or the embedded Chromium browser</string>
     <string name="preview_browser_mode_external">External Browser</string>

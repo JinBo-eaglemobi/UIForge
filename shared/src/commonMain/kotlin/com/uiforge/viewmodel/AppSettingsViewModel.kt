@@ -11,6 +11,7 @@ import com.uiforge.manager.ConfigManager
 import com.uiforge.manager.AppConfigStore
 import com.uiforge.model.app.PreviewServerConfig
 import com.uiforge.model.app.ThemeMode
+import com.uiforge.model.export.EmbeddedPreviewAudioState
 import com.uiforge.service.PerformanceMonitor
 import com.uiforge.utils.AppLogger
 
@@ -33,6 +34,8 @@ class AppSettingsViewModel(
         const val KEY_PREVIEW_SERVER_AUTO_START = "preview_server_auto_start"
         const val KEY_PREVIEW_BROWSER_MODE = "preview_browser_mode"
         const val KEY_EMBEDDED_PREVIEW_PRESENTATION = "embedded_preview_presentation"
+        const val KEY_EMBEDDED_PREVIEW_VOLUME = "embedded_preview_volume"
+        const val KEY_EMBEDDED_PREVIEW_MUTED = "embedded_preview_muted"
         const val KEY_BROWSER_DESTROY_ON_TAB_SWITCH = "BROWSER_DESTROY_ON_TAB_SWITCH"
         const val KEY_BROWSER_CDP_ENABLED = "BROWSER_CDP_ENABLED"
         const val KEY_BROWSER_CDP_PORT = "BROWSER_CDP_PORT"
@@ -453,6 +456,27 @@ class AppSettingsViewModel(
         AppLogger.d("AppSettingsViewModel", "[保存内置预览形态] presentation=${com.uiforge.model.export.EmbeddedPreviewPresentation.WINDOW}")
         viewModelScope.launch {
             configManager.saveKey(KEY_EMBEDDED_PREVIEW_PRESENTATION, com.uiforge.model.export.EmbeddedPreviewPresentation.WINDOW.name)
+            AppConfigStore.notifyConfigChanged()
+        }
+    }
+
+    /**
+     * 加载内置预览音频状态（音量与静音状态）。
+     */
+    suspend fun loadEmbeddedPreviewAudioState(): EmbeddedPreviewAudioState {
+        val rawVolume = configManager.loadKey(KEY_EMBEDDED_PREVIEW_VOLUME)
+        val rawMuted = configManager.loadKey(KEY_EMBEDDED_PREVIEW_MUTED)
+        return EmbeddedPreviewAudioState.fromPersisted(rawVolume, rawMuted)
+    }
+
+    /**
+     * 保存内置预览音频状态并持久化。
+     */
+    fun saveEmbeddedPreviewAudioState(state: EmbeddedPreviewAudioState) {
+        AppLogger.d("AppSettingsViewModel", "[保存内置预览音频] volume=${state.volumePercent}%, muted=${state.isMuted}")
+        viewModelScope.launch {
+            configManager.saveKey(KEY_EMBEDDED_PREVIEW_VOLUME, state.volumePercent.toString())
+            configManager.saveKey(KEY_EMBEDDED_PREVIEW_MUTED, state.isMuted.toString())
             AppConfigStore.notifyConfigChanged()
         }
     }
