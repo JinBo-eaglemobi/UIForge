@@ -51,7 +51,8 @@ triggers:
 ## 3. 标准接入流水线 (Workflow Pipeline)
 
 1. **Phase 1 — 盘点现有通信基础设施**：
-   - 通过 `list_game_project_files` 与 `read_game_project_file` 检查工程是否已有请求封装、协议定义或环境配置；优先复用既有模块，避免重复造轮子。
+   - 通过 `list_game_project_files` 与 `read_game_project_file` 检查工程是否已有请求封装、协议定义或环境配置；优先复用既有模块，避免重复造轮子；
+   - 若工程已存在 `gameLib.GameServlet`、`Urls` 或 `initSocketEvent`/`addSocketEvent`，按需读取 `game_framework_spec`（`references/03_slot_and_gameplay_contracts.md`）直接继承复用，禁止另起平行网络层。
 2. **Phase 2 — 建模协议契约与错误码枚举**：
    - 梳理核心业务链路（初始化/登录 → 配置下发 → 主操作请求/响应 → 状态同步 → 结算/领奖 → 异常通知），输出统一错误码与用户可读提示映射表。
 3. **Phase 3 — 实现 Transport + MockAdapter 双轨注入**：

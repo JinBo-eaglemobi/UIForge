@@ -37,8 +37,9 @@ triggers:
    - 业务规则判定、余额/库存校验与结算数据统一从逻辑控制器或 `game_network_and_data` 定义的服务层获取。
 4. **生命周期对称清理**：
    - 每次在 `onConstruct` / `onShow` 注册的事件监听、定时器、Tween 或列表回调，必须在 `onHide` / `dispose` 对称注销，防止重复触发与内存泄漏。
-5. **品类技能叠加机制**：
-   - 当会话同时激活特定品类技能（如 `slot_game_ui_spec`）时，自动将该品类的契约节点（如 `spinBtn`、`autoSpinBtn`、`StakeView`、`activityBtn`、`SlotItem`、`JackpotView`、`CouponWindow` 等）映射为本规范的状态机与事件绑定。
+5. **品类与框架技能叠加机制**：
+   - 当会话同时激活特定品类技能（如 `slot_game_ui_spec`）时，自动将该品类的契约节点（如 `spinBtn`、`autoSpinBtn`、`StakeView`、`activityBtn`、`SlotItem`、`JackpotView`、`CouponWindow` 等）映射为本规范的状态机与事件绑定；
+   - 检测到工程基于 `tsCore` / `gameLib` / `common` 时，按需叠加读取 `game_framework_spec` 对应 `references/`，优先复用框架既有基类与事件总线，禁止直接修改框架源码。
 
 ---
 

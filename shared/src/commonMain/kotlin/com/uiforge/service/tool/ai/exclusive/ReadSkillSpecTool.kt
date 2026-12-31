@@ -1,7 +1,6 @@
 package com.uiforge.service.tool.ai.exclusive
 
 import com.uiforge.service.tool.ToolAnnotations
-import com.uiforge.service.tool.ToolContent
 import com.uiforge.service.tool.ToolDefinition
 import com.uiforge.service.tool.ToolResult
 
@@ -14,7 +13,7 @@ import com.uiforge.manager.UiStudioSkillManager
  */
 class ReadSkillSpecTool : ToolDefinition {
     override val name: String = "read_skill_spec"
-    override val description: String = "Read full execution instructions, prompt guidelines, and SOP for an enabled skill by skillId."
+    override val description: String = "Read execution instructions (SKILL.md) and available reference files for an enabled skill, or read a specific reference file via resourcePath (progressive disclosure)."
     override val annotations: ToolAnnotations = ToolAnnotations(
         readOnlyHint = true,
         idempotentHint = true
@@ -27,6 +26,10 @@ class ReadSkillSpecTool : ToolDefinition {
                 put("type", "string")
                 put("description", "Required: Unique skill ID to read.")
             }
+            putJsonObject("resourcePath") {
+                put("type", "string")
+                put("description", "Optional: Relative path under references/, docs/, scripts/, or assets/ (e.g. 'references/02_framework_api_reuse.md'). Omit to read SKILL.md and list availableResources.")
+            }
         }
         putJsonArray("required") {
             add("skillId")
@@ -38,6 +41,7 @@ class ReadSkillSpecTool : ToolDefinition {
         onProgress: ((progress: Float, message: String?) -> Unit)?
     ): ToolResult {
         val skillId = arguments["skillId"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+        val resourcePath = arguments["resourcePath"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
 
         if (skillId.isBlank()) {
             return ToolResult.error("缺少必填参数 'skillId'")
@@ -58,6 +62,19 @@ class ReadSkillSpecTool : ToolDefinition {
             return ToolResult.error("未找到已启用的技能: $skillId")
         }
 
+        if (resourcePath.isNotEmpty()) {
+            val content = UiStudioSkillManager.readSkillResourceFile(skillId, resourcePath)
+                ?: return ToolResult.error("未找到或不允许访问技能 '$skillId' 的附随资源: $resourcePath（仅允许 references/、docs/、scripts/、assets/ 目录下的相对路径）")
+            val response = buildJsonObject {
+                put("status", "SUCCESS")
+                put("skillId", skill.id)
+                put("resourcePath", resourcePath)
+                put("content", content)
+            }
+            return ToolResult.success(response.toString())
+        }
+
+        val availableResources = UiStudioSkillManager.listSkillResourceFiles(skill.id)
         val response = buildJsonObject {
             put("status", "SUCCESS")
             put("skillId", skill.id)
@@ -65,6 +82,7 @@ class ReadSkillSpecTool : ToolDefinition {
             put("description", skill.description)
             put("instructions", skill.effectiveInstructions)
             put("recommendedTools", buildJsonArray { skill.effectiveTools.forEach { add(it) } })
+            put("availableResources", buildJsonArray { availableResources.forEach { add(it) } })
         }
 
         return ToolResult.success(response.toString())

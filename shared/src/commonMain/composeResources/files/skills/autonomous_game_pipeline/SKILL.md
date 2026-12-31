@@ -22,6 +22,7 @@ triggers:
 
 本技能是 UIForge 的 **顶层总编排元技能（Orchestrator Skill）**，遵循业界主流 `Detect → One-Click Authorize → Autopilot Execute → Self-Heal → Verify → Release` 状态机规范，负责把以下正交能力串联为端到端闭环：
 - **品类视觉技能**（如 `slot_game_ui_spec`、`reference_ui_reconstruction`、`pure_code_ui_creation`、`transparent_image_generation`）
+- **宿主框架规范**：`game_framework_spec`（涉及 `tsCore` / `gameLib` / `common` / 默认模板时按需只读对应 `references/`）
 - **交互逻辑技能**：`game_interaction_binding`
 - **通信与数据技能**：`game_network_and_data`
 - **构建与发布技能**：`game_build_and_release`
@@ -60,7 +61,7 @@ triggers:
 - 统一规范纯英文小写下划线命名并调用 `save_image_to_asset_library` 落盘获取真实 SHA-256 `assetHash`（**严禁伪造 Hash**）。
 
 ### P3 — `UI_ASSEMBLY_AND_VERIFY`（自动拼装与视觉自审闭环）
-- 按需叠加品类规范（如 `slot_game_ui_spec` / `reference_ui_reconstruction`）；
+- 按需叠加品类规范（如 `slot_game_ui_spec` / `reference_ui_reconstruction`）；若工程已引入 `common`/`gameCommon`/`init` 默认模板，先查 `game_framework_spec`（`references/04_builtin_ui_reuse_list.md`）防重复创建已有页面；
 - 使用 `edit_view_layout` 完成拆页（纯英文 `viewName`）、`COMPONENT` 外连引用（`targetPageId` 且 `children` 为空）、`LIST`/`BUTTON`/`TEXT` 等 20 类基础组件装配与根级 `controllers`/`transitions` 声明；
 - 紧跟 `save_project` 原子落盘；
 - 调用 `diagnose_view_data` 确认 `isHealthy == true`（0 错误），并调用 `compose_page_screenshot` 获取离屏视觉截图与参考效果图自审比对，若存在明显错位/遮挡立即执行 `PATCH` + `save_project` 修正。

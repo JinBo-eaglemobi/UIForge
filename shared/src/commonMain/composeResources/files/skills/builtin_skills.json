@@ -1,10 +1,51 @@
 [
-  "slot_game_ui_spec",
-  "transparent_image_generation",
-  "pure_code_ui_creation",
-  "reference_ui_reconstruction",
-  "game_interaction_binding",
-  "game_network_and_data",
-  "game_build_and_release",
-  "typescript_code_spec"
+  {
+    "id": "autonomous_game_pipeline",
+    "files": []
+  },
+  {
+    "id": "game_framework_spec",
+    "files": [
+      "references/01_architecture_and_bootstrap.md",
+      "references/02_framework_api_reuse.md",
+      "references/03_slot_and_gameplay_contracts.md",
+      "references/04_builtin_ui_reuse_list.md"
+    ]
+  },
+  {
+    "id": "slot_game_ui_spec",
+    "files": [
+      "references/01_component_properties.md",
+      "references/02_slot_layout_and_nesting.md",
+      "references/03_standard_pages_and_pipeline.md"
+    ]
+  },
+  {
+    "id": "transparent_image_generation",
+    "files": []
+  },
+  {
+    "id": "pure_code_ui_creation",
+    "files": []
+  },
+  {
+    "id": "reference_ui_reconstruction",
+    "files": []
+  },
+  {
+    "id": "game_interaction_binding",
+    "files": []
+  },
+  {
+    "id": "game_network_and_data",
+    "files": []
+  },
+  {
+    "id": "game_build_and_release",
+    "files": []
+  },
+  {
+    "id": "typescript_code_spec",
+    "files": []
+  }
 ]

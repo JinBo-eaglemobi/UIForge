@@ -72,7 +72,7 @@ compose.desktop {
             packageVersion = appVersion
             description = "UI Forge"
             copyright = "Copyright 2026 UIForge Team"
-            modules("jdk.httpserver", "jdk.management", "jdk.management.agent", "jdk.attach", "jdk.jcmd", "jdk.internal.jvmstat")
+            modules("java.net.http", "jdk.httpserver", "jdk.management", "jdk.management.agent", "jdk.attach", "jdk.jcmd", "jdk.internal.jvmstat")
             windows {
                 shortcut = true
                 menu = true

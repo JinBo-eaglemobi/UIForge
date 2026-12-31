@@ -8,22 +8,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.uiforge.model.chat.ChatTimelineStepType
 import com.uiforge.model.chat.VisualChatMessage
 import com.uiforge.ui.common.VerticalScrollbarAdapter
-import com.uiforge.ui.component.chat.bubble.CommonGeneratingBubble
-import com.uiforge.ui.component.chat.bubble.CommonModelBubble
-import com.uiforge.ui.component.chat.bubble.CommonUserBubble
-import com.uiforge.ui.component.chat.bubble.ThinkingProcessCard
-import com.uiforge.ui.component.chat.bubble.ToolExecutionStatusCard
+import com.uiforge.ui.component.chat.bubble.*
 import com.uiforge.ui.component.chat.empty.CommonChatEmptyWelcomeView
 import com.uiforge.ui.component.chat.scroll.ChatScrollMemoryManager
 import com.uiforge.ui.component.chat.scroll.ChatScrollToBottomButton
@@ -32,12 +27,12 @@ import com.uiforge.ui.component.markdown.AppMarkdown
 import com.uiforge.ui.theme.LocalAppSpacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val HISTORY_INITIAL_CHUNK_SIZE = 16
 private const val HISTORY_LOAD_MORE_CHUNK_SIZE = 16
 private const val HISTORY_LOAD_MORE_MIN_DELAY_MS = 350L
 
-@OptIn(ExperimentalFoundationApi::class)
 private val NoOpBringIntoViewSpec = object : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
 }
@@ -55,6 +50,7 @@ private val NoOpBringIntoViewSpec = object : BringIntoViewSpec {
  * 7. 【智能时间分组标签】：相隔超 5 分钟自动插入轻量居中时间标签；
  * 8. 【按正文隔离划选与多答版本】：划选容器下沉至各气泡正文（避免整表共享 SelectionRegistrar 与滚动条/卡片顶栏干扰），完整支持 < 1/2 > 翻页与右键菜单。
  */
+@Suppress("UnnecessaryOptInAnnotation") // Compose 1.11.1: commonMain expect 无注解，但 skikoMain actual 仍为 @ExperimentalFoundationApi
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CommonChatMessageList(
@@ -195,10 +191,9 @@ fun CommonChatMessageList(
         isLoadingMoreHistory = true
         shouldStickToBottom = false
         isUserInteracted = true
-        val prevStart = effectiveStart
         val nextVisibleCount = (visibleUnitCount + HISTORY_LOAD_MORE_CHUNK_SIZE).coerceAtMost(totalUnits)
         val newStart = (totalUnits - nextVisibleCount).coerceAtLeast(0)
-        val prepended = prevStart - newStart
+        val prepended = effectiveStart - newStart
         if (prepended <= 0) {
             isLoadingMoreHistory = false
             return
@@ -206,7 +201,7 @@ fun CommonChatMessageList(
         scope.launch {
             try {
                 // 保证至少展示短暂加载动画，避免瞬间切换让用户误以为未触发加载
-                delay(HISTORY_LOAD_MORE_MIN_DELAY_MS)
+                delay(HISTORY_LOAD_MORE_MIN_DELAY_MS.milliseconds)
                 // 在真正修改 visibleUnitCount 前的最后一刻抓取首个可见真实消息单元作为物理锚点
                 val anchorItem = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
                     item.key != "history_load_more_indicator" && item.key != "compressed_history_card"
@@ -401,7 +396,7 @@ fun CommonChatMessageList(
             val maxBubbleWidth = (maxWidth * 0.85f).coerceAtLeast(320.dp)
             val currentViewportHeight = maxHeight
 
-            androidx.compose.runtime.CompositionLocalProvider(
+            CompositionLocalProvider(
                 com.uiforge.ui.component.markdown.LocalChatViewportHeight provides currentViewportHeight,
                 com.uiforge.ui.component.markdown.LocalCodeScrollCoordinator provides codeCoordinator
             ) {
@@ -454,7 +449,7 @@ fun CommonChatMessageList(
                                             )
                                         } else {
                                             Text(
-                                                text = "加载更早记录 (剩余 ${effectiveStart} 条)",
+                                                text = "加载更早记录 (剩余 $effectiveStart 条)",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )

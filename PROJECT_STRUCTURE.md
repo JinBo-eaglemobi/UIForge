@@ -26,7 +26,7 @@
 | **游戏工程脚手架 / UI 导出 / 图集打包 / 校验器** | `viewmodel/GameProjectViewModel.kt`、`ui/feature/gameproject/GameProjectWorkspaceScreen.kt`、`service/game/GameScaffoldBridge.kt`、`commonMain/.../service/game/{GameRuntimeLogEntry, GameRuntimeLogBuffer, GameUiLayoutSerializer, GameUiLayoutValidator}.kt`、`jvmMain/.../service/game/GameUiExportService.kt`、`service/atlas/AtlasPackerService.kt`、`MaxRectsBinPacker.kt`、`ui/uistudio/dialog/TextureSetManagerDialog.kt` |
 | **外部文件只读隔离沙盒** | `service/sandbox/ExternalSandboxManager.kt`、`UifbBinaryCodec.kt`、`SandboxJsonLayoutParser.kt`、`ui/sandbox/ExternalSandboxScreen.kt` |
 | **全局设计系统 / 公共组件 / 多语言** | `ui/theme/AppTheme.kt`、`AppSpacing.kt`、`ColorSchemeExt.kt`、`ui/component/*`、`ui/component/dialog/*`、`composeResources/values/strings.xml`、`values-zh/strings.xml` |
-| **桌面端窗口 / JVM 启动 / 打包发布** | `desktopApp/src/main/kotlin/com/uiforge/main.kt`、`desktopApp/build.gradle.kts`、`shared/build.gradle.kts`、`.github/workflows/release.yml`、`.github/workflows/cache-warmup.yml` |
+| **桌面端窗口 / JVM 启动 / 打包发布** | `desktopApp/src/main/kotlin/com/uiforge/main.kt`、`desktopApp/build.gradle.kts`、`shared/build.gradle.kts`、`.github/workflows/release.yml` |
 
 ---
 
@@ -63,7 +63,6 @@ UIForge/
 │   ├── libs.versions.toml        # Version Catalog 统一依赖版本（KMP/Compose/Ktor/Skiko/MCP SDK）
 │   └── wrapper/                  # Gradle 9.3.1 Wrapper
 ├── .github/workflows/release.yml # GitHub Actions 按 Tag 后缀分平台发布 CI
-├── .github/workflows/cache-warmup.yml # master 推送时预热 Gradle 缓存，供 tag 发版只读恢复
 ├── .opencode/
 │   └── agents/                   # 自定义智能体定义（forge-loop / hot-reloader / spec-verifier / ui-designer）
 ├── AGENTS.md                     # 仓库 AI 智能体核心工程规范
@@ -250,7 +249,7 @@ UIForge/
     - `HELP.md`：应用内帮助文档
     - `prompts/`（9 个）：`ui_studio_agent_prompt.md`、`matting_presets.json`、`gemini_image_gen.txt`、`ai_optimize_prompt.txt`、`optimize_instruction_{zh,en}.txt`、`normalize_asset_sheet.txt`、`normalize_asset_sheet_user.txt`、`detect_asset_sheet_coords.txt`
     - `scripts/remove_bg.py`：RemBG 本地智能去背脚本
-    - `skills/`：`builtin_skills.json`、`{transparent_image_generation, pure_code_ui_creation, slot_game_ui_spec, reference_ui_reconstruction, game_interaction_binding, game_network_and_data, game_build_and_release, autonomous_game_pipeline}/SKILL.md`
+    - `skills/`：`builtin_skills.json`（统一 `{ id, files }` 对象数组清单，共 10 项；旧格式/损坏自动覆盖更新）、`{autonomous_game_pipeline, game_framework_spec(+references/), slot_game_ui_spec(+references/), transparent_image_generation, pure_code_ui_creation, reference_ui_reconstruction, game_interaction_binding, game_network_and_data, game_build_and_release, typescript_code_spec}/SKILL.md`（支持渐进式披露与外部自定义目录免清单自动发现）
 - **`shared/src/commonMain/resources/`**：
   - `templates/builtin_ui/`：内置 UI 模板（`init/pages/` 4 个、`common/pages/` 48 个、`common/assets/` 66 张图片）
   - `templates/game_scaffold/`：TypeScript 游戏脚手架模板（根配置 4 个、`build/` 13 个、`game/` 19 个模板与定义文件）
