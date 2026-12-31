@@ -41,6 +41,8 @@ interface Platform {
     fun requestAdminElevationAndRestart(): Boolean = false
     /** 当前运行环境是否为开发/调试模式 (Development Mode) */
     val isDevMode: Boolean get() = false
+    /** 当前平台是否支持原生多窗口管理（仅 PC 桌面端返回 true，移动端与 Web 端保持单窗口渲染） */
+    val supportsMultiWindow: Boolean get() = false
 }
 
 /**

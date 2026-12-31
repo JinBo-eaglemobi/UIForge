@@ -67,6 +67,7 @@ import com.uiforge.model.gameproject.GitCredentialMode
 import com.uiforge.model.gameproject.GitCredentialSource
 import com.uiforge.model.gameproject.PackageManagerMode
 import com.uiforge.ui.component.DropdownInputField
+import com.uiforge.state.ui.ProjectState
 import com.uiforge.ui.feature.gameproject.create.component.*
 import com.uiforge.ui.theme.AppShapes
 import com.uiforge.ui.theme.LocalAppSpacing
@@ -96,7 +97,10 @@ private const val PNPM_WEBSITE = "https://pnpm.io"
 @Composable
 fun GameProjectCreateScreen(
     viewModel: GameProjectViewModel,
-    appViewModel: AppViewModel
+    appViewModel: AppViewModel,
+    onEnterGameWorkspace: (() -> Unit)? = null,
+    onEnterUiProject: ((String, ProjectState) -> Unit)? = null,
+    showTitle: Boolean = true
 ) {
     val form = viewModel.form
     val spacing = LocalAppSpacing.current
@@ -139,12 +143,14 @@ fun GameProjectCreateScreen(
                     .verticalScroll(formScrollState)
                     .padding(end = spacing.medium)
             ) {
-            Text(
-                text = stringResource(Res.string.gp_form_title),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(spacing.medium))
+            if (showTitle) {
+                Text(
+                    text = stringResource(Res.string.gp_form_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(spacing.medium))
+            }
 
             // 创建分支模式切换器：独立新建 UI 项目（直通 UI Studio） vs 从 Git 仓库克隆
             var createModeIndex by remember { mutableStateOf(0) }
@@ -169,7 +175,10 @@ fun GameProjectCreateScreen(
 
             if (createModeIndex == 0) {
                 // 分支 1：独立新建 UI 项目（直通 UI Studio）
-                StandaloneUIProjectForm(appViewModel = appViewModel)
+                StandaloneUIProjectForm(
+                    appViewModel = appViewModel,
+                    onOpenProject = onEnterUiProject
+                )
             } else {
                 // 分支 2：从 Git 仓库克隆工程
                 OutlinedTextField(
@@ -370,7 +379,13 @@ fun GameProjectCreateScreen(
     // 克隆流程弹窗：完成后跳转进入项目专属工作台
     GameProjectCloneDialog(
         viewModel = viewModel,
-        onEnterWorkspace = { appViewModel.navigateTo(AppScreen.GAME_PROJECT_WORKSPACE) }
+        onEnterWorkspace = {
+            if (onEnterGameWorkspace != null) {
+                onEnterGameWorkspace()
+            } else {
+                appViewModel.navigateTo(AppScreen.GAME_PROJECT_WORKSPACE)
+            }
+        }
     )
 }
 

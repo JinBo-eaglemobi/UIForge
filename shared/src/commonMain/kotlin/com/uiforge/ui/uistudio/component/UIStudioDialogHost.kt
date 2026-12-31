@@ -242,6 +242,7 @@ fun UIStudioDialogHost(
         )
     }
 
+    val windowActions = com.uiforge.extension.LocalProjectWindowActions.current
     // 挂载退出未保存确认弹窗 (三选：保存并退出 / 不保存退出 / 取消)
     if (state.showExitConfirmDialog) {
         AppDraggableAlertDialog(
@@ -255,7 +256,11 @@ fun UIStudioDialogHost(
                     onClick = {
                         viewModel.saveProject(templateRepository)
                         viewModel.dismissExitDialog()
-                        appViewModel.navigateTo(AppScreen.HOME)
+                        if (windowActions.isMultiWindowMode) {
+                            windowActions.closeCurrentWorkspace()
+                        } else {
+                            appViewModel.navigateTo(AppScreen.PROJECT_MANAGER)
+                        }
                     },
                     tier = AppButtonTier.STANDARD,
                     variant = AppButtonVariant.PRIMARY
@@ -267,7 +272,11 @@ fun UIStudioDialogHost(
                         text = "不保存退出",
                         onClick = {
                             viewModel.dismissExitDialog()
-                            appViewModel.navigateTo(AppScreen.HOME)
+                            if (windowActions.isMultiWindowMode) {
+                                windowActions.closeCurrentWorkspace()
+                            } else {
+                                appViewModel.navigateTo(AppScreen.PROJECT_MANAGER)
+                            }
                         },
                         tier = AppButtonTier.STANDARD,
                         variant = AppButtonVariant.OUTLINED

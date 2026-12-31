@@ -64,6 +64,12 @@ fun UIStudioScreen(
     onMcpClicked: () -> Unit = {},
     onHelpClicked: () -> Unit = {},
     onSettingsClicked: () -> Unit = {},
+    onWorkspaceMenuExpandedChanged: ((Boolean) -> Unit)? = null,
+    workspaceMenuContent: (@Composable androidx.compose.foundation.layout.ColumnScope.(
+        dismiss: () -> Unit,
+        onSaveProject: () -> Unit,
+        onCloseProject: () -> Unit
+    ) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val projectState = appViewModel.state.value.project
@@ -145,8 +151,9 @@ fun UIStudioScreen(
         }
     }
 
-    LaunchedEffect(state.hasUnsavedChanges) {
-        com.uiforge.service.mcp.UiRoadmapRegistry.setUnsavedWorkspaceChanges(state.hasUnsavedChanges)
+    val windowActions = com.uiforge.extension.LocalProjectWindowActions.current
+    LaunchedEffect(windowActions.windowId, state.hasUnsavedChanges) {
+        com.uiforge.service.mcp.UiRoadmapRegistry.setWindowUnsavedChanges(windowActions.windowId, state.hasUnsavedChanges)
     }
     // 时间轴实时播放推进（24FPS ~41ms 步长，到达动效总时长后循环归零）
     LaunchedEffect(state.isTimelinePlaying, state.editingTransitionName) {
@@ -181,10 +188,11 @@ fun UIStudioScreen(
             }
         }
     }
-    DisposableEffect(Unit) {
+    DisposableEffect(windowActions.windowId) {
+        val disposedWindowId = windowActions.windowId
         onDispose {
             CoroutineScope(Dispatchers.Default).launch {
-                com.uiforge.service.mcp.UiRoadmapRegistry.setUnsavedWorkspaceChanges(false)
+                com.uiforge.service.mcp.UiRoadmapRegistry.setWindowUnsavedChanges(disposedWindowId, false)
             }
         }
     }
@@ -479,15 +487,32 @@ fun UIStudioScreen(
         }
     }
 
+    val closeUiStudio: () -> Unit = {
+        viewModel.requestExit(onDirectExit = {
+            if (windowActions.isMultiWindowMode) {
+                windowActions.closeCurrentWorkspace()
+            } else {
+                appViewModel.navigateTo(AppScreen.PROJECT_MANAGER)
+            }
+        })
+    }
     Scaffold(
         topBar = {
             AppTopBar(
                 modeBadge = stringResource(Res.string.screen_ui_studio),
                 showBackButton = true,
-                onNavigateBack = {
-                    viewModel.requestExit(onDirectExit = {
-                        appViewModel.navigateTo(AppScreen.HOME)
-                    })
+                onNavigateBack = closeUiStudio,
+                onMenuExpandedChanged = onWorkspaceMenuExpandedChanged,
+                leftMenuContent = if (workspaceMenuContent != null) {
+                    { dismiss ->
+                        workspaceMenuContent(
+                            dismiss,
+                            { viewModel.saveProject(templateRepository) },
+                            closeUiStudio
+                        )
+                    }
+                } else {
+                    null
                 },
                 showBreadcrumbSlash = true,
                 leftTrailingContent = {

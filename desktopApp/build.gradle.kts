@@ -41,6 +41,7 @@ dependencies {
     implementation(libs.kotlinx.coroutinesSwing)
     implementation(libs.compose.components.resources)
     implementation(libs.compose.uiToolingPreview)
+    implementation(libs.jna)
     testImplementation(libs.kotlin.testJunit)
 }
 

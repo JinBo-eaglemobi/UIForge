@@ -462,6 +462,8 @@ class JVMPlatform : Platform {
 
         isRunningFromClasses || isHotReloadOrIdea || jpackageAppPath.isNullOrBlank()
     }
+
+    override val supportsMultiWindow: Boolean = true
 }
 
 actual fun getPlatform(): Platform = JVMPlatform()

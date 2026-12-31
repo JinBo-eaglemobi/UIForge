@@ -36,7 +36,7 @@ import com.uiforge.model.app.LayoutMode
  * @property previewServerAutoStart Web 预览服务是否在应用启动时自动开启（默认关闭）
  */
 data class AppGlobalState(
-    val currentScreen: AppScreen = AppScreen.HOME,
+    val currentScreen: AppScreen = AppScreen.PROJECT_MANAGER,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val languageCode: String = "zh",
     val promptLangPref: PromptLanguage = PromptLanguage.AUTO,

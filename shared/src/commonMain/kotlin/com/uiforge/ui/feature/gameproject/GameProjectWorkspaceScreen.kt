@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.gp_ws_no_project
-import com.uiforge.model.gameproject.GameProjectSession
 import com.uiforge.ui.component.VerticalSplitter
 import com.uiforge.ui.feature.gameproject.workspace.CollapsedRail
 import com.uiforge.ui.feature.gameproject.workspace.PropertiesPanel
@@ -47,7 +46,7 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun GameProjectWorkspaceScreen(viewModel: GameProjectViewModel) {
-    val project = GameProjectSession.currentProject
+    val project = viewModel.activeProject
     if (project == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(

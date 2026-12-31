@@ -62,6 +62,36 @@ val ColorScheme.badgeContent: Color
     get() = onSurfaceVariant.copy(alpha = 0.9f)
 
 /**
+ * 主操作按钮默认自适应底色（基于 `onSurface` 12% 透明叠加，自动随所在背景明度与色相和谐过渡，不偏色不突兀）
+ */
+val ColorScheme.primaryButtonBackground: Color
+    get() = onSurface.copy(alpha = 0.12f)
+
+/**
+ * 主操作按钮默认前景色（与 [primaryButtonBackground] 配对）
+ */
+val ColorScheme.primaryButtonContent: Color
+    get() = onSurface
+
+/**
+ * 主操作按钮默认细描边（基于 `onSurface` 18% 透明叠加，与底色同源呼应）
+ */
+val ColorScheme.primaryButtonBorder: Color
+    get() = onSurface.copy(alpha = 0.18f)
+
+/**
+ * 桌面无边框窗体聚焦态外边框（基于 `onSurface` 20% 透明叠加，深浅色下均清晰界定窗体与背景软件边界）
+ */
+val ColorScheme.windowBorderFocused: Color
+    get() = onSurface.copy(alpha = 0.20f)
+
+/**
+ * 桌面无边框窗体失焦态外边框（基于 `onSurface` 8% 透明叠加，保持弱存在感且不与背景融为一体）
+ */
+val ColorScheme.windowBorderUnfocused: Color
+    get() = onSurface.copy(alpha = 0.08f)
+
+/**
  * 全局统一业务成功/就绪/运行状态绿色 (Success)
  */
 val ColorScheme.success: Color

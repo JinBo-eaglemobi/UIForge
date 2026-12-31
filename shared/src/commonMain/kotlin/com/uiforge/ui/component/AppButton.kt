@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.uiforge.ui.theme.LocalAppSpacing
 import com.uiforge.ui.theme.destructiveBorder
+import com.uiforge.ui.theme.primaryButtonBorder
 
 /**
  * 全局统一标准操作按钮组件 (AppButton)。
@@ -71,8 +72,8 @@ fun AppButton(
     // 细边框修饰（线框型与破坏性线框型显式绘制 1dp 边框，次操作型绘制极细 0.8dp 微描边）
     val borderModifier = when (variant) {
         AppButtonVariant.OUTLINED -> {
-            val borderColor = if (enabled) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
-                              else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+            val borderColor = if (enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
+                              else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
             Modifier.border(BorderStroke(1.dp, borderColor), buttonShape)
         }
         AppButtonVariant.DESTRUCTIVE_OUTLINED -> {
@@ -87,8 +88,8 @@ fun AppButton(
             Modifier.border(BorderStroke(0.8.dp, borderColor), buttonShape)
         }
         AppButtonVariant.PRIMARY -> {
-            val borderColor = if (enabled) MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                              else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+            val borderColor = if (enabled) MaterialTheme.colorScheme.primaryButtonBorder
+                              else MaterialTheme.colorScheme.primaryButtonBorder.copy(alpha = 0.4f)
             Modifier.border(BorderStroke(0.8.dp, borderColor), buttonShape)
         }
         AppButtonVariant.GHOST, AppButtonVariant.DESTRUCTIVE -> Modifier
@@ -146,8 +147,9 @@ fun AppButton(
                     Text(
                         text = text,
                         color = effectiveColors.contentColor,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = FontWeight.SemiBold
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = tier.fontSize,
+                            fontWeight = FontWeight.Medium
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

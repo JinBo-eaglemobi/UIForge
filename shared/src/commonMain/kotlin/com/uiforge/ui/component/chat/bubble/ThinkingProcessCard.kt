@@ -2,12 +2,10 @@ package com.uiforge.ui.component.chat.bubble
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -19,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -32,8 +31,6 @@ import com.uiforge.ui.component.AppButtonTier
 import com.uiforge.ui.component.AppButtonVariant
 import com.uiforge.ui.component.markdown.AppMarkdown
 import com.uiforge.ui.theme.LocalAppSpacing
-import com.uiforge.ui.theme.selectedBackground
-import com.uiforge.ui.theme.selectedBorder
 import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
 import uiforge.composeapp.generated.resources.thinking_translate_failed_prefix
@@ -150,50 +147,50 @@ fun ThinkingProcessCard(
     )
 
     val effectiveAlpha = if (isThinking) pulseAlpha else 1f
-    val borderColor = if (isThinking) {
-        MaterialTheme.colorScheme.selectedBorder.copy(alpha = pulseAlpha)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-    }
-    val containerColor = if (isThinking) {
-        MaterialTheme.colorScheme.selectedBackground
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f)
-    }
 
     Surface(
-        color = containerColor,
+        color = Color.Transparent,
         shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, borderColor),
+        border = null,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small)) {
-            // 顶栏操作与状态行 (通过 DisableSelection 阻断外层划选光标侵入；触发条热区 ≥ 36dp)
+        Column(modifier = Modifier.padding(vertical = spacing.extraSmall)) {
+            // 顶栏操作与状态行 (通过 DisableSelection 阻断外层划选光标侵入；触发条热区 ≥ 32dp)
             DisableSelection {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 36.dp)
+                        .heightIn(min = 32.dp)
                         .clickable(enabled = hasThoughtContent) { isExpanded = !isExpanded },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (hasThoughtContent) {
+                        Icon(
+                            if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = if (isExpanded) "折叠" else "展开",
+                            modifier = Modifier.size(spacing.iconCompactSize),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(spacing.extraSmall))
+                    }
+
                     if (isThinking) {
                         Icon(
                             Icons.Default.Psychology,
                             contentDescription = "思考中",
-                            modifier = Modifier.size(16.dp).alpha(effectiveAlpha),
+                            modifier = Modifier.size(spacing.iconCompactSize).alpha(effectiveAlpha),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     } else {
                         Icon(
                             Icons.Default.Lightbulb,
                             contentDescription = "已完成思考",
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(spacing.iconCompactSize),
                             tint = MaterialTheme.colorScheme.tertiary
                         )
                     }
 
-                    Spacer(Modifier.width(spacing.small))
+                    Spacer(Modifier.width(spacing.extraSmall))
 
                     Text(
                         text = headerTitle,
@@ -224,9 +221,8 @@ fun ThinkingProcessCard(
                         )
                     }
 
-                    Spacer(Modifier.weight(1f))
-
                     if (shouldShowTranslate) {
+                        Spacer(Modifier.width(spacing.small))
                         AppButton(
                             onClick = ::onToggleTranslate,
                             text = when {
@@ -239,16 +235,6 @@ fun ThinkingProcessCard(
                             icon = Icons.Default.Language,
                             tooltip = if (isShowingTranslation) originalTip else translateTip,
                             isLoading = isTranslating
-                        )
-                        Spacer(Modifier.width(spacing.extraSmall))
-                    }
-
-                    if (hasThoughtContent) {
-                        Icon(
-                            if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = if (isExpanded) "折叠" else "展开",
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

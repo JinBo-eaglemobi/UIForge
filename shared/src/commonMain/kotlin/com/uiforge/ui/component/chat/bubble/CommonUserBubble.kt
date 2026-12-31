@@ -86,11 +86,11 @@ fun CommonUserBubble(
         ) {
             Box {
                 Surface(
-                    color = Color(0xFF26213B), // 沉稳深色石板暗紫，告别浅粉紫色块的突兀与刺眼
-                    contentColor = Color(0xFFF1F5F9), // 纯净柔和高亮白
-                    shape = RoundedCornerShape(16.dp, 4.dp, 16.dp, 16.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.35f)),
-                    shadowElevation = 2.dp,
+                    color = Color(0xFF26213B).copy(alpha = 0.55f),
+                    contentColor = Color(0xFFF1F5F9),
+                    shape = RoundedCornerShape(12.dp, 4.dp, 12.dp, 12.dp),
+                    border = null,
+                    shadowElevation = 0.dp,
                     modifier = Modifier.pointerInput(message.id, showContextMenu) {
                         awaitPointerEventScope {
                             while (true) {

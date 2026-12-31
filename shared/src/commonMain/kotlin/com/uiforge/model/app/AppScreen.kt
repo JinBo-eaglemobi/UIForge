@@ -3,7 +3,9 @@ package com.uiforge.model.app
  * 应用中支持显示的屏幕枚举
  */
 enum class AppScreen {
-    /** 首页：展示已有的工程列表 */
+    /** 项目管理主视图（替代原大厅视图，PC 端独立窗口呈现，移动端/Web 端单窗默认首页） */
+    PROJECT_MANAGER,
+    /** 旧版首页兼容枚举（保留以兼容历史调用，运行期统一迁移至 PROJECT_MANAGER） */
     HOME,
     /** 游戏项目管理：创建向导（表单 / 凭据 / 环境检测） */
     GAME_PROJECT_MANAGER,

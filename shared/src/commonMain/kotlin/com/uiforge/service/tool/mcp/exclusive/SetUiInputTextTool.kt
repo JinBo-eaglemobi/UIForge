@@ -31,6 +31,10 @@ class SetUiInputTextTool : ToolDefinition {
                 put("type", "string")
                 put("description", "Required: Full text string to set.")
             })
+            put("windowId", buildJsonObject {
+                put("type", "string")
+                put("description", "Optional: Target window ID for multi-window roadmap routing (defaults to the focused window).")
+            })
         })
         put("required", kotlinx.serialization.json.buildJsonArray {
             add(kotlinx.serialization.json.JsonPrimitive("nodeId"))
@@ -44,6 +48,15 @@ class SetUiInputTextTool : ToolDefinition {
     ): ToolResult {
         val nodeId = arguments["nodeId"]?.jsonPrimitive?.content ?: return ToolResult.error("缺少必需参数 nodeId")
         val text = arguments["text"]?.jsonPrimitive?.content ?: return ToolResult.error("缺少必需参数 text")
+        val windowId = arguments["windowId"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+
+        // 若显式指定 windowId，优先定向路由到对应窗口注册动作处理器
+        if (windowId != null) {
+            val routed = UiRoadmapRegistry.setInputText(nodeId, text, windowId)
+            if (routed) {
+                return ToolResult.text("成功向窗口 [$windowId] 输入框 [$nodeId] 填入文本 (长度: ${text.length})")
+            }
+        }
 
         // 通道 1：原生 Compose SemanticsActions.SetText 直接注入
         val gatewaySuccess = ComposeAccessibilityGateway.setText(nodeId, text)
@@ -52,7 +65,7 @@ class SetUiInputTextTool : ToolDefinition {
         }
 
         // 通道 2：UiRoadmapRegistry 手写注册通道兜底
-        val success = UiRoadmapRegistry.setInputText(nodeId, text)
+        val success = UiRoadmapRegistry.setInputText(nodeId, text, windowId)
         return if (success) {
             ToolResult.text("成功向输入框 [$nodeId] 填入文本 (长度: ${text.length})")
         } else {

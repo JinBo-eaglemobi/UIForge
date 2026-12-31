@@ -265,7 +265,12 @@ fun AppSettingsDialog(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .verticalScroll(leftScrollState)
-                                        .padding(horizontal = spacing.extraSmall, vertical = spacing.small),
+                                        .padding(
+                                            start = spacing.extraSmall,
+                                            end = spacing.extraSmall,
+                                            top = spacing.large,
+                                            bottom = spacing.small
+                                        ),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     visibleCategories.forEach { category ->

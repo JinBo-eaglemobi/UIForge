@@ -181,6 +181,10 @@ data class AppSpacing(
     val sandboxHairlineBorderWidth: Dp = 1.dp,
     val sandboxBadgeCornerRadius: Dp = 3.dp,
 
+    /** 桌面工业流线全局线条宽度 Tokens（分割线、窗体外框、聚焦描边） */
+    val hairlineBorderWidth: Dp = 1.dp,
+    val focusBorderWidth: Dp = 2.dp,
+
     /** IDEA 风格左右工具条与工具面板专属语义化尺寸 Tokens */
     val toolStripeWidth: Dp = if (isCompact) 38.dp else 44.dp,
     val toolStripeButtonSize: Dp = if (isCompact) 30.dp else 34.dp,

@@ -1,6 +1,9 @@
 package com.uiforge.ui.component.chat
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,6 +37,11 @@ private const val HISTORY_INITIAL_CHUNK_SIZE = 16
 private const val HISTORY_LOAD_MORE_CHUNK_SIZE = 16
 private const val HISTORY_LOAD_MORE_MIN_DELAY_MS = 350L
 
+@OptIn(ExperimentalFoundationApi::class)
+private val NoOpBringIntoViewSpec = object : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
+}
+
 /**
  * 全场景通用 AI 对话消息气泡流组件 (一文件一 Composable)
  *
@@ -47,6 +55,7 @@ private const val HISTORY_LOAD_MORE_MIN_DELAY_MS = 350L
  * 7. 【智能时间分组标签】：相隔超 5 分钟自动插入轻量居中时间标签；
  * 8. 【按正文隔离划选与多答版本】：划选容器下沉至各气泡正文（避免整表共享 SelectionRegistrar 与滚动条/卡片顶栏干扰），完整支持 < 1/2 > 翻页与右键菜单。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CommonChatMessageList(
     messages: List<VisualChatMessage>,
@@ -70,6 +79,7 @@ fun CommonChatMessageList(
     onRecompressRequested: (() -> Unit)? = null,
     targetScrollMessageId: String? = null,
     onTargetScrollConsumed: () -> Unit = {},
+    autoBringIntoViewOnClick: Boolean = false,
     imageActions: (@Composable (imageUri: String) -> Unit)? = null,
     messageActions: @Composable RowScope.(message: VisualChatMessage) -> Unit = {},
     modifier: Modifier = Modifier
@@ -77,6 +87,7 @@ fun CommonChatMessageList(
     val spacing = LocalAppSpacing.current
     val lazyListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val defaultBringIntoViewSpec = LocalBringIntoViewSpec.current
 
     // 标记当前 session 是否已有主动的用户滚动介入与是否已完成初次历史位置恢复
     var isUserInteracted by remember(sessionId) { mutableStateOf(false) }
@@ -163,16 +174,31 @@ fun CommonChatMessageList(
         if (effectiveStart > 0) allUnits.subList(effectiveStart, totalUnits) else allUnits
     }
 
+    fun computeUnitKey(unit: Triple<Int, Int, Int>): String? {
+        val (msgIdx, unitType, stepIdx) = unit
+        val msg = effectiveMessages.getOrNull(msgIdx) ?: return null
+        return when (unitType) {
+            0 -> "time_divider_${msg.id}_${msg.timestamp}"
+            4 -> msg.id
+            1 -> msg.id
+            2 -> {
+                val step = msg.timelineSteps.getOrNull(stepIdx) ?: return null
+                "${msg.id}_step_${stepIdx}_${step.id}"
+            }
+            3 -> "${msg.id}_body"
+            else -> null
+        }
+    }
+
     fun loadMoreHistoryChunk() {
         if (!hasMoreHistory || isLoadingMoreHistory) return
         isLoadingMoreHistory = true
+        shouldStickToBottom = false
+        isUserInteracted = true
         val prevStart = effectiveStart
-        val prevFirstIndex = lazyListState.firstVisibleItemIndex
-        val prevOffset = lazyListState.firstVisibleItemScrollOffset
         val nextVisibleCount = (visibleUnitCount + HISTORY_LOAD_MORE_CHUNK_SIZE).coerceAtMost(totalUnits)
         val newStart = (totalUnits - nextVisibleCount).coerceAtLeast(0)
         val prepended = prevStart - newStart
-        val indicatorDelta = if (newStart > 0) 0 else -1
         if (prepended <= 0) {
             isLoadingMoreHistory = false
             return
@@ -181,10 +207,33 @@ fun CommonChatMessageList(
             try {
                 // 保证至少展示短暂加载动画，避免瞬间切换让用户误以为未触发加载
                 delay(HISTORY_LOAD_MORE_MIN_DELAY_MS)
+                // 在真正修改 visibleUnitCount 前的最后一刻抓取首个可见真实消息单元作为物理锚点
+                val anchorItem = lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
+                    item.key != "history_load_more_indicator" && item.key != "compressed_history_card"
+                }
+                val anchorKey = anchorItem?.key as? String
+                val anchorOffset = if (anchorItem != null) (-anchorItem.offset).coerceAtLeast(0) else 0
+
+                val newVisibleUnits = if (newStart > 0) allUnits.subList(newStart, totalUnits) else allUnits
+                val willHaveHeader = newStart > 0 || (!hasInlineCompressionMarkers && (compressedCount > 0 || !designMemoryContext.isNullOrBlank()))
+                val newHeaderCount = if (willHaveHeader) 1 else 0
+                val targetIdxByKey = if (anchorKey != null) {
+                    val foundUnitIdx = newVisibleUnits.indexOfFirst { computeUnitKey(it) == anchorKey }
+                    if (foundUnitIdx >= 0) foundUnitIdx + newHeaderCount else null
+                } else null
+
                 visibleUnitCount = nextVisibleCount
+                // 等待新列表测量完成，再按真实 key 锚点精确回位，彻底杜绝跳底或错位
                 withFrameNanos { }
-                val targetIdx = (prevFirstIndex + prepended + indicatorDelta).coerceAtLeast(0)
-                lazyListState.scrollToItem(targetIdx, prevOffset)
+                withFrameNanos { }
+                val currentTotal = lazyListState.layoutInfo.totalItemsCount
+                if (targetIdxByKey != null && currentTotal > 0) {
+                    shouldStickToBottom = false
+                    lazyListState.scrollToItem(
+                        index = targetIdxByKey.coerceIn(0, currentTotal - 1),
+                        scrollOffset = anchorOffset
+                    )
+                }
             } finally {
                 isLoadingMoreHistory = false
             }
@@ -233,9 +282,9 @@ fun CommonChatMessageList(
         }
     }
 
-    // 核心物理高度监听：每当列表项撑大，只要处于吸底锁定态，贴紧最新内容
-    LaunchedEffect(totalItemsCount, shouldStickToBottom) {
-        if (hasRestoredScrollPosition && shouldStickToBottom && totalItemsCount > 0) {
+    // 核心物理高度监听：每当列表项撑大，只要处于吸底锁定态且处于生成态，贴紧最新内容
+    LaunchedEffect(totalItemsCount, shouldStickToBottom, isGenerating) {
+        if (hasRestoredScrollPosition && shouldStickToBottom && isGenerating && totalItemsCount > 0) {
             lazyListState.scrollToItem(totalItemsCount - 1)
         }
     }
@@ -263,9 +312,12 @@ fun CommonChatMessageList(
         }
     }
 
-    // 2. 新消息数量发生变化时 (自身发送提问时吸底；若是大模型完成消息入库，根据吸底锁定状态平滑贴底收尾)
+    // 2. 新消息数量发生变化时 (仅在真正新增消息时吸底；避免进入会话或加载历史时误拽到底部)
+    var previousMessagesSize by remember(sessionId) { mutableStateOf(messages.size) }
     LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
+        val isNewMessageAppended = messages.size > previousMessagesSize
+        previousMessagesSize = messages.size
+        if (isNewMessageAppended && messages.isNotEmpty()) {
             val lastMsg = messages.lastOrNull()
             val count = lazyListState.layoutInfo.totalItemsCount
             if (lastMsg?.role == "user") {
@@ -364,14 +416,17 @@ fun CommonChatMessageList(
                     Box(
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        LazyColumn(
-                            state = lazyListState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(end = 12.dp),
-                            contentPadding = PaddingValues(vertical = spacing.medium),
-                            verticalArrangement = Arrangement.spacedBy(spacing.medium)
+                        CompositionLocalProvider(
+                            LocalBringIntoViewSpec provides if (autoBringIntoViewOnClick) defaultBringIntoViewSpec else NoOpBringIntoViewSpec
                         ) {
+                            LazyColumn(
+                                state = lazyListState,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = 12.dp),
+                                contentPadding = PaddingValues(vertical = spacing.medium),
+                                verticalArrangement = Arrangement.spacedBy(spacing.medium)
+                            ) {
                             // 1. 历史加载指示器 / 结晶与摘要卡片
                             if (hasMoreHistory) {
                                 item(key = "history_load_more_indicator") {
@@ -579,31 +634,32 @@ fun CommonChatMessageList(
                                 }
                             }
                         }
+                    }
 
-                        // 1. 桌面端官方原生垂直滚动条 (LazyListState 重载)
-                        VerticalScrollbarAdapter(
-                            scrollState = lazyListState,
-                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-                        )
+                    // 1. 桌面端官方原生垂直滚动条 (LazyListState 重载)
+                    VerticalScrollbarAdapter(
+                        scrollState = lazyListState,
+                        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                    )
 
-                        // 2. 悬浮「回到底部」直达胶囊按钮
-                        ChatScrollToBottomButton(
-                            visible = !isNearBottom,
-                            hasNewMessage = hasUnseenBottomContent || (isGenerating && !isNearBottom),
-                            onClick = {
-                                shouldStickToBottom = true
-                                hasUnseenBottomContent = false
-                                scope.launch {
-                                    val count = lazyListState.layoutInfo.totalItemsCount
-                                    if (count > 0) {
-                                        lazyListState.animateScrollToItem(count - 1)
-                                    }
+                    // 2. 悬浮「回到底部」直达胶囊按钮
+                    ChatScrollToBottomButton(
+                        visible = !isNearBottom,
+                        hasNewMessage = hasUnseenBottomContent || (isGenerating && !isNearBottom),
+                        onClick = {
+                            shouldStickToBottom = true
+                            hasUnseenBottomContent = false
+                            scope.launch {
+                                val count = lazyListState.layoutInfo.totalItemsCount
+                                if (count > 0) {
+                                    lazyListState.animateScrollToItem(count - 1)
                                 }
-                            },
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(bottom = 16.dp, end = 20.dp)
-                        )
+                            }
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(bottom = 16.dp, end = 20.dp)
+                    )
                     }
                 }
             }

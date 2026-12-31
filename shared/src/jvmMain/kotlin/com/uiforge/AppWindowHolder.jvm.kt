@@ -42,13 +42,14 @@ import javax.swing.SwingUtilities
  */
 actual object AppWindowHolder {
 
-    // 持窗口引用与主进程同生命周期，窗口为 null 时自动失效
+    // 持当前活跃/聚焦窗口引用，窗口为 null 时自动失效
     @Volatile
     private var windowRef: JFrame? = null
 
-    // 防止 Compose 重组多次调用 holdWindow 导致重复挂载监听器
-    @Volatile
-    private var recoveryInstalledWindow: JFrame? = null
+    // 多窗口登记表：避免重复挂载监听器，并在关闭当前窗口后自动回退到仍存活的其他窗口
+    private val trackedWindows: MutableSet<JFrame> = java.util.Collections.newSetFromMap(
+        java.util.WeakHashMap<JFrame, Boolean>()
+    )
 
     private enum class RecoveryMode {
         /** 常规窗口焦点/激活触发的轻量重排重绘，不销毁底层图形上下文 */
@@ -71,19 +72,42 @@ actual object AppWindowHolder {
 
     actual fun holdWindow(ref: Any?) {
         val frame = ref as? JFrame
+        if (frame == null) {
+            windowRef = null
+            return
+        }
         windowRef = frame
-        if (frame != null && recoveryInstalledWindow !== frame) {
-            recoveryInstalledWindow = frame
+        val isNewWindow = synchronized(trackedWindows) {
+            trackedWindows.add(frame)
+        }
+        if (isNewWindow) {
             installWakeAndFocusRecovery(frame)
             installDesktopSleepAndSessionRecovery()
             startWakeHeartbeatMonitor()
         }
     }
 
+    /**
+     * 注销已关闭的桌面窗口；若注销的恰好是当前持有窗口，则回退指向其他存活窗口。
+     */
+    fun unregisterWindow(ref: Any?) {
+        val frame = ref as? JFrame ?: return
+        val fallback = synchronized(trackedWindows) {
+            trackedWindows.remove(frame)
+            if (windowRef === frame) {
+                trackedWindows.lastOrNull { it.isDisplayable } ?: trackedWindows.lastOrNull()
+            } else {
+                windowRef
+            }
+        }
+        windowRef = fallback
+    }
+
     internal fun getHostWindowOrNull(): JFrame? = windowRef
 
     /**
      * 挂载窗口焦点/激活/最小化恢复及图形配置变更监听：
+     * - 多窗口模式下获焦/激活时同步切换当前活跃窗口引用；
      * - 常规焦点/激活走轻量重绘，避免切窗闪烁；
      * - 显示器/DPI/图形配置变更触发 SkiaLayer 表面深度重建；
      * - 若休眠唤醒期间窗口处于最小化状态，将在还原/激活时补偿执行深度重建。
@@ -91,6 +115,7 @@ actual object AppWindowHolder {
     private fun installWakeAndFocusRecovery(frame: JFrame) {
         frame.addWindowFocusListener(object : WindowFocusListener {
             override fun windowGainedFocus(e: WindowEvent?) {
+                windowRef = frame
                 requestRecovery("WindowGainedFocus", RecoveryMode.LIGHTWEIGHT)
             }
 
@@ -99,11 +124,17 @@ actual object AppWindowHolder {
 
         frame.addWindowListener(object : WindowAdapter() {
             override fun windowActivated(e: WindowEvent?) {
+                windowRef = frame
                 requestRecovery("WindowActivated", RecoveryMode.LIGHTWEIGHT)
             }
 
             override fun windowDeiconified(e: WindowEvent?) {
+                windowRef = frame
                 requestRecovery("WindowDeiconified", RecoveryMode.LIGHTWEIGHT)
+            }
+
+            override fun windowClosed(e: WindowEvent?) {
+                unregisterWindow(frame)
             }
         })
 

@@ -43,6 +43,10 @@ class ClickUiNodeTool : ToolDefinition {
                 put("type", "number")
                 put("description", "Optional: Window pixel Y coordinate (used together with x for direct coordinate click).")
             })
+            put("windowId", buildJsonObject {
+                put("type", "string")
+                put("description", "Optional: Target window ID for multi-window roadmap routing (defaults to the focused window).")
+            })
         })
         put("required", kotlinx.serialization.json.buildJsonArray {
             add(kotlinx.serialization.json.JsonPrimitive("nodeId"))
@@ -57,6 +61,15 @@ class ClickUiNodeTool : ToolDefinition {
             ?: return ToolResult.error("缺少必需参数 nodeId")
         val x = arguments["x"]?.jsonPrimitive?.doubleOrNull
         val y = arguments["y"]?.jsonPrimitive?.doubleOrNull
+        val windowId = arguments["windowId"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+
+        // 若显式指定 windowId，优先定向路由到对应窗口注册动作处理器
+        if (windowId != null) {
+            val routed = UiRoadmapRegistry.clickNode(nodeId, windowId)
+            if (routed) {
+                return ToolResult.text("成功向窗口 [$windowId] 点击 UI 节点: $nodeId")
+            }
+        }
 
         // 通道 1：Compose 原生语义动作直调 (零侵入、全自动、全平台)
         val clickSuccess = ComposeAccessibilityGateway.click(nodeId)
@@ -86,7 +99,7 @@ class ClickUiNodeTool : ToolDefinition {
         }
 
         // 通道 3：兜底手写注册节点 (btn_* 系列)
-        val success = UiRoadmapRegistry.clickNode(nodeId)
+        val success = UiRoadmapRegistry.clickNode(nodeId, windowId)
         return if (success) {
             ToolResult.text("成功点击 UI 节点: $nodeId")
         } else {

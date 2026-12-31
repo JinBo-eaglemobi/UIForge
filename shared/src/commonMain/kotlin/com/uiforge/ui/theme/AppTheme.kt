@@ -58,8 +58,8 @@ private val CompactTypography = Typography(
     bodyLarge = DefaultTypography.bodyLarge.copy(fontSize = 14.sp, lineHeight = 20.sp),
     bodyMedium = DefaultTypography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp),
     bodySmall = DefaultTypography.bodySmall.copy(fontSize = 11.sp, lineHeight = 16.sp),
-    labelLarge = DefaultTypography.labelLarge.copy(fontSize = 12.sp, lineHeight = 16.sp),
-    labelMedium = DefaultTypography.labelMedium.copy(fontSize = 11.sp, lineHeight = 14.sp),
+    labelLarge = DefaultTypography.labelLarge.copy(fontSize = 13.sp, lineHeight = 17.sp),
+    labelMedium = DefaultTypography.labelMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
     labelSmall = DefaultTypography.labelSmall.copy(fontSize = 10.sp, lineHeight = 14.sp)
 )
 

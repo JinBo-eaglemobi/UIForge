@@ -3,6 +3,7 @@ package com.uiforge.ui.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +28,9 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -55,6 +59,8 @@ import uiforge.composeapp.generated.resources.topbar_mcp_cd
 import uiforge.composeapp.generated.resources.topbar_mcp_config_tip
 import uiforge.composeapp.generated.resources.topbar_mcp_running_tip
 import uiforge.composeapp.generated.resources.topbar_settings_tip
+import uiforge.composeapp.generated.resources.topbar_workspace_menu_cd
+import uiforge.composeapp.generated.resources.topbar_workspace_menu_tip
 
 /**
  * 全局统一顶部导航栏组件。
@@ -81,6 +87,9 @@ fun AppTopBar(
     backTooltip: String = stringResource(Res.string.back_to_home),
     showBreadcrumbSlash: Boolean = false,
     leftTrailingContent: (@Composable RowScope.() -> Unit)? = null,
+    leftMenuContent: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
+    menuTooltip: String = stringResource(Res.string.topbar_workspace_menu_tip),
+    onMenuExpandedChanged: ((Boolean) -> Unit)? = null,
     leadingRightItems: List<TopBarItem> = emptyList(),
     onMcpClicked: () -> Unit = {},
     onHelpClicked: () -> Unit = {},
@@ -93,6 +102,7 @@ fun AppTopBar(
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val registry = LocalAppExtensionRegistry.current
     val isMcpRunning by McpController.isRunning.collectAsState()
+    var isLeftMenuExpanded by remember { mutableStateOf(false) }
 
     val systemRightItems = listOf(
         // MCP 服务中心入口（图标本体保持前景色，运行态仅通过右上角绿点指示）
@@ -182,12 +192,39 @@ fun AppTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // 左侧：返回按钮 + 品牌标题 + 模式徽章 + 可选扩展面包屑
+                // 左侧：项目菜单按钮（或返回按钮）+ 品牌标题 + 模式徽章 + 可选扩展面包屑
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.small)
                 ) {
-                    if (showBackButton) {
+                    if (leftMenuContent != null) {
+                        AppDropdownMenu(
+                            expanded = isLeftMenuExpanded,
+                            onDismissRequest = {
+                                isLeftMenuExpanded = false
+                                onMenuExpandedChanged?.invoke(false)
+                            },
+                            matchAnchorWidth = false,
+                            minWidth = 240.dp,
+                            tier = AppMenuTier.COMPACT,
+                            trigger = { _, _ ->
+                                AppIconButton(
+                                    imageVector = Icons.Default.Menu,
+                                    contentDescription = stringResource(Res.string.topbar_workspace_menu_cd),
+                                    onClick = {
+                                        val nextExpanded = !isLeftMenuExpanded
+                                        isLeftMenuExpanded = nextExpanded
+                                        onMenuExpandedChanged?.invoke(nextExpanded)
+                                    },
+                                    tier = AppIconButtonTier.LARGE,
+                                    tooltip = menuTooltip
+                                )
+                            },
+                            menuContent = { dismiss ->
+                                leftMenuContent(dismiss)
+                            }
+                        )
+                    } else if (showBackButton) {
                         AppIconButton(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(Res.string.topbar_back_cd),

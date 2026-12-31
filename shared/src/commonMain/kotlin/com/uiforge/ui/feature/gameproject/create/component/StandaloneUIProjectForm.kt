@@ -82,7 +82,8 @@ private data class SaveDirOption(
 @Composable
 fun StandaloneUIProjectForm(
     appViewModel: AppViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenProject: ((String, ProjectState) -> Unit)? = null
 ) {
     val spacing = LocalAppSpacing.current
     val copyAction = rememberClipboardAction()
@@ -517,9 +518,13 @@ fun StandaloneUIProjectForm(
                                     customParentDir = cleanParentDir
                                 )
 
-                                // 将新建工程绑定至内存并直接路由导航进入 UI Studio
-                                appViewModel.loadProject(effectiveName, newProject)
-                                appViewModel.navigateTo(AppScreen.UI_STUDIO)
+                                // 将新建工程绑定至内存并直接路由导航进入 UI Studio（弹窗模式下优先回调外部打开独立工作窗）
+                                if (onOpenProject != null) {
+                                    onOpenProject(effectiveName, newProject)
+                                } else {
+                                    appViewModel.loadProject(effectiveName, newProject)
+                                    appViewModel.navigateTo(AppScreen.UI_STUDIO)
+                                }
                                 Toast.show("成功创建、持久化并进入 UI Studio", type = ToastType.SUCCESS)
                                 BackgroundTaskManager.completeTask("create_ui_project", "工程「$effectiveName」创建成功")
                             }
@@ -583,8 +588,12 @@ fun StandaloneUIProjectForm(
                         }
                         val projToLoad = existingLoadedProject ?: templateRepo.getTemplateByName(duplicateProjectName)
                         if (projToLoad != null) {
-                            appViewModel.loadProject(duplicateProjectName, projToLoad)
-                            appViewModel.navigateTo(AppScreen.UI_STUDIO)
+                            if (onOpenProject != null) {
+                                onOpenProject(duplicateProjectName, projToLoad)
+                            } else {
+                                appViewModel.loadProject(duplicateProjectName, projToLoad)
+                                appViewModel.navigateTo(AppScreen.UI_STUDIO)
+                            }
                             Toast.show("已打开已有项目：$duplicateProjectName", type = ToastType.SUCCESS)
                         } else {
                             // 极罕见情况：目录存在但 template.json 为空，重新构建基础 UI Studio 工程进入
@@ -598,8 +607,12 @@ fun StandaloneUIProjectForm(
                                 includeBuiltInPackages = false,
                                 customParentDir = cleanParentDir
                             )
-                            appViewModel.loadProject(duplicateProjectName, fallbackProj)
-                            appViewModel.navigateTo(AppScreen.UI_STUDIO)
+                            if (onOpenProject != null) {
+                                onOpenProject(duplicateProjectName, fallbackProj)
+                            } else {
+                                appViewModel.loadProject(duplicateProjectName, fallbackProj)
+                                appViewModel.navigateTo(AppScreen.UI_STUDIO)
+                            }
                             Toast.show("已修复并打开已有项目：$duplicateProjectName", type = ToastType.SUCCESS)
                         }
                     }

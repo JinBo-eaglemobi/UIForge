@@ -11,14 +11,16 @@
 - **包名**：`com.uiforge.ui.component.markdown`
 - **源码路径**：`ui/component/markdown/AppMarkdown.kt`、`AppMarkdownCodeBlock.kt`
 - **核心能力**：
-  - `AppMarkdown`：完整渲染标题（H1~H6）、列表、表格、引用、行内代码与围栏代码块，用于 AI 回复气泡与沙盒 `.md` 预览。
+  - `AppMarkdown`：完整渲染标题（H1~H6）、列表、表格、引用、行内代码与围栏代码块，用于 AI 回复气泡与沙盒 `.md` 预览；默认内置「查看 Markdown 源码 / 返回渲染视图」切换入口（`showSourceToggle: Boolean = true`），切换后复用 `AppMarkdownCodeBlock` 展示原始未转义 Markdown 文本并自带一键复制能力。
   - `AppMarkdownCodeBlock`：支持语言标签展示、一键复制、语法高亮；设置 `fillAvailableHeight = true` 时可 100% 垂直铺满可用高度（用于沙盒 JSON/代码结构双栏视图）。
 
 ```kotlin
 @Composable
 fun AppMarkdown(
     content: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    imageTransformer: ImageTransformer = NoOpImageTransformerImpl(),
+    showSourceToggle: Boolean = true
 )
 
 @Composable
@@ -175,6 +177,48 @@ fun CommonChatStudioContent(
       hoverPreviewConfig: MentionHoverPreviewConfig? = null
   )
   ```
+
+---
+
+## 5. 工具执行状态卡片与详情弹窗 (`ToolExecutionStatusCard` / `ToolExecutionDetailDialog` / `ToolDetailAccordionSection`)
+
+- **包名**：`com.uiforge.ui.component.chat.bubble`
+- **源码路径**：`ui/component/chat/bubble/ToolExecutionStatusCard.kt`、`ToolExecutionDetailDialog.kt`、`ToolDetailAccordionSection.kt`
+- **核心能力**：
+  - `ToolExecutionStatusCard`：AI 会话中以极简无框左对齐样式展示工具调用图标、工具名称、紧跟其后的成功/失败状态图标与耗时，无外层边框背景与右侧箭头；点击后弹出 `ToolExecutionDetailDialog`（不再内联展开）；保留主产出图片缩略图预览与生图工具操作栏。
+  - `ToolExecutionDetailDialog`：基于 `AppDraggableDialog` + `AppDialogHeader` 的可拖拽详情弹窗，标题栏右侧集中展示可划选复制的等宽「调用 ID」胶囊（附完整 ID Tooltip）、耗时与执行状态，宽度随视口自适应（`0.62f`，最小 `480.dp`），高度随内容自适应并以视口 `72%`（原固定高度，最小 `320.dp`）作为最大高度上限（外层按最大高度居中占位并顶部对齐，切换展开项时顶边 Y 坐标固定不变），超出后内部滚动并内置 `VerticalScrollbarAdapter`；主体不再重复展示概览表格，仅按调用入参、结果摘要、执行输出、产出与回传图片动态分类，使用 `AppMarkdown`（内置源码切换）渲染 Markdown 与 JSON pretty-print 代码块，支持多分类同时展开查看。
+  - `ToolDetailAccordionSection`：可复用的手风琴分类折叠卡片，收起/展开附带 `AnimatedVisibility` 与 Tooltip 提示。
+
+```kotlin
+@Composable
+fun ToolExecutionStatusCard(
+    record: ChatToolCallRecord,
+    modifier: Modifier = Modifier,
+    onImageClick: ((String) -> Unit)? = null,
+    imageActions: (@Composable (imageUri: String) -> Unit)? = null
+)
+
+@Composable
+fun ToolExecutionDetailDialog(
+    record: ChatToolCallRecord,
+    onDismiss: () -> Unit,
+    onImageClick: ((String) -> Unit)? = null,
+    imageActions: (@Composable (imageUri: String) -> Unit)? = null,
+    isAssetGenerationTool: Boolean = false
+)
+
+@Composable
+fun ToolDetailAccordionSection(
+    title: String,
+    icon: ImageVector,
+    isExpanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    accentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    content: @Composable ColumnScope.() -> Unit
+)
+```
 
 ---
 

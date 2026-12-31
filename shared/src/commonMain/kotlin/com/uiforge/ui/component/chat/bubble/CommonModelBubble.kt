@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
@@ -110,10 +111,10 @@ fun CommonModelBubble(
         ) {
             Box {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     shape = RoundedCornerShape(4.dp, 16.dp, 16.dp, 16.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                    border = null,
                     modifier = Modifier.pointerInput(message.id) {
                         awaitPointerEventScope {
                             while (true) {
@@ -131,7 +132,7 @@ fun CommonModelBubble(
                         }
                     }
                 ) {
-                    Column(modifier = Modifier.padding(spacing.medium)) {
+                    Column(modifier = Modifier.padding(top = spacing.extraSmall, bottom = spacing.small)) {
                         if (message.timelineSteps.isNotEmpty()) {
                             // 按实际产出顺序穿插渲染：思考链 / 工具调用 / 中间正文
                             Column(

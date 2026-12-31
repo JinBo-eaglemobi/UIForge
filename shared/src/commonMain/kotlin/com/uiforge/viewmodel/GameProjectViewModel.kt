@@ -24,7 +24,6 @@ import com.uiforge.model.gameproject.DebugPropertyRow
 import com.uiforge.model.gameproject.DebugTreeNode
 import com.uiforge.model.gameproject.CloneStep
 import com.uiforge.model.gameproject.GameProjectInfo
-import com.uiforge.model.gameproject.GameProjectSession
 import com.uiforge.model.gameproject.GitCredentialInfo
 import com.uiforge.model.gameproject.GitCredentialMode
 import com.uiforge.model.gameproject.GitCredentialSource
@@ -236,10 +235,14 @@ class GameProjectViewModel(
         vmScope.launch { projects = manager.listProjects() }
     }
 
-    /** 打开已纳管项目：写入会话、刷新最近打开时间并加载工作台数据 */
+    /** 当前窗口正在操作的游戏项目信息（窗口级隔离，支持单进程多窗口并发打开不同游戏工程） */
+    var activeProject by mutableStateOf<GameProjectInfo?>(null)
+        private set
+
+    /** 打开已纳管项目：写入当前窗口会话、刷新最近打开时间并加载工作台数据 */
     fun openProject(info: GameProjectInfo) {
         AppLogger.d("GameProjectViewModel", "[打开项目] 打开游戏项目: id=${info.id}, name=${info.name}, localPath=${info.localPath}")
-        GameProjectSession.currentProject = info
+        activeProject = info
         loadWorkspace(info)
         vmScope.launch {
             manager.updateLastOpened(info.id)
@@ -661,7 +664,7 @@ class GameProjectViewModel(
 
     /** 重新扫描当前项目的资源树 */
     fun refreshTree() {
-        val info = GameProjectSession.currentProject ?: return
+        val info = activeProject ?: return
         vmScope.launch {
             resourceTree = treeService.buildTree(info.localPath)
         }
@@ -797,7 +800,7 @@ class GameProjectViewModel(
         val info = pendingProjectInfo ?: return null
         if (cloneProgress.step != CloneStep.COMPLETE) return null
         AppLogger.d("GameProjectViewModel", "[完成创建] 结束创建向导: id=${info.id}, name=${info.name}, step=${cloneProgress.step}")
-        GameProjectSession.currentProject = info
+        activeProject = info
         cloneDialogVisible = false
         return info
     }

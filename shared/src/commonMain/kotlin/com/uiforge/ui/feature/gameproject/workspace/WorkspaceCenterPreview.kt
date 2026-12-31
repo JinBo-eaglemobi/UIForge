@@ -50,7 +50,6 @@ import uiforge.composeapp.generated.resources.gp_ws_exit_fullscreen
 import uiforge.composeapp.generated.resources.gp_ws_fullscreen
 import uiforge.composeapp.generated.resources.gp_ws_language
 import uiforge.composeapp.generated.resources.gp_ws_selected_game
-import com.uiforge.model.gameproject.GameProjectSession
 import com.uiforge.ui.component.HorizontalSplitter
 import com.uiforge.ui.feature.gameproject.preview.GameHtmlPreview
 import com.uiforge.ui.theme.AppShapes
@@ -82,7 +81,7 @@ fun CenterPreviewPanel(
     onUrlComputed: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val project = GameProjectSession.currentProject
+    val project = viewModel.activeProject
     val copyToClipboard = rememberClipboardAction()
 
     Surface(

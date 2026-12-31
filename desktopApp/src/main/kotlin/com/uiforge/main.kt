@@ -1,31 +1,26 @@
 package com.uiforge
 
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.*
-import uiforge.composeapp.generated.resources.Res
-import uiforge.composeapp.generated.resources.app_icon
-import org.jetbrains.compose.resources.painterResource
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.filter
+import androidx.compose.ui.window.application
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import com.uiforge.data.repository.TemplateRepository
+import com.uiforge.extension.ProjectWindowActions
 import com.uiforge.manager.ConfigManager
+import com.uiforge.manager.GameProjectManager
+import com.uiforge.model.app.AppWindowSessionMode
+import com.uiforge.model.app.ProjectLaunchRequest
 import com.uiforge.service.PerformanceWindowController
 import com.uiforge.ui.DesktopExitConfirmDialog
 import com.uiforge.ui.DesktopPerformanceWindow
-import com.uiforge.ui.DesktopWindowBoundsSupport
-import com.uiforge.extension.DesktopExtensions
-import com.uiforge.extension.DesktopWindowChromeState
-import com.uiforge.extension.LocalAppExtensionRegistry
+import com.uiforge.window.DesktopProjectWindowManager
+import com.uiforge.window.DesktopWindowHost
 import com.uiforge.rendering.SkikoVmOptionsCodec
 import com.uiforge.rendering.SkikoVmOptionsStore
 import com.uiforge.utils.AppLogger
@@ -46,7 +41,6 @@ import kotlin.math.abs
  *
  * @param args 命令行启动入参
  */
-@OptIn(FlowPreview::class)
 fun main(args: Array<String>) {
     // 0. 注册全局未捕获崩溃异常拦截器，确保任何 EDT/后台协程致命异常均被持久化写入本地日志
     Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
@@ -167,216 +161,183 @@ fun main(args: Array<String>) {
         com.uiforge.service.mcp.McpServerManager.start(host = host, port = port)
     }
 
-    // 同步加载上次保存的窗口状态（归一化百分比，非法时直接回退默认比例并居中）
-    val windowSpec = runBlocking {
-        DesktopWindowBoundsSupport.restoreWindowSpec(
-            configManager = configManager,
-            keyPrefix = "WINDOW",
-            defaultWidthRatio = 0.90f,
-            defaultHeightRatio = 0.85f
-        )
+    // 读取并校验上次关闭/打开的项目（若仍存在于磁盘，启动后直接进入对应工作窗口，否则回退项目管理窗口）
+    val initialLastProject: ProjectLaunchRequest? = runBlocking {
+        resolveLastOpenedProject(configManager)
     }
-    val isMaximized = runBlocking { configManager.loadKey("WINDOW_MAXIMIZED") } == "true"
 
     // 注册桌面宿主多窗口能力：由桌面独立置顶窗体接管 FPS HUD 与性能监控面板
     PerformanceWindowController.setDesktopFpsWindowHosted(true)
     PerformanceWindowController.setDesktopPerfWindowHosted(true)
 
     application {
-        val windowState = rememberWindowState(
-            placement = if (isMaximized) WindowPlacement.Maximized else WindowPlacement.Floating,
-            size = windowSpec.size,
-            position = windowSpec.position
-        )
-
-        var showExitConfirmDialog by remember { mutableStateOf(false) }
-        var mainComposeWindow by remember { mutableStateOf<androidx.compose.ui.awt.ComposeWindow?>(null) }
-        var isCustomMaximized by remember { mutableStateOf(isMaximized) }
-        var savedFloatingBounds by remember { mutableStateOf<java.awt.Rectangle?>(null) }
-
-        // 监听窗口尺寸与位置变化，仅在浮动且未自定义最大化时防抖 350ms 保存百分比
-        LaunchedEffect(windowState, isCustomMaximized) {
-            snapshotFlow { windowState.size to windowState.position }
-                .filter { windowState.placement == WindowPlacement.Floating && !isCustomMaximized }
-                .debounce(350)
-                .collect { (size, position) ->
-                    val usableBounds = DesktopWindowBoundsSupport.getUsableBounds()
-                    val posX = when (position) {
-                        is WindowPosition.Absolute -> position.x.value
-                        else -> (usableBounds.x + (usableBounds.width - size.width.value) / 2)
+        val persistScope = rememberCoroutineScope()
+        val windowManager = remember {
+            DesktopProjectWindowManager(
+                onLastProjectChanged = { request ->
+                    persistScope.launch(Dispatchers.IO) {
+                        persistLastOpenedProject(configManager, request)
                     }
-                    val posY = when (position) {
-                        is WindowPosition.Absolute -> position.y.value
-                        else -> (usableBounds.y + (usableBounds.height - size.height.value) / 2)
-                    }
-                    DesktopWindowBoundsSupport.saveWindowBoundsRatios(
-                        configManager = configManager,
-                        keyPrefix = "WINDOW",
-                        widthDp = size.width.value,
-                        heightDp = size.height.value,
-                        posX = posX,
-                        posY = posY,
-                        usableBounds = usableBounds
-                    )
                 }
+            ).apply {
+                if (initialLastProject != null) {
+                    AppLogger.d("Startup", "恢复上次项目工作窗口: key=${initialLastProject.projectKey}")
+                    openProject(initialLastProject)
+                }
+            }
+        }
+        var showExitConfirmDialog by remember { mutableStateOf(false) }
+
+        val exitCleanly: () -> Unit = {
+            showExitConfirmDialog = false
+            // 关闭前先安全停止 MCP 服务与内置 Web 预览服务
+            com.uiforge.service.mcp.McpServerManager.stop()
+            com.uiforge.service.game.LocalPreviewServer.stop()
+            exitApplication()
         }
 
-        Window(
-            onCloseRequest = {
-                // 拦截系统级关闭事件 (Alt+F4 / 任务栏关闭)，唤起应用内二次确认弹窗
-                showExitConfirmDialog = true
-            },
-            title = "UI Forge v${ProjectConfig.VERSION}",
-            icon = painterResource(Res.drawable.app_icon),
-            state = windowState,
-            undecorated = true
-        ) {
-            // 持有主窗口引用：供 MCP 应用窗口离屏截图与坐标真实事件注入使用 (最小化/后台均可用)
-            mainComposeWindow = window
-            AppWindowHolder.holdWindow(window)
-
-            // 安全加载任务栏图标 (避免 Compose painterResource 空列表致命崩溃)
-            try {
-                fun getStream(path: String) =
-                    Thread.currentThread().contextClassLoader?.getResourceAsStream(path)
-                        ?: this::class.java.classLoader.getResourceAsStream(path)
-
-                val iconStream = getStream("composeResources/uiforge.composeapp.generated.resources/drawable/app_icon.png")
-                    ?: getStream("drawable/app_icon.png")
-                if (iconStream != null) {
-                    window.iconImage = javax.imageio.ImageIO.read(iconStream)
-                }
-            } catch (_: Throwable) {
-                // 忽略图标读取异常
-            }
-
-            // 首次启动时，若上次保存为最大化，根据配置决定是否贴合任务栏
-            LaunchedEffect(Unit) {
-                if (isMaximized) {
-                    val isCover = runBlocking { configManager.loadKey("COVER_TASKBAR_ON_FULLSCREEN") } == "true"
-                    if (!isCover) {
-                        windowState.placement = WindowPlacement.Floating
-                        val gc = window.graphicsConfiguration
-                        val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc)
-                        val screenBounds = gc.bounds
-                        window.setBounds(
-                            screenBounds.x + insets.left,
-                            screenBounds.y + insets.top,
-                            screenBounds.width - insets.left - insets.right,
-                            screenBounds.height - insets.top - insets.bottom
-                        )
-                        isCustomMaximized = true
-                    }
-                }
-            }
-
-            val toggleMaximizeAction: () -> Unit = {
-                val isCover = runBlocking { configManager.loadKey("COVER_TASKBAR_ON_FULLSCREEN") } == "true"
-                if (isCover) {
-                    // 覆盖任务栏模式：走系统全屏最大化
-                    if (windowState.placement == WindowPlacement.Maximized || isCustomMaximized) {
-                        windowState.placement = WindowPlacement.Floating
-                        isCustomMaximized = false
-                        val gc = window.graphicsConfiguration
-                        val screenBounds = gc.bounds
-                        val targetBounds = savedFloatingBounds ?: java.awt.Rectangle(
-                            screenBounds.x + (screenBounds.width - windowSpec.pixelWidth) / 2,
-                            screenBounds.y + (screenBounds.height - windowSpec.pixelHeight) / 2,
-                            windowSpec.pixelWidth,
-                            windowSpec.pixelHeight
-                        )
-                        window.bounds = targetBounds
-                    } else {
-                        savedFloatingBounds = window.bounds
-                        windowState.placement = WindowPlacement.Maximized
-                        isCustomMaximized = true
-                    }
-                } else {
-                    // 保留任务栏模式（默认）：AWT ScreenInsets 精确避让
-                    if (isCustomMaximized || windowState.placement == WindowPlacement.Maximized) {
-                        windowState.placement = WindowPlacement.Floating
-                        isCustomMaximized = false
-                        val gc = window.graphicsConfiguration
-                        val usableBounds = DesktopWindowBoundsSupport.getUsableBounds(gc)
-                        val fbW = windowSpec.pixelWidth
-                        val fbH = windowSpec.pixelHeight
-                        val targetBounds = savedFloatingBounds ?: java.awt.Rectangle(
-                            usableBounds.x + (usableBounds.width - fbW) / 2,
-                            usableBounds.y + (usableBounds.height - fbH) / 2,
-                            fbW,
-                            fbH
-                        )
-                        window.bounds = targetBounds
-                    } else {
-                        savedFloatingBounds = window.bounds
-                        windowState.placement = WindowPlacement.Floating
-                        val gc = window.graphicsConfiguration
-                        val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc)
-                        val screenBounds = gc.bounds
-                        val usableX = screenBounds.x + insets.left
-                        val usableY = screenBounds.y + insets.top
-                        val usableW = screenBounds.width - insets.left - insets.right
-                        val usableH = screenBounds.height - insets.top - insets.bottom
-                        window.setBounds(usableX, usableY, usableW, usableH)
-                        isCustomMaximized = true
-                    }
-                }
-            }
-
-            val isCurrentlyMaximized = isCustomMaximized || windowState.placement == WindowPlacement.Maximized
-
-            val chromeState = remember(window) {
-                DesktopWindowChromeState(
-                    window = window,
-                    initialMaximized = isCurrentlyMaximized,
-                    onMinimize = { windowState.isMinimized = true },
-                    onToggleMaximize = toggleMaximizeAction,
-                    onRequestClose = {
-                        showExitConfirmDialog = true
+        // 1. 独立「项目管理窗口」（IDEA Welcome 风格，无历史项目或项目已删除时默认显示；进入项目后自动隐藏）
+        if (windowManager.isProjectManagerVisible) {
+            val pmActions = remember(windowManager) {
+                ProjectWindowActions(
+                    isMultiWindowMode = true,
+                    windowId = "project_manager",
+                    openProject = { request -> windowManager.openProject(request) },
+                    openProjectManager = { windowManager.openProjectManager() },
+                    closeCurrentWorkspace = {
+                        if (windowManager.hasOpenWorkspaces()) {
+                            windowManager.hideProjectManager()
+                        } else {
+                            showExitConfirmDialog = true
+                        }
                     }
                 )
             }
+            DesktopWindowHost(
+                title = "UI Forge v${ProjectConfig.VERSION} - 项目管理",
+                keyPrefix = "PROJECT_MANAGER_WINDOW",
+                defaultWidthRatio = 0.68f,
+                defaultHeightRatio = 0.78f,
+                configManager = configManager,
+                focusSignal = windowManager.projectManagerFocusSignal,
+                persistMaximizedState = false,
+                onRequestClose = {
+                    if (windowManager.hasOpenWorkspaces()) {
+                        windowManager.hideProjectManager()
+                    } else {
+                        showExitConfirmDialog = true
+                    }
+                },
+                projectWindowActions = pmActions
+            ) { _, _ ->
+                App(sessionMode = AppWindowSessionMode.ProjectManager)
 
-            LaunchedEffect(isCurrentlyMaximized) {
-                chromeState.isMaximized = isCurrentlyMaximized
-            }
-
-            val extensionRegistry = remember(chromeState) {
-                DesktopExtensions.createRegistry(chromeState)
-            }
-
-            CompositionLocalProvider(
-                LocalAppExtensionRegistry provides extensionRegistry
-            ) {
-                App()
-
-                // 全局退出二次确认弹窗
                 if (showExitConfirmDialog) {
                     com.uiforge.ui.theme.AppTheme(themeMode = com.uiforge.model.app.ThemeMode.DARK) {
                         DesktopExitConfirmDialog(
-                            onConfirm = {
-                                showExitConfirmDialog = false
-                                // 关闭前先安全停止 MCP 服务
-                                com.uiforge.service.mcp.McpServerManager.stop()
-                                // 关闭前先安全停止内置 Web 预览服务
-                                com.uiforge.service.game.LocalPreviewServer.stop()
-                                // 关闭前保存当前是否全屏的状态
-                                runBlocking {
-                                    val currentIsMaximized = isCustomMaximized || windowState.placement == WindowPlacement.Maximized
-                                    configManager.saveKey("WINDOW_MAXIMIZED", currentIsMaximized.toString())
-                                }
-                                exitApplication()
-                            },
-                            onDismiss = {
-                                showExitConfirmDialog = false
-                            }
+                            onConfirm = exitCleanly,
+                            onDismiss = { showExitConfirmDialog = false }
                         )
                     }
                 }
             }
         }
 
-        // 独立桌面级窗体：性能与掉帧监控独立窗口（可拖至副屏，可独立缩放与最大化）
+        // 2. 独立「工作窗口」（每个已打开项目一个独立窗口，主界面内不再有大厅）
+        windowManager.workspaces.forEach { entry ->
+            key(entry.windowId) {
+                val wsActions = remember(entry.windowId, windowManager) {
+                    ProjectWindowActions(
+                        isMultiWindowMode = true,
+                        windowId = entry.windowId,
+                        openProject = { request -> windowManager.openProject(request) },
+                        switchProject = { request -> windowManager.switchWorkspace(entry.windowId, request) },
+                        openProjectManager = { windowManager.openProjectManager() },
+                        closeCurrentWorkspace = { windowManager.closeWorkspace(entry.windowId) }
+                    )
+                }
+                var saveWsMaximized by remember { mutableStateOf<() -> Unit>({}) }
+                DesktopWindowHost(
+                    title = "${entry.request.displayTitle} - UI Forge v${ProjectConfig.VERSION}",
+                    keyPrefix = "WINDOW",
+                    defaultWidthRatio = 0.90f,
+                    defaultHeightRatio = 0.85f,
+                    configManager = configManager,
+                    focusSignal = entry.focusSignal,
+                    persistMaximizedState = true,
+                    onRequestClose = {
+                        saveWsMaximized()
+                        windowManager.closeWorkspace(entry.windowId)
+                    },
+                    projectWindowActions = wsActions
+                ) { _, saveMax ->
+                    saveWsMaximized = saveMax
+                    App(sessionMode = AppWindowSessionMode.Workspace(entry.request))
+                }
+            }
+        }
+
+        // 3. 独立桌面级窗体：性能与掉帧监控独立窗口（可拖至副屏，可独立缩放与最大化）
         DesktopPerformanceWindow()
+    }
+}
+
+private const val KEY_LAST_OPENED_PROJECT_TYPE = "LAST_OPENED_PROJECT_TYPE"
+private const val KEY_LAST_OPENED_PROJECT_KEY = "LAST_OPENED_PROJECT_KEY"
+private const val PROJECT_TYPE_UI_STUDIO = "ui_studio"
+private const val PROJECT_TYPE_GAME_PROJECT = "game_project"
+
+private suspend fun persistLastOpenedProject(
+    configManager: ConfigManager,
+    request: ProjectLaunchRequest?
+) {
+    try {
+        when (request) {
+            is ProjectLaunchRequest.UiStudioProject -> {
+                configManager.saveKey(KEY_LAST_OPENED_PROJECT_TYPE, PROJECT_TYPE_UI_STUDIO)
+                configManager.saveKey(KEY_LAST_OPENED_PROJECT_KEY, request.projectName)
+            }
+            is ProjectLaunchRequest.GameProject -> {
+                configManager.saveKey(KEY_LAST_OPENED_PROJECT_TYPE, PROJECT_TYPE_GAME_PROJECT)
+                configManager.saveKey(KEY_LAST_OPENED_PROJECT_KEY, request.projectInfo.id)
+            }
+            else -> Unit
+        }
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLogger.w("Startup", "持久化最后打开项目失败", e)
+    }
+}
+
+private suspend fun resolveLastOpenedProject(configManager: ConfigManager): ProjectLaunchRequest? {
+    return try {
+        val type = configManager.loadKey(KEY_LAST_OPENED_PROJECT_TYPE)?.trim().orEmpty()
+        val key = configManager.loadKey(KEY_LAST_OPENED_PROJECT_KEY)?.trim().orEmpty()
+        if (type.isEmpty() || key.isEmpty()) return null
+
+        when (type) {
+            PROJECT_TYPE_UI_STUDIO -> {
+                val matched = TemplateRepository().getTemplates().firstOrNull { it.first == key }
+                matched?.let { (name, state) ->
+                    ProjectLaunchRequest.UiStudioProject(projectName = name, projectState = state)
+                }
+            }
+            PROJECT_TYPE_GAME_PROJECT -> {
+                val matched = GameProjectManager(
+                    storage = com.uiforge.utils.LocalFileStorage(),
+                    configManager = configManager
+                ).listProjects().firstOrNull { it.id == key }
+                matched?.takeIf { File(it.localPath).exists() }?.let { info ->
+                    ProjectLaunchRequest.GameProject(projectInfo = info)
+                }
+            }
+            else -> null
+        }
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLogger.w("Startup", "恢复上次打开项目失败，将回退项目管理窗口", e)
+        null
     }
 }

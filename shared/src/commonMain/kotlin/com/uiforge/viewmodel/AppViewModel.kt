@@ -51,11 +51,13 @@ class AppViewModel(
 
     private var hasEvaluatedInitialOnboarding = false
     private var cachedConfigManager: ConfigManager? = null
+    /** 窗口级激活项目 ID（多窗口并发下各窗口独立，避免互相覆盖全局 activeProjectIdFlow） */
+    private val scopedProjectIdFlow = MutableStateFlow<String?>(null)
 
     init {
         viewModelScope.launch {
             combine(
-                AppConfigStore.activeProjectIdFlow,
+                scopedProjectIdFlow,
                 AppConfigStore.configVersionFlow
             ) { projId, _ -> projId }.collect { projId ->
                 reloadEffectiveSettings(projId)
@@ -170,7 +172,7 @@ class AppViewModel(
     /**
      * 重新加载当前项目或全局的有效配置，并同步至全局状态
      */
-    suspend fun reloadEffectiveSettings(projectId: String? = AppConfigStore.activeProjectIdFlow.value) {
+    suspend fun reloadEffectiveSettings(projectId: String? = scopedProjectIdFlow.value) {
         AppLogger.d("AppViewModel", "[加载配置] 重新加载有效配置: projectId=${projectId ?: "global"}")
         val configManager = cachedConfigManager ?: ConfigManager()
         val apiKey = configManager.loadKey("GEMINI_API_KEY") ?: ""
@@ -428,6 +430,7 @@ class AppViewModel(
 
     fun loadProject(projectName: String, projectState: ProjectState) {
         AppLogger.d("AppViewModel", "[加载项目] 载入工程: projectName=$projectName, projectId=${projectState.projectId}, pagesCount=${projectState.studioPages.size}")
+        scopedProjectIdFlow.value = projectState.projectId
         _state.update {
             it.copy(
                 project = projectState,

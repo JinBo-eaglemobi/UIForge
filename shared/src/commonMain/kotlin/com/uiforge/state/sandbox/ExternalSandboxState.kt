@@ -14,7 +14,7 @@ import com.uiforge.model.sandbox.SandboxDocumentTab
 data class ExternalSandboxState(
     val tabs: List<SandboxDocumentTab> = emptyList(),
     val activeTabId: String? = null,
-    val returnScreen: AppScreen = AppScreen.HOME,
+    val returnScreen: AppScreen = AppScreen.PROJECT_MANAGER,
     val isDragHovering: Boolean = false
 ) {
     val activeTab: SandboxDocumentTab?

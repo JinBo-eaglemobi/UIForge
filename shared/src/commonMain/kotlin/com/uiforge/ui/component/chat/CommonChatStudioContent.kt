@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VerticalAlignCenter
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -57,6 +58,9 @@ import com.uiforge.ui.theme.selectedBackground
 import com.uiforge.utils.Toast
 import org.jetbrains.compose.resources.stringResource
 import uiforge.composeapp.generated.resources.Res
+import uiforge.composeapp.generated.resources.chat_auto_bring_into_view_cd
+import uiforge.composeapp.generated.resources.chat_auto_bring_into_view_off_tip
+import uiforge.composeapp.generated.resources.chat_auto_bring_into_view_on_tip
 import uiforge.composeapp.generated.resources.chat_open_ai_settings_cd
 import uiforge.composeapp.generated.resources.chat_open_ai_settings_tip
 
@@ -184,6 +188,8 @@ fun CommonChatStudioContent(
 
     // 待删除会话对象（统一由最外层全景模态覆层处理，杜绝多窗口与层级遮挡）
     var sessionToDelete by remember { mutableStateOf<VisualChatSession?>(null) }
+
+    var autoBringIntoViewOnClick by remember { mutableStateOf(false) }
 
     BoxWithConstraints(
         modifier = modifier
@@ -438,6 +444,19 @@ fun CommonChatStudioContent(
                                     }
                                 }
 
+                                AppIconButton(
+                                    imageVector = Icons.Default.VerticalAlignCenter,
+                                    contentDescription = stringResource(Res.string.chat_auto_bring_into_view_cd),
+                                    onClick = { autoBringIntoViewOnClick = !autoBringIntoViewOnClick },
+                                    tier = AppIconButtonTier.STANDARD,
+                                    tooltip = stringResource(
+                                        if (autoBringIntoViewOnClick) Res.string.chat_auto_bring_into_view_on_tip
+                                        else Res.string.chat_auto_bring_into_view_off_tip
+                                    ),
+                                    tint = if (autoBringIntoViewOnClick) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                                )
+
                                 if (onOpenAiSettings != null) {
                                     AppIconButton(
                                         imageVector = Icons.Default.Tune,
@@ -468,6 +487,7 @@ fun CommonChatStudioContent(
                         onRecompressRequested = onCompressRequested,
                         targetScrollMessageId = targetScrollMessageId,
                         onTargetScrollConsumed = onTargetScrollConsumed,
+                        autoBringIntoViewOnClick = autoBringIntoViewOnClick,
                         onSuggestionClick = { suggestion ->
                             inputTextToInject = suggestion
                         },

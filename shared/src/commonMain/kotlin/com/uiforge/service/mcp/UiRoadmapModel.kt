@@ -1,5 +1,6 @@
 package com.uiforge.service.mcp
 
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +46,19 @@ data class ScreenDescriptor(
 )
 
 /**
+ * 单窗口路线图槽位摘要（供 MCP 多窗口并行调试发现与定向路由）
+ */
+@Serializable
+data class WindowRoadmapSlotSummary(
+    val windowId: String,
+    val currentScreen: ScreenType,
+    val templateId: String? = null,
+    val hasUnsavedChanges: Boolean = false,
+    val isFocused: Boolean = false,
+    val hasActionHandler: Boolean = false
+)
+
+/**
  * 全局 UI 路线图数据模型
  */
 @Serializable
@@ -56,7 +70,8 @@ data class UiRoadmapData(
     val screens: List<ScreenDescriptor>,
     val isUiFollowEnabled: Boolean = false,
     val isAiExecuting: Boolean = false,
-    val generatingProjects: Map<String, String> = emptyMap()
+    val generatingProjects: Map<String, String> = emptyMap(),
+    val windows: List<WindowRoadmapSlotSummary> = emptyList()
 )
 
 /**
@@ -122,30 +137,130 @@ object UiRoadmapRegistry {
         }
     }
 
+    private data class WindowRoadmapSlot(
+        val windowId: String,
+        val screen: ScreenType = ScreenType.TEMPLATE_LIST,
+        val templateId: String? = null,
+        val hasUnsavedWorkspaceChanges: Boolean = false,
+        val actionHandler: UiNodeActionHandler? = null
+    )
+
     private var currentTemplateId: String? = null
     private var hasUnsavedWorkspaceChanges: Boolean = false
 
-    // 节点交互处理器
+    // 节点交互处理器（单窗口兼容兜底）
+    @Volatile
     private var actionHandler: UiNodeActionHandler? = null
+
+    // 多窗口路由表（Key = windowId，使用 MutableStateFlow 实现纯 KMP 线程安全无锁读与原子写）
+    private val windowSlots = MutableStateFlow<Map<String, WindowRoadmapSlot>>(emptyMap())
+
+    @Volatile
+    private var focusedWindowId: String? = null
 
     fun setActionHandler(handler: UiNodeActionHandler?) {
         actionHandler = handler
     }
 
-    suspend fun clickNode(nodeId: String): Boolean {
-        val handler = actionHandler ?: return false
+    /**
+     * 多窗口安全注销：仅当当前全局处理器仍为 [handler] 时才置空，
+     * 防止关闭一个工作窗口时误清空其他存活窗口的 MCP 节点动作处理器。
+     */
+    fun clearActionHandlerIfSame(handler: UiNodeActionHandler) {
+        if (actionHandler === handler) {
+            actionHandler = null
+        }
+    }
+
+    /**
+     * 注册指定窗口的节点动作处理器（多窗口并行路由）。
+     */
+    fun registerWindowActionHandler(windowId: String, handler: UiNodeActionHandler) {
+        actionHandler = handler
+        windowSlots.update { current ->
+            val existing = current[windowId] ?: WindowRoadmapSlot(windowId)
+            current + (windowId to existing.copy(actionHandler = handler))
+        }
+        if (focusedWindowId == null) {
+            focusedWindowId = windowId
+        }
+    }
+
+    /**
+     * 注销指定窗口的节点动作处理器（仅当匹配当前注册实例时移除）。
+     */
+    fun unregisterWindowActionHandler(windowId: String, handler: UiNodeActionHandler) {
+        clearActionHandlerIfSame(handler)
+        windowSlots.update { current ->
+            val existing = current[windowId]
+            if (existing != null && existing.actionHandler === handler) {
+                current - windowId
+            } else {
+                current
+            }
+        }
+        if (focusedWindowId == windowId) {
+            focusedWindowId = windowSlots.value.keys.firstOrNull()
+        }
+    }
+
+    private fun resolveActionHandler(windowId: String?): UiNodeActionHandler? {
+        val slots = windowSlots.value
+        if (!windowId.isNullOrBlank()) {
+            return slots[windowId]?.actionHandler
+        }
+        val focused = focusedWindowId
+        if (!focused.isNullOrBlank()) {
+            slots[focused]?.actionHandler?.let { return it }
+        }
+        return actionHandler
+    }
+
+    suspend fun clickNode(nodeId: String, windowId: String? = null): Boolean {
+        val handler = resolveActionHandler(windowId) ?: return false
         return handler.clickNode(nodeId)
     }
 
-    suspend fun setInputText(nodeId: String, text: String): Boolean {
-        val handler = actionHandler ?: return false
+    suspend fun setInputText(nodeId: String, text: String, windowId: String? = null): Boolean {
+        val handler = resolveActionHandler(windowId) ?: return false
         return handler.setInputText(nodeId, text)
+    }
+
+    suspend fun updateWindowScreen(
+        windowId: String,
+        screen: ScreenType,
+        templateId: String? = null,
+        isFocused: Boolean = false
+    ) {
+        windowSlots.update { current ->
+            val existing = current[windowId] ?: WindowRoadmapSlot(windowId)
+            current + (windowId to existing.copy(screen = screen, templateId = templateId))
+        }
+        if (isFocused || focusedWindowId == null) {
+            mutex.withLock {
+                focusedWindowId = windowId
+                _currentScreen.value = screen
+                currentTemplateId = templateId
+            }
+        }
     }
 
     suspend fun updateCurrentScreen(screen: ScreenType, templateId: String? = null) {
         mutex.withLock {
             _currentScreen.value = screen
             currentTemplateId = templateId
+        }
+    }
+
+    suspend fun setWindowUnsavedChanges(windowId: String, hasChanges: Boolean) {
+        windowSlots.update { current ->
+            val existing = current[windowId] ?: WindowRoadmapSlot(windowId)
+            current + (windowId to existing.copy(hasUnsavedWorkspaceChanges = hasChanges))
+        }
+        if (focusedWindowId == windowId || focusedWindowId == null) {
+            mutex.withLock {
+                hasUnsavedWorkspaceChanges = hasChanges
+            }
         }
     }
 
@@ -169,7 +284,7 @@ object UiRoadmapRegistry {
         }
     }
 
-    suspend fun getFullRoadmap(): UiRoadmapData {
+    suspend fun getFullRoadmap(windowId: String? = null): UiRoadmapData {
         return mutex.withLock {
             val screens = listOf(
                 ScreenDescriptor(
@@ -228,9 +343,27 @@ object UiRoadmapRegistry {
                 )
             )
 
-            val current = _currentScreen.value
+            val slotsSnapshot = windowSlots.value
+            val targetSlot = when {
+                !windowId.isNullOrBlank() -> slotsSnapshot[windowId]
+                !focusedWindowId.isNullOrBlank() -> slotsSnapshot[focusedWindowId]
+                else -> null
+            }
+            val current = targetSlot?.screen ?: _currentScreen.value
+            val targetTemplateId = targetSlot?.templateId ?: currentTemplateId
+            val targetUnsaved = targetSlot?.hasUnsavedWorkspaceChanges ?: hasUnsavedWorkspaceChanges
             val active = _activeDialogs.value
-            val canDirect = active.isEmpty() && (!hasUnsavedWorkspaceChanges || current != ScreenType.UI_STUDIO)
+            val canDirect = active.isEmpty() && (!targetUnsaved || current != ScreenType.UI_STUDIO)
+            val windowSummaries = slotsSnapshot.values.map { slot ->
+                WindowRoadmapSlotSummary(
+                    windowId = slot.windowId,
+                    currentScreen = slot.screen,
+                    templateId = slot.templateId,
+                    hasUnsavedChanges = slot.hasUnsavedWorkspaceChanges,
+                    isFocused = slot.windowId == focusedWindowId,
+                    hasActionHandler = slot.actionHandler != null
+                )
+            }
 
             UiRoadmapData(
                 currentScreen = current,
@@ -238,10 +371,13 @@ object UiRoadmapRegistry {
                 canDirectNavigate = canDirect,
                 currentContextSummary = buildString {
                     append("当前所在界面: ").append(current.name)
-                    if (currentTemplateId != null) {
-                        append(" (项目: ").append(currentTemplateId).append(")")
+                    if (targetSlot != null) {
+                        append(" [windowId=").append(targetSlot.windowId).append("]")
                     }
-                    if (hasUnsavedWorkspaceChanges) {
+                    if (targetTemplateId != null) {
+                        append(" (项目: ").append(targetTemplateId).append(")")
+                    }
+                    if (targetUnsaved) {
                         append(" [存在未保存的修改 - 离开前必须处理未保存确认弹窗]")
                     }
                     if (active.isNotEmpty()) {
@@ -251,7 +387,8 @@ object UiRoadmapRegistry {
                 screens = screens,
                 isUiFollowEnabled = _isUiFollowEnabled.value,
                 isAiExecuting = _isAiExecuting.value,
-                generatingProjects = _generatingProjects.value
+                generatingProjects = _generatingProjects.value,
+                windows = windowSummaries
             )
         }
     }
