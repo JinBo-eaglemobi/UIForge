@@ -21,16 +21,19 @@ import com.uiforge.utils.LocalFileStorage
  *
  * 【核心架构原则】：
  * 1. 技能配置文件与人设指令 100% 外部 Markdown 文件化（YAML Frontmatter + Markdown Instructions），代码中 0 技能数据硬编码；
- * 2. 复用通用 ExternalResourceLoader 基础加载器，外部优先 -> 内置出厂预设兜底，Cache Miss 时自动释放落盘到磁盘；
- * 3. 动态扫描支持：自动感知 ~/.uiforge/skills/<skill_id>/SKILL.md 子目录下新增的标准技能并动态挂载；
- * 4. 严格遵循完全按需懒加载原则（On-Demand Loading），使用时异步加载并进入内存缓存，启动期零 I/O；
- * 5. 独立于 PromptManager，专职于技能结构反序列化与运行时工具调度。
+ * 2. 双层合并策略：内置出厂技能纯内存直读 composeResources（零落盘、升级即生效）；外部 `~/.uiforge/skills/` 仅承载用户新增或同名覆盖；
+ * 3. 动态扫描支持：自动感知 ~/.uiforge/skills/<skill_id>/SKILL.md 子目录下新增或覆盖的标准技能并动态挂载；
+ * 4. 严格遵循完全按需懒加载原则（On-Demand Loading），使用时异步加载并进入内存缓存，启动期零写盘 I/O；
+ * 5. 独立于 PromptManager，专职于技能结构反序列化与运行时工具调度；停用状态统一由 ConfigManager 持久化。
  */
 object UiStudioSkillManager {
     private const val TAG = "UiStudioSkillManager"
     private const val SKILLS_DIR = "skills"
     private const val SKILL_ENTRY_FILE = "SKILL.md"
     private const val BUILTIN_SKILLS_MANIFEST = "builtin_skills.json"
+    private const val LEGACY_DISABLED_SKILLS_FILE = "disabled_skills.json"
+    private const val DISABLED_SKILLS_CONFIG_KEY = "DISABLED_SKILLS"
+    private const val LEGACY_CACHE_CLEANED_CONFIG_KEY = "SKILLS_LEGACY_CACHE_CLEANED"
     private val ALLOWED_RESOURCE_DIRS = setOf("references", "docs", "scripts", "assets")
 
     @Serializable
@@ -40,6 +43,7 @@ object UiStudioSkillManager {
     )
 
     private val storage = LocalFileStorage()
+    private val configManager = ConfigManager()
     val resourceLoader = ExternalResourceLoader(storage)
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -49,7 +53,7 @@ object UiStudioSkillManager {
     private var cachedBuiltinFilesMap: Map<String, List<String>> = emptyMap()
 
     /**
-     * 按需获取已注册的全部技能列表（纯动态外部目录扫描 + 数据驱动出厂自愈）
+     * 按需获取已注册的全部技能列表（内置纯内存直读 + 外部用户目录动态叠加/覆盖，零落盘）
      * 【架构铁律】：代码中 0 技能名称硬编码，技能清单与元数据 100% 由外部 Markdown 自描述驱动
      */
     suspend fun getRegisteredSkills(bypassCache: Boolean = false): List<UiStudioSkill> {
@@ -60,42 +64,38 @@ object UiStudioSkillManager {
         val loadedMap = LinkedHashMap<String, UiStudioSkill>()
         val builtinFilesMap = LinkedHashMap<String, List<String>>()
 
-        // 1. 出厂内置技能自愈释放（纯数据驱动：读取 skills/builtin_skills.json 新对象数组清单）
+        // 1. 内置只读层：直接从 composeResources 内存读取（零落盘，软件升级即刻生效）
         try {
             val builtinManifestRaw = resourceLoader.loadDefaultResourceText(SKILLS_DIR, BUILTIN_SKILLS_MANIFEST)
             val builtinEntries = json.decodeFromString<List<BuiltinSkillEntry>>(builtinManifestRaw)
-            ensureDiskManifestUpToDate(builtinManifestRaw)
 
             for (entry in builtinEntries) {
                 val dirName = entry.id.trim()
                 if (dirName.isEmpty()) continue
                 builtinFilesMap[dirName] = entry.files.mapNotNull(::normalizeSafeResourcePath)
                 try {
-                    resourceLoader.syncBuiltinText(SKILLS_DIR, "$dirName/$SKILL_ENTRY_FILE")
+                    val content = resourceLoader.loadDefaultResourceText(SKILLS_DIR, "$dirName/$SKILL_ENTRY_FILE")
+                    if (content.isNotBlank()) {
+                        val skill = SkillMarkdownParser.parse(content, defaultId = dirName)
+                        loadedMap[skill.id] = skill
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    AppLogger.w(TAG, "自愈释放出厂技能 [$dirName/$SKILL_ENTRY_FILE] 失败: ${e.message}")
-                }
-                for (rawRel in entry.files) {
-                    val safeRel = normalizeSafeResourcePath(rawRel) ?: continue
-                    try {
-                        resourceLoader.syncBuiltinText(SKILLS_DIR, "$dirName/$safeRel")
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        AppLogger.w(TAG, "自愈释放出厂技能附随资源 [$dirName/$safeRel] 失败: ${e.message}")
-                    }
+                    AppLogger.w(TAG, "读取内置技能 [$dirName/$SKILL_ENTRY_FILE] 失败: ${e.message}")
                 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLogger.w(TAG, "未配置或读取出厂技能清单失败: ${e.message}")
+            AppLogger.w(TAG, "未配置或读取内置技能清单失败: ${e.message}")
         }
         cachedBuiltinFilesMap = builtinFilesMap
 
-        // 2. 纯动态扫描外部 skills/ 目录下的所有独立技能子目录（Folder-per-Skill 业界标准架构）
+        // 1.5 一次性迁移旧版 disabled_skills.json 并清理旧版释放的同名内置技能缓存目录
+        cleanupLegacyBuiltinCacheOnce(builtinFilesMap.keys)
+
+        // 2. 外部覆盖/新增层：纯动态扫描用户 ~/.uiforge/skills/ 目录（同名时外部优先覆盖内置）
         try {
             val skillDirs = storage.listDirectories(SKILLS_DIR)
             for (dirName in skillDirs) {
@@ -106,15 +106,19 @@ object UiStudioSkillManager {
                     val content = storage.readFromFile(entryRelativePath)
                     if (!content.isNullOrBlank()) {
                         val skill = SkillMarkdownParser.parse(content, defaultId = dirName)
-                        if (!loadedMap.containsKey(skill.id)) {
-                            loadedMap[skill.id] = skill
-                            AppLogger.i(TAG, "✨ 成功动态加载技能: ${skill.name} (${skill.id}) [来自 $entryRelativePath]")
-                        }
+                        val isOverride = loadedMap.containsKey(skill.id)
+                        loadedMap[skill.id] = skill
+                        val tagText = if (isOverride) "覆盖内置" else "新增挂载"
+                        AppLogger.i(TAG, "✨ 成功动态加载外部技能($tagText): ${skill.name} (${skill.id}) [来自 $entryRelativePath]")
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLogger.w(TAG, "解析外部技能目录 [$dirName] 失败: ${e.message}")
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.w(TAG, "扫描外部技能目录失败", e)
         }
@@ -141,31 +145,92 @@ object UiStudioSkillManager {
     }
 
     /**
-     * 若磁盘上的 builtin_skills.json 不存在、损坏或不符合新对象数组格式，直接用内置新版覆盖更新
+     * 升级自愈（仅执行一次）：
+     * 1. 若存在旧版 skills/disabled_skills.json，迁移至 ConfigManager（仅当新配置为空时）并删除旧文件；
+     * 2. 删除旧版释放的 skills/builtin_skills.json；
+     * 3. 删除 ~/.uiforge/skills/ 下与内置技能同名的历史副本目录（保留用户自建的非内置目录）。
+     *
+     * 完成后写入标记，避免后续误删用户主动新建的同名覆盖技能。
      */
-    private suspend fun ensureDiskManifestUpToDate(builtinManifestRaw: String) {
-        val manifestPath = "$SKILLS_DIR/$BUILTIN_SKILLS_MANIFEST"
-        val diskRaw = try {
-            if (storage.exists(manifestPath)) storage.readFromFile(manifestPath) else null
+    private suspend fun cleanupLegacyBuiltinCacheOnce(builtinIds: Set<String>) {
+        if (builtinIds.isEmpty()) return
+        val alreadyCleaned = try {
+            configManager.loadKey(LEGACY_CACHE_CLEANED_CONFIG_KEY) == "1"
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            null
+            false
+        }
+        if (alreadyCleaned) return
+
+        // 1. 迁移并删除旧版 disabled_skills.json
+        val legacyDisabledPath = "$SKILLS_DIR/$LEGACY_DISABLED_SKILLS_FILE"
+        try {
+            if (storage.exists(legacyDisabledPath)) {
+                val existingNew = getDisabledSkillIds()
+                if (existingNew.isEmpty()) {
+                    val raw = storage.readFromFile(legacyDisabledPath)
+                    if (!raw.isNullOrBlank()) {
+                        val migrated = runCatching {
+                            json.decodeFromString<Set<String>>(raw)
+                        }.getOrDefault(emptySet())
+                        if (migrated.isNotEmpty()) {
+                            setDisabledSkillIds(migrated)
+                            AppLogger.i(TAG, "🔄 已迁移旧版禁用技能配置 (${migrated.size} 项) 至 ConfigManager")
+                        }
+                    }
+                }
+                storage.deleteFile(legacyDisabledPath)
+                AppLogger.i(TAG, "🧹 已清理旧版状态文件: $legacyDisabledPath")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "迁移/清理旧版 $legacyDisabledPath 失败: ${e.message}")
         }
 
-        val diskValid = !diskRaw.isNullOrBlank() && runCatching {
-            json.decodeFromString<List<BuiltinSkillEntry>>(diskRaw)
-        }.isSuccess
-
-        if (!diskValid) {
-            try {
-                storage.saveToFile(manifestPath, builtinManifestRaw)
-                AppLogger.i(TAG, "🔄 检测到磁盘 $manifestPath 缺失或为旧格式，已使用内置新版覆盖更新")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                AppLogger.w(TAG, "覆盖更新磁盘 $manifestPath 失败: ${e.message}")
+        // 2. 删除旧版释放的 builtin_skills.json
+        val legacyManifestPath = "$SKILLS_DIR/$BUILTIN_SKILLS_MANIFEST"
+        try {
+            if (storage.exists(legacyManifestPath)) {
+                storage.deleteFile(legacyManifestPath)
+                AppLogger.i(TAG, "🧹 已清理旧版清单文件: $legacyManifestPath")
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "清理旧版 $legacyManifestPath 失败: ${e.message}")
+        }
+
+        // 3. 删除与内置技能同名的历史副本目录（严格保留非内置的用户自定义目录）
+        try {
+            val diskDirs = storage.listDirectories(SKILLS_DIR)
+            for (dirName in diskDirs) {
+                if (dirName.startsWith(".") || dirName !in builtinIds) continue
+                try {
+                    val deleted = storage.deleteDirectory("$SKILLS_DIR/$dirName")
+                    if (deleted) {
+                        AppLogger.i(TAG, "🧹 已清理旧版内置技能同名缓存目录: $SKILLS_DIR/$dirName")
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLogger.w(TAG, "清理旧版内置技能目录 [$dirName] 失败: ${e.message}")
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "扫描清理旧版内置技能目录失败: ${e.message}")
+        }
+
+        // 4. 写入一次性完成标记，避免未来误删用户主动创建的同名覆盖技能
+        try {
+            configManager.saveKey(LEGACY_CACHE_CLEANED_CONFIG_KEY, "1")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "写入旧版技能清理完成标记失败: ${e.message}")
         }
     }
 
@@ -272,13 +337,39 @@ object UiStudioSkillManager {
     }
 
     /**
-     * 读取用户被禁用的技能 ID 集合
+     * 读取用户被禁用的技能 ID 集合（统一由 ConfigManager 持久化，逗号分隔无引号）
      */
     suspend fun getDisabledSkillIds(): Set<String> {
-        val content = storage.readFromFile("$SKILLS_DIR/disabled_skills.json") ?: return emptySet()
-        return runCatching {
-            json.decodeFromString<Set<String>>(content)
-        }.getOrDefault(emptySet())
+        val raw = try {
+            configManager.loadKey(DISABLED_SKILLS_CONFIG_KEY)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "读取禁用技能配置失败: ${e.message}")
+            null
+        } ?: return emptySet()
+        return raw.split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+    }
+
+    /**
+     * 持久化用户被禁用的技能 ID 集合（统一由 ConfigManager 存储）
+     */
+    suspend fun setDisabledSkillIds(disabledIds: Set<String>) {
+        try {
+            val serialized = disabledIds
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .sorted()
+                .joinToString(",")
+            configManager.saveKey(DISABLED_SKILLS_CONFIG_KEY, serialized)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "持久化禁用技能配置失败: ${e.message}")
+        }
     }
 
     /**

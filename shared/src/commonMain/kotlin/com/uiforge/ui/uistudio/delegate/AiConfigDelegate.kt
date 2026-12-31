@@ -42,7 +42,6 @@ import com.uiforge.utils.LocalFileStorage
 import com.uiforge.utils.MentionFuzzyMatcher
 import com.uiforge.utils.Toast
 import com.uiforge.utils.asset.AssetManifestHelper
-import com.uiforge.utils.looseJson
 
 /**
  * UI Studio 智能体配置领域委托 (aiConfig)
@@ -67,35 +66,11 @@ class AiConfigDelegate(
         get() = getState()
         set(value) = setState(value)
 
-    private val disabledSkillsFile = "skills/disabled_skills.json"
-
-    /**
-     * 从本地磁盘读取被用户显式禁用的技能 ID 集合
-     */
-    private suspend fun loadDisabledSkillIds(): Set<String> {
-        val content = storage.readFromFile(disabledSkillsFile) ?: return emptySet()
-        return runCatching {
-            looseJson.decodeFromString<Set<String>>(content)
-        }.getOrDefault(emptySet())
-    }
-
-    /**
-     * 将被用户显式禁用的技能 ID 集合持久化落盘
-     */
-    private suspend fun saveDisabledSkillIds(disabledIds: Set<String>) {
-        try {
-            val jsonStr = looseJson.encodeToString(disabledIds)
-            storage.saveToFile(disabledSkillsFile, jsonStr)
-        } catch (e: Exception) {
-            AppLogger.w("AiConfigDelegate", "持久化禁用技能配置失败: ${e.message}")
-        }
-    }
-
     init {
         scope.launch(Dispatchers.Default) {
             val skills = UiStudioSkillManager.getRegisteredSkills(bypassCache = true)
             allSkills = skills
-            val disabledIds = loadDisabledSkillIds()
+            val disabledIds = UiStudioSkillManager.getDisabledSkillIds()
             enabledSkillIds = skills
                 .filter { it.id !in disabledIds && it.isSkillEnabled }
                 .map { it.id }
@@ -125,7 +100,7 @@ class AiConfigDelegate(
         }
         val disabledIds = allSkills.map { it.id }.filterNot { it in enabledSkillIds }.toSet()
         scope.launch(Dispatchers.Default) {
-            saveDisabledSkillIds(disabledIds)
+            UiStudioSkillManager.setDisabledSkillIds(disabledIds)
         }
         val targetSkill = allSkills.find { it.id == skillId }
         val skillName = targetSkill?.name ?: skillId
@@ -428,7 +403,7 @@ class AiConfigDelegate(
             val newSkills = UiStudioSkillManager.getRegisteredSkills(bypassCache = true)
             allSkills = newSkills
             val validIds = newSkills.map { it.id }.toSet()
-            val disabledIds = loadDisabledSkillIds()
+            val disabledIds = UiStudioSkillManager.getDisabledSkillIds()
             enabledSkillIds = newSkills
                 .filter { it.id in validIds && it.id !in disabledIds && it.isSkillEnabled }
                 .map { it.id }
@@ -458,8 +433,6 @@ class AiConfigDelegate(
                 val hash = storage.readFromFile("skills/$dirName/SKILL.md")?.hashCode() ?: 0
                 sb.append(dirName).append(':').append(hash).append(';')
             }
-            val disabledHash = storage.readFromFile("skills/disabled_skills.json")?.hashCode() ?: 0
-            sb.append("disabled:").append(disabledHash).append(';')
             sb.toString()
         } catch (_: Exception) {
             "error"
@@ -481,7 +454,7 @@ class AiConfigDelegate(
                     val newSkills = UiStudioSkillManager.getRegisteredSkills(bypassCache = true)
                     allSkills = newSkills
                     val validIds = newSkills.map { it.id }.toSet()
-                    val disabledIds = loadDisabledSkillIds()
+                    val disabledIds = UiStudioSkillManager.getDisabledSkillIds()
                     enabledSkillIds = newSkills
                         .filter { it.id in validIds && it.id !in disabledIds && it.isSkillEnabled }
                         .map { it.id }

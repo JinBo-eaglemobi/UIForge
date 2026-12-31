@@ -79,8 +79,7 @@ class DesktopProjectWindowManager(
         if (currentIndex >= 0) {
             val current = workspaces[currentIndex]
             workspaces[currentIndex] = current.copy(
-                request = target,
-                focusSignal = nextFocusSeq++
+                request = target
             )
         } else {
             openProject(target)

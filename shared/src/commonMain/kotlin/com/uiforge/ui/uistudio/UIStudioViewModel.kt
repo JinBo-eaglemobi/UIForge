@@ -193,24 +193,60 @@ class UIStudioViewModel : ViewModel() {
         }
     }
 
+    /** 跨项目切换确认放行后的待执行回调 */
+    private var pendingSwitchCallback: (() -> Unit)? = null
+
     /**
-     * 请求退出 UI Studio 工作台（返回大厅）。
+     * 请求退出 UI Studio 工作台（返回大厅或关闭窗口）。
      * 退出前强制暂存当前视口，若当前存在页面内容未保存修改，拦截并唤起三选确认弹窗；纯视口平移/缩放调整直接放行。
      */
     fun requestExit(onDirectExit: () -> Unit) {
         viewport.cacheCurrentViewport()
         if (state.hasUnsavedChanges) {
-            state = state.copy(showExitConfirmDialog = true)
+            pendingSwitchCallback = null
+            state = state.copy(
+                showExitConfirmDialog = true,
+                exitConfirmIsSwitch = false
+            )
         } else {
             onDirectExit()
         }
     }
 
     /**
-     * 关闭未保存退出确认弹窗。
+     * 请求切换至其他项目（复用关闭前视口缓存与未保存确认流程，但不关闭窗口或返回大厅）。
+     */
+    fun requestSwitchProject(onProceed: () -> Unit) {
+        viewport.cacheCurrentViewport()
+        if (state.hasUnsavedChanges) {
+            pendingSwitchCallback = onProceed
+            state = state.copy(
+                showExitConfirmDialog = true,
+                exitConfirmIsSwitch = true
+            )
+        } else {
+            onProceed()
+        }
+    }
+
+    /**
+     * 取出并清空跨项目切换待执行回调（防止重复触发）。
+     */
+    fun consumePendingSwitchAction(): (() -> Unit)? {
+        val action = pendingSwitchCallback
+        pendingSwitchCallback = null
+        return action
+    }
+
+    /**
+     * 关闭未保存退出/切换确认弹窗。
      */
     fun dismissExitDialog() {
-        state = state.copy(showExitConfirmDialog = false)
+        pendingSwitchCallback = null
+        state = state.copy(
+            showExitConfirmDialog = false,
+            exitConfirmIsSwitch = false
+        )
     }
 
     /**

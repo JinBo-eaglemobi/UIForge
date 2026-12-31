@@ -231,8 +231,8 @@
 
 在不耦合、不修改既有 `GameScaffoldService`（脚手架初始化/激活/编译）与 `GameUiExportService`（纯静态 UI 导出）底层实现的前提下，UIForge 新增了 **3 个正交独立的跨品类内置技能** 与 **6 个游戏工程 AI 专属工具**，打通“静态 UI → 交互绑定 → 通信与 Mock 数据 → 导出编译 → 运行日志自愈 → 发布上线”的完整链路：
 
-### 1. 内置技能清单（`builtin_skills.json`，统一对象数组与渐进式披露）
-`builtin_skills.json` 统一采用 `[{ "id": "...", "files": [...] }]` 结构（磁盘清单缺失或旧格式/损坏时自动使用内置新版覆盖），配合 `UiStudioSkillManager` 与 `ReadSkillSpecTool`（可选 `resourcePath` 参数）实现标准 Folder-per-Skill 多目录技能的**渐进式按需读取**（外部自定义技能放在 `~/.uiforge/skills/<id>/` 免清单自动发现 `references/`、`docs/`、`scripts/`、`assets/`）。
+### 1. 内置技能清单（`builtin_skills.json`，纯内存直读与渐进式披露）
+`builtin_skills.json` 统一采用 `[{ "id": "...", "files": [...] }]` 结构。`UiStudioSkillManager` 采用**双层合并加载**：内置技能直接从 `composeResources` 内存读取（零落盘、升级即生效）；用户目录 `~/.uiforge/skills/<id>/` 仅承载新增自定义技能或同名覆盖（免清单自动发现 `references/`、`docs/`、`scripts/`、`assets/`）。技能停用状态统一由 `ConfigManager`（键名 `DISABLED_SKILLS`）持久化，不再在 `skills/` 目录生成独立 `disabled_skills.json`。首次升级启动时通过 `SKILLS_LEGACY_CACHE_CLEANED` 一次性标记自动迁移旧版 `disabled_skills.json` 并清理旧版释放的 `builtin_skills.json` 及同名内置技能副本目录（保留非内置的用户自定义目录）。配合 `ReadSkillSpecTool`（可选 `resourcePath` 参数）实现标准 Folder-per-Skill 多目录技能的**渐进式按需读取**。
 - **`autonomous_game_pipeline`**（全自动一条龙游戏交付管线 / Autopilot 顶层编排器）：遵循“一次启动后全程零干预”模式，串联 `P1 输入分流 → P2 资产加工入库 → P3 UI 拼装与视觉自审 → P4 游戏工程初始化/绑定 → P5 静态 UI 导出 → P6 交互与通信编码 → P7 编译自愈（≤3 轮） → P8 本地预览与发布门禁报告`。
 - **`game_framework_spec`**（宿主游戏框架架构与复用规范，**精简入口 + 4 篇 `references/`**）：覆盖双代架构、四大品类继承矩阵、`gameLib`/`tsCore`/`common` 高频复用与 `ActionLib` 事件总线、`TopView` 收金币单一通道、`FxAni`、游客试玩/优惠券契约、`builtin_ui` 默认模板防重复清单，以及「禁直改框架、允许继承/`override`/`Object.defineProperty` 扩展」红线。
 - **`slot_game_ui_spec`**（Slot 游戏 UI 规范，**精简入口 + 3 篇 `references/`**）：按需加载 20 类组件属性表、契约组件与两层嵌套、14 个标准页面与自底向上装配流水线。

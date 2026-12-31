@@ -243,23 +243,50 @@ fun UIStudioDialogHost(
     }
 
     val windowActions = com.uiforge.extension.LocalProjectWindowActions.current
-    // 挂载退出未保存确认弹窗 (三选：保存并退出 / 不保存退出 / 取消)
+    // 挂载退出/切换未保存确认弹窗 (三选：保存并退出(切换) / 不保存退出(切换) / 取消)
     if (state.showExitConfirmDialog) {
+        val isSwitch = state.exitConfirmIsSwitch
         AppDraggableAlertDialog(
             onDismissRequest = { viewModel.dismissExitDialog() },
             modifier = Modifier.width(spacing.dialogConfigWidth),
-            title = { Text("提醒") },
-            text = { Text("项目有未保存的修改或视口调整，是否保存后退出？") },
+            title = {
+                Text(
+                    if (isSwitch) {
+                        stringResource(Res.string.workspace_switch_confirm_title)
+                    } else {
+                        "提醒"
+                    }
+                )
+            },
+            text = {
+                Text(
+                    if (isSwitch) {
+                        stringResource(Res.string.workspace_switch_confirm_message)
+                    } else {
+                        "项目有未保存的修改或视口调整，是否保存后退出？"
+                    }
+                )
+            },
             confirmButton = {
                 AppButton(
-                    text = "保存并退出",
+                    text = if (isSwitch) {
+                        stringResource(Res.string.workspace_switch_confirm_save)
+                    } else {
+                        "保存并退出"
+                    },
                     onClick = {
                         viewModel.saveProject(templateRepository)
-                        viewModel.dismissExitDialog()
-                        if (windowActions.isMultiWindowMode) {
-                            windowActions.closeCurrentWorkspace()
+                        if (isSwitch) {
+                            val proceed = viewModel.consumePendingSwitchAction()
+                            viewModel.dismissExitDialog()
+                            proceed?.invoke()
                         } else {
-                            appViewModel.navigateTo(AppScreen.PROJECT_MANAGER)
+                            viewModel.dismissExitDialog()
+                            if (windowActions.isMultiWindowMode) {
+                                windowActions.closeCurrentWorkspace()
+                            } else {
+                                appViewModel.navigateTo(AppScreen.PROJECT_MANAGER)
+                            }
                         }
                     },
                     tier = AppButtonTier.STANDARD,
@@ -269,13 +296,23 @@ fun UIStudioDialogHost(
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
                     AppButton(
-                        text = "不保存退出",
+                        text = if (isSwitch) {
+                            stringResource(Res.string.workspace_switch_confirm_discard)
+                        } else {
+                            "不保存退出"
+                        },
                         onClick = {
-                            viewModel.dismissExitDialog()
-                            if (windowActions.isMultiWindowMode) {
-                                windowActions.closeCurrentWorkspace()
+                            if (isSwitch) {
+                                val proceed = viewModel.consumePendingSwitchAction()
+                                viewModel.dismissExitDialog()
+                                proceed?.invoke()
                             } else {
-                                appViewModel.navigateTo(AppScreen.PROJECT_MANAGER)
+                                viewModel.dismissExitDialog()
+                                if (windowActions.isMultiWindowMode) {
+                                    windowActions.closeCurrentWorkspace()
+                                } else {
+                                    appViewModel.navigateTo(AppScreen.PROJECT_MANAGER)
+                                }
                             }
                         },
                         tier = AppButtonTier.STANDARD,

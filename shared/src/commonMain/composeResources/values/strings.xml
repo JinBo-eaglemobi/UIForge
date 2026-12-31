@@ -1970,6 +1970,12 @@
     <string name="workspace_menu_loading_projects">Loading projects…</string>
     <string name="workspace_menu_no_projects">No other projects</string>
     <string name="workspace_menu_close_project">Close Project</string>
+    <string name="workspace_switching_title">Switching Project</string>
+    <string name="workspace_switching_message">Closing current workspace and loading %1$s…</string>
+    <string name="workspace_switch_confirm_title">Switch Project</string>
+    <string name="workspace_switch_confirm_message">The current project has unsaved changes. Save before switching to the new project?</string>
+    <string name="workspace_switch_confirm_save">Save &amp; Switch</string>
+    <string name="workspace_switch_confirm_discard">Switch Without Saving</string>
     <string name="workspace_menu_current_badge">Current</string>
     <string name="workspace_menu_open_in_new_window_tip">Open in New Window</string>
 

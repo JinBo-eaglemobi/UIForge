@@ -68,11 +68,13 @@ fun UIStudioScreen(
     workspaceMenuContent: (@Composable androidx.compose.foundation.layout.ColumnScope.(
         dismiss: () -> Unit,
         onSaveProject: () -> Unit,
-        onCloseProject: () -> Unit
+        onCloseProject: () -> Unit,
+        onRequestSwitch: (onProceed: () -> Unit) -> Unit
     ) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val projectState = appViewModel.state.value.project
+    val currentAppState by appViewModel.state.collectAsState()
+    val projectState = currentAppState.project
     val viewModel: UIStudioViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
         key = "uistudio_${projectState.projectId}"
     ) {
@@ -336,7 +338,9 @@ fun UIStudioScreen(
         onDispose {
             com.uiforge.service.mcp.McpUiActionPipeline.unregisterActiveUiStudioViewModel(viewModel)
             viewModel.state.project?.let { currentProj ->
-                if (currentProj !== appViewModel.state.value.project) {
+                val latestExternalProj = appViewModel.state.value.project
+                // 仅在同一个项目卸载/重建时回写内存修改，严禁跨项目切换时用旧项目反向覆盖新项目导致乒乓闪屏
+                if (currentProj.projectId == latestExternalProj.projectId && currentProj !== latestExternalProj) {
                     viewModel.markExternalProjectSynced(currentProj)
                     appViewModel.updateProject(currentProj)
                 }
@@ -355,7 +359,7 @@ fun UIStudioScreen(
         } catch (_: Exception) {}
     }
 
-    val appGlobalState = appViewModel.state.collectAsState().value.globalState
+    val appGlobalState = currentAppState.globalState
     val globalMaxHistorySteps = appGlobalState.maxHistorySteps
     LaunchedEffect(globalMaxHistorySteps) {
         viewModel.canvasEditor.updateMaxHistorySteps(globalMaxHistorySteps)
@@ -508,7 +512,8 @@ fun UIStudioScreen(
                         workspaceMenuContent(
                             dismiss,
                             { viewModel.saveProject(templateRepository) },
-                            closeUiStudio
+                            closeUiStudio,
+                            { onProceed -> viewModel.requestSwitchProject(onProceed) }
                         )
                     }
                 } else {

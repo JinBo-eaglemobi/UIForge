@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.uiforge.ui.component.BackgroundTaskCapsule
+import com.uiforge.ui.component.dialog.AppDraggableDialog
 import com.uiforge.ui.component.dialog.BackgroundTasksDialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
@@ -45,6 +46,8 @@ import uiforge.composeapp.generated.resources.screen_external_sandbox
 import uiforge.composeapp.generated.resources.screen_game_project_manager
 import uiforge.composeapp.generated.resources.screen_game_project_workspace
 import uiforge.composeapp.generated.resources.screen_home
+import uiforge.composeapp.generated.resources.workspace_switching_message
+import uiforge.composeapp.generated.resources.workspace_switching_title
 import com.uiforge.data.repository.TemplateRepository
 import com.uiforge.manager.CloudAssetManager
 import com.uiforge.manager.ConfigManager
@@ -193,6 +196,7 @@ fun App(
                     }
                 }
             }
+            var switchingProjectTitle by remember { mutableStateOf<String?>(null) }
             val currentWorkspaceProjectKey = when (sessionMode) {
                 is com.uiforge.model.app.AppWindowSessionMode.Workspace -> sessionMode.request.projectKey
                 else -> when (appViewModel.state.value.currentScreen) {
@@ -218,12 +222,12 @@ fun App(
                         }
                     }
                 }
-                when (entry) {
-                    is com.uiforge.ui.projectmanager.ProjectManagerEntry.UiModuleEntry -> {
-                        val freshState = entry.module.projectState
-                        val targetName = entry.module.id
-                        if (freshState != null) {
-                            if (windowActions.isMultiWindowMode) {
+                if (openInNewWindow) {
+                    when (entry) {
+                        is com.uiforge.ui.projectmanager.ProjectManagerEntry.UiModuleEntry -> {
+                            val freshState = entry.module.projectState
+                            val targetName = entry.module.id
+                            if (freshState != null) {
                                 dispatchMultiWindow(
                                     com.uiforge.model.app.ProjectLaunchRequest.UiStudioProject(
                                         projectName = targetName,
@@ -231,12 +235,39 @@ fun App(
                                     )
                                 )
                             } else {
-                                appViewModel.loadProject(targetName, freshState)
-                                appViewModel.navigateTo(AppScreen.UI_STUDIO)
+                                appScope.launch {
+                                    val loadedState = templateRepo.getTemplates().find { it.first == targetName }?.second
+                                    if (loadedState != null) {
+                                        dispatchMultiWindow(
+                                            com.uiforge.model.app.ProjectLaunchRequest.UiStudioProject(
+                                                projectName = targetName,
+                                                projectState = loadedState
+                                            )
+                                        )
+                                    }
+                                }
                             }
-                        } else {
-                            appScope.launch {
-                                val loadedState = templateRepo.getTemplates().find { it.first == targetName }?.second
+                        }
+                        is com.uiforge.ui.projectmanager.ProjectManagerEntry.GameProjectEntry -> {
+                            dispatchMultiWindow(
+                                com.uiforge.model.app.ProjectLaunchRequest.GameProject(entry.info)
+                            )
+                        }
+                    }
+                    return
+                }
+
+                // 同窗口切换：保留当前窗口不关闭、不回退 Home，显示切换中 Wait 弹窗完成旧项目收尾与新项目载入
+                appScope.launch {
+                    switchingProjectTitle = entry.title
+                    try {
+                        // 让出 1~2 帧确保 Wait 弹窗可见且旧工作台完成安全卸载/收尾
+                        delay(80L)
+                        when (entry) {
+                            is com.uiforge.ui.projectmanager.ProjectManagerEntry.UiModuleEntry -> {
+                                val targetName = entry.module.id
+                                val loadedState = entry.module.projectState
+                                    ?: templateRepo.getTemplates().find { it.first == targetName }?.second
                                 if (loadedState != null) {
                                     if (windowActions.isMultiWindowMode) {
                                         dispatchMultiWindow(
@@ -251,17 +282,21 @@ fun App(
                                     }
                                 }
                             }
+                            is com.uiforge.ui.projectmanager.ProjectManagerEntry.GameProjectEntry -> {
+                                if (windowActions.isMultiWindowMode) {
+                                    dispatchMultiWindow(
+                                        com.uiforge.model.app.ProjectLaunchRequest.GameProject(entry.info)
+                                    )
+                                } else {
+                                    ensureGameProjectViewModel().openProject(entry.info)
+                                    appViewModel.navigateTo(AppScreen.GAME_PROJECT_WORKSPACE)
+                                }
+                            }
                         }
-                    }
-                    is com.uiforge.ui.projectmanager.ProjectManagerEntry.GameProjectEntry -> {
-                        if (windowActions.isMultiWindowMode) {
-                            dispatchMultiWindow(
-                                com.uiforge.model.app.ProjectLaunchRequest.GameProject(entry.info)
-                            )
-                        } else {
-                            ensureGameProjectViewModel().openProject(entry.info)
-                            appViewModel.navigateTo(AppScreen.GAME_PROJECT_WORKSPACE)
-                        }
+                        // 给新项目首帧挂载留出缓冲，避免闪现中间空态
+                        delay(80L)
+                    } finally {
+                        switchingProjectTitle = null
                     }
                 }
             }
@@ -1100,43 +1135,47 @@ fun App(
                                 }
 
                                 AppScreen.UI_STUDIO -> {
-                                    UIStudioScreen(
-                                        appViewModel = appViewModel,
-                                        templateRepository = templateRepo,
-                                        onMcpClicked = { showMcpDialog = true },
-                                        onHelpClicked = { showHelpDialog = true },
-                                        onSettingsClicked = {
-                                            settingsInitialCategory = SettingCategory.GENERAL
-                                            settingsInitialExtensionCategoryId = null
-                                            showSettingsDialog = true
-                                        },
-                                        onWorkspaceMenuExpandedChanged = { expanded ->
-                                            if (expanded) refreshWorkspaceMenuProjects()
-                                        },
-                                        workspaceMenuContent = { dismiss, onSaveProject, onCloseProject ->
-                                            com.uiforge.ui.component.topbar.WorkspaceMenuContent(
-                                                projects = workspaceMenuProjects,
-                                                currentProjectKey = currentWorkspaceProjectKey,
-                                                isLoadingProjects = isLoadingWorkspaceMenuProjects,
-                                                isMultiWindowMode = windowActions.isMultiWindowMode,
-                                                onOpenProjectManager = {
-                                                    if (windowActions.isMultiWindowMode) {
-                                                        windowActions.openProjectManager()
-                                                    } else {
-                                                        onCloseProject()
-                                                    }
-                                                },
-                                                onCreateProject = { showCreateGameProjectDialog = true },
-                                                onSwitchProject = { entry -> switchWorkspaceProject(entry) },
-                                                onOpenProjectInNewWindow = { entry ->
-                                                    switchWorkspaceProject(entry, openInNewWindow = true)
-                                                },
-                                                onCloseProject = onCloseProject,
-                                                dismiss = dismiss,
-                                                onSaveProject = onSaveProject
-                                            )
-                                        }
-                                    )
+                                    key(appState.projectName) {
+                                        UIStudioScreen(
+                                            appViewModel = appViewModel,
+                                            templateRepository = templateRepo,
+                                            onMcpClicked = { showMcpDialog = true },
+                                            onHelpClicked = { showHelpDialog = true },
+                                            onSettingsClicked = {
+                                                settingsInitialCategory = SettingCategory.GENERAL
+                                                settingsInitialExtensionCategoryId = null
+                                                showSettingsDialog = true
+                                            },
+                                            onWorkspaceMenuExpandedChanged = { expanded ->
+                                                if (expanded) refreshWorkspaceMenuProjects()
+                                            },
+                                            workspaceMenuContent = { dismiss, onSaveProject, onCloseProject, onRequestSwitch ->
+                                                com.uiforge.ui.component.topbar.WorkspaceMenuContent(
+                                                    projects = workspaceMenuProjects,
+                                                    currentProjectKey = currentWorkspaceProjectKey,
+                                                    isLoadingProjects = isLoadingWorkspaceMenuProjects,
+                                                    isMultiWindowMode = windowActions.isMultiWindowMode,
+                                                    onOpenProjectManager = {
+                                                        if (windowActions.isMultiWindowMode) {
+                                                            windowActions.openProjectManager()
+                                                        } else {
+                                                            onCloseProject()
+                                                        }
+                                                    },
+                                                    onCreateProject = { showCreateGameProjectDialog = true },
+                                                    onSwitchProject = { entry ->
+                                                        onRequestSwitch { switchWorkspaceProject(entry) }
+                                                    },
+                                                    onOpenProjectInNewWindow = { entry ->
+                                                        switchWorkspaceProject(entry, openInNewWindow = true)
+                                                    },
+                                                    onCloseProject = onCloseProject,
+                                                    dismiss = dismiss,
+                                                    onSaveProject = onSaveProject
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
 
                                 AppScreen.EXTERNAL_SANDBOX -> {
@@ -1181,6 +1220,62 @@ fun App(
                                     }
                                 }
                         )
+                    }
+
+                    // 跨项目切换过渡 Wait 弹窗（保持当前窗口不关闭、不回退 Home）
+                    val activeSwitchingTitle = switchingProjectTitle
+                    if (activeSwitchingTitle != null) {
+                        AppDraggableDialog(
+                            onDismissRequest = {},
+                            properties = androidx.compose.ui.window.DialogProperties(
+                                usePlatformDefaultWidth = false,
+                                dismissOnBackPress = false,
+                                dismissOnClickOutside = false
+                            )
+                        ) { _ ->
+                            val switchSpacing = LocalAppSpacing.current
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                tonalElevation = switchSpacing.small,
+                                shadowElevation = switchSpacing.small,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .widthIn(min = 280.dp, max = 420.dp)
+                                        .padding(horizontal = switchSpacing.large, vertical = switchSpacing.medium),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(switchSpacing.medium)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(22.dp),
+                                        strokeWidth = 2.5.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(switchSpacing.extraSmall)
+                                    ) {
+                                        Text(
+                                            text = stringResource(Res.string.workspace_switching_title),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                Res.string.workspace_switching_message,
+                                                activeSwitchingTitle
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // 在所有 UI 的最上层挂载全局 Toast 容器

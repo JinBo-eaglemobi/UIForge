@@ -25,7 +25,7 @@ triggers:
 ## 2. 输入输出与确定性契约 (Contract & Invariants)
 
 1. **权威指南两级获取契约**：
-   - **一级本地读取**：优先通过 `read_project_file` 读取 `skills/pure_code_ui_creation/UIFactory_AI_UI_Creation_Guide.md`。
+   - **一级本地读取**：若当前工程目录存在外部参考文件 `UIFactory_AI_UI_Creation_Guide.md`，或用户已在 `~/.uiforge/skills/pure_code_ui_creation/` 自行放置，优先调用 `read_skill_spec(skillId = "pure_code_ui_creation", resourcePath = "references/UIFactory_AI_UI_Creation_Guide.md")` 或 `read_project_file` 读取（内置技能纯内存直读，默认不再落盘）。
    - **二级网络直取（本地缺失时）**：若本地路径不存在，直接使用 `web_fetch` 从官方地址下载完整指南并确认全部字段 Schema 与约束后再生成代码：
      ```text
      https://raw.githubusercontent.com/boge-mvp/TypeScriptLib/refs/heads/master/AIGuideKit/UIFactory_AI_UI_Creation_Guide.md

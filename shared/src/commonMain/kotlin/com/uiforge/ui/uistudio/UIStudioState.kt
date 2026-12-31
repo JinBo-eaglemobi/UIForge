@@ -88,6 +88,8 @@ data class UIStudioState(
     val isSaving: Boolean = false,
     val isDirty: Boolean = false,
     val showExitConfirmDialog: Boolean = false,
+    /** 退出确认弹窗是否由跨项目切换触发（true=切换项目，false=关闭/退出项目） */
+    val exitConfirmIsSwitch: Boolean = false,
     val editingListDataBlockId: String? = null,
     val isImportSheetDialogVisible: Boolean = false,
     val sourceImagePath: String = "",
